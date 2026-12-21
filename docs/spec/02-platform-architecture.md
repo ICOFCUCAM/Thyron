@@ -51,6 +51,8 @@ Components:
 
 Global administrators must not automatically have unrestricted access to customer content or credentials.
 
+> **Implemented (M2, 2026-12-21):** staff sign in through THYRON's own identity provider and work through the `thyron_platform_admin` database role. That role can change the global catalogue and read the customer list, and has no privilege on customer content, users, accounts, credentials, cases, licences or audit logs (migration 0013, tested in `database/tests/09_global_control_plane.sql`; [ADR-0025](adr/0025-global-control-plane-staff-access.md)).
+
 ### 1.2 National Configuration Plane (source F)
 
 Every national environment has:

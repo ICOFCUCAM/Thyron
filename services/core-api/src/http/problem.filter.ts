@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Inject } from '@n
 import type { Logger } from '@thyron/observability';
 import type { Request, Response } from 'express';
 import { LOGGER } from '../logger.provider';
+import { problemFromDatabase } from './pg-errors';
 import { ApiProblem } from './problem';
 
 const STATUS_CODES: Record<number, [string, string]> = {
@@ -36,6 +37,11 @@ export class ProblemFilter implements ExceptionFilter {
     let errors: unknown;
     let headers: Record<string, string> = {};
 
+    const fromDb = problemFromDatabase(exception);
+    if (fromDb) {
+      this.log.info({ request_id: requestId, code: fromDb.code, db_code: (exception as { code?: string }).code }, 'database refused the request');
+      exception = fromDb;
+    }
     if (exception instanceof ApiProblem) {
       status = exception.getStatus();
       ({ code, title, detail, errors, headers } = exception);

@@ -68,7 +68,7 @@ The build is organised around the owner's four foundational decisions (D-11; [12
 | Deliverable | State | Where |
 |---|---|---|
 | Specification set: 26 documents, an appendix and the ADRs | Written; reconciled across six source documents (A–F); 21 conflicts recorded and resolved or proposed | [README](README.md) |
-| Database: 12 migrations and 17 schemas, covering identity, tenancy, commercial, accounts, content, AI, editorial, publishing, intelligence, evidence, incidents, analytics, compliance, audit and the outbox | **Implemented and tested.** 129 automated checks pass on PostgreSQL 16; CI runs them on every change | [database/](../../database/README.md) |
+| Database: 13 migrations and 17 schemas, covering identity, tenancy, commercial, accounts, content, AI, editorial, publishing, intelligence, evidence, incidents, analytics, compliance, audit and the outbox | **Implemented and tested.** 184 automated checks pass on PostgreSQL 16; CI runs them on every change | [database/](../../database/README.md) |
 | API contract (OpenAPI 3.1) and event envelope schema | Machine-readable contract for implementation | [packages/contracts/](../../packages/contracts/) |
 | Brand and name clearance | Identity defined; a trademark search is still required before launch | [BRAND](../BRAND.md), [NAME-CLEARANCE](../NAME-CLEARANCE.md) |
 | Application code (API, web, workers) | **Not started.** The next milestone is M1–M2 in [12](12-roadmap.md) | — |

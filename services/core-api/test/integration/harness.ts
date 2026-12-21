@@ -7,7 +7,7 @@ import { createLogger } from '@thyron/observability';
 import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from 'jose';
 import { Client, Pool } from 'pg';
 import { createApp } from '../../src/app';
-import { TokenVerifier } from '../../src/auth/token-verifier';
+import { staffVerifierConfig, TokenVerifier } from '../../src/auth/token-verifier';
 import { loadConfig } from '../../src/config/config';
 
 /**
@@ -23,9 +23,11 @@ export const T_B = 'b0000000-0000-0000-0000-000000000000';
 export const W_A1 = 'a0000000-0000-0000-0000-00000000a001';
 export const W_A2 = 'a0000000-0000-0000-0000-00000000a002';
 export const W_B1 = 'b0000000-0000-0000-0000-00000000b001';
+export const T_P = 'c4000000-0000-0000-0000-000000000000';
 
 const LOGIN_ROLE = 'thyron_api_it';
 const LOGIN_PASSWORD = 'integration-only';
+const STAFF_LOGIN_ROLE = 'thyron_staff_it';
 
 const EXTRA_FIXTURES = `
 INSERT INTO identity.users (id, external_identity_id, email, display_name) VALUES
@@ -41,7 +43,18 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${LOGIN_ROLE}') THEN
     CREATE ROLE ${LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_app;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${STAFF_LOGIN_ROLE}') THEN
+    CREATE ROLE ${STAFF_LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_platform_admin;
+  END IF;
 END $$;
+-- THYRON staff (global control plane, M2) and a vetted political organisation for the add-on switch.
+INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code, status) VALUES
+  ('99999999-0000-0000-0000-000000000001', 'staff|admin',    'Staff Admin',    'human',   'platform_super_admin', 'active'),
+  ('99999999-0000-0000-0000-000000000002', 'staff|operator', 'Staff Operator', 'human',   'platform_operator',    'active'),
+  ('99999999-0000-0000-0000-000000000003', 'staff|reporter', 'Reporter eu-1',  'service', 'deployment_reporter',  'active'),
+  ('99999999-0000-0000-0000-000000000004', 'staff|former',   'Former Staff',   'human',   'platform_super_admin', 'revoked');
+INSERT INTO organisation.tenants (id, national_environment_id, tenant_type, edition, legal_name, status, vetting_level, vetted_by, vetted_at) VALUES
+  ('${T_P}', 'e0000000-0000-0000-0000-000000000001', 'political_organisation', 'institutional', 'Party P', 'onboarding', 'enhanced', 'Compliance and legal', now());
 `;
 
 export interface Harness {
@@ -50,10 +63,12 @@ export interface Harness {
   issued: string[];
   admin: Client;
   token(sub: string, extra?: Record<string, unknown>, opts?: { expiresAt?: number; amr?: string[] }): Promise<string>;
+  /** A token from THYRON's own (staff) identity provider. */
+  staffToken(sub: string, opts?: { amr?: string[] | null }): Promise<string>;
   close(): Promise<void>;
 }
 
-export async function startHarness(): Promise<Harness> {
+export async function startHarness(opts: { staff?: boolean } = {}): Promise<Harness> {
   execFileSync(join(__dirname, '../../../../database/scripts/reset-db.sh'), [DB, '--fixtures'], { stdio: 'pipe' });
   const admin = new Client({ database: DB });
   await admin.connect();
@@ -61,8 +76,11 @@ export async function startHarness(): Promise<Harness> {
 
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'it-1', alg: 'RS256', use: 'sig' };
+  const staffKeys = await generateKeyPair('RS256');
+  const staffJwk = { ...(await exportJWK(staffKeys.publicKey)), kid: 'staff-1', alg: 'RS256', use: 'sig' };
   const idp: Server = createServer((req, res) => {
     if (req.url === '/jwks') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ keys: [jwk] })); return; }
+    if (req.url === '/staff/jwks') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ keys: [staffJwk] })); return; }
     res.statusCode = 404; res.end();
   });
   await new Promise<void>((r) => idp.listen(0, '127.0.0.1', r));
@@ -71,12 +89,17 @@ export async function startHarness(): Promise<Harness> {
   const config = loadConfig({
     NODE_ENV: 'test', DATABASE_URL: 'postgres://placeholder/thyron', OIDC_ISSUER: `${base}/`, OIDC_AUDIENCE: 'thyron-api',
     OIDC_JWKS_URI: `${base}/jwks`, OIDC_ALGORITHMS: 'RS256', LOG_LEVEL: 'info', REQUIRE_MFA: 'true',
+    ...(opts.staff ? { PLATFORM_OIDC_ISSUER: `${base}/staff/`, PLATFORM_OIDC_AUDIENCE: 'thyron-global-admin',
+      PLATFORM_OIDC_JWKS_URI: `${base}/staff/jwks`, PLATFORM_DATABASE_URL: 'postgres://placeholder/thyron' } : {}),
   });
   const logs: string[] = [];
   const logger = createLogger({ service: 'core-api', level: 'info', destination: new Writable({ write(c, _e, cb) { logs.push(c.toString()); cb(); } }) });
   const pool = new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
     database: DB, user: LOGIN_ROLE, password: LOGIN_PASSWORD, max: 5 });
-  const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config) });
+  const staffPool = opts.staff ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
+    database: DB, user: STAFF_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 3 }) : null;
+  const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config),
+    staffPool, staffVerifier: opts.staff ? new TokenVerifier(staffVerifierConfig(config)) : null });
   await app.init();
 
   const issued: string[] = [];
@@ -88,6 +111,14 @@ export async function startHarness(): Promise<Harness> {
         .setIssuedAt(opts.expiresAt ? opts.expiresAt - 600 : undefined)
         .setExpirationTime(opts.expiresAt ?? '5m');
       const t = await jwt.sign(privateKey as KeyLike);
+      issued.push(t);
+      return t;
+    },
+    async staffToken(sub, o = {}) {
+      const claims = o.amr === null ? {} : { amr: o.amr ?? ['pwd', 'hwk'] };
+      const t = await new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'staff-1' }).setSubject(sub)
+        .setIssuer(`${base}/staff/`).setAudience('thyron-global-admin').setIssuedAt().setExpirationTime('5m')
+        .sign(staffKeys.privateKey as KeyLike);
       issued.push(t);
       return t;
     },

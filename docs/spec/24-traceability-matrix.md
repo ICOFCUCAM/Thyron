@@ -63,6 +63,8 @@ Status values:
 | Political organisations: enhanced vetting; no intelligence or evidence modules | Owner D-13 | [ADR-0023](adr/0023-political-organisations-as-customers.md), [19](19-intelligence-modules.md) | Migration 0009 | `06_customer_category_rules.sql` | Enforced |
 | Own-mention add-on for political organisations: off by default, THYRON admin switch, extra charge, own approved terms only, including coverage of the organisation's own published communications | Owner D-14 and instruction of 2026-12-21 | [ADR-0023](adr/0023-political-organisations-as-customers.md), [19 §1.3](19-intelligence-modules.md) | Migrations 0011, 0012 | `08_own_mention_addon.sql` | Enforced |
 | Sign-in: OIDC access tokens verified (signature against the issuer's keys, issuer, audience, expiry, asymmetric algorithms only); multi-factor sign-in required; tenant taken from the token, workspace checked against memberships | F §1.1; 08 §1 | [08](08-security.md), [ADR-0024](adr/0024-core-api-modular-monolith.md) | `services/core-api` (`TokenVerifier`, `AuthGuard`); `identity.resolve_principal` (0010) | S-002; `core-api` unit and integration tests | Enforced |
+| Global administrators have no automatic access to customer content or credentials | F §1.1; [02 §1.1](02-platform-architecture.md) | [ADR-0025](adr/0025-global-control-plane-staff-access.md) | Migration 0013 (`thyron_platform_admin` privileges); separate staff identity provider and database login in `services/core-api` | `09_global_control_plane.sql`; core-api `global.test.ts` | Enforced |
+| Add-on switch only for an eligible, vetted customer; approvals never edited, revocation final | Owner D-14 | [ADR-0023](adr/0023-political-organisations-as-customers.md) | Migration 0013 (`check_addon_approval`) | `09_global_control_plane.sql`; core-api `global.test.ts` | Enforced |
 | Tokens and secrets never written to logs | 08; 20 | [08](08-security.md) | `packages/observability` (two-layer redaction); core-api access log omits headers, query strings and bodies | S-006; observability tests; core-api integration test | Enforced |
 | Data subject requests within 30 days | Editor (22) | [22](22-data-governance.md) | CHECK on `compliance.data_subject_requests` (0007) | NFR-PR-03 | Enforced (deadline) / Specified |
 | Retention and legal hold | E | [22](22-data-governance.md) | `retention_policies`, `legal_holds`, `observations.retention_until` | I-013 | Specified |
@@ -88,8 +90,8 @@ Status values:
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
 | Architecture principles (section 2) | 12 | 4 | 8 | 0 |
-| Safeguards (section 3) | 17 | 14 | 3 | 0 |
+| Safeguards (section 3) | 19 | 16 | 3 | 0 |
 | Commercial (section 4) | 11 | 6 | 4 | 1 |
-| **Total** | **40** | **24** | **15** | **1** |
+| **Total** | **42** | **26** | **15** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

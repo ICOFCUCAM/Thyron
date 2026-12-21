@@ -63,15 +63,29 @@ paths:
     get:
       operationId: listCountries
       summary: List supported countries
+      description: Customers see supported countries; staff see all and may filter by `status`.
       tags:
       - Global
       x-thyron-roles:
       - any_authenticated
+      - platform_super_admin
+      - platform_operator
       x-thyron-source: F
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - supported
+          - suspended
+          - withdrawn
+        description: Staff only
       responses:
         '200':
           description: OK
@@ -88,6 +102,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CountryListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
@@ -100,6 +116,12 @@ paths:
       x-thyron-roles:
       - platform_super_admin
       x-thyron-source: F
+      security:
+      - staffBearer: []
+      description: |-
+        Registered as pending. Emits `global.country.registered`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       requestBody:
@@ -140,14 +162,74 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/countries/{countryId}:
+    patch:
+      operationId: updateCountry
+      summary: Rename a country or change its status
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `global.country.status_changed` when the status changes. An invalid change is `409 rule.violated`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: countryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CountryUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /global/modules:
     get:
       operationId: listModules
       summary: List service modules
+      description: Customers do not see withdrawn modules.
       tags:
       - Global
       x-thyron-roles:
       - any_authenticated
+      - platform_super_admin
+      - platform_operator
       x-thyron-source: F
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -173,6 +255,63 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/modules/{moduleId}:
+    patch:
+      operationId: updateModule
+      summary: Change a module's name, version or status
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `global.module.updated`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: moduleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceModuleUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceModuleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /global/platforms:
     get:
       operationId: listPlatforms
@@ -181,6 +320,8 @@ paths:
       - Global
       x-thyron-roles:
       - any_authenticated
+      - platform_super_admin
+      - platform_operator
       x-thyron-source: F
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -206,14 +347,128 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: registerPlatform
+      summary: Register a connector
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `global.platform.registered`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/platforms/{platformId}:
+    patch:
+      operationId: updatePlatform
+      summary: Change a connector
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `global.platform.updated`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: platformId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /global/versions:
     get:
       operationId: listProductVersions
       summary: Product versions
+      description: Customers see released versions only.
       tags:
       - Global
       x-thyron-roles:
       - any_authenticated
+      - platform_super_admin
+      - platform_operator
       x-thyron-source: F
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -237,6 +492,460 @@ paths:
                 $ref: '#/components/schemas/ProductVersionListEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: addProductVersion
+      summary: Add a product version (unreleased)
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductVersionCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductVersionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/versions/{versionId}/release:
+    post:
+      operationId: releaseProductVersion
+      summary: Release a product version
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: |-
+        Sets the release time once. Emits `global.version.released`; a second release is `409 global.version_already_released`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductVersionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/versions/{versionId}:
+    patch:
+      operationId: updateProductVersion
+      summary: Change end of support or notes
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductVersionUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductVersionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/deployments:
+    get:
+      operationId: listDeployments
+      summary: Deployment registry
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: registerDeployment
+      summary: Register a deployment
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `global.deployment.registered`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeploymentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/deployments/{deploymentId}:
+    patch:
+      operationId: updateDeployment
+      summary: Change a deployment's status, version or region
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `global.deployment.status_changed` when the status changes.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deploymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeploymentUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/deployments/{deploymentId}/heartbeats:
+    post:
+      operationId: reportDeploymentHealth
+      summary: Report a deployment's health
+      tags:
+      - Global
+      x-thyron-roles:
+      - deployment_reporter
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: |-
+        Called by the deployment's own service account (client credentials). Operational signals only; a report with an unknown metric is `409 rule.violated`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deploymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Heartbeat'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/monitoring/deployments:
+    get:
+      operationId: getPlatformHealth
+      summary: Global operational monitoring
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitoringOverviewEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants:
+    get:
+      operationId: listTenantsForAdmin
+      summary: 'Admin section: list customers'
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M2)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantAdminViewListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /global/agents:
@@ -281,6 +990,10 @@ paths:
       x-thyron-roles:
       - platform_super_admin
       x-thyron-source: editor
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - name: tenantId
@@ -321,14 +1034,17 @@ paths:
     put:
       operationId: setOwnMentionMonitoring
       summary: 'Admin section: switch own-mention monitoring on or off for a political organisation'
-      description: The tick box in THYRON's admin section (owner decision D-14). Off by default. Can be switched on before deployment or at any
-        time during it, and off again; switching off disables the add-on immediately. Only political organisations that passed enhanced vetting
-        are eligible. The add-on is charged in addition to the licence.
       tags:
       - Global
       x-thyron-roles:
       - platform_super_admin
       x-thyron-source: editor
+      security:
+      - staffBearer: []
+      description: |-
+        The tick box in THYRON's admin section (owner decision D-14). Off by default. Can be switched on before deployment or at any time during it, and off again; switching off disables the add-on immediately. Only political organisations that passed enhanced vetting are eligible. The add-on is charged in addition to the licence.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - name: tenantId
@@ -5546,6 +6262,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: OIDC access token from the tenant's identity provider
+    staffBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: OIDC access token from THYRON's own staff identity provider (global control plane). Customer tokens are refused.
     oidc:
       type: openIdConnect
       openIdConnectUrl: https://id.{region}.thyron.example/.well-known/openid-configuration
@@ -5774,6 +6495,10 @@ components:
     ServiceModule:
       type: object
       properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
         code:
           type: string
           enum:
@@ -8253,6 +8978,386 @@ components:
       - permissions
       description: 'The caller as the server resolved this request: tenant from the token, workspace from X-Workspace-Id, roles from active memberships'
       additionalProperties: false
+    CountryUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - supported
+          - suspended
+          - withdrawn
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: 'Allowed status changes: pending to supported or withdrawn; supported and suspended to each other; either to withdrawn (final).
+        A country with a live national environment cannot be withdrawn.'
+      additionalProperties: false
+    ServiceModuleUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+          pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+        status:
+          type: string
+          enum:
+          - available
+          - preview
+          - deprecated
+          - withdrawn
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: Customer-category bars, restrictions, platform approval, billing class and legal authorisation are owner decisions and change
+        only by migration.
+      additionalProperties: false
+    PlatformCreate:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,40}$
+        name:
+          type: string
+        capabilities:
+          type: object
+          additionalProperties: true
+        condition:
+          type: string
+        status:
+          type: string
+          enum:
+          - available
+          - pending_approval
+          - suspended
+      required:
+      - code
+      - name
+      - condition
+      additionalProperties: false
+    PlatformUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        capabilities:
+          type: object
+          additionalProperties: true
+        condition:
+          type: string
+        status:
+          type: string
+          enum:
+          - available
+          - pending_approval
+          - suspended
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    ProductVersionCreate:
+      type: object
+      properties:
+        version:
+          type: string
+          pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+        channel:
+          type: string
+          enum:
+          - stable
+          - lts
+          - preview
+        end_of_support:
+          type:
+          - string
+          - 'null'
+          format: date
+        notes:
+          type:
+          - string
+          - 'null'
+      required:
+      - version
+      additionalProperties: false
+    ProductVersionUpdate:
+      type: object
+      properties:
+        end_of_support:
+          type:
+          - string
+          - 'null'
+          format: date
+        notes:
+          type:
+          - string
+          - 'null'
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: A released version's number and release time never change.
+      additionalProperties: false
+    Deployment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{2,62}$
+        deployment_mode:
+          type: string
+          enum:
+          - shared_cloud
+          - dedicated_cloud
+          - private
+          - hybrid
+        region:
+          type: string
+        product_version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - planned
+          - active
+          - maintenance
+          - retired
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - code
+      - deployment_mode
+      - region
+      - status
+      description: A platform deployment (cluster and region), not a customer contract
+      additionalProperties: false
+    DeploymentCreate:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{2,62}$
+        deployment_mode:
+          type: string
+          enum:
+          - shared_cloud
+          - dedicated_cloud
+          - private
+          - hybrid
+        region:
+          type: string
+        product_version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - code
+      - deployment_mode
+      - region
+      description: Registered as planned.
+      additionalProperties: false
+    DeploymentUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - planned
+          - active
+          - maintenance
+          - retired
+        product_version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        region:
+          type: string
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: planned to active or retired; active and maintenance to each other; either to retired (final). Active needs a released, supported
+        version. platform_operator may only move between active and maintenance.
+      additionalProperties: false
+    Heartbeat:
+      type: object
+      properties:
+        product_version:
+          type: string
+          pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+        status:
+          type: string
+          enum:
+          - healthy
+          - degraded
+          - down
+        metrics:
+          type: object
+          additionalProperties:
+            type: number
+          description: 'Numbers only, under these names: availability_pct, p95_latency_ms, error_rate_pct, queue_depth, publishing_backlog, outbox_lag_seconds,
+            cpu_pct, memory_pct, disk_pct, active_tenants, open_incidents. No customer data.'
+      required:
+      - product_version
+      - status
+      additionalProperties: false
+    Accepted:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+      required:
+      - accepted
+      additionalProperties: false
+    DeploymentHealth:
+      type: object
+      properties:
+        deployment_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        deployment_mode:
+          type: string
+        region:
+          type: string
+        deployment_status:
+          type: string
+        registered_version:
+          type:
+          - string
+          - 'null'
+        reported_version:
+          type:
+          - string
+          - 'null'
+        reported_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        health:
+          type: string
+          enum:
+          - healthy
+          - degraded
+          - down
+          - stale
+          - not_monitored
+          description: 'stale: no report for five minutes'
+        version_drift:
+          type: boolean
+        metrics:
+          type: object
+          additionalProperties: true
+        active_environments:
+          type: integer
+      required:
+      - deployment_id
+      - code
+      - health
+      additionalProperties: false
+    MonitoringOverview:
+      type: object
+      properties:
+        summary:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Number of deployments per health value
+        deployments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeploymentHealth'
+      required:
+      - summary
+      - deployments
+      additionalProperties: false
+    TenantAdminView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        national_environment_id:
+          type: string
+          format: uuid
+        tenant_type:
+          type: string
+          enum:
+          - government
+          - public_institution
+          - regulator
+          - enterprise
+          - agency
+          - ngo
+          - international_organisation
+          - political_organisation
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+        legal_name:
+          type: string
+        status:
+          type: string
+        vetting_level:
+          type: string
+          enum:
+          - standard
+          - enhanced
+        vetted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - tenant_type
+      - legal_name
+      - status
+      description: 'What staff see of a customer: its registration, never its content'
+      additionalProperties: false
     UsageStatus:
       type: object
       properties:
@@ -9759,6 +10864,17 @@ components:
       - data
       - meta
       additionalProperties: false
+    ServiceModuleEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ServiceModule'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     PlatformListEnvelope:
       type: object
       properties:
@@ -9772,6 +10888,17 @@ components:
       - data
       - meta
       additionalProperties: false
+    PlatformEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Platform'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     ProductVersionListEnvelope:
       type: object
       properties:
@@ -9779,6 +10906,76 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductVersion'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ProductVersionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ProductVersion'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeploymentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Deployment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeploymentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Deployment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AcceptedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Accepted'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MonitoringOverviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/MonitoringOverview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantAdminViewListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantAdminView'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

@@ -146,3 +146,16 @@ describe('S-006: tokens never reach the logs', () => {
     expect(text).not.toMatch(/Bearer\s+eyJ/);
   });
 });
+
+describe('an instance without the global control plane', () => {
+  it('answers 404 on staff routes', async () => {
+    const r = await http().get('/api/v1/global/deployments').set(bearer(await h.token('idp|owner-a'))).expect(404);
+    expect(r.body.code).toBe('request.not_found');
+  });
+  it('still serves the public catalogue to customers', async () => {
+    const r = await http().get('/api/v1/global/agents?limit=5').set(bearer(await h.token('idp|author'))).expect(200);
+    expect(r.body.data).toHaveLength(5);
+    expect(r.body.data.every((a: { may_publish: boolean }) => a.may_publish === false)).toBe(true);
+    expect(r.body.meta.has_more).toBe(true);
+  });
+});

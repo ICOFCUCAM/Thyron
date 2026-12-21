@@ -5,34 +5,75 @@ import type { Logger } from '@thyron/observability';
 import type { Request } from 'express';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { StaffDbService } from '../db/staff-db.service';
 import { ApiProblem, Problems } from '../http/problem';
 import { LOGGER } from '../logger.provider';
-import { IS_PUBLIC } from './decorators';
+import { ALLOW_STAFF, IS_PUBLIC, STAFF_ROLES } from './decorators';
 import { selectContext, type PrincipalRow } from './principal';
-import { bearerToken, TokenVerifier } from './token-verifier';
+import type { StaffRow } from './staff';
+import { bearerToken, claimedIssuer, TokenVerifier } from './token-verifier';
 
 export const TOKEN_VERIFIER = Symbol('TOKEN_VERIFIER');
+export const STAFF_VERIFIER = Symbol('STAFF_VERIFIER');
 
 /**
  * Global guard: every route needs a valid token unless marked @Public.
- * Order: token → MFA → principal (memberships) → tenant and workspace → request.principal.
+ *
+ * Customer routes: token -> MFA -> memberships -> tenant and workspace.
+ * Staff routes (@Staff): a token from THYRON's own identity provider ->
+ * an active staff account -> MFA for people -> the staff role. A customer
+ * token never reaches a staff route, and a staff token never gets a tenant
+ * context. On an instance without the global control plane configured,
+ * staff routes answer 404.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @Inject(TOKEN_VERIFIER) private readonly verifier: TokenVerifier,
+    @Inject(STAFF_VERIFIER) private readonly staffVerifier: TokenVerifier | null,
     @Inject(APP_CONFIG) private readonly cfg: AppConfig,
     @Inject(LOGGER) private readonly log: Logger,
     private readonly db: DbService,
+    private readonly staffDb: StaffDbService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [ctx.getHandler(), ctx.getClass()])) return true;
+    const targets = [ctx.getHandler(), ctx.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
     const req = ctx.switchToHttp().getRequest<Request>();
+    const staffRoles = this.reflector.getAllAndOverride<string[] | undefined>(STAFF_ROLES, targets);
+    const allowStaff = this.reflector.getAllAndOverride<boolean>(ALLOW_STAFF, targets);
 
+    if (staffRoles && !this.staffVerifier) throw Problems.notFound();
     const token = bearerToken(req.headers.authorization);
     if (!token) throw Problems.tokenMissing();
+
+    if (staffRoles) return this.authenticateStaff(req, token, staffRoles);
+    if (allowStaff && this.staffVerifier && claimedIssuer(token) === this.cfg.PLATFORM_OIDC_ISSUER) {
+      return this.authenticateStaff(req, token, null);
+    }
+    return this.authenticateCustomer(req, token);
+  }
+
+  private async authenticateStaff(req: Request, token: string, roles: string[] | null): Promise<boolean> {
+    const verified = await this.staffVerifier!.verify(token);
+    const { rows } = await this.staffDb.tx(null, (c) => c.query<StaffRow>('SELECT * FROM global.resolve_platform_operator($1)', [verified.subject]));
+    const op = rows[0];
+    if (!op) {
+      this.log.warn({ request_id: req.requestId, path: req.path }, 'unknown staff identity refused');
+      throw Problems.staffNotProvisioned();
+    }
+    // People always need multi-factor sign-in here, whatever REQUIRE_MFA says.
+    // Service accounts (client credentials) can only report deployment health.
+    if (op.kind === 'human' && !verified.mfa) throw Problems.mfaRequired();
+    if (roles && !roles.includes(op.role_code)) throw Problems.roleRequired();
+    if (!roles && op.role_code === 'deployment_reporter') throw Problems.roleRequired();
+    req.staff = { operatorId: op.operator_id, displayName: op.display_name, kind: op.kind, role: op.role_code, subject: verified.subject };
+    return true;
+  }
+
+  private async authenticateCustomer(req: Request, token: string): Promise<boolean> {
     const verified = await this.verifier.verify(token);
     if (this.cfg.REQUIRE_MFA && !verified.mfa) throw Problems.mfaRequired();
 

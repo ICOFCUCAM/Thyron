@@ -20,6 +20,7 @@ with a test suite that proves the security rules hold in the database itself
 | `0010_authentication_principal.sql` | Milestone M1: narrow `thyron_authn` role and `identity.resolve_principal()` so the API can map a signed-in subject to its active memberships before any tenant context exists |
 | `0011_political_own_mention_addon.sql` | D-14: `own_mention_monitoring` add-on, off by default. It is switched on per political organisation only by THYRON platform administration (`thyron_platform_admin`), must state its extra charge, and searches only approved own terms |
 | `0012_own_communications_coverage.sql` | Owner instruction of 2026-12-21: the add-on also monitors coverage of the organisation's own communications. Term type `own_publication` must name a published content item of the same tenant and workspace |
+| `0013_global_control_plane.sql` | M2: THYRON staff (`global.platform_operators`, resolved by `global.resolve_platform_operator`); lifecycle rules for countries, versions and deployments; deployment health reports and the `global.deployment_health` view; add-on switch eligibility; staff privileges limited to the global catalogue, with no access to customer content or credentials |
 
 ## Rules the database enforces
 

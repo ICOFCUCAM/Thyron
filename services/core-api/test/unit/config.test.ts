@@ -1,4 +1,4 @@
-import { loadConfig } from '../../src/config/config';
+import { loadConfig, platformEnabled } from '../../src/config/config';
 
 const base = {
   DATABASE_URL: 'postgres://svc:pa55word@db:5432/thyron', OIDC_ISSUER: 'https://id.test/', OIDC_AUDIENCE: 'thyron-api',
@@ -23,5 +23,16 @@ describe('loadConfig', () => {
       expect(String(e)).not.toContain('pa55word');
     }
     expect.assertions(2);
+  });
+  it('enables the global control plane only with all four settings', () => {
+    const staff = { PLATFORM_OIDC_ISSUER: 'https://staff-id.test/', PLATFORM_OIDC_AUDIENCE: 'thyron-global-admin',
+      PLATFORM_OIDC_JWKS_URI: 'https://staff-id.test/jwks', PLATFORM_DATABASE_URL: 'postgres://staff:x@db/thyron' };
+    expect(platformEnabled(loadConfig(base))).toBe(false);
+    expect(platformEnabled(loadConfig({ ...base, ...staff }))).toBe(true);
+    expect(() => loadConfig({ ...base, PLATFORM_OIDC_ISSUER: staff.PLATFORM_OIDC_ISSUER })).toThrow(/PLATFORM_DATABASE_URL/);
+  });
+  it('refuses staff and customers sharing one identity provider', () => {
+    expect(() => loadConfig({ ...base, PLATFORM_OIDC_ISSUER: base.OIDC_ISSUER, PLATFORM_OIDC_AUDIENCE: 'a',
+      PLATFORM_OIDC_JWKS_URI: 'https://id.test/jwks', PLATFORM_DATABASE_URL: 'postgres://s:x@db/t' })).toThrow(/different identity provider/);
   });
 });

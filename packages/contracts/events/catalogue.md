@@ -15,6 +15,14 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | Event | Status | Producer | Consumers | Payload fields |
 |---|---|---|---|---|
 | `global.country.registered` | F | global-control | national-config, analytics | `country_id`, `iso_code`, `name`, `status` |
+| `global.country.status_changed` | Proposed (M2) | global-control | national-config, billing, analytics | `country_id`, `iso_code`, `from`, `to`, `reason` |
+| `global.module.updated` | Proposed (M2) | global-control | all services (entitlement cache), billing | `module_code`, `version`, `status` |
+| `global.platform.registered` | Proposed (M2) | global-control | accounts, national-config | `platform_id`, `code`, `status` |
+| `global.platform.updated` | Proposed (M2) | global-control | accounts (connector availability), publishing | `platform_id`, `code`, `status` |
+| `global.version.released` | Proposed (M2) | global-control | deployment pipeline, notifications | `version_id`, `version`, `channel`, `released_at` |
+| `global.deployment.registered` | Proposed (M2) | global-control | national-config, operations | `deployment_id`, `code`, `deployment_mode`, `region` |
+| `global.deployment.status_changed` | Proposed (M2) | global-control | national-config, notifications, operations | `deployment_id`, `code`, `from`, `to`, `reason` |
+| `global.addon.switched` | Proposed (M2, D-14) | global-control | billing (extra charge), intelligence (stop collection when off), compliance | `tenant_id`, `module_code`, `enabled` |
 | `national.environment.created` | F | national-config | global-control, billing, analytics | `environment_id`, `country_id`, `name`, `default_language`, `data_region`, `status` |
 | `national.configuration.updated` | F | national-config | all services (config cache), compliance | `environment_id`, `configuration_version`, `changed_by`, `change_reason` |
 

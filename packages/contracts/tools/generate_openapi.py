@@ -74,7 +74,7 @@ def envlist(name):
 S['Country'] = obj({'id': RO(T('uuid')), 'iso_code': T('iso2'), 'name': T('text'),
     'status': E('pending', 'supported', 'suspended', 'withdrawn'), 'created_at': RO(T('ts'))}, ['id', 'iso_code', 'name', 'status'])
 S['CountryCreate'] = obj({'iso_code': T('iso2'), 'name': T('text')}, ['iso_code', 'name'])
-S['ServiceModule'] = obj({'code': E('platform_admin', 'psi', 'threat_detection', 'crime_intel', 'media_monitoring', 'evidence', 'incident', 'comms_ops', 'analytics', 'governance', 'integration', 'own_mention_monitoring'),
+S['ServiceModule'] = obj({'id': RO(T('uuid')), 'code': E('platform_admin', 'psi', 'threat_detection', 'crime_intel', 'media_monitoring', 'evidence', 'incident', 'comms_ops', 'analytics', 'governance', 'integration', 'own_mention_monitoring'),
     'name': T('text'), 'category': E('intelligence', 'operations', 'communications', 'governance', 'platform', 'integration'),
     'requires_legal_authorisation': T('bool'), 'version': T('text'), 'status': E('available', 'preview', 'deprecated', 'withdrawn'),
     'barred_tenant_types': T('texts', description='Customer types that may never license this module (D-13)'),
@@ -299,6 +299,43 @@ S['Me'] = obj({'user': obj({'id': T('uuid'), 'display_name': T('text')}, ['id', 
     'roles': {'type': 'array', 'items': T('text')}, 'permissions': {'type': 'array', 'items': T('text')}},
     ['user', 'tenant_id', 'tenant_type', 'workspace_id', 'scope', 'roles', 'permissions'],
     'The caller as the server resolved this request: tenant from the token, workspace from X-Workspace-Id, roles from active memberships')
+STAFF_NOTE = ('THYRON staff only (global control plane, ADR-0025): the token must come from THYRON\'s own identity provider (`staffBearer`); '
+              'customer tokens are refused. Audited in the platform audit chain.')
+REASON = T('text', minLength=5, maxLength=500, description='Why; recorded in the platform audit chain')
+S['CountryUpdate'] = obj({'name': T('text'), 'status': E('pending', 'supported', 'suspended', 'withdrawn'), 'reason': REASON}, ['reason'],
+    'Allowed status changes: pending to supported or withdrawn; supported and suspended to each other; either to withdrawn (final). '
+    'A country with a live national environment cannot be withdrawn.')
+S['ServiceModuleUpdate'] = obj({'name': T('text'), 'version': T('text', pattern=r'^[0-9]+\.[0-9]+\.[0-9]+$'),
+    'status': E('available', 'preview', 'deprecated', 'withdrawn'), 'reason': REASON}, ['reason'],
+    'Customer-category bars, restrictions, platform approval, billing class and legal authorisation are owner decisions and change only by migration.')
+S['PlatformCreate'] = obj({'code': T('text', pattern=r'^[a-z][a-z0-9_]{1,40}$'), 'name': T('text'), 'capabilities': T('json'), 'condition': T('text'),
+    'status': E('available', 'pending_approval', 'suspended')}, ['code', 'name', 'condition'])
+S['PlatformUpdate'] = obj({'name': T('text'), 'capabilities': T('json'), 'condition': T('text'), 'status': E('available', 'pending_approval', 'suspended'), 'reason': REASON}, ['reason'])
+S['ProductVersionCreate'] = obj({'version': T('text', pattern=r'^[0-9]+\.[0-9]+\.[0-9]+$'), 'channel': E('stable', 'lts', 'preview'),
+    'end_of_support': NUL(T('date')), 'notes': NUL(T('text'))}, ['version'])
+S['ProductVersionUpdate'] = obj({'end_of_support': NUL(T('date')), 'notes': NUL(T('text')), 'reason': REASON}, ['reason'], 'A released version\'s number and release time never change.')
+S['Deployment'] = obj({'id': RO(T('uuid')), 'code': T('text', pattern=r'^[a-z0-9][a-z0-9-]{2,62}$'), 'deployment_mode': E('shared_cloud', 'dedicated_cloud', 'private', 'hybrid'),
+    'region': T('text'), 'product_version_id': NUL(T('uuid')), 'status': RO(E('planned', 'active', 'maintenance', 'retired')), 'created_at': RO(T('ts'))},
+    ['id', 'code', 'deployment_mode', 'region', 'status'], 'A platform deployment (cluster and region), not a customer contract')
+S['DeploymentCreate'] = obj({'code': T('text', pattern=r'^[a-z0-9][a-z0-9-]{2,62}$'), 'deployment_mode': E('shared_cloud', 'dedicated_cloud', 'private', 'hybrid'),
+    'region': T('text'), 'product_version_id': NUL(T('uuid'))}, ['code', 'deployment_mode', 'region'], 'Registered as planned.')
+S['DeploymentUpdate'] = obj({'status': E('planned', 'active', 'maintenance', 'retired'), 'product_version_id': NUL(T('uuid')), 'region': T('text'), 'reason': REASON}, ['reason'],
+    'planned to active or retired; active and maintenance to each other; either to retired (final). Active needs a released, supported version. '
+    'platform_operator may only move between active and maintenance.')
+METRICS = ('availability_pct', 'p95_latency_ms', 'error_rate_pct', 'queue_depth', 'publishing_backlog', 'outbox_lag_seconds', 'cpu_pct', 'memory_pct', 'disk_pct', 'active_tenants', 'open_incidents')
+S['Heartbeat'] = obj({'product_version': T('text', pattern=r'^[0-9]+\.[0-9]+\.[0-9]+$'), 'status': E('healthy', 'degraded', 'down'),
+    'metrics': {'type': 'object', 'additionalProperties': {'type': 'number'}, 'description': 'Numbers only, under these names: ' + ', '.join(METRICS) + '. No customer data.'}},
+    ['product_version', 'status'])
+S['Accepted'] = obj({'accepted': T('bool')}, ['accepted'])
+S['DeploymentHealth'] = obj({'deployment_id': T('uuid'), 'code': T('text'), 'deployment_mode': T('text'), 'region': T('text'), 'deployment_status': T('text'),
+    'registered_version': NUL(T('text')), 'reported_version': NUL(T('text')), 'reported_at': NUL(T('ts')),
+    'health': E('healthy', 'degraded', 'down', 'stale', 'not_monitored', description='stale: no report for five minutes'),
+    'version_drift': T('bool'), 'metrics': T('json'), 'active_environments': T('int')}, ['deployment_id', 'code', 'health'])
+S['MonitoringOverview'] = obj({'summary': {'type': 'object', 'additionalProperties': {'type': 'integer'}, 'description': 'Number of deployments per health value'},
+    'deployments': {'type': 'array', 'items': ref('DeploymentHealth')}}, ['summary', 'deployments'])
+S['TenantAdminView'] = obj({'id': T('uuid'), 'national_environment_id': T('uuid'), 'tenant_type': E(*TENANT_TYPES), 'edition': E(*EDITIONS), 'legal_name': T('text'),
+    'status': T('text'), 'vetting_level': E('standard', 'enhanced'), 'vetted_at': NUL(T('ts'))}, ['id', 'tenant_type', 'legal_name', 'status'],
+    'What staff see of a customer: its registration, never its content')
 S['UsageStatus'] = obj({'licence_id': T('uuid'), 'metric': T('text'), 'period': T('text'), 'contracted_limit': T('num'), 'alert_threshold_pct': T('num'),
     'hard_limit': T('bool'), 'used': T('num'), 'limit_reached': T('bool'), 'alert': T('bool')}, ['licence_id', 'metric', 'contracted_limit', 'used', 'limit_reached'])
 S['Milestone'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'sequence': T('int'), 'name': T('text'), 'payment_percentage': T('num', minimum=0, maximum=100),
@@ -422,7 +459,7 @@ paths = OrderedDict()
 ERR = {'400': 'BadRequest', '401': 'Unauthorized', '403': 'Forbidden', '404': 'NotFound', '409': 'Conflict', '422': 'Unprocessable', '429': 'TooManyRequests'}
 
 def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=None, status='200', lst=False, idem=False,
-       desc=None, query=None, errors=('400', '401', '403', '404', '429'), ws=True, source='F'):
+       desc=None, query=None, errors=('400', '401', '403', '404', '429'), ws=True, source='F', staff=False):
     params = [{'$ref': '#/components/parameters/RequestId'}]
     if ws: params.append({'$ref': '#/components/parameters/WorkspaceId'})
     if idem: params.append({'$ref': '#/components/parameters/IdempotencyKey'})
@@ -437,11 +474,14 @@ def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=No
     o = OrderedDict()
     o['operationId'] = op_id
     o['summary'] = summary
-    if desc: o['description'] = desc
+    if desc and not staff: o['description'] = desc
     o['tags'] = [tag]
     o['x-thyron-roles'] = list(roles)
     if module: o['x-thyron-module'] = module
     o['x-thyron-source'] = source
+    if staff:
+        o['security'] = [{'staffBearer': []}]
+        o['description'] = (desc + '\n\n' if desc else '') + STAFF_NOTE
     o['parameters'] = params
     if body:
         o['requestBody'] = {'required': True, 'content': {'application/json': {'schema': ref(body)}}}
@@ -471,19 +511,51 @@ def q(name, schema, desc):
 ANY_TENANT = ('tenant_owner', 'client_admin')
 
 # Global
-op('get', '/global/countries', 'listCountries', 'List supported countries', 'Global', ['any_authenticated'], lst=True, resp='Country', ws=False, errors=('401', '429'))
-op('post', '/global/countries', 'registerCountry', 'Register country', 'Global', ['platform_super_admin'], body='CountryCreate', resp='Country', status='201', ws=False)
-op('get', '/global/modules', 'listModules', 'List service modules', 'Global', ['any_authenticated'], lst=True, resp='ServiceModule', ws=False, errors=('401', '429'))
-op('get', '/global/platforms', 'listPlatforms', 'List integrations', 'Global', ['any_authenticated'], lst=True, resp='Platform', ws=False, errors=('401', '429'))
-op('get', '/global/versions', 'listProductVersions', 'Product versions', 'Global', ['any_authenticated'], lst=True, resp='ProductVersion', ws=False, errors=('401', '429'))
+op('get', '/global/countries', 'listCountries', 'List supported countries', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator'], lst=True, resp='Country', ws=False,
+   errors=('400', '401', '429'), desc='Customers see supported countries; staff see all and may filter by `status`.',
+   query=[q('status', E('pending', 'supported', 'suspended', 'withdrawn'), 'Staff only')])
+op('post', '/global/countries', 'registerCountry', 'Register country', 'Global', ['platform_super_admin'], body='CountryCreate', resp='Country', status='201', ws=False, staff=True,
+   desc='Registered as pending. Emits `global.country.registered`.')
+op('patch', '/global/countries/{countryId}', 'updateCountry', 'Rename a country or change its status', 'Global', ['platform_super_admin'], body='CountryUpdate', resp='Country',
+   ws=False, staff=True, source='editor (M2)', desc='Emits `global.country.status_changed` when the status changes. An invalid change is `409 rule.violated`.')
+op('get', '/global/modules', 'listModules', 'List service modules', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator'], lst=True, resp='ServiceModule', ws=False,
+   errors=('401', '429'), desc='Customers do not see withdrawn modules.')
+op('patch', '/global/modules/{moduleId}', 'updateModule', 'Change a module\'s name, version or status', 'Global', ['platform_super_admin'], body='ServiceModuleUpdate',
+   resp='ServiceModule', ws=False, staff=True, source='editor (M2)', desc='Emits `global.module.updated`.')
+op('get', '/global/platforms', 'listPlatforms', 'List integrations', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator'], lst=True, resp='Platform', ws=False, errors=('401', '429'))
+op('post', '/global/platforms', 'registerPlatform', 'Register a connector', 'Global', ['platform_super_admin'], body='PlatformCreate', resp='Platform', status='201', ws=False,
+   staff=True, source='editor (M2)', desc='Emits `global.platform.registered`.')
+op('patch', '/global/platforms/{platformId}', 'updatePlatform', 'Change a connector', 'Global', ['platform_super_admin'], body='PlatformUpdate', resp='Platform', ws=False,
+   staff=True, source='editor (M2)', desc='Emits `global.platform.updated`.')
+op('get', '/global/versions', 'listProductVersions', 'Product versions', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator'], lst=True, resp='ProductVersion', ws=False,
+   errors=('401', '429'), desc='Customers see released versions only.')
+op('post', '/global/versions', 'addProductVersion', 'Add a product version (unreleased)', 'Global', ['platform_super_admin'], body='ProductVersionCreate', resp='ProductVersion',
+   status='201', ws=False, staff=True, source='editor (M2)')
+op('post', '/global/versions/{versionId}/release', 'releaseProductVersion', 'Release a product version', 'Global', ['platform_super_admin'], resp='ProductVersion', ws=False,
+   staff=True, source='editor (M2)', desc='Sets the release time once. Emits `global.version.released`; a second release is `409 global.version_already_released`.')
+op('patch', '/global/versions/{versionId}', 'updateProductVersion', 'Change end of support or notes', 'Global', ['platform_super_admin'], body='ProductVersionUpdate',
+   resp='ProductVersion', ws=False, staff=True, source='editor (M2)')
+op('get', '/global/deployments', 'listDeployments', 'Deployment registry', 'Global', ['platform_super_admin', 'platform_operator'], lst=True, resp='Deployment', ws=False,
+   staff=True, source='editor (M2)')
+op('post', '/global/deployments', 'registerDeployment', 'Register a deployment', 'Global', ['platform_super_admin'], body='DeploymentCreate', resp='Deployment', status='201',
+   ws=False, staff=True, source='editor (M2)', desc='Emits `global.deployment.registered`.')
+op('patch', '/global/deployments/{deploymentId}', 'updateDeployment', 'Change a deployment\'s status, version or region', 'Global', ['platform_super_admin', 'platform_operator'],
+   body='DeploymentUpdate', resp='Deployment', ws=False, staff=True, source='editor (M2)', desc='Emits `global.deployment.status_changed` when the status changes.')
+op('post', '/global/deployments/{deploymentId}/heartbeats', 'reportDeploymentHealth', 'Report a deployment\'s health', 'Global', ['deployment_reporter'], body='Heartbeat',
+   resp='Accepted', status='202', ws=False, staff=True, source='editor (M2)',
+   desc='Called by the deployment\'s own service account (client credentials). Operational signals only; a report with an unknown metric is `409 rule.violated`.')
+op('get', '/global/monitoring/deployments', 'getPlatformHealth', 'Global operational monitoring', 'Global', ['platform_super_admin', 'platform_operator'], resp='MonitoringOverview',
+   ws=False, staff=True, source='editor (M2)', errors=('401', '403', '429'))
+op('get', '/global/tenants', 'listTenantsForAdmin', 'Admin section: list customers', 'Global', ['platform_super_admin'], lst=True, resp='TenantAdminView', ws=False,
+   staff=True, source='editor (M2)')
 op('get', '/global/agents', 'listAiAgents', 'List AI agents and their allowed tools', 'Global', ['any_authenticated'], lst=True, resp='AiAgent', ws=False,
    errors=('401', '429'), source='editor (specification 03)')
 # National
 op('get', '/global/tenants/{tenantId}/addons', 'listTenantAddons', 'Admin section: list restricted add-on switches for a customer', 'Global',
-   ['platform_super_admin'], lst=True, resp='AddonApproval', ws=False, source='editor')
+   ['platform_super_admin'], lst=True, resp='AddonApproval', ws=False, source='editor', staff=True)
 op('put', '/global/tenants/{tenantId}/addons/own_mention_monitoring', 'setOwnMentionMonitoring',
    'Admin section: switch own-mention monitoring on or off for a political organisation', 'Global', ['platform_super_admin'],
-   body='AddonSwitch', resp='AddonApproval', ws=False, source='editor',
+   body='AddonSwitch', resp='AddonApproval', ws=False, source='editor', staff=True,
    desc='The tick box in THYRON\'s admin section (owner decision D-14). Off by default. Can be switched on before deployment or at any time during it, and off again; switching off disables the add-on immediately. Only political organisations that passed enhanced vetting are eligible. The add-on is charged in addition to the licence.')
 op('post', '/national/environments', 'createEnvironment', 'Create environment', 'National', ['platform_super_admin', 'national_admin'],
    body='NationalEnvironmentCreate', resp='NationalEnvironment', status='201', ws=False)
@@ -729,6 +801,8 @@ problem = {'application/problem+json': {'schema': ref('Problem')}}
 doc['components'] = {
     'securitySchemes': {
         'bearerAuth': {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT', 'description': 'OIDC access token from the tenant\'s identity provider'},
+        'staffBearer': {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT',
+                        'description': 'OIDC access token from THYRON\'s own staff identity provider (global control plane). Customer tokens are refused.'},
         'oidc': {'type': 'openIdConnect', 'openIdConnectUrl': 'https://id.{region}.thyron.example/.well-known/openid-configuration'},
     },
     'parameters': {

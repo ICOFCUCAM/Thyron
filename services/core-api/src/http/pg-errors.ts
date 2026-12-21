@@ -1,0 +1,27 @@
+import { ApiProblem } from './problem';
+
+interface PgError { code?: string; routine?: string; message?: string; constraint?: string }
+
+/**
+ * Maps database refusals to problems. The database is the last line of
+ * enforcement, so its refusals reach the caller as 4xx, not 500. Only the
+ * messages our own triggers raise (RAISE in plpgsql) are passed on: they are
+ * written for people. Other database text stays in the log.
+ */
+export function problemFromDatabase(e: unknown): ApiProblem | null {
+  if (typeof e !== 'object' || e === null) return null;
+  const err = e as PgError;
+  if (!err.code || !/^[0-9A-Z]{5}$/.test(err.code)) return null;
+  const ours = err.routine === 'exec_stmt_raise' ? err.message : undefined;
+  switch (err.code) {
+    case '23514': return new ApiProblem(409, 'rule.violated', 'A platform rule refused the change', ours ?? `constraint ${err.constraint ?? ''}`.trim());
+    case '23505': return new ApiProblem(409, 'request.conflict', 'It already exists', err.constraint ? `duplicate (${err.constraint})` : undefined);
+    case '23503': return new ApiProblem(422, 'request.reference_invalid', 'A referenced record does not exist');
+    case '23502':
+    case '22P02':
+    case '22007':
+    case '22008': return new ApiProblem(400, 'request.invalid', 'The request is not valid');
+    case '42501': return new ApiProblem(403, 'auth.forbidden', 'Not permitted', ours);
+    default: return null;
+  }
+}

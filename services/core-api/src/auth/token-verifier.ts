@@ -16,6 +16,11 @@ export interface VerifiedToken {
 
 export type VerifierConfig = Pick<AppConfig, 'OIDC_ISSUER' | 'OIDC_AUDIENCE' | 'OIDC_JWKS_URI' | 'OIDC_ALGORITHMS' | 'OIDC_CLOCK_TOLERANCE_SECONDS'>;
 
+/** The staff verifier: the same rules, against THYRON's own identity provider. */
+export function staffVerifierConfig(c: AppConfig): VerifierConfig {
+  return { ...c, OIDC_ISSUER: c.PLATFORM_OIDC_ISSUER!, OIDC_AUDIENCE: c.PLATFORM_OIDC_AUDIENCE!, OIDC_JWKS_URI: c.PLATFORM_OIDC_JWKS_URI! };
+}
+
 export const TENANT_CLAIM = 'tenant_id';
 
 /**
@@ -54,6 +59,16 @@ export class TokenVerifier {
       mfa: amr.some((m) => typeof m === 'string' && MFA_AMR.has(m)),
       claims: payload,
     };
+  }
+}
+
+/** Which issuer a token claims, read without trusting it, only to pick the verifier. */
+export function claimedIssuer(token: string): string | null {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { iss?: unknown };
+    return typeof payload.iss === 'string' ? payload.iss : null;
+  } catch {
+    return null;
   }
 }
 

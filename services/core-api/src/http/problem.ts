@@ -33,6 +33,9 @@ export const Problems = {
   tenantNotPermitted: () => new ApiProblem(403, 'identity.tenant_not_permitted', 'Tenant not permitted'),
   workspaceRequired: () => new ApiProblem(400, 'identity.workspace_required', 'Workspace required', 'Send X-Workspace-Id: the caller holds roles in several workspaces.'),
   workspaceNotPermitted: () => new ApiProblem(403, 'identity.workspace_not_permitted', 'Workspace not permitted'),
+  staffNotProvisioned: () => new ApiProblem(403, 'staff.not_provisioned', 'Not an active THYRON staff account'),
+  notFound: () => new ApiProblem(404, 'request.not_found', 'Not found'),
+  conflict: (detail?: string) => new ApiProblem(409, 'request.conflict', 'The request conflicts with the current state', detail),
   roleRequired: () => new ApiProblem(403, 'auth.role_required', 'Your role does not allow this operation'),
   validation: (errors: FieldError[]) => new ApiProblem(400, 'request.invalid', 'The request is not valid', undefined, errors),
 };

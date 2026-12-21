@@ -1,6 +1,7 @@
 import { selectContext, type PrincipalRow } from '../../src/auth/principal';
 import { ApiProblem } from '../../src/http/problem';
-import { bearerToken } from '../../src/auth/token-verifier';
+import { bearerToken, claimedIssuer } from '../../src/auth/token-verifier';
+import { problemFromDatabase } from '../../src/http/pg-errors';
 
 const TA = 'a0000000-0000-0000-0000-000000000000';
 const TB = 'b0000000-0000-0000-0000-000000000000';
@@ -67,4 +68,23 @@ describe('bearerToken', () => {
     [undefined, null], ['', null], ['Basic abc', null], ['Bearer', null], ['Bearer a b', null],
     ['Bearer abc.def.ghi', 'abc.def.ghi'], ['bearer   abc', 'abc'],
   ])('%s', (h, expected) => expect(bearerToken(h as string | undefined)).toBe(expected));
+});
+
+describe('claimedIssuer', () => {
+  const tok = (p: object) => `x.${Buffer.from(JSON.stringify(p)).toString('base64url')}.y`;
+  it('reads the issuer without trusting the token', () => expect(claimedIssuer(tok({ iss: 'https://a/' }))).toBe('https://a/'));
+  it('returns null for garbage', () => {
+    expect(claimedIssuer('garbage')).toBeNull();
+    expect(claimedIssuer(tok({ iss: 5 }))).toBeNull();
+  });
+});
+
+describe('problemFromDatabase', () => {
+  it('passes on our own trigger messages and hides other database text', () => {
+    const p = problemFromDatabase({ code: '23514', routine: 'exec_stmt_raise', message: 'rule text' })!;
+    expect([p.getStatus(), p.code, p.detail]).toEqual([409, 'rule.violated', 'rule text']);
+    expect(problemFromDatabase({ code: '42501', routine: 'aclcheck_error', message: 'permission denied for table x' })?.detail).toBeUndefined();
+    expect(problemFromDatabase({ code: '23505', constraint: 'countries_iso_code_key' })?.getStatus()).toBe(409);
+    expect(problemFromDatabase(new Error('boom'))).toBeNull();
+  });
 });
