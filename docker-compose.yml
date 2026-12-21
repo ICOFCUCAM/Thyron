@@ -1,0 +1,18 @@
+# Local development only. Not a deployment definition (see specification 10).
+#   docker compose up -d db && npm run db:reset -- thyron_dev
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres   # local development value only
+    ports: ['127.0.0.1:5432:5432']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres']
+      interval: 5s
+      retries: 10
+  core-api:
+    build: { context: ., dockerfile: services/core-api/Dockerfile }
+    env_file: .env
+    ports: ['127.0.0.1:8080:8080']
+    depends_on:
+      db: { condition: service_healthy }

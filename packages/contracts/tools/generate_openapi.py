@@ -286,11 +286,19 @@ S['AddonApproval'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'module_c
     ['id', 'tenant_id', 'module_code', 'approved_by', 'reason', 'approved_at'], desc='The THYRON admin switch for a restricted add-on (D-14)')
 S['AddonSwitch'] = obj({'enabled': T('bool'), 'reason': T('text', minLength=5)}, ['enabled', 'reason'])
 S['OwnMentionTerm'] = obj({'id': RO(T('uuid')), 'term': T('text', minLength=2, maxLength=200),
-    'term_type': E('organisation_name', 'candidate_name', 'official_account', 'slogan', 'campaign_name'),
-    'consent_ref': NUL(T('text', description='Required before a candidate name is approved')), 'status': RO(E('pending', 'approved', 'retired')),
+    'term_type': E('organisation_name', 'candidate_name', 'official_account', 'slogan', 'campaign_name', 'own_publication'),
+    'consent_ref': NUL(T('text', description='Required before a candidate name is approved')),
+    'source_asset_id': NUL(T('uuid', description='own_publication only: the organisation\'s own published content item whose coverage is monitored')), 'status': RO(E('pending', 'approved', 'retired')),
     'created_by': RO(T('uuid')), 'approved_by': RO(NUL(T('uuid'))), 'approved_at': RO(NUL(T('ts')))}, ['id', 'term', 'term_type', 'status'])
 S['OwnMentionTermCreate'] = obj({'term': T('text', minLength=2, maxLength=200),
-    'term_type': E('organisation_name', 'candidate_name', 'official_account', 'slogan', 'campaign_name'), 'consent_ref': NUL(T('text'))}, ['term', 'term_type'])
+    'term_type': E('organisation_name', 'candidate_name', 'official_account', 'slogan', 'campaign_name', 'own_publication'), 'consent_ref': NUL(T('text')),
+    'source_asset_id': NUL(T('uuid', description='Required for own_publication; must be a published item of the same workspace'))}, ['term', 'term_type'])
+S['Me'] = obj({'user': obj({'id': T('uuid'), 'display_name': T('text')}, ['id', 'display_name']),
+    'tenant_id': T('uuid'), 'tenant_type': T('text'), 'workspace_id': NUL(T('uuid')),
+    'scope': E('tenant', 'workspace', description='tenant: a tenant-level role applies and the whole tenant is visible'),
+    'roles': {'type': 'array', 'items': T('text')}, 'permissions': {'type': 'array', 'items': T('text')}},
+    ['user', 'tenant_id', 'tenant_type', 'workspace_id', 'scope', 'roles', 'permissions'],
+    'The caller as the server resolved this request: tenant from the token, workspace from X-Workspace-Id, roles from active memberships')
 S['UsageStatus'] = obj({'licence_id': T('uuid'), 'metric': T('text'), 'period': T('text'), 'contracted_limit': T('num'), 'alert_threshold_pct': T('num'),
     'hard_limit': T('bool'), 'used': T('num'), 'limit_reached': T('bool'), 'alert': T('bool')}, ['licence_id', 'metric', 'contracted_limit', 'used', 'limit_reached'])
 S['Milestone'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'sequence': T('int'), 'name': T('text'), 'payment_percentage': T('num', minimum=0, maximum=100),
@@ -506,7 +514,10 @@ op('get', '/agency/engagements', 'listEngagements', 'List client engagements', '
 op('post', '/workspaces', 'createWorkspace', 'Create workspace', 'Organisation', ['tenant_owner'], body='WorkspaceCreate', resp='Workspace', status='201', ws=False)
 op('get', '/workspaces', 'listWorkspaces', 'List workspaces visible to the caller', 'Organisation', ['any_authenticated'], lst=True, resp='Workspace', ws=False, source='editor')
 op('post', '/memberships', 'inviteMember', 'Invite authorised user', 'Organisation', ['tenant_owner', 'client_admin'], body='MembershipInvite', resp='Membership', status='201')
-op('get', '/memberships', 'listMemberships', 'List memberships', 'Organisation', ['tenant_owner', 'client_admin', 'auditor'], lst=True, resp='Membership', source='editor')
+op('get', '/identity/me', 'getMe', 'The signed-in caller and the request context', 'Organisation', ['any_authenticated'], resp='Me',
+   errors=('400', '401', '403', '429'), source='editor (M1)')
+op('get', '/memberships', 'listMemberships', 'List memberships', 'Organisation', ['tenant_owner', 'client_admin', 'auditor'], lst=True, resp='Membership', source='editor',
+   query=[q('status', E('invited', 'active', 'suspended', 'revoked'), 'Only memberships in this status'), q('user_id', T('uuid'), 'Only this user\'s memberships')])
 op('post', '/memberships/{membershipId}/revoke', 'revokeMembership', 'Revoke a membership', 'Organisation', ['tenant_owner', 'client_admin'], body='RevokeRequest',
    resp='Membership', source='editor')
 # Accounts
@@ -583,7 +594,7 @@ op('get', '/commercial/milestones', 'listMilestones', 'Programme milestones', 'C
 op('post', '/commercial/milestones/{milestoneId}/acceptance', 'acceptMilestone', 'Record customer acceptance of a milestone', 'Commercial', ['tenant_owner', 'contract_manager'],
    body='MilestoneAcceptance', resp='Milestone', ws=False, desc='Milestone invoices are refused until acceptance is recorded (E section 9.4).', source='editor (R-10)')
 # Intelligence
-op('post', '/intelligence/own-mention-terms', 'addOwnMentionTerm', 'Add an own term to monitor (name, consenting candidate, official account, slogan, campaign)',
+op('post', '/intelligence/own-mention-terms', 'addOwnMentionTerm', 'Add an own term to monitor (name, consenting candidate, official account, slogan, campaign, own published item)',
    'Intelligence', ['client_admin', 'tenant_owner'], module='own_mention_monitoring', body='OwnMentionTermCreate', resp='OwnMentionTerm', status='201', source='editor')
 op('get', '/intelligence/own-mention-terms', 'listOwnMentionTerms', 'List own terms', 'Intelligence', ['client_admin', 'tenant_owner', 'analyst'],
    module='own_mention_monitoring', lst=True, resp='OwnMentionTerm', source='editor')

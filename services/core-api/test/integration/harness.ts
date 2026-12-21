@@ -1,0 +1,100 @@
+import { execFileSync } from 'node:child_process';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { Writable } from 'node:stream';
+import { createLogger } from '@thyron/observability';
+import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from 'jose';
+import { Client, Pool } from 'pg';
+import { createApp } from '../../src/app';
+import { TokenVerifier } from '../../src/auth/token-verifier';
+import { loadConfig } from '../../src/config/config';
+
+/**
+ * Integration harness: a fresh database with every migration and the shared
+ * fixtures, a login role that is a member of thyron_app (as in production),
+ * a local identity provider serving a JWKS, and the real Nest application.
+ * Connection settings come from the libpq variables (PGHOST, PGPORT, PGUSER,
+ * PGPASSWORD) of a superuser, as for database/tests/run.sh.
+ */
+export const DB = process.env.THYRON_API_TEST_DB ?? 'thyron_api_test';
+export const T_A = 'a0000000-0000-0000-0000-000000000000';
+export const T_B = 'b0000000-0000-0000-0000-000000000000';
+export const W_A1 = 'a0000000-0000-0000-0000-00000000a001';
+export const W_A2 = 'a0000000-0000-0000-0000-00000000a002';
+export const W_B1 = 'b0000000-0000-0000-0000-00000000b001';
+
+const LOGIN_ROLE = 'thyron_api_it';
+const LOGIN_PASSWORD = 'integration-only';
+
+const EXTRA_FIXTURES = `
+INSERT INTO identity.users (id, external_identity_id, email, display_name) VALUES
+  ('11111111-0000-0000-0000-0000000000a0', 'idp|owner-a',   'owner@a.test',   'Owner A'),
+  ('11111111-0000-0000-0000-0000000000a9', 'idp|auditor-a', 'auditor@a.test', 'Auditor A'),
+  ('44444444-0000-0000-0000-000000000001', 'idp|multi',     'multi@ab.test',  'Multi-tenant user');
+INSERT INTO identity.memberships (tenant_id, user_id, workspace_id, role_code) VALUES
+  ('${T_A}', '11111111-0000-0000-0000-0000000000a0', NULL, 'tenant_owner'),
+  ('${T_A}', '11111111-0000-0000-0000-0000000000a9', NULL, 'auditor'),
+  ('${T_A}', '44444444-0000-0000-0000-000000000001', '${W_A1}', 'analyst'),
+  ('${T_B}', '44444444-0000-0000-0000-000000000001', '${W_B1}', 'content_creator');
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${LOGIN_ROLE}') THEN
+    CREATE ROLE ${LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_app;
+  END IF;
+END $$;
+`;
+
+export interface Harness {
+  app: Awaited<ReturnType<typeof createApp>>;
+  logs: string[];
+  issued: string[];
+  admin: Client;
+  token(sub: string, extra?: Record<string, unknown>, opts?: { expiresAt?: number; amr?: string[] }): Promise<string>;
+  close(): Promise<void>;
+}
+
+export async function startHarness(): Promise<Harness> {
+  execFileSync(join(__dirname, '../../../../database/scripts/reset-db.sh'), [DB, '--fixtures'], { stdio: 'pipe' });
+  const admin = new Client({ database: DB });
+  await admin.connect();
+  await admin.query(EXTRA_FIXTURES);
+
+  const { publicKey, privateKey } = await generateKeyPair('RS256');
+  const jwk = { ...(await exportJWK(publicKey)), kid: 'it-1', alg: 'RS256', use: 'sig' };
+  const idp: Server = createServer((req, res) => {
+    if (req.url === '/jwks') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ keys: [jwk] })); return; }
+    res.statusCode = 404; res.end();
+  });
+  await new Promise<void>((r) => idp.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
+
+  const config = loadConfig({
+    NODE_ENV: 'test', DATABASE_URL: 'postgres://placeholder/thyron', OIDC_ISSUER: `${base}/`, OIDC_AUDIENCE: 'thyron-api',
+    OIDC_JWKS_URI: `${base}/jwks`, OIDC_ALGORITHMS: 'RS256', LOG_LEVEL: 'info', REQUIRE_MFA: 'true',
+  });
+  const logs: string[] = [];
+  const logger = createLogger({ service: 'core-api', level: 'info', destination: new Writable({ write(c, _e, cb) { logs.push(c.toString()); cb(); } }) });
+  const pool = new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
+    database: DB, user: LOGIN_ROLE, password: LOGIN_PASSWORD, max: 5 });
+  const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config) });
+  await app.init();
+
+  const issued: string[] = [];
+  return {
+    app, logs, issued, admin,
+    async token(sub, extra = {}, opts = {}) {
+      const jwt = new SignJWT({ amr: opts.amr ?? ['pwd', 'otp'], ...extra })
+        .setProtectedHeader({ alg: 'RS256', kid: 'it-1' }).setSubject(sub).setIssuer(`${base}/`).setAudience('thyron-api')
+        .setIssuedAt(opts.expiresAt ? opts.expiresAt - 600 : undefined)
+        .setExpirationTime(opts.expiresAt ?? '5m');
+      const t = await jwt.sign(privateKey as KeyLike);
+      issued.push(t);
+      return t;
+    },
+    async close() {
+      await app.close();
+      await admin.end();
+      await new Promise((r) => idp.close(r));
+    },
+  };
+}

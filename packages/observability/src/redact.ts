@@ -1,0 +1,59 @@
+/**
+ * Secret redaction for logs (NFR S-006: tokens and secrets never appear in
+ * logs). Two layers:
+ *  1. pino `redact` removes values at known paths (headers, credential fields);
+ *  2. `scrub` rewrites any string that looks like a bearer token, a JWT or a
+ *     key=value secret, wherever it appears (messages, error text, nested data).
+ */
+export const REDACTED = '[REDACTED]';
+
+/** Field names whose values are always removed, at any depth pino can address. */
+export const SECRET_KEYS = [
+  'authorization', 'cookie', 'set-cookie', 'x-api-key', 'proxy-authorization',
+  'password', 'passwd', 'secret', 'client_secret', 'token', 'access_token',
+  'refresh_token', 'id_token', 'api_key', 'apiKey', 'private_key', 'connectionString',
+] as const;
+
+export const REDACT_PATHS: string[] = [
+  ...SECRET_KEYS.map((k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : `["${k}"]`)),
+  ...SECRET_KEYS.map((k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? `*.${k}` : `*["${k}"]`)),
+  'req.headers.authorization', 'req.headers.cookie', 'req.headers["x-api-key"]',
+  'res.headers["set-cookie"]', 'headers.authorization', 'headers.cookie',
+];
+
+const PATTERNS: Array<[RegExp, string]> = [
+  // Authorization header values
+  [/\b(Bearer|Basic|DPoP)\s+[A-Za-z0-9\-._~+/]+=*/gi, `$1 ${REDACTED}`],
+  // Compact JWS/JWT (three base64url segments, the first starting eyJ)
+  [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g, REDACTED],
+  // key=value or key: value secrets in free text and URLs
+  [/\b(password|passwd|secret|client_secret|token|access_token|refresh_token|api_key|apikey)(["']?\s*[=:]\s*["']?)[^\s"'&,;]+/gi, `$1$2${REDACTED}`],
+  // credentials inside connection URLs: scheme://user:password@host
+  [/(\b[a-z][a-z0-9+.-]*:\/\/[^:/?#\s]+:)[^@/\s]+@/gi, `$1${REDACTED}@`],
+];
+
+export function scrubString(s: string): string {
+  let out = s;
+  for (const [re, rep] of PATTERNS) out = out.replace(re, rep);
+  return out;
+}
+
+const SECRET_KEY_SET = new Set<string>(SECRET_KEYS.map((k) => k.toLowerCase()));
+
+/** Deep copy with secret fields removed and secret-looking strings rewritten. */
+export function scrub(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
+  if (typeof value === 'string') return scrubString(value);
+  if (value === null || typeof value !== 'object') return value;
+  if (depth > 8) return '[Truncated]';
+  if (seen.has(value as object)) return '[Circular]';
+  seen.add(value as object);
+  if (Array.isArray(value)) return value.map((v) => scrub(v, depth + 1, seen));
+  if (value instanceof Error) {
+    return { type: value.name, message: scrubString(value.message), stack: value.stack && scrubString(value.stack) };
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    out[k] = SECRET_KEY_SET.has(k.toLowerCase()) ? REDACTED : scrub(v, depth + 1, seen);
+  }
+  return out;
+}

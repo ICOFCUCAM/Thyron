@@ -1,0 +1,47 @@
+name: node
+
+on:
+  push:
+    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'services/**', 'database/**',
+            'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
+  pull_request:
+    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'services/**', 'database/**',
+            'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=moderate
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Unit tests
+        run: npm test
+      - name: Integration tests (API against PostgreSQL)
+        run: npm run test:integration

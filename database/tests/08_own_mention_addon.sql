@@ -85,6 +85,34 @@ SELECT test.succeeds($$INSERT INTO intelligence.collection_tasks (id, tenant_id,
           'Coverage of our announcements', '{"term_ids": ["c2000000-0000-0000-0000-0000000f0001"]}', now() + interval '7 days', 'active',
           '33333333-0000-0000-0000-000000000001')$$,
   'monitoring of the organisation''s own approved name is accepted');
+-- Owner instruction (0012): coverage of the organisation's own communications.
+RESET ROLE;
+INSERT INTO content.assets (id, tenant_id, workspace_id, content_type, responsible_organisation_id, status) VALUES
+  ('c2000000-0000-0000-0000-00000000aa01', 'c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'press_release', 'c2000000-0000-0000-0000-0000000000c1', 'published'),
+  ('c2000000-0000-0000-0000-00000000aa02', 'c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'press_release', 'c2000000-0000-0000-0000-0000000000c1', 'draft');
+SELECT test.as_actor('thyron_app', 'c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', '33333333-0000-0000-0000-000000000001');
+SELECT test.fails($$INSERT INTO intelligence.own_mention_terms (tenant_id, workspace_id, term, term_type, created_by)
+  VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'Budget statement', 'own_publication', '33333333-0000-0000-0000-000000000001')$$,
+  '23514', 'an own-publication term must name the published item');
+SELECT test.fails($$INSERT INTO intelligence.own_mention_terms (tenant_id, workspace_id, term, term_type, source_asset_id, created_by)
+  VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'Draft statement', 'own_publication',
+          'c2000000-0000-0000-0000-00000000aa02', '33333333-0000-0000-0000-000000000001')$$,
+  '42501', 'an unpublished item cannot be monitored');
+SELECT test.fails($$INSERT INTO intelligence.own_mention_terms (tenant_id, workspace_id, term, term_type, source_asset_id, created_by)
+  VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'Someone else''s release', 'own_publication',
+          'a0000000-0000-0000-0000-00000000c001', '33333333-0000-0000-0000-000000000001')$$,
+  '42501', 'another tenant''s material cannot be monitored');
+SELECT test.succeeds($$INSERT INTO intelligence.own_mention_terms (id, tenant_id, workspace_id, term, term_type, source_asset_id, created_by)
+  VALUES ('c2000000-0000-0000-0000-0000000f0003', 'c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'Budget statement',
+          'own_publication', 'c2000000-0000-0000-0000-00000000aa01', '33333333-0000-0000-0000-000000000001')$$,
+  'the organisation''s own published press release can be added');
+UPDATE intelligence.own_mention_terms SET status = 'approved', approved_by = '33333333-0000-0000-0000-000000000002', approved_at = now()
+ WHERE id = 'c2000000-0000-0000-0000-0000000f0003';
+SELECT test.succeeds($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition, ends_at, status, created_by)
+  VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring',
+          'Coverage of our budget statement', '{"term_ids": ["c2000000-0000-0000-0000-0000000f0003"]}', now() + interval '7 days', 'active',
+          '33333333-0000-0000-0000-000000000001')$$,
+  'coverage of the organisation''s own communication can be monitored');
 RESET ROLE;
 
 -- Switching it off in the admin section, even during deployment, stops it at once.

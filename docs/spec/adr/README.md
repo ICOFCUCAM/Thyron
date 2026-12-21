@@ -55,3 +55,4 @@ ADR-0020 records R-20, as migration 0008 cites.
 | [ADR-0021](0021-event-names-f-s-catalogue-governs-transactional.md) | Event names: F's catalogue governs; transactional outbox | R-21 | Accepted |
 | [ADR-0022](0022-self-service-saas-plans.md) | Self-service SaaS plans | R-03 | Proposed |
 | [ADR-0023](0023-political-organisations-as-customers.md) | Political organisations as customers | R-04 | Accepted (D-12, D-13, D-14) |
+| [ADR-0024](0024-core-api-modular-monolith.md) | Core API as a modular monolith; sign-in, request context and observability (M1) | — | Proposed |

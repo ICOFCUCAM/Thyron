@@ -111,7 +111,7 @@ These are planning estimates, assuming a properly staffed development team and t
 
 | Milestone | Delivered | Still to do |
 |---|---|---|
-| M1 | Database migrations with hardened RLS (R-20), roles, audit table and outbox; automated database tests in CI ([database/](../../database/README.md)) | Monorepo scaffold, CI/CD for the services, OIDC sign-in |
+| M1 | Database migrations with hardened RLS (R-20), roles, audit table and outbox; automated database tests in CI ([database/](../../database/README.md)). npm-workspaces monorepo; `packages/observability` (logging with secret redaction, request ids, OpenTelemetry tracing); `packages/audit-sdk`; `services/core-api` ([ADR-0024](adr/0024-core-api-modular-monolith.md)) with OIDC sign-in, required multi-factor sign-in, memberships, problem+json errors and health probes; CI for type checks, unit tests and integration tests against PostgreSQL; S-002 and S-006 pass | Deployment pipeline (container registry, environments: M10); identity-provider configuration per tenant; membership invitation and revocation endpoints (M4) |
 | M2–M4 | Database tables and rules for the global catalogue, national environments, jurisdiction profiles, tenants, organisations, the unit hierarchy, workspaces, memberships and module entitlements | Services, API implementation, administration screens, configuration wizard |
 | M5, M7, M8 | Database rules for accounts, vault references, approvals and publishing gates, tested | Connectors, OAuth flows, workers, user interface |
 | M6 | AI task and log tables; agent catalogue (no agent may publish) | LLM gateway, supervisor and agents |

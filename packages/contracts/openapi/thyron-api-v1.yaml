@@ -1185,6 +1185,24 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - invited
+          - active
+          - suspended
+          - revoked
+        description: Only memberships in this status
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this user's memberships
       responses:
         '200':
           description: OK
@@ -1209,6 +1227,42 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /identity/me:
+    get:
+      operationId: getMe
+      summary: The signed-in caller and the request context
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: editor (M1)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /memberships/{membershipId}/revoke:
@@ -3190,7 +3244,7 @@ paths:
   /intelligence/own-mention-terms:
     post:
       operationId: addOwnMentionTerm
-      summary: Add an own term to monitor (name, consenting candidate, official account, slogan, campaign)
+      summary: Add an own term to monitor (name, consenting candidate, official account, slogan, campaign, own published item)
       tags:
       - Intelligence
       x-thyron-roles:
@@ -8079,11 +8133,18 @@ components:
           - official_account
           - slogan
           - campaign_name
+          - own_publication
         consent_ref:
           type:
           - string
           - 'null'
           description: Required before a candidate name is approved
+        source_asset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'own_publication only: the organisation''s own published content item whose coverage is monitored'
         status:
           type: string
           enum:
@@ -8128,13 +8189,69 @@ components:
           - official_account
           - slogan
           - campaign_name
+          - own_publication
         consent_ref:
           type:
           - string
           - 'null'
+        source_asset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Required for own_publication; must be a published item of the same workspace
       required:
       - term
       - term_type
+      additionalProperties: false
+    Me:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            display_name:
+              type: string
+          required:
+          - id
+          - display_name
+          additionalProperties: false
+        tenant_id:
+          type: string
+          format: uuid
+        tenant_type:
+          type: string
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        scope:
+          type: string
+          enum:
+          - tenant
+          - workspace
+          description: 'tenant: a tenant-level role applies and the whole tenant is visible'
+        roles:
+          type: array
+          items:
+            type: string
+        permissions:
+          type: array
+          items:
+            type: string
+      required:
+      - user
+      - tenant_id
+      - tenant_type
+      - workspace_id
+      - scope
+      - roles
+      - permissions
+      description: 'The caller as the server resolved this request: tenant from the token, workspace from X-Workspace-Id, roles from active memberships'
       additionalProperties: false
     UsageStatus:
       type: object
@@ -9865,6 +9982,17 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/Membership'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MeEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Me'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

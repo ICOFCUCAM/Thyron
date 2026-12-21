@@ -1,0 +1,61 @@
+{
+  "name": "@thyron/core-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "THYRON core API: modular monolith (identity, organisation, and later modules)",
+  "license": "UNLICENSED",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/main.js",
+    "test": "jest --selectProjects unit",
+    "test:integration": "jest --selectProjects integration --runInBand"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@thyron/audit-sdk": "0.1.0",
+    "@thyron/observability": "0.1.0",
+    "jose": "^5.9.6",
+    "pg": "^8.13.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^11.0.0",
+    "@types/express": "^5.0.0",
+    "@types/pg": "^8.11.10",
+    "@types/supertest": "^6.0.2",
+    "supertest": "^7.0.0"
+  },
+  "jest": {
+    "projects": [
+      {
+        "displayName": "unit",
+        "preset": "ts-jest",
+        "testEnvironment": "node",
+        "roots": [
+          "<rootDir>/test/unit"
+        ],
+        "moduleNameMapper": {
+          "^@thyron/(observability|audit-sdk)$": "<rootDir>/../../packages/$1/src"
+        }
+      },
+      {
+        "displayName": "integration",
+        "preset": "ts-jest",
+        "testEnvironment": "node",
+        "roots": [
+          "<rootDir>/test/integration"
+        ],
+        "moduleNameMapper": {
+          "^@thyron/(observability|audit-sdk)$": "<rootDir>/../../packages/$1/src"
+        }
+      }
+    ],
+    "testTimeout": 30000
+  }
+}

@@ -24,7 +24,7 @@ This matrix shows, for each binding requirement, four things:
 A requirement with no test is not complete. A release gate ([13 §9](13-acceptance-tests.md)) passes only when every row it depends on has a passing test.
 
 Status values:
-- **Enforced:** implemented in the database and covered by an automated test that passes.
+- **Enforced:** implemented in the database or the service code and covered by an automated test that passes in CI.
 - **Specified:** designed and contracted, but its application code is not written yet.
 - **Open:** waiting for an owner decision.
 
@@ -61,7 +61,9 @@ Status values:
 | Evidence chain of custody | E | [19](19-intelligence-modules.md) | Immutable evidence; hash-chained custody (0006) | I-010, I-011; RSK-021 | Enforced |
 | No individual voter or persuasion profiling | E §15 | [20](20-non-functional-requirements.md), [22](22-data-governance.md) | No such data type exists; analytics hold aggregates only (0007) | I-018; THR-084 | Enforced by design / Specified |
 | Political organisations: enhanced vetting; no intelligence or evidence modules | Owner D-13 | [ADR-0023](adr/0023-political-organisations-as-customers.md), [19](19-intelligence-modules.md) | Migration 0009 | `06_customer_category_rules.sql` | Enforced |
-| Own-mention add-on for political organisations: off by default, THYRON admin switch, extra charge, own approved terms only | Owner D-14 | [ADR-0023](adr/0023-political-organisations-as-customers.md), [19 §1.3](19-intelligence-modules.md) | Migration 0011 | `08_own_mention_addon.sql` | Enforced |
+| Own-mention add-on for political organisations: off by default, THYRON admin switch, extra charge, own approved terms only, including coverage of the organisation's own published communications | Owner D-14 and instruction of 2026-12-21 | [ADR-0023](adr/0023-political-organisations-as-customers.md), [19 §1.3](19-intelligence-modules.md) | Migrations 0011, 0012 | `08_own_mention_addon.sql` | Enforced |
+| Sign-in: OIDC access tokens verified (signature against the issuer's keys, issuer, audience, expiry, asymmetric algorithms only); multi-factor sign-in required; tenant taken from the token, workspace checked against memberships | F §1.1; 08 §1 | [08](08-security.md), [ADR-0024](adr/0024-core-api-modular-monolith.md) | `services/core-api` (`TokenVerifier`, `AuthGuard`); `identity.resolve_principal` (0010) | S-002; `core-api` unit and integration tests | Enforced |
+| Tokens and secrets never written to logs | 08; 20 | [08](08-security.md) | `packages/observability` (two-layer redaction); core-api access log omits headers, query strings and bodies | S-006; observability tests; core-api integration test | Enforced |
 | Data subject requests within 30 days | Editor (22) | [22](22-data-governance.md) | CHECK on `compliance.data_subject_requests` (0007) | NFR-PR-03 | Enforced (deadline) / Specified |
 | Retention and legal hold | E | [22](22-data-governance.md) | `retention_policies`, `legal_holds`, `observations.retention_until` | I-013 | Specified |
 
@@ -86,8 +88,8 @@ Status values:
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
 | Architecture principles (section 2) | 12 | 4 | 8 | 0 |
-| Safeguards (section 3) | 15 | 12 | 3 | 0 |
+| Safeguards (section 3) | 17 | 14 | 3 | 0 |
 | Commercial (section 4) | 11 | 6 | 4 | 1 |
-| **Total** | **38** | **22** | **15** | **1** |
+| **Total** | **40** | **24** | **15** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

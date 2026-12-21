@@ -77,14 +77,15 @@ Political organisations cannot license `psi`, `threat_detection`, `crime_intel`,
 - its name;
 - its official accounts;
 - its slogans and campaign names;
-- the names of candidates who have given recorded consent.
+- the names of candidates who have given recorded consent;
+- **its own published communications** (owner instruction, 2026-12-21): an `own_publication` term names one of the organisation's own published content items (a press release, statement or announcement), so the organisation can monitor how its own communications are covered. The item must belong to the same workspace and be published; unpublished items and other organisations' material are refused (migration 0012).
 
 A second person approves each term. The database refuses:
 - free-text queries;
 - queries about other individuals;
 - unapproved terms.
 
-See migration 0011, `database/tests/08_own_mention_addon.sql`, and the contract operations `setOwnMentionMonitoring` and `addOwnMentionTerm`. Availability for the other customer categories follows each tenant's licence and the national service availability.
+See migrations 0011 and 0012, `database/tests/08_own_mention_addon.sql`, and the contract operations `setOwnMentionMonitoring` and `addOwnMentionTerm`. Availability for the other customer categories follows each tenant's licence and the national service availability.
 
 ## 2. Module: Public Source Intelligence (`psi`)
 

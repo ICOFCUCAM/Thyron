@@ -19,6 +19,7 @@ with a test suite that proves the security rules hold in the database itself
 | `0009_customer_category_rules.sql` | Per-category rules (D-13): political organisations need enhanced vetting and cannot license `psi`, `threat_detection`, `crime_intel`, `media_monitoring` or `evidence` |
 | `0010_authentication_principal.sql` | Milestone M1: narrow `thyron_authn` role and `identity.resolve_principal()` so the API can map a signed-in subject to its active memberships before any tenant context exists |
 | `0011_political_own_mention_addon.sql` | D-14: `own_mention_monitoring` add-on, off by default. It is switched on per political organisation only by THYRON platform administration (`thyron_platform_admin`), must state its extra charge, and searches only approved own terms |
+| `0012_own_communications_coverage.sql` | Owner instruction of 2026-12-21: the add-on also monitors coverage of the organisation's own communications. Term type `own_publication` must name a published content item of the same tenant and workspace |
 
 ## Rules the database enforces
 

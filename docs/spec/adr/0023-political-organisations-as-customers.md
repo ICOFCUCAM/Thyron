@@ -44,9 +44,9 @@ Each category gets its own configuration, available modules, permission model an
   - Off by default.
   - Only THYRON platform administration can switch it on for a political organisation (the admin tick box, `PUT /global/tenants/{tenantId}/addons/own_mention_monitoring`), before deployment or during it, and switch it off again.
   - It is a paid add-on: an entitlement must state its extra charge.
-  - It searches only the organisation's own approved terms: its name, official accounts, slogans and campaign names, and the names of candidates who have given recorded consent. Each term is approved by a second person.
+  - It searches only the organisation's own approved terms: its name, official accounts, slogans and campaign names, the names of candidates who have given recorded consent, and its own published communications (to monitor their coverage; owner instruction of 2026-12-21, migration 0012). Each term is approved by a second person.
   - Free-text searches, searches that target other individuals, and unapproved terms are refused by the database. Switching it off disables it at once.
-  - Enforced by migration 0011 and tested in `database/tests/08_own_mention_addon.sql`.
+  - Enforced by migrations 0011 and 0012 and tested in `database/tests/08_own_mention_addon.sql`.
 - Political organisations therefore cannot use THYRON to monitor, investigate or build evidence against opponents, journalists or citizens.
 
 ## References

@@ -241,7 +241,9 @@ All mandatory release gates — status: **not yet validated**.
 
 ## 10. Automated database test suite
 
-[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 124 checks, which all pass. CI runs it on every change under `database/`.
+[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 129 checks, which all pass. CI runs it on every change under `database/`.
+
+The core API has its own automated tests (`npm test` and `npm run test:integration`, CI workflow `node`): unit tests for token verification (S-002, wrong issuer or audience, foreign keys, `alg: none`, HMAC), request-context selection and configuration, and integration tests that run the real application against a migrated PostgreSQL database: S-002, S-006 (no issued token appears in any log line), multi-factor step-up, unprovisioned identities, tenant isolation through the API, audited context denials, roles and pagination.
 
 | File | Covers |
 |---|---|
@@ -251,5 +253,5 @@ All mandatory release gates — status: **not yet validated**.
 | `04_intelligence_controls.sql` | I-001 to I-012, part of I-017 |
 | `06_customer_category_rules.sql` | D-12, D-13: enhanced vetting for political organisations; intelligence and evidence modules barred to them, also checked again by `module_enabled()`; re-typing a tenant refused; all six categories exist |
 | `07_principal_resolution.sql` | M1: an OIDC subject resolves to active memberships only; suspended or expired memberships, users and tenants do not resolve; the application role cannot list users or assume the authentication role |
-| `08_own_mention_addon.sql` | D-14: the add-on is off by default; only THYRON platform administration can switch it on or off; the charge is required; it is for political organisations only; only approved own terms can be searched (no free text, no individuals); candidates need consent; switching off stops it at once |
+| `08_own_mention_addon.sql` | D-14 and the instruction of 2026-12-21: coverage of the organisation's own published items only (unpublished items and other tenants' material refused); the add-on is off by default; only THYRON platform administration can switch it on or off; the charge is required; it is for political organisations only; only approved own terms can be searched (no free text, no individuals); candidates need consent; switching off stops it at once |
 | `05_audit_and_outbox.sql` | S-008: audit append-only, hash chain, detection of tampering and truncation, auditor-only reads, the outbox relay's rights |

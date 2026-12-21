@@ -9,3 +9,29 @@ THYRON is a global institutional intelligence company. It helps organisations un
 - Brand identity and positioning: [`docs/BRAND.md`](docs/BRAND.md)
 - Platform specification (architecture, commercial model, licensing, financial plan): [`docs/spec/`](docs/spec/README.md)
 - Pre-launch checks (trademark, domains, language): [`docs/NAME-CLEARANCE.md`](docs/NAME-CLEARANCE.md)
+
+## Code
+
+| Path | What it is |
+|---|---|
+| [`database/`](database/README.md) | PostgreSQL 16 migrations and their security test suite |
+| [`packages/contracts/`](packages/contracts/README.md) | OpenAPI 3.1 contract and event schemas |
+| `packages/observability/` | Logging with secret redaction, request ids, OpenTelemetry tracing |
+| `packages/audit-sdk/` | Writes to the tamper-evident audit log |
+| `services/core-api/` | The core API: OIDC sign-in, request context, memberships ([ADR-0024](docs/spec/adr/0024-core-api-modular-monolith.md)) |
+
+Run the tests locally (Node 22 and a PostgreSQL 16 superuser in the libpq variables `PGHOST`, `PGPORT`, `PGUSER` and `PGPASSWORD`):
+
+```bash
+npm ci
+```
+
+```bash
+npm run typecheck && npm run build && npm test
+```
+
+```bash
+npm run db:test && npm run test:integration
+```
+
+Health probes are `GET /health/live` and `GET /health/ready`. The API is served under `/api/v1`.
