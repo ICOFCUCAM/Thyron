@@ -1,0 +1,96 @@
+# 09 — Governance, compliance and responsible operations
+
+[← Specification index](README.md)
+
+Because THYRON serves institutional and political clients, governance must be built into the product rather than added later. (Source A)
+
+---
+
+## 1. Six governance systems (source A)
+
+### A. Client transparency
+
+- Verify client identity.
+- Record account ownership.
+- Record organisational affiliation.
+- Identify who funds and authorises communications.
+- Keep client activity separate.
+
+### B. Editorial governance
+
+- Source verification.
+- Content provenance.
+- Human approval.
+- Correction and withdrawal procedures.
+- Disclosure of AI-generated media where appropriate.
+
+### C. Political advertising controls
+
+- Distinguish organic communications from paid political advertising.
+- Record sponsors and funding information.
+- Check applicable political advertising restrictions.
+- Maintain required advertising disclosures.
+- Prevent unauthorised political advertising.
+
+### D. Data protection
+
+- Minimise personal data.
+- Avoid sensitive political profiling.
+- Set retention periods.
+- Provide deletion and access workflows.
+- Maintain processing agreements with clients.
+
+### E. Platform compliance
+
+- Follow individual platform automation rules.
+- Respect API rate limits.
+- Honour account suspensions and restrictions.
+- Never use fake engagement or engagement manipulation.
+
+### F. Incident response
+
+- Account compromise procedures.
+- Emergency publication suspension.
+- Token revocation.
+- Incident investigation.
+- Client notification.
+- Evidence preservation.
+
+---
+
+## 2. Multi-jurisdiction governance (sources A, D)
+
+THYRON supports multi-jurisdiction governance through versioned compliance profiles per jurisdiction, reviewed before deployment (see [02, section 8](02-platform-architecture.md#8-jurisdiction-independence-source-d)).
+
+Example: if the operating country is Norway, the legal assessment should include applicable GDPR requirements, Norwegian election and political advertising rules, and the EU Digital Services Act and political advertising framework where applicable. Other national jurisdictions require their own assessment. Political advertising and election-period rules must be checked before launch. (Source A)
+
+---
+
+## 3. US regulatory configuration (source C)
+
+The initial US environment requires a formal legal and compliance workstream.
+
+The compliance engine supports configurable checks covering:
+
+| Area | Implementation |
+|---|---|
+| Federal and state election rules | Jurisdiction-specific rule registry |
+| Political advertising | Sponsor, funding and disclosure records |
+| Campaign finance | Relevant client classification and reporting controls |
+| Privacy | Applicable federal and state privacy requirements |
+| Data protection | Collection, access, retention and deletion policies |
+| Platform rules | Provider-specific political and automation policies |
+| Accessibility | Accessible content and interface checks |
+| Records | Evidence retention and audit procedures |
+
+The legal rules must be reviewed by qualified US counsel before activation. The system must not claim legal compliance simply because a configuration profile has been selected.
+
+Political advertising, election activity and public communications may have different requirements depending on the client, jurisdiction, activity and timing.
+
+---
+
+## 4. Compliance, trust and responsible operations (source E)
+
+The full text of source E's section 15 is in [11, section 15](11-commercial-architecture.md#15-compliance-trust-and-responsible-operations). It requires the platform to be designed for lawful public-source monitoring, documented source provenance, defensible evidence preservation, role-based case access, human review of consequential findings, data minimisation, defined retention periods, independent auditability, lawful access authorisation, transparent incident reporting and customer-controlled data governance, and it prohibits covert political influence operations, fabricated identities, artificial public engagement and unlawful mass surveillance.
+
+Editor's note (GAP): source E's intelligence modules need governance rules of their own that the six systems above do not yet cover — legal basis and authorisation records per investigation, chain of custody for evidence, and oversight of consequential findings.

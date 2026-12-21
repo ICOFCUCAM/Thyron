@@ -58,20 +58,19 @@ Reserve (not for primary use):
 
 ## Product architecture
 
-Keep the lineup small until the first products ship. There are two products, and deployment tiers are editions of them, not separate brands.
+The editions follow the owner's commercial architecture ([spec/11-commercial-architecture.md](spec/11-commercial-architecture.md), section 2). All editions use the same proprietary platform foundation.
 
-| Product | Purpose |
-|---|---|
-| **THYRON Intelligence** | Detection, intelligence and threat analysis |
-| **THYRON Response** | Incident coordination and response |
+| Edition | Description | Target customer |
+|---|---|---|
+| **THYRON Institutional** | Institutional intelligence and operations environment | Public institutions and regulators |
+| **THYRON Enterprise** | Enterprise intelligence, monitoring and incident operations | Large corporations |
+| **THYRON Agency** | Multi-client platform with client-specific workspaces | Licensed agencies |
+| **THYRON National** | Nationally configurable institutional infrastructure | Governments |
+| **THYRON Sovereign** | Isolated national or customer-controlled deployment | Government and sensitive institutional customers |
 
-| Edition | For |
-|---|---|
-| Enterprise | Corporations |
-| Agency | Professional and public agencies |
-| National | National and sovereign deployments, including private national infrastructure |
+Capabilities are sold as specialist modules within an edition (for example Public Source Intelligence, Digital Threat Detection, Incident Management and Coordination), not as separate brands. The full catalogue and prices are in the specification.
 
-"THYRON National" and "THYRON Sovereign" covered the same buyer, so they are merged into the **National** edition. Split them again only if the offerings truly differ.
+Earlier draft of this section: two products (THYRON Intelligence, THYRON Response) with Enterprise, Agency and National as editions, and Sovereign merged into National. Replaced by the owner's five editions on 2026-12-21; Sovereign is kept separate because it is a distinct deployment model.
 
 ## Voice
 
