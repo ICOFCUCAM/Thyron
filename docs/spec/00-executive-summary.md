@@ -45,6 +45,13 @@ THYRON puts all of this in one platform. Each country can configure it to its ow
 
 ## 3. How it is built (in one page)
 
+The build is organised around the owner's four foundational decisions (D-11; [12 §1.1](12-roadmap.md#11-foundational-decisions-owner-d-11)):
+1. a global platform with independently configurable national environments;
+2. a multi-tenant architecture supporting agencies, governments, institutions and enterprises;
+3. modular services that customers select and activate independently;
+4. hybrid infrastructure supporting shared cloud, dedicated cloud and private deployments.
+
+
 | Layer | Decision | Detail |
 |---|---|---|
 | Shape | Global, multi-tenant, modular. Five planes: Global Control, National Configuration, Organisation Management, Intelligence and Operations, Infrastructure and Security. | [02](02-platform-architecture.md) |

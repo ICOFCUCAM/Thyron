@@ -27,6 +27,7 @@
 | D-08 | 2026-12-21 | Product name: **THYRON**. The earlier working name is not used in any document | Owner |
 | D-09 | 2026-12-21 | Global Architecture Specification 2.0 (source F) adopted as the engineering baseline for implementation: 12 non-negotiable principles, stack, repository structure, initial SQL, API catalogue, event catalogue, milestones M1–M12 and build order | F |
 | D-10 | — | Pricing and account limits are configurable commercial parameters, not fixed architectural restrictions | F |
+| D-11 | 2026-12-21 | The implementation will be organised around four foundational decisions: (1) Global platform with independently configurable national environments. (2) Multi-tenant architecture supporting agencies, governments, institutions and enterprises. (3) Modular services that customers select and activate independently. (4) Hybrid infrastructure supporting shared cloud, dedicated cloud and private deployments. How each is carried through is in [12 §1.1](12-roadmap.md#11-foundational-decisions-owner-d-11) | Owner |
 
 ## 2. Baseline 1.0 decisions table (source C, with later changes marked)
 

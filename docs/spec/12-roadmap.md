@@ -36,6 +36,31 @@ First establish the platform's global identity, tenant isolation, security model
 
 Do not attempt to build all 1,000-account capabilities at once. (Source A)
 
+### 1.1 Foundational decisions (owner, D-11)
+
+The owner's words (2026-12-21):
+
+> The implementation will be organised around four foundational decisions:
+>
+> 1. Global platform with independently configurable national environments.
+> 2. Multi-tenant architecture supporting agencies, governments, institutions and enterprises.
+> 3. Modular services that customers select and activate independently.
+> 4. Hybrid infrastructure supporting shared cloud, dedicated cloud and private deployments.
+
+Every milestone, service and table traces back to one or more of these. The table shows where each decision is carried through.
+
+| Decision | Planes and specification | Database (built and tested) | Milestones | Proven by |
+|---|---|---|---|---|
+| 1. Global platform, independently configurable national environments | Global Control and National Configuration planes; [02 §1–8](02-platform-architecture.md); [09](09-governance-compliance.md) | `global.*`, `national.environments`, versioned `configuration_versions`, `jurisdictions` and counsel-approved `jurisdiction_profiles`; an environment cannot be activated without an approved profile (0002) | M2, M3 | `03_commercial_rules.sql` (activation gate); F-001 |
+| 2. Multi-tenant: agencies, governments, institutions, enterprises | Organisation Management plane; [02 §7](02-platform-architecture.md); [06 §3.1](06-database-schema.md#31-implemented-relational-model-migrations-00010008); [ADR-0003](adr/0003-organisation-hierarchy-above-workspaces.md) | `organisation.tenants` typed as government, public institution, enterprise, agency and others; organisations, configurable units, workspaces; agency client engagements (0003); forced row-level security (0008) | M1, M4 | `01_tenant_isolation.sql`; F-002, F-003, F-013; S-001 |
+| 3. Modular services selected and activated independently | [02 §9.4, §11](02-platform-architecture.md); [19](19-intelligence-modules.md); [ADR-0005](adr/0005-one-unified-module-catalogue.md) | `global.service_modules` (11 modules), `national.service_availability`, `commercial.module_entitlements` per tenant or workspace; `security.module_enabled()` checked by the database before publishing and collection (0002, 0004–0006) | M4, then each module's milestone | `02_publishing_controls.sql`, `03_commercial_rules.sql`, `04_intelligence_controls.sql`; F-004, F-005; C-004, C-005 |
+| 4. Hybrid infrastructure: shared cloud, dedicated cloud, private | Infrastructure and Security plane; [10](10-deployment-infrastructure.md); [ADR-0006](adr/0006-commercial-deployment-models-mapped-to-technical-modes.md) | `commercial.deployment_registrations` with technical modes `shared_cloud`, `dedicated_cloud`, `private` and `hybrid`, and the data, processing, backup and AI locations; each mode must match its commercial model (0004) | M10 | `03_commercial_rules.sql`; C-009; NFR-DR-*, NFR-DRS-* |
+
+Notes:
+- **Decision 2 names four customer types.** The database also allows public institutions, regulators, NGOs, international organisations and political organisations, as sources D, E and F list them. Whether political organisations are customers is still open (R-04, [ADR-0023](adr/0023-political-organisations-as-customers.md)). Nothing was removed.
+- **Decision 4 includes hybrid.** It is a combination of the modes it names: the control plane runs in THYRON's cloud and the data plane runs in the customer's private environment.
+
+
 ---
 
 ## 2. Development milestones (source F)
