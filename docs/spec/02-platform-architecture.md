@@ -541,6 +541,7 @@ Editor's proposal, not yet approved. It merges the three catalogues so that each
 | `analytics` | Advanced Analytics and Reporting | B and C Analytics and Reporting | Advanced Analytics and Reporting |
 | `governance` | Enterprise Governance and Audit | C Governance and Compliance, B Enterprise Security (audit part) | Enterprise Governance and Audit |
 | `integration` | API and Integration Services | C API layer | API and Integration Services |
+| `own_mention_monitoring` | Own-Mention Monitoring (political organisations only; paid add-on; switched on per customer by THYRON admin) | Owner decision D-14 | Add-on, price to be set (O-16) |
 | `platform_admin` | Enterprise Administration (included in every base licence) | C Enterprise Administration | Base licence |
 | — | Managed Operations | C Managed Operations | Sold as a service, [11 §8](11-commercial-architecture.md#8-managed-services-catalogue) |
 

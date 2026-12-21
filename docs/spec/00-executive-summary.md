@@ -68,7 +68,7 @@ The build is organised around the owner's four foundational decisions (D-11; [12
 | Deliverable | State | Where |
 |---|---|---|
 | Specification set: 26 documents, an appendix and the ADRs | Written; reconciled across six source documents (A–F); 21 conflicts recorded and resolved or proposed | [README](README.md) |
-| Database: 10 migrations and 17 schemas, covering identity, tenancy, commercial, accounts, content, AI, editorial, publishing, intelligence, evidence, incidents, analytics, compliance, audit and the outbox | **Implemented and tested.** 107 automated checks pass on PostgreSQL 16; CI runs them on every change | [database/](../../database/README.md) |
+| Database: 11 migrations and 17 schemas, covering identity, tenancy, commercial, accounts, content, AI, editorial, publishing, intelligence, evidence, incidents, analytics, compliance, audit and the outbox | **Implemented and tested.** 124 automated checks pass on PostgreSQL 16; CI runs them on every change | [database/](../../database/README.md) |
 | API contract (OpenAPI 3.1) and event envelope schema | Machine-readable contract for implementation | [packages/contracts/](../../packages/contracts/) |
 | Brand and name clearance | Identity defined; a trademark search is still required before launch | [BRAND](../BRAND.md), [NAME-CLEARANCE](../NAME-CLEARANCE.md) |
 | Application code (API, web, workers) | **Not started.** The next milestone is M1–M2 in [12](12-roadmap.md) | — |
@@ -122,7 +122,7 @@ There are 30 risks in total: 2 critical, 20 high and 8 medium. All are in [25](2
 | # | Decision | Recommendation | Reference |
 |---|---|---|---|
 | 1 | Keep or drop a self-service SaaS tier below the editions | Drop it at launch; keep it as an agency on-ramp later | R-03 |
-| 2 | ~~Whether political organisations are customers~~ **Decided:** all six categories adopted (D-12); political organisations are barred from the intelligence and evidence modules and need enhanced vetting (D-13, enforced). Still open: rules for the other five categories (O-15) | Define per category before onboarding each | R-04, O-15 |
+| 2 | ~~Whether political organisations are customers~~ **Decided:** all six categories adopted (D-12); political organisations are barred from the intelligence and evidence modules and need enhanced vetting (D-13, enforced). A limited, paid own-mention monitoring add-on can be switched on per customer in THYRON's admin section (D-14, enforced); its price is still to be set (O-16). Still open: rules for the other five categories (O-15) | Define per category before onboarding each | R-04, O-15 |
 | 3 | Fix the duplicate price line in E §5.5 | Keep it under Sovereign only | R-12 |
 | 4 | Group structure (WANKONG) | Decide before incorporation; it does not affect the build | R-14 |
 | 5 | Legal entity, first pilot customer, trademark filing | Needed before any contract | O-10; [NAME-CLEARANCE](../NAME-CLEARANCE.md) |

@@ -760,4 +760,6 @@ The platform remains the intellectual property of THYRON. Customers retain owner
 
 ---
 
+**Owner addition (D-14, 2026-12-21): own-mention monitoring add-on.** This is a paid add-on for political organisations. THYRON switches it on per customer in the admin section, before or during deployment, and charges it in addition to the licence. Its price is not yet set (O-16). Until then, every entitlement must state the agreed charge, and the database refuses one that does not.
+
 **Planning qualification:** All pricing and financial figures in this document are proposed commercial assumptions. They require validation through customer research, delivery-cost modelling, legal review, procurement analysis and actual market engagement. This document is a commercial strategy and term-sheet foundation, not a final executed licence agreement, legal opinion, audited financial forecast or government procurement offer.

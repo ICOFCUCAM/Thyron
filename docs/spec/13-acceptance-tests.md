@@ -241,7 +241,7 @@ All mandatory release gates — status: **not yet validated**.
 
 ## 10. Automated database test suite
 
-[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 107 checks, which all pass. CI runs it on every change under `database/`.
+[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 124 checks, which all pass. CI runs it on every change under `database/`.
 
 | File | Covers |
 |---|---|
@@ -250,4 +250,6 @@ All mandatory release gates — status: **not yet validated**.
 | `03_commercial_rules.sql` | C-001, C-002, C-004, C-005, C-007: licence terms, board approval, entitlement checks, milestone gating, the environment activation gate |
 | `04_intelligence_controls.sql` | I-001 to I-012, part of I-017 |
 | `06_customer_category_rules.sql` | D-12, D-13: enhanced vetting for political organisations; intelligence and evidence modules barred to them, also checked again by `module_enabled()`; re-typing a tenant refused; all six categories exist |
+| `07_principal_resolution.sql` | M1: an OIDC subject resolves to active memberships only; suspended or expired memberships, users and tenants do not resolve; the application role cannot list users or assume the authentication role |
+| `08_own_mention_addon.sql` | D-14: the add-on is off by default; only THYRON platform administration can switch it on or off; the charge is required; it is for political organisations only; only approved own terms can be searched (no free text, no individuals); candidates need consent; switching off stops it at once |
 | `05_audit_and_outbox.sql` | S-008: audit append-only, hash chain, detection of tampering and truncation, auditor-only reads, the outbox relay's rights |

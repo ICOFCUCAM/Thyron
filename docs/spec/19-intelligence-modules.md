@@ -71,7 +71,20 @@ Roles are seeded in `identity.roles` ([08 §4](08-security.md#4-identity-and-acc
 
 ### 1.3 Availability by customer category (owner decision D-13)
 
-Political organisations cannot license `psi`, `threat_detection`, `crime_intel`, `media_monitoring` or `evidence`, and must pass enhanced vetting before activation. The database enforces this (migration 0009; `database/tests/06_customer_category_rules.sql`). The `incident` module remains available to them for crisis communications. Availability for the other customer categories follows each tenant's licence and the national service availability.
+Political organisations cannot license `psi`, `threat_detection`, `crime_intel`, `media_monitoring` or `evidence`, and must pass enhanced vetting before activation. The database enforces this (migration 0009; `database/tests/06_customer_category_rules.sql`). The `incident` module remains available to them for crisis communications.
+
+**Own-mention monitoring add-on (D-14).** THYRON platform administration can switch on a separate module, `own_mention_monitoring`, for an individual political organisation. It is off by default and is charged in addition to the licence. It can be switched on before or during deployment and switched off at any time; switching it off stops it at once. It is not a reduced form of `media_monitoring`: it can search **only** the organisation's own approved terms:
+- its name;
+- its official accounts;
+- its slogans and campaign names;
+- the names of candidates who have given recorded consent.
+
+A second person approves each term. The database refuses:
+- free-text queries;
+- queries about other individuals;
+- unapproved terms.
+
+See migration 0011, `database/tests/08_own_mention_addon.sql`, and the contract operations `setOwnMentionMonitoring` and `addOwnMentionTerm`. Availability for the other customer categories follows each tenant's licence and the national service availability.
 
 ## 2. Module: Public Source Intelligence (`psi`)
 

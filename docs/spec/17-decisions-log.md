@@ -30,6 +30,7 @@
 | D-11 | 2026-12-21 | The implementation will be organised around four foundational decisions: (1) Global platform with independently configurable national environments. (2) Multi-tenant architecture supporting agencies, governments, institutions and enterprises. (3) Modular services that customers select and activate independently. (4) Hybrid infrastructure supporting shared cloud, dedicated cloud and private deployments. How each is carried through is in [12 §1.1](12-roadmap.md#11-foundational-decisions-owner-d-11) | Owner |
 | D-12 | 2026-12-21 | Adopt all six customer categories: national governments, political organisations, public institutions, communications agencies, NGOs and international organisations, and enterprises. Each gets its own configuration, available modules, permission model and governance requirements. Closes O-02 / R-04 ([ADR-0023](adr/0023-political-organisations-as-customers.md)) | Owner |
 | D-13 | 2026-12-21 | Political organisations are barred from the intelligence modules (Public Source Intelligence, Digital Threat Detection, Digital Crime Intelligence Support, Media and Information Monitoring) and from Digital Evidence Management, and undergo enhanced vetting before activation. Enforced by migration 0009 and tested (`database/tests/06_customer_category_rules.sql`). Resolves O-15 for political organisations ([ADR-0023](adr/0023-political-organisations-as-customers.md)) | Owner |
+| D-14 | 2026-12-21 | The full bar on political organisations (D-13) stays the default. A **limited own-mention monitoring** service is a separate paid add-on that THYRON platform administration can switch on per political organisation (a tick box in the admin section), before deployment or at any time during it, and switch off again. Customers are charged extra for it. Enforced by migration 0011 and tested (`database/tests/08_own_mention_addon.sql`). The add-on price is still to be set (O-16) | Owner |
 
 ## 2. Baseline 1.0 decisions table (source C, with later changes marked)
 
@@ -71,6 +72,7 @@
 | O-12 | Approve F's API paths over C's, and the split between requesting review and recording approval (R-17, R-18) | C, F |
 | O-13 | Approve the RLS hardening (R-20) before M1's first migration | F |
 | O-14 | Approve the event additions in 05, section 4.3 (R-21) | C, E, F |
+| O-16 | Price of the own-mention monitoring add-on (D-14): amount, period (monthly, annual or one-off) and whether it varies by edition or number of terms | Owner |
 | O-15 | Per-category configuration under D-12: the modules each category may license, its permission model and governance requirements. **Political organisations decided (D-13).** The other five categories are still to be defined | D, editor |
 
 ---

@@ -74,9 +74,13 @@ def envlist(name):
 S['Country'] = obj({'id': RO(T('uuid')), 'iso_code': T('iso2'), 'name': T('text'),
     'status': E('pending', 'supported', 'suspended', 'withdrawn'), 'created_at': RO(T('ts'))}, ['id', 'iso_code', 'name', 'status'])
 S['CountryCreate'] = obj({'iso_code': T('iso2'), 'name': T('text')}, ['iso_code', 'name'])
-S['ServiceModule'] = obj({'code': E('platform_admin', 'psi', 'threat_detection', 'crime_intel', 'media_monitoring', 'evidence', 'incident', 'comms_ops', 'analytics', 'governance', 'integration'),
+S['ServiceModule'] = obj({'code': E('platform_admin', 'psi', 'threat_detection', 'crime_intel', 'media_monitoring', 'evidence', 'incident', 'comms_ops', 'analytics', 'governance', 'integration', 'own_mention_monitoring'),
     'name': T('text'), 'category': E('intelligence', 'operations', 'communications', 'governance', 'platform', 'integration'),
-    'requires_legal_authorisation': T('bool'), 'version': T('text'), 'status': E('available', 'preview', 'deprecated', 'withdrawn')},
+    'requires_legal_authorisation': T('bool'), 'version': T('text'), 'status': E('available', 'preview', 'deprecated', 'withdrawn'),
+    'barred_tenant_types': T('texts', description='Customer types that may never license this module (D-13)'),
+    'restricted_to_tenant_types': T('texts', description='If not empty, only these customer types may license it'),
+    'requires_platform_approval': T('bool', description='Must be switched on per customer by THYRON platform administration (D-14)'),
+    'billing_class': E('licensed', 'add_on', description='add_on: charged in addition to the licence')},
     ['code', 'name', 'category', 'requires_legal_authorisation', 'status'])
 S['Platform'] = obj({'id': RO(T('uuid')), 'code': T('text', example='linkedin'), 'name': T('text'), 'capabilities': T('json'), 'condition': T('text'),
     'status': E('available', 'pending_approval', 'suspended')}, ['id', 'code', 'name', 'status'])
@@ -274,7 +278,19 @@ S['Licence'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'licence_model': 
     'exclusive': T('bool'), 'transferable': T('bool'), 'status': E('pending', 'active', 'suspended', 'terminated')},
     ['id', 'contract_id', 'licence_model', 'edition', 'licensed_entity', 'term_start', 'status'])
 S['ModuleEntitlement'] = obj({'id': T('uuid'), 'licence_id': T('uuid'), 'module_code': T('text'), 'workspace_id': NUL(T('uuid', description='Null: tenant-wide')),
-    'enabled': T('bool'), 'limits': T('json'), 'activated_at': T('ts'), 'deactivated_at': NUL(T('ts'))}, ['id', 'licence_id', 'module_code', 'enabled'])
+    'enabled': T('bool'), 'limits': T('json'), 'activated_at': T('ts'), 'deactivated_at': NUL(T('ts')),
+    'charge_minor': NUL(T('int', minimum=1, description='Extra charge for an add-on module, in minor currency units; required when billing_class is add_on')),
+    'charge_currency': NUL(T('cur')), 'charge_period': NUL(E('monthly', 'annual', 'one_off'))}, ['id', 'licence_id', 'module_code', 'enabled'])
+S['AddonApproval'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'module_code': T('text'), 'approved_by': RO(T('text')), 'reason': T('text'),
+    'approved_at': RO(T('ts')), 'revoked_by': RO(NUL(T('text'))), 'revoked_at': RO(NUL(T('ts'))), 'revoke_reason': NUL(T('text'))},
+    ['id', 'tenant_id', 'module_code', 'approved_by', 'reason', 'approved_at'], desc='The THYRON admin switch for a restricted add-on (D-14)')
+S['AddonSwitch'] = obj({'enabled': T('bool'), 'reason': T('text', minLength=5)}, ['enabled', 'reason'])
+S['OwnMentionTerm'] = obj({'id': RO(T('uuid')), 'term': T('text', minLength=2, maxLength=200),
+    'term_type': E('organisation_name', 'candidate_name', 'official_account', 'slogan', 'campaign_name'),
+    'consent_ref': NUL(T('text', description='Required before a candidate name is approved')), 'status': RO(E('pending', 'approved', 'retired')),
+    'created_by': RO(T('uuid')), 'approved_by': RO(NUL(T('uuid'))), 'approved_at': RO(NUL(T('ts')))}, ['id', 'term', 'term_type', 'status'])
+S['OwnMentionTermCreate'] = obj({'term': T('text', minLength=2, maxLength=200),
+    'term_type': E('organisation_name', 'candidate_name', 'official_account', 'slogan', 'campaign_name'), 'consent_ref': NUL(T('text'))}, ['term', 'term_type'])
 S['UsageStatus'] = obj({'licence_id': T('uuid'), 'metric': T('text'), 'period': T('text'), 'contracted_limit': T('num'), 'alert_threshold_pct': T('num'),
     'hard_limit': T('bool'), 'used': T('num'), 'limit_reached': T('bool'), 'alert': T('bool')}, ['licence_id', 'metric', 'contracted_limit', 'used', 'limit_reached'])
 S['Milestone'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'sequence': T('int'), 'name': T('text'), 'payment_percentage': T('num', minimum=0, maximum=100),
@@ -455,6 +471,12 @@ op('get', '/global/versions', 'listProductVersions', 'Product versions', 'Global
 op('get', '/global/agents', 'listAiAgents', 'List AI agents and their allowed tools', 'Global', ['any_authenticated'], lst=True, resp='AiAgent', ws=False,
    errors=('401', '429'), source='editor (specification 03)')
 # National
+op('get', '/global/tenants/{tenantId}/addons', 'listTenantAddons', 'Admin section: list restricted add-on switches for a customer', 'Global',
+   ['platform_super_admin'], lst=True, resp='AddonApproval', ws=False, source='editor')
+op('put', '/global/tenants/{tenantId}/addons/own_mention_monitoring', 'setOwnMentionMonitoring',
+   'Admin section: switch own-mention monitoring on or off for a political organisation', 'Global', ['platform_super_admin'],
+   body='AddonSwitch', resp='AddonApproval', ws=False, source='editor',
+   desc='The tick box in THYRON\'s admin section (owner decision D-14). Off by default. Can be switched on before deployment or at any time during it, and off again; switching off disables the add-on immediately. Only political organisations that passed enhanced vetting are eligible. The add-on is charged in addition to the licence.')
 op('post', '/national/environments', 'createEnvironment', 'Create environment', 'National', ['platform_super_admin', 'national_admin'],
    body='NationalEnvironmentCreate', resp='NationalEnvironment', status='201', ws=False)
 op('get', '/national/environments', 'listEnvironments', 'List environments', 'National', ['platform_super_admin', 'national_admin'], lst=True, resp='NationalEnvironment', ws=False)
@@ -561,6 +583,12 @@ op('get', '/commercial/milestones', 'listMilestones', 'Programme milestones', 'C
 op('post', '/commercial/milestones/{milestoneId}/acceptance', 'acceptMilestone', 'Record customer acceptance of a milestone', 'Commercial', ['tenant_owner', 'contract_manager'],
    body='MilestoneAcceptance', resp='Milestone', ws=False, desc='Milestone invoices are refused until acceptance is recorded (E section 9.4).', source='editor (R-10)')
 # Intelligence
+op('post', '/intelligence/own-mention-terms', 'addOwnMentionTerm', 'Add an own term to monitor (name, consenting candidate, official account, slogan, campaign)',
+   'Intelligence', ['client_admin', 'tenant_owner'], module='own_mention_monitoring', body='OwnMentionTermCreate', resp='OwnMentionTerm', status='201', source='editor')
+op('get', '/intelligence/own-mention-terms', 'listOwnMentionTerms', 'List own terms', 'Intelligence', ['client_admin', 'tenant_owner', 'analyst'],
+   module='own_mention_monitoring', lst=True, resp='OwnMentionTerm', source='editor')
+op('post', '/intelligence/own-mention-terms/{termId}/approval', 'approveOwnMentionTerm', 'Approve an own term (second person; candidates need consent)',
+   'Intelligence', ['compliance_officer', 'tenant_owner'], module='own_mention_monitoring', resp='OwnMentionTerm', source='editor')
 op('post', '/intelligence/legal-authorisations', 'recordLegalAuthorisation', 'Record a legal authorisation', 'Intelligence', ['authorisation_officer'],
    body='LegalAuthorisationCreate', resp='LegalAuthorisation', status='201', source='editor (R-11)')
 op('get', '/intelligence/legal-authorisations', 'listLegalAuthorisations', 'List legal authorisations', 'Intelligence', ['authorisation_officer', 'compliance_officer', 'auditor'],

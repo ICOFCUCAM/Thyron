@@ -272,6 +272,105 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/addons:
+    get:
+      operationId: listTenantAddons
+      summary: 'Admin section: list restricted add-on switches for a customer'
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddonApprovalListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/addons/own_mention_monitoring:
+    put:
+      operationId: setOwnMentionMonitoring
+      summary: 'Admin section: switch own-mention monitoring on or off for a political organisation'
+      description: The tick box in THYRON's admin section (owner decision D-14). Off by default. Can be switched on before deployment or at any
+        time during it, and off again; switching off disables the add-on immediately. Only political organisations that passed enhanced vetting
+        are eligible. The add-on is charged in addition to the licence.
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddonSwitch'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddonApprovalEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /national/environments:
     post:
       operationId: createEnvironment
@@ -3088,6 +3187,148 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /intelligence/own-mention-terms:
+    post:
+      operationId: addOwnMentionTerm
+      summary: Add an own term to monitor (name, consenting candidate, official account, slogan, campaign)
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-module: own_mention_monitoring
+      x-thyron-source: editor
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnMentionTermCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnMentionTermEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listOwnMentionTerms
+      summary: List own terms
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      - analyst
+      x-thyron-module: own_mention_monitoring
+      x-thyron-source: editor
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnMentionTermListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/own-mention-terms/{termId}/approval:
+    post:
+      operationId: approveOwnMentionTerm
+      summary: Approve an own term (second person; candidates need consent)
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - compliance_officer
+      - tenant_owner
+      x-thyron-module: own_mention_monitoring
+      x-thyron-source: editor
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: termId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnMentionTermEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /intelligence/legal-authorisations:
     post:
       operationId: recordLegalAuthorisation
@@ -5493,6 +5734,7 @@ components:
           - analytics
           - governance
           - integration
+          - own_mention_monitoring
         name:
           type: string
         category:
@@ -5515,6 +5757,25 @@ components:
           - preview
           - deprecated
           - withdrawn
+        barred_tenant_types:
+          type: array
+          items:
+            type: string
+          description: Customer types that may never license this module (D-13)
+        restricted_to_tenant_types:
+          type: array
+          items:
+            type: string
+          description: If not empty, only these customer types may license it
+        requires_platform_approval:
+          type: boolean
+          description: Must be switched on per customer by THYRON platform administration (D-14)
+        billing_class:
+          type: string
+          enum:
+          - licensed
+          - add_on
+          description: 'add_on: charged in addition to the licence'
       required:
       - code
       - name
@@ -7716,11 +7977,164 @@ components:
           - string
           - 'null'
           format: date-time
+        charge_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          description: Extra charge for an add-on module, in minor currency units; required when billing_class is add_on
+        charge_currency:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{3}$
+        charge_period:
+          type:
+          - string
+          - 'null'
+          enum:
+          - monthly
+          - annual
+          - one_off
+          - null
       required:
       - id
       - licence_id
       - module_code
       - enabled
+      additionalProperties: false
+    AddonApproval:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        module_code:
+          type: string
+        approved_by:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - tenant_id
+      - module_code
+      - approved_by
+      - reason
+      - approved_at
+      description: The THYRON admin switch for a restricted add-on (D-14)
+      additionalProperties: false
+    AddonSwitch:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          minLength: 5
+      required:
+      - enabled
+      - reason
+      additionalProperties: false
+    OwnMentionTerm:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        term:
+          type: string
+          minLength: 2
+          maxLength: 200
+        term_type:
+          type: string
+          enum:
+          - organisation_name
+          - candidate_name
+          - official_account
+          - slogan
+          - campaign_name
+        consent_ref:
+          type:
+          - string
+          - 'null'
+          description: Required before a candidate name is approved
+        status:
+          type: string
+          enum:
+          - pending
+          - approved
+          - retired
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - term
+      - term_type
+      - status
+      additionalProperties: false
+    OwnMentionTermCreate:
+      type: object
+      properties:
+        term:
+          type: string
+          minLength: 2
+          maxLength: 200
+        term_type:
+          type: string
+          enum:
+          - organisation_name
+          - candidate_name
+          - official_account
+          - slogan
+          - campaign_name
+        consent_ref:
+          type:
+          - string
+          - 'null'
+      required:
+      - term
+      - term_type
       additionalProperties: false
     UsageStatus:
       type: object
@@ -9267,6 +9681,30 @@ components:
       - data
       - meta
       additionalProperties: false
+    AddonApprovalListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AddonApproval'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AddonApprovalEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AddonApproval'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     NationalEnvironmentEnvelope:
       type: object
       properties:
@@ -9831,6 +10269,30 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/Milestone'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    OwnMentionTermEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/OwnMentionTerm'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    OwnMentionTermListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnMentionTerm'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

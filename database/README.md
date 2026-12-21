@@ -18,6 +18,7 @@ with a test suite that proves the security rules hold in the database itself
 | `0008_rls_grants.sql` | Row-level security on every tenant table (enabled and forced), need-to-know case policies, least-privilege grants |
 | `0009_customer_category_rules.sql` | Per-category rules (D-13): political organisations need enhanced vetting and cannot license `psi`, `threat_detection`, `crime_intel`, `media_monitoring` or `evidence` |
 | `0010_authentication_principal.sql` | Milestone M1: narrow `thyron_authn` role and `identity.resolve_principal()` so the API can map a signed-in subject to its active memberships before any tenant context exists |
+| `0011_political_own_mention_addon.sql` | D-14: `own_mention_monitoring` add-on, off by default. It is switched on per political organisation only by THYRON platform administration (`thyron_platform_admin`), must state its extra charge, and searches only approved own terms |
 
 ## Rules the database enforces
 
@@ -28,7 +29,7 @@ with a test suite that proves the security rules hold in the database itself
 - AI-generated content must carry a disclosure label; no AI agent may publish.
 - Licences: perpetual licences have no end date; subscriptions run 12, 36 or 60 months; exclusive, transferable or perpetual national licences need board approval; milestone invoices need acceptance.
 - Intelligence: collection on individuals, and any module that requires it, needs an active legal authorisation that covers the module, purpose and period, recorded and verified by two different people. Consequential findings need a second-person review. Case material is need-to-know. Evidence is immutable and its custody log is hash-chained.
-- Customer categories: political organisations go live only after enhanced vetting and can never license the intelligence or evidence modules (owner decision D-13).
+- Customer categories: political organisations go live only after enhanced vetting and can never license the intelligence or evidence modules (owner decision D-13). A limited own-mention monitoring add-on can be switched on per customer only by THYRON platform administration, is charged extra, and searches only the organisation's own approved terms (D-14).
 - Audit: append-only, hash-chained per tenant, readable only by the auditor role; edits, deletions and truncation are refused or detected.
 
 ## Running the tests

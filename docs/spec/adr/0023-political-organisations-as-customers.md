@@ -4,7 +4,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted (owner decisions D-12 and D-13, 2026-12-21) |
+| Status | Accepted (owner decisions D-12, D-13 and D-14, 2026-12-21) |
 | Date | 2026-12-21 |
 | Reconciliation item | R-04 ([register](../README.md)) |
 | Deciders | THYRON owner |
@@ -40,6 +40,13 @@ Each category gets its own configuration, available modules, permission model an
   - A political organisation cannot become active until enhanced vetting is recorded (`vetting_level = 'enhanced'`, who vetted it and when).
   - Enforced by migration 0009 in three places: the entitlement trigger, a guard on re-typing a tenant, and `security.module_enabled()`. Tested in `database/tests/06_customer_category_rules.sql`.
   - The barred list is data (`global.service_modules.barred_tenant_types`), so rules for the other five categories (O-15) need no code change.
+- **Own-mention monitoring add-on (D-14, owner-approved):**
+  - Off by default.
+  - Only THYRON platform administration can switch it on for a political organisation (the admin tick box, `PUT /global/tenants/{tenantId}/addons/own_mention_monitoring`), before deployment or during it, and switch it off again.
+  - It is a paid add-on: an entitlement must state its extra charge.
+  - It searches only the organisation's own approved terms: its name, official accounts, slogans and campaign names, and the names of candidates who have given recorded consent. Each term is approved by a second person.
+  - Free-text searches, searches that target other individuals, and unapproved terms are refused by the database. Switching it off disables it at once.
+  - Enforced by migration 0011 and tested in `database/tests/08_own_mention_addon.sql`.
 - Political organisations therefore cannot use THYRON to monitor, investigate or build evidence against opponents, journalists or citizens.
 
 ## References
