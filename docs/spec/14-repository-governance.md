@@ -2,25 +2,27 @@
 
 [← Specification index](README.md)
 
-Source: C.
+---
 
-A monorepo initially, with clearly separated applications, services, libraries and infrastructure.
+## 1. Repository structure (source F, engineering baseline)
 
-## 1. Suggested structure
+A monorepo, with clearly separated applications, services, workers, packages, database, infrastructure, tests and documentation.
 
-```
+```text
 thyron/
-│
 ├── apps/
 │   ├── web/
-│   ├── admin/
+│   ├── global-admin/
+│   ├── agency-portal/
 │   ├── client-portal/
 │   └── mobile/
 │
 ├── services/
 │   ├── identity/
-│   ├── tenants/
+│   ├── global-control/
 │   ├── national-config/
+│   ├── organisation/
+│   ├── tenant/
 │   ├── accounts/
 │   ├── ai-orchestrator/
 │   ├── content/
@@ -30,28 +32,22 @@ thyron/
 │   ├── analytics/
 │   ├── compliance/
 │   ├── billing/
-│   └── commercial/          (editor's addition: contracts, licences, entitlements)
+│   └── notifications/
 │
 ├── workers/
-│   ├── ai-workers/
-│   ├── publishing-workers/
-│   ├── media-workers/
-│   └── analytics-workers/
+│   ├── ai/
+│   ├── media/
+│   ├── publishing/
+│   └── analytics/
 │
 ├── packages/
+│   ├── contracts/
 │   ├── shared-types/
-│   ├── api-contracts/
 │   ├── permissions/
 │   ├── platform-connectors/
 │   ├── ai-sdk/
+│   ├── audit-sdk/
 │   └── observability/
-│
-├── infrastructure/
-│   ├── kubernetes/
-│   ├── terraform/
-│   ├── docker/
-│   ├── cloud/
-│   └── private-deployment/
 │
 ├── database/
 │   ├── migrations/
@@ -59,21 +55,38 @@ thyron/
 │   ├── seeds/
 │   └── tests/
 │
-├── docs/
-│   ├── architecture/
-│   ├── security/
-│   ├── compliance/
-│   ├── api/
-│   └── operations/
+├── infrastructure/
+│   ├── terraform/
+│   ├── kubernetes/
+│   ├── cloud/
+│   ├── private/
+│   └── hybrid/
 │
-└── tests/
-    ├── integration/
-    ├── e2e/
-    ├── load/
-    └── security/
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── e2e/
+│   ├── security/
+│   └── load/
+│
+└── docs/
+    ├── architecture/
+    ├── api/
+    ├── database/
+    ├── security/
+    ├── compliance/
+    └── operations/
 ```
 
-## 2. Development rules
+Editor's proposal (R-10): add `services/commercial/` for contracts, licences and entitlements, unless the owner prefers to extend `services/billing/`.
+
+Source C's earlier structure is in the [appendix](appendix-superseded.md#8-baseline-10-repository-structure-source-c). F adds `global-control`, `organisation`, `notifications`, `audit-sdk`, `tests/unit`, `infrastructure/hybrid` and `docs/database`, splits the admin apps into `global-admin` and `agency-portal`, and renames `infrastructure/private-deployment` to `infrastructure/private` and `packages/api-contracts` to `packages/contracts`. Source C's `docker` folder is not in F's tree; container builds live with each app and service.
+
+This specification set (`docs/spec/`) becomes the content of `docs/architecture/` when the code repository is created.
+
+---
+
+## 2. Development rules (source C)
 
 1. Every service must have documented ownership and boundaries.
 2. All database changes must be version-controlled migrations.
@@ -85,3 +98,5 @@ thyron/
 8. No feature is considered complete without acceptance evidence.
 9. Every release must have a rollback procedure.
 10. Core platform functionality must not depend on one particular AI provider.
+
+Testing tools (source F): Jest for unit and integration tests, Playwright for end-to-end tests, k6 for load tests.

@@ -54,7 +54,7 @@ These were proposed introductory pricing assumptions, not validated market price
 6. Enterprise integrations.
 7. Dedicated infrastructure and support.
 
-The commercial separation is important: a client should be able to purchase the software without purchasing communications services. (Still current — see [15, section 3](15-intellectual-property.md#3-operating-mode-separation-source-a).)
+The commercial separation is important: a client should be able to purchase the software without purchasing communications services. (Still current — see [15, section 4](15-intellectual-property.md#4-operating-mode-separation-source-a).)
 
 ### 1.3 Subscription structure (source C)
 
@@ -150,9 +150,11 @@ Every record should carry an appropriate tenant identifier and access policy.
 
 ---
 
-## 5. First technology choices (source A)
+## 5. Earlier technology choices (sources A and C)
 
-Superseded by source C's stack ([05, section 3](05-technical-architecture.md#3-technology-stack-source-c)).
+Superseded by source F's stack ([05, section 2](05-technical-architecture.md#2-technology-stack-source-f-engineering-baseline)).
+
+### 5.1 Source A
 
 | Area | Technology |
 |---|---|
@@ -171,7 +173,28 @@ Superseded by source C's stack ([05, section 3](05-technical-architecture.md#3-t
 | Monitoring | OpenTelemetry, Grafana |
 | Deployment | Proprietary deployment infrastructure |
 
-Source C's stack also named "OpenAI API" for AI orchestration; replaced by a provider-independent gateway (R-07).
+### 5.2 Source C (Baseline 1.0)
+
+| Layer | Selected technology |
+|---|---|
+| Web application | Next.js |
+| UI | React + TypeScript |
+| Backend | NestJS |
+| AI workers | Python |
+| AI orchestration | OpenAI API |
+| Database | PostgreSQL |
+| Queue | Redis + BullMQ |
+| Event streaming | NATS JetStream |
+| Search | OpenSearch |
+| Vector database | pgvector |
+| Object storage | S3-compatible |
+| Authentication | OIDC / OAuth 2.0 |
+| Observability | OpenTelemetry |
+| Dashboards | Grafana |
+| Containerisation | Docker |
+| Orchestration | Kubernetes |
+
+Source F adds Terraform, Prometheus, OpenAPI, Jest, Playwright and k6, and keeps the OpenAI API as its AI provider integration; under F's principle 8 it is one adapter behind a provider-independent gateway (R-07).
 
 ---
 
@@ -181,3 +204,166 @@ Source C's stack also named "OpenAI API" for AI orchestration; replaced by a pro
 2. Product name: working name, or develop a different proprietary name? → THYRON (D-08).
 3. Deployment architecture: cloud only, self-hosted, or hybrid? → Hybrid (D-04), later three models (D-07).
 4. Commercial operating model: SaaS only, managed services only, or both? → Both (D-05).
+
+---
+
+## 7. Baseline 1.0 event list (source C)
+
+Superseded by source F's event catalogue ([05, section 4](05-technical-architecture.md#4-event-architecture-source-f)) (R-21). Events from this list that F lacks are carried into the proposal in 05, section 4.3.
+
+NATS JetStream coordinates operational events.
+
+Example event types:
+
+```
+tenant.created
+country.environment.activated
+account.connected
+account.disconnected
+content.created
+content.review.requested
+content.approved
+content.rejected
+publishing.job.created
+publishing.job.completed
+publishing.job.failed
+analytics.snapshot.received
+compliance.alert.created
+```
+
+Each event has:
+
+- Unique event ID.
+- Tenant ID.
+- Event type.
+- Timestamp.
+- Actor identity.
+- Correlation ID.
+- Schema version.
+- Relevant resource reference.
+
+Use transactional outbox patterns to avoid database updates succeeding while corresponding events are lost.
+
+---
+
+## 8. Baseline 1.0 repository structure (source C)
+
+Superseded by source F's structure ([14](14-repository-governance.md)).
+
+```
+thyron/  (Baseline 1.0 layout)
+│
+├── apps/
+│   ├── web/
+│   ├── admin/
+│   ├── client-portal/
+│   └── mobile/
+│
+├── services/
+│   ├── identity/
+│   ├── tenants/
+│   ├── national-config/
+│   ├── accounts/
+│   ├── ai-orchestrator/
+│   ├── content/
+│   ├── editorial/
+│   ├── publishing/
+│   ├── intelligence/
+│   ├── analytics/
+│   ├── compliance/
+│   └── billing/
+│
+├── workers/
+│   ├── ai-workers/
+│   ├── publishing-workers/
+│   ├── media-workers/
+│   └── analytics-workers/
+│
+├── packages/
+│   ├── shared-types/
+│   ├── api-contracts/
+│   ├── permissions/
+│   ├── platform-connectors/
+│   ├── ai-sdk/
+│   └── observability/
+│
+├── infrastructure/
+│   ├── kubernetes/
+│   ├── terraform/
+│   ├── docker/
+│   ├── cloud/
+│   └── private-deployment/
+│
+├── database/
+│   ├── migrations/
+│   ├── schemas/
+│   ├── seeds/
+│   └── tests/
+│
+├── docs/
+│   ├── architecture/
+│   ├── security/
+│   ├── compliance/
+│   ├── api/
+│   └── operations/
+│
+└── tests/
+    ├── integration/
+    ├── e2e/
+    ├── load/
+    └── security/
+```
+
+---
+
+## 9. Baseline 1.0 implementation order (source C)
+
+Superseded by source F's final engineering directive ([12, section 1](12-roadmap.md#1-final-engineering-directive-source-f)), which adds the Module Entitlement Engine and Identity and Access Management as separate steps.
+
+Freeze the specification as the initial product baseline and implement in this order:
+
+1. Global Control Plane.
+2. National Configuration Engine.
+3. Agency and Multi-Tenant Management.
+4. Account Control Plane.
+5. AI Orchestration.
+6. Content Studio.
+7. Editorial and Governance.
+8. Publishing Infrastructure.
+9. Intelligence and Analytics.
+10. Hybrid Enterprise Deployment.
+
+Do not begin by building the AI agents or social media automation independently. The account, tenant, permission and governance foundations must exist first.
+
+---
+
+## 10. Commercial architecture in the engineering baseline (source F)
+
+Superseded on prices, plans and editions by the owner's commercial document E ([11](11-commercial-architecture.md)) (R-03). F's rule that pricing and account limits are configurable commercial parameters remains current.
+
+Support both:
+
+**SaaS**
+- Self-service subscriptions.
+- Module selection.
+- Usage metering.
+- Subscription billing.
+
+**Managed services**
+- Agency administration.
+- Professional content production.
+- Media monitoring.
+- Technical support.
+- Reporting.
+- Editorial support.
+
+Commercial account capacity:
+
+| Plan | Capacity |
+|---|---:|
+| Starter | 10 |
+| Professional | 50 |
+| Agency | 200 |
+| Enterprise | 1,000+ |
+
+Pricing and account limits remain configurable commercial parameters, not fixed architectural restrictions.

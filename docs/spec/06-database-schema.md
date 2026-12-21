@@ -4,34 +4,39 @@
 
 ---
 
-## 1. Principles (source C)
+## 1. Principles (sources C, F)
 
-PostgreSQL is the primary transactional database.
+PostgreSQL is the authoritative transactional database. (Source F)
 
-Use UUID primary keys, UTC timestamps, explicit foreign keys and tenant-aware constraints.
+Use UUID identifiers, foreign keys, tenant-aware constraints, UTC timestamps and database migrations. (Source F)
 
-Every record carries an appropriate tenant identifier and access policy (source A).
+Use UUID primary keys, UTC timestamps, explicit foreign keys and tenant-aware constraints. (Source C)
+
+Every record carries an appropriate tenant identifier and access policy. (Source A)
 
 ---
 
-## 2. Schema namespaces (source C)
+## 2. Database schemas (source F)
 
-| Schema | Responsibility |
+| Schema | Purpose |
 |---|---|
-| global | Platform-wide configuration |
-| national | Country environments |
+| global | Global platform configuration |
+| national | Country environments and rules |
 | identity | Users, roles and permissions |
-| agency | Agency and client management (to become `organisation`, see R-09) |
-| accounts | Social account connections |
-| content | Content and media metadata |
+| agency | Agencies and client organisations |
+| organisation | Configurable organisational structures |
+| accounts | Social accounts and authorisations |
+| content | Content, sources and media metadata |
 | ai | AI tasks and execution records |
 | editorial | Reviews and approvals |
 | publishing | Publishing jobs and receipts |
 | intelligence | Public sources and monitoring |
-| analytics | Metrics and reporting |
-| compliance | Rules, incidents and audit |
+| analytics | Metrics and reports |
+| compliance | Policies, incidents and audits |
 | billing | Subscriptions and invoices |
-| commercial | Contracts, licences, entitlements and milestones (editor's addition, section 6) |
+| commercial | Contracts, licences, entitlements and milestones (editor's proposal, section 8) |
+
+Source F's table adds `organisation` to source C's namespaces; the rest are the same. F's SQL does not yet create `intelligence` or `analytics` because no table uses them yet (R-19).
 
 ---
 
@@ -55,13 +60,315 @@ erDiagram
   WORKSPACES ||--o{ AUDIT_EVENTS : records
 ```
 
-Editor's note: the entity names and relationship labels are from source C; which entity each label joins is reconstructed and should be checked.
+Editor's note: the entity names and relationship labels are from source C. Which entity each label joins is reconstructed; the joins match the foreign keys in F's SQL (section 4).
 
 ---
 
-## 4. Essential tables (source C)
+## 4. Initial SQL implementation (source F)
 
-### 4.1 Global and national configuration
+The following establishes the initial relational foundation.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE SCHEMA IF NOT EXISTS global;
+CREATE SCHEMA IF NOT EXISTS national;
+CREATE SCHEMA IF NOT EXISTS identity;
+CREATE SCHEMA IF NOT EXISTS agency;
+CREATE SCHEMA IF NOT EXISTS organisation;
+CREATE SCHEMA IF NOT EXISTS accounts;
+CREATE SCHEMA IF NOT EXISTS content;
+CREATE SCHEMA IF NOT EXISTS ai;
+CREATE SCHEMA IF NOT EXISTS editorial;
+CREATE SCHEMA IF NOT EXISTS publishing;
+CREATE SCHEMA IF NOT EXISTS compliance;
+CREATE SCHEMA IF NOT EXISTS billing;
+
+CREATE TABLE global.countries (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    iso_code CHAR(2) NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE national.environments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    country_id UUID NOT NULL
+        REFERENCES global.countries(id),
+    name TEXT NOT NULL,
+    default_language TEXT NOT NULL,
+    default_currency CHAR(3),
+    configuration JSONB NOT NULL DEFAULT '{}',
+    configuration_version INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(country_id, name)
+);
+
+CREATE TABLE agency.agencies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    national_environment_id UUID NOT NULL
+        REFERENCES national.environments(id),
+    name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE agency.clients (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    agency_id UUID NOT NULL
+        REFERENCES agency.agencies(id),
+    legal_name TEXT NOT NULL,
+    client_type TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(id, agency_id)
+);
+
+CREATE TABLE organisation.workspaces (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    client_id UUID NOT NULL
+        REFERENCES agency.clients(id),
+    name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE organisation.units (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL
+        REFERENCES organisation.workspaces(id),
+    parent_id UUID,
+    name TEXT NOT NULL,
+    unit_type TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(id, workspace_id),
+    FOREIGN KEY(parent_id, workspace_id)
+        REFERENCES organisation.units(id, workspace_id)
+);
+
+CREATE TABLE identity.users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    external_identity_id TEXT UNIQUE NOT NULL,
+    email TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE identity.memberships (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL
+        REFERENCES identity.users(id),
+    workspace_id UUID NOT NULL
+        REFERENCES organisation.workspaces(id),
+    role_code TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    UNIQUE(user_id, workspace_id)
+);
+
+CREATE TABLE global.service_modules (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    version TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'available'
+);
+
+CREATE TABLE billing.module_entitlements (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL
+        REFERENCES organisation.workspaces(id),
+    module_id UUID NOT NULL
+        REFERENCES global.service_modules(id),
+    enabled BOOLEAN NOT NULL DEFAULT false,
+    limits JSONB NOT NULL DEFAULT '{}',
+    UNIQUE(workspace_id, module_id)
+);
+
+CREATE TABLE accounts.platforms (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capabilities JSONB NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE accounts.social_accounts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL
+        REFERENCES organisation.workspaces(id),
+    platform_id UUID NOT NULL
+        REFERENCES accounts.platforms(id),
+    external_account_id TEXT,
+    account_name TEXT NOT NULL,
+    account_type TEXT NOT NULL,
+    ownership_status TEXT NOT NULL DEFAULT 'pending',
+    connection_status TEXT NOT NULL DEFAULT 'disconnected',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(platform_id, external_account_id)
+);
+
+CREATE TABLE content.assets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL
+        REFERENCES organisation.workspaces(id),
+    content_type TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_by UUID REFERENCES identity.users(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE content.versions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    asset_id UUID NOT NULL
+        REFERENCES content.assets(id),
+    version_number INTEGER NOT NULL,
+    title TEXT,
+    body TEXT,
+    language TEXT NOT NULL,
+    ai_generated BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(asset_id, version_number)
+);
+
+CREATE TABLE content.sources (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    version_id UUID NOT NULL
+        REFERENCES content.versions(id),
+    source_url TEXT,
+    source_title TEXT,
+    verification_status TEXT NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE ai.tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL
+        REFERENCES organisation.workspaces(id),
+    task_type TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued',
+    model_provider TEXT,
+    usage JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE editorial.approvals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    version_id UUID NOT NULL
+        REFERENCES content.versions(id),
+    reviewer_id UUID NOT NULL
+        REFERENCES identity.users(id),
+    decision TEXT NOT NULL,
+    reviewer_comment TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE publishing.jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL
+        REFERENCES organisation.workspaces(id),
+    version_id UUID NOT NULL
+        REFERENCES content.versions(id),
+    account_id UUID NOT NULL
+        REFERENCES accounts.social_accounts(id),
+    approval_id UUID NOT NULL
+        REFERENCES editorial.approvals(id),
+    status TEXT NOT NULL DEFAULT 'queued',
+    scheduled_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE compliance.audit_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL
+        REFERENCES organisation.workspaces(id),
+    actor_id UUID,
+    action TEXT NOT NULL,
+    resource_type TEXT NOT NULL,
+    resource_id UUID,
+    correlation_id UUID,
+    event_data JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+This is the initial schema baseline, not the complete production migration. Before deployment, add composite tenant-aware foreign keys to all workspace-owned relationships, account authorisation and credential references, publication attempts and receipts, subscription records, retention metadata, and complete audit controls. (Source F)
+
+**Verified (editor, 2026-12-21):** the script above was run unchanged on PostgreSQL 16 and created all 19 tables without error.
+
+---
+
+## 5. Tenant isolation
+
+### 5.1 Row-Level Security (source F)
+
+Every tenant-owned record must be protected by PostgreSQL Row-Level Security.
+
+Example:
+
+```sql
+ALTER TABLE content.assets
+ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_content_isolation
+ON content.assets
+USING (
+    workspace_id = current_setting(
+        'app.workspace_id'
+    )::uuid
+)
+WITH CHECK (
+    workspace_id = current_setting(
+        'app.workspace_id'
+    )::uuid
+);
+```
+
+Set tenant context transactionally from authenticated server-side membership. Never trust browser-supplied workspace identifiers as proof of access.
+
+Production policies must also cover INSERT, UPDATE, DELETE and background worker operations.
+
+### 5.2 Isolation requirements (source C)
+
+All tenant-owned tables must enforce tenant isolation.
+
+Use:
+
+- PostgreSQL Row-Level Security.
+- Tenant-aware repository access.
+- Composite foreign keys where appropriate.
+- Explicit tenant context propagation.
+- Cross-tenant access tests.
+- Separate encryption key boundaries where required.
+
+Do not trust a `tenant_id` supplied by the browser. Derive tenant permissions from authenticated membership and validate them on the server.
+
+### 5.3 Verification of the RLS example (editor's test, 2026-12-21)
+
+The policy in 5.1 was tested on PostgreSQL 16 with two workspaces and one asset in each.
+
+| Case | Result |
+|---|---|
+| Application role (not the table owner), workspace 1 set | Sees only workspace 1's asset ✓ |
+| Application role inserts a row for workspace 2 while set to workspace 1 | Rejected: "new row violates row-level security policy" ✓ |
+| Application role, no workspace set | Query fails with "unrecognized configuration parameter app.workspace_id" — fails closed, but as an error rather than an empty result |
+| Table owner (the role that ran the migration) | Sees both workspaces' assets — **RLS does not apply to the table owner** |
+
+Hardening proposed (R-20):
+
+1. Add `ALTER TABLE … FORCE ROW LEVEL SECURITY;` to every tenant-owned table, so that the owner is also bound.
+2. Run the application and workers as a dedicated non-owner role; run migrations as a separate owner role.
+3. Use `current_setting('app.workspace_id', true)` so an unset context returns no rows instead of an error, and set the context with `SET LOCAL` inside each transaction.
+4. Background workers set the workspace context per job, from the job's stored workspace, never from the job payload alone.
+5. Turn the four cases above into automated tests (security test S-001).
+
+---
+
+## 6. Target tables by domain (source C)
+
+The complete target model from Baseline 1.0. Section 4 implements the first part of it; the remaining tables are added by later migrations. Where F renamed a table (for example `national_environments` → `national.environments`, `social_platforms` → `accounts.platforms`, `content_assets` → `content.assets`), F's name governs.
+
+### 6.1 Global and national configuration
 
 | Table | Important fields |
 |---|---|
@@ -71,7 +378,7 @@ Editor's note: the entity names and relationship labels are from source C; which
 | service_modules | id, code, version, enabled |
 | module_entitlements | tenant_id, module_id, limits |
 
-### 4.2 Agency and tenant management
+### 6.2 Agency and tenant management
 
 | Table | Important fields |
 |---|---|
@@ -83,7 +390,7 @@ Editor's note: the entity names and relationship labels are from source C; which
 | roles | id, name, permissions |
 | invitations | id, workspace_id, status |
 
-### 4.3 Account management
+### 6.3 Account management
 
 | Table | Important fields |
 |---|---|
@@ -94,7 +401,7 @@ Editor's note: the entity names and relationship labels are from source C; which
 | account_permissions | account_id, scopes |
 | account_health | account_id, status, checked_at |
 
-### 4.4 Content and AI
+### 6.4 Content and AI
 
 | Table | Important fields |
 |---|---|
@@ -107,7 +414,7 @@ Editor's note: the entity names and relationship labels are from source C; which
 | editorial_reviews | id, content_version_id, reviewer |
 | editorial_approvals | id, review_id, decision |
 
-### 4.5 Publishing and analytics
+### 6.5 Publishing and analytics
 
 | Table | Important fields |
 |---|---|
@@ -119,7 +426,7 @@ Editor's note: the entity names and relationship labels are from source C; which
 | monitoring_sources | id, tenant_id, source_type |
 | monitoring_events | id, source_id, event_type |
 
-### 4.6 Compliance and billing
+### 6.6 Compliance and billing
 
 | Table | Important fields |
 |---|---|
@@ -132,9 +439,11 @@ Editor's note: the entity names and relationship labels are from source C; which
 
 ---
 
-## 5. Configurable organisation hierarchy (editor's proposal, R-09)
+---
 
-To support the configurable hierarchy required by source D ([02, section 7](02-platform-architecture.md#7-configurable-institutional-hierarchy-source-d)), the fixed `agencies → clients → workspaces` tables are proposed to become:
+## 7. Configurable organisation hierarchy (editor's proposal, R-09)
+
+Source F's SQL (section 4) places `organisation.units` inside a workspace, under the fixed `agencies → clients → workspaces` chain. That works for agencies serving clients. For a government or enterprise that is not an agency's client, an alternative is to put the hierarchy above workspaces, so that the configurable levels required by sources D and F ([02, section 7](02-platform-architecture.md#7-configurable-institutional-hierarchy-source-d)) describe the organisation itself:
 
 | Table | Important fields |
 |---|---|
@@ -149,7 +458,7 @@ Agencies serving several clients use `client_relationships`; governments and ent
 
 ---
 
-## 6. Commercial, licensing and contract tables (GAP)
+## 8. Commercial, licensing and contract tables (GAP)
 
 Source E, section 17, requires dedicated systems for customer organisations, contracts and amendments, licence entitlements, perpetual licence records, subscription periods, maintenance periods, module activation, deployment registrations, usage limits, invoices and payments, renewal alerts, contract milestones, service-level commitments, and customer data export and termination workflows. It also requires that a perpetual licence is never treated as an ordinary subscription that expires automatically.
 
@@ -178,24 +487,9 @@ Rule: invoices tied to a milestone may only be issued once `contract_milestones.
 
 ---
 
-## 7. Tenant isolation (source C)
-
-All tenant-owned tables must enforce tenant isolation.
-
-Use:
-
-- PostgreSQL Row-Level Security.
-- Tenant-aware repository access.
-- Composite foreign keys where appropriate.
-- Explicit tenant context propagation.
-- Cross-tenant access tests.
-- Separate encryption key boundaries where required.
-
-Do not trust a `tenant_id` supplied by the browser. Derive tenant permissions from authenticated membership and validate them on the server.
-
 ---
 
-## 8. Database performance (source C)
+## 9. Database performance (source C)
 
 For 1,000+ accounts:
 

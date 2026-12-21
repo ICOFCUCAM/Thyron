@@ -15,7 +15,17 @@ Source E defines three commercial deployment models (full text in [11, section 3
 | Hybrid deployment | Hybrid | Split, as recorded in the deployment registration |
 | Sovereign edition (E §2, §5.5) | Dedicated cloud or private deployment, separately designed | As contracted |
 
-### 1.1 Technical deployment modes (source C)
+### 1.1 Technical deployment modes (sources C, F)
+
+Deployment modes (source F):
+
+1. Shared cloud.
+2. Dedicated cloud.
+3. Private deployment.
+4. Hybrid deployment.
+
+Use Terraform for infrastructure provisioning and Kubernetes for workload orchestration. (Source F)
+
 
 | Mode | Description |
 |---|---|
@@ -30,7 +40,30 @@ Customer data location, processing location, backup location and AI provider pro
 
 ## 2. Hybrid deployment architecture (source C)
 
-Hybrid means customers can use the shared THYRON cloud services while sensitive or dedicated workloads operate in private infrastructure.
+Hybrid means customers can use the shared THYRON cloud services while sensitive or dedicated workloads operate in private infrastructure. (Source C)
+
+Two operational planes are required. (Source F)
+
+**Cloud control plane (source F)**
+
+- Global administration.
+- Identity.
+- Subscriptions.
+- Module registry.
+- National configurations.
+- Shared API services.
+- AI orchestration.
+
+**Private data plane (source F)**
+
+- Dedicated databases.
+- Customer storage.
+- Local processing.
+- Customer encryption.
+- Private audit.
+- Customer-specific workloads.
+
+Source C's description of the same two planes follows.
 
 ```mermaid
 flowchart LR

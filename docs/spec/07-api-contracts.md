@@ -2,19 +2,103 @@
 
 [← Specification index](README.md)
 
-Source: C.
+---
 
-THYRON exposes versioned REST APIs, with asynchronous events for long-running operations.
+## 1. Base path and authentication (sources C, F)
 
-- **Base path:** `/api/v1`
-- **Authentication:** OAuth 2.0 / OIDC bearer tokens.
-- All API responses use a consistent envelope.
+All APIs use the base path `/api/v1`. Authentication uses OIDC / OAuth 2.0 bearer tokens.
+
+THYRON exposes versioned REST APIs, with asynchronous events for long-running operations. All API responses use a consistent envelope. (Source C)
+
+Endpoint paths in section 2 are relative to `/api/v1`. Where source C and source F name different paths for the same operation, F's path governs (R-17).
 
 ---
 
-## 1. Country environment
+## 2. Endpoint catalogue (source F)
 
-`POST /api/v1/national-environments`
+### 2.1 Global APIs
+
+| Method | Endpoint | Function |
+|---|---|---|
+| GET | /global/countries | List supported countries |
+| POST | /global/countries | Register country |
+| GET | /global/modules | List service modules |
+| GET | /global/platforms | List integrations |
+| GET | /global/versions | Product versions |
+
+### 2.2 National environment APIs
+
+| Method | Endpoint | Function |
+|---|---|---|
+| POST | /national/environments | Create environment |
+| GET | /national/environments | List environments |
+| GET | /national/environments/:id | Read configuration |
+| PATCH | /national/environments/:id | Update configuration |
+| GET | /national/environments/:id/rules | Retrieve compliance profiles |
+
+### 2.3 Organisation APIs
+
+| Method | Endpoint | Function |
+|---|---|---|
+| POST | /agencies | Register agency |
+| POST | /clients | Register client |
+| POST | /workspaces | Create workspace |
+| POST | /organisations/units | Create organisational unit |
+| POST | /memberships | Invite authorised user |
+
+### 2.4 Account APIs
+
+| Method | Endpoint | Function |
+|---|---|---|
+| POST | /accounts | Register account |
+| GET | /accounts | List authorised accounts |
+| POST | /accounts/:id/connect | Initiate authorisation |
+| GET | /accounts/:id/health | Connection status |
+| POST | /accounts/:id/revoke | Revoke access |
+
+### 2.5 Content APIs
+
+| Method | Endpoint | Function |
+|---|---|---|
+| POST | /content | Create content |
+| GET | /content | Retrieve content |
+| POST | /content/:id/versions | Create revision |
+| POST | /content/:id/sources | Add source |
+| POST | /content/:id/approvals | Request approval |
+
+### 2.6 Publishing APIs
+
+| Method | Endpoint | Function |
+|---|---|---|
+| POST | /publishing/jobs | Create publishing job |
+| GET | /publishing/jobs | List jobs |
+| GET | /publishing/jobs/:id | Job status |
+| POST | /publishing/jobs/:id/cancel | Cancel eligible job |
+| GET | /publishing/jobs/:id/receipts | Publication receipts |
+
+### 2.7 Analytics APIs
+
+| Method | Endpoint | Function |
+|---|---|---|
+| GET | /analytics/overview | Workspace overview |
+| GET | /analytics/accounts | Account metrics |
+| GET | /analytics/content | Content metrics |
+| GET | /analytics/reports | Reports |
+| POST | /analytics/reports | Generate report |
+
+All write operations require authorisation, validation, idempotency where appropriate and audit logging. (Source F)
+
+---
+
+## 3. Request and response contracts (source C)
+
+The request and response bodies below are from Baseline 1.0. Each one shows the path F gives for the same operation.
+
+### 3.1 Country environment
+
+F path: `POST /api/v1/national/environments`
+
+C path: `POST /api/v1/national-environments`
 
 Request:
 
@@ -44,11 +128,12 @@ Response:
 }
 ```
 
----
 
-## 2. Client onboarding
+### 3.2 Client onboarding
 
-`POST /api/v1/clients`
+F path: `POST /api/v1/clients` (with `POST /api/v1/agencies` and `POST /api/v1/workspaces` as separate calls in F)
+
+C path: `POST /api/v1/clients`
 
 ```json
 {
@@ -62,11 +147,12 @@ Response:
 
 The API must verify the requesting user's authority to create clients under that agency.
 
----
 
-## 3. Account registration
+### 3.3 Account registration
 
-`POST /api/v1/accounts`
+F path: `POST /api/v1/accounts` (unchanged)
+
+C path: `POST /api/v1/accounts`
 
 ```json
 {
@@ -79,11 +165,12 @@ The API must verify the requesting user's authority to create clients under that
 
 The account is initially pending authorisation. Registration does not imply that a platform connection has been established.
 
----
 
-## 4. Content creation
+### 3.4 Content creation
 
-`POST /api/v1/content`
+F path: `POST /api/v1/content` (unchanged)
+
+C path: `POST /api/v1/content`
 
 ```json
 {
@@ -108,11 +195,12 @@ Response:
 }
 ```
 
----
 
-## 5. Editorial approval
+### 3.5 Editorial approval
 
-`POST /api/v1/content/{id}/approvals`
+F path: `POST /api/v1/content/:id/approvals` — F describes it as "Request approval"; see R-18
+
+C path: `POST /api/v1/content/{id}/approvals`
 
 ```json
 {
@@ -124,11 +212,12 @@ Response:
 
 The server must confirm the reviewer has appropriate authority and that the exact content version being approved has not changed.
 
----
 
-## 6. Publishing request
+### 3.6 Publishing request
 
-`POST /api/v1/publishing/jobs`
+F path: `POST /api/v1/publishing/jobs` (unchanged)
+
+C path: `POST /api/v1/publishing/jobs`
 
 ```json
 {
@@ -154,11 +243,12 @@ Response:
 
 The server must independently verify that the approved version, intended accounts, client authorisation and publishing policy all match.
 
----
 
-## 7. Analytics
+### 3.7 Analytics
 
-`GET /api/v1/analytics/accounts/{id}`
+F path: `GET /api/v1/analytics/accounts` (F lists the collection; C's per-account form `/analytics/accounts/{id}` is kept)
+
+C path: `GET /api/v1/analytics/accounts/{id}`
 
 Example response:
 
@@ -180,7 +270,7 @@ Actual availability depends on platform API permissions.
 
 ---
 
-## 8. API-wide requirements
+## 4. API-wide requirements (source C)
 
 - Versioned endpoints.
 - OpenAPI documentation.
@@ -195,9 +285,10 @@ Actual availability depends on platform API permissions.
 
 ---
 
-## 9. Still to be specified (GAP)
+## 5. Still to be specified (GAP)
 
 - The consistent response envelope itself (fields for data, errors, correlation ID, pagination cursor).
-- Organisation and hierarchy endpoints replacing `agency_id` / `client_id` (R-09).
+- Request and response bodies for every F endpoint that has none above (global, national read/update/rules, workspaces, units, memberships, account connect/health/revoke, content versions and sources, job cancel and receipts, analytics overview, content and reports).
+- A separate "request review" endpoint, if R-18 is accepted: `POST /content/:id/review-requests`.
 - Commercial endpoints for contracts, licences, entitlements, milestones and usage (R-10).
 - Endpoints for the intelligence modules (R-11).

@@ -1,6 +1,6 @@
 [← Specification index](README.md)
 
-> Source E — the owner's document, reproduced in full. The only change is the product name, which is THYRON throughout (owner's instruction, 2026-12-21). Reconciliation notes R-03, R-04 and R-12 in the [index](README.md#4-reconciliation-register) refer to this document; its text is not altered by them.
+> Source E — the owner's document, reproduced in full. The only change is the product name, which is THYRON throughout (owner's instruction, 2026-12-21). Reconciliation notes R-03, R-04 and R-12 in the [index](README.md#7-reconciliation-register) refer to this document; its text is not altered by them.
 
 # THYRON
 ## Definitive Commercial Architecture, Pricing Catalogue, Licensing Framework and Financial Plan

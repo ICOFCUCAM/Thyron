@@ -4,7 +4,49 @@
 
 ---
 
-## 1. Current positioning (source E)
+## 1. Executive architecture decision (source F)
+
+THYRON is a global communications intelligence and operations platform.
+
+It provides a common software foundation for governments, public institutions, political organisations, communications agencies, NGOs and enterprises.
+
+Customers select their country, organisational structure, modules, integrations, languages, account capacity and hosting requirements.
+
+The core software remains common across all countries. Country-specific differences are managed through versioned configuration packages.
+
+| Property | Baseline |
+|---|---|
+| Document type | Product and Engineering Baseline |
+| Architecture | Global, Multi-Tenant, Modular, Hybrid |
+| Initial deployment | United States |
+| Future deployment | Any supported national jurisdiction |
+| Ownership | Proprietary |
+| Status | Engineering baseline for implementation |
+
+### 1.1 Non-negotiable architecture principles
+
+1. Global-by-design.
+2. Country-independent application logic.
+3. Multi-tenant isolation.
+4. Configurable organisational hierarchy.
+5. Modular service activation.
+6. Independent service boundaries.
+7. Hybrid deployment.
+8. Provider-independent AI orchestration.
+9. API-first integration.
+10. Transparent account ownership and communications governance.
+11. Auditable AI and publishing operations.
+12. Proprietary intellectual property.
+
+### 1.2 Final product definition (source F)
+
+THYRON is a proprietary, globally deployable, modular communications intelligence and operations platform that allows nations, institutions, agencies and organisations to configure, manage and operate their own communications environments through one extensible technology infrastructure.
+
+Source E's commercial positioning, which governs how the product is sold, is in section 2 below (reconciliation R-01).
+
+---
+
+## 2. Current positioning (source E)
 
 **THYRON is a proprietary institutional intelligence and digital operations infrastructure platform.**
 
@@ -18,7 +60,7 @@ The full commercial strategy, target markets, commercial objectives and editions
 
 ---
 
-## 2. Global platform principle (source D)
+## 3. Global platform principle (source D)
 
 THYRON should be a global platform that can be used by any nation or system. This is a fundamental, non-negotiable product principle.
 
@@ -43,7 +85,7 @@ The platform should be capable of supporting non-political institutional communi
 
 ---
 
-## 3. Product definition (source A)
+## 4. Product definition (source A)
 
 A unified intelligence, publishing and operations infrastructure for institutional communication organisations.
 
@@ -65,7 +107,7 @@ The intended end state is a proprietary enterprise platform that can serve sever
 
 ---
 
-## 4. Vision and operating principles (source C)
+## 5. Vision and operating principles (source C)
 
 THYRON is an enterprise platform for managing communications infrastructure, content production, publishing operations, public information monitoring and analytics.
 
@@ -75,7 +117,7 @@ Its core purpose is to give an organisation one place to manage its legitimate a
 - **Architecture:** multi-country, multi-tenant, modular, API-first.
 - **Baseline 1.0 parameters:** initial market United States; hybrid deployment; licensed software plus managed services; scale target 1,000 connected accounts.
 
-### 4.1 What the system supports
+### 5.1 What the system supports
 
 - Transparent institutional and political communications.
 - Policy and legislative information.
@@ -95,7 +137,7 @@ Source E adds, as core capabilities:
 - Evidence preservation.
 - Institutional coordination.
 
-### 4.2 What the system never does
+### 5.2 What the system never does
 
 The platform will not provide covert influence operations, fabricated grassroots identities, artificial public support, deceptive engagement or undisclosed coordinated political activity. (Source C)
 
@@ -103,7 +145,7 @@ The product must not provide covert political influence operations, fabricated i
 
 The platform should support factual communication, public information and transparent civic engagement, not covert political influence operations. (Source B)
 
-### 4.3 Product principles
+### 5.3 Product principles
 
 | Principle | Requirement |
 |---|---|
@@ -119,7 +161,7 @@ The platform should support factual communication, public information and transp
 
 ---
 
-## 5. Permanent product requirements (source D)
+## 6. Permanent product requirements (source D)
 
 | Requirement | Status |
 |---|---|
@@ -138,7 +180,7 @@ The platform should support factual communication, public information and transp
 
 ---
 
-## 6. Customer categories (source D)
+## 7. Customer categories (source D)
 
 | Customer category | Potential applications |
 |---|---|
@@ -151,13 +193,15 @@ The platform should support factual communication, public information and transp
 
 Each category gets its own configuration, available modules, permission model and governance requirements.
 
+Source F confirms the same set: governments, public institutions, political organisations, communications agencies, NGOs and enterprises.
+
 Source E groups customers into three sales markets — Government, Enterprise and Agency — see [11, section 1.1](11-commercial-architecture.md#11-target-markets). The six categories above are configuration types within those markets (reconciliation R-04).
 
 Source C lists eligible customers as: communications agencies, political organisations, public-interest organisations and other eligible institutional clients.
 
 ---
 
-## 7. Positioning history
+## 8. Positioning history
 
 | Stage | Positioning | Source |
 |---|---|---|
@@ -165,4 +209,5 @@ Source C lists eligible customers as: communications agencies, political organis
 | 2 | Configurable, multi-country political communications platform | B |
 | 3 | National Communications Intelligence Infrastructure (US first) | C |
 | 4 | Global communications intelligence infrastructure for any nation or system | D |
-| 5 | **Proprietary institutional intelligence and digital operations infrastructure** (current) | E |
+| 5 | Proprietary, globally deployable, modular communications intelligence and operations platform (engineering baseline) | F |
+| 6 | **Proprietary institutional intelligence and digital operations infrastructure** (current commercial positioning) | E |

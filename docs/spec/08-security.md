@@ -4,13 +4,36 @@
 
 Security is a foundational component, not an optional module. (Source C)
 
-Institutional and political communication systems require particularly strong security because compromised accounts can create serious reputational and operational consequences. (Source A)
+Institutional and political communication systems need particularly strong security, because compromised accounts can cause serious reputational and operational damage. (Source A)
 
-The security architecture should be integrated with the security-first approach used in the owner's OPALAVA work, while keeping THYRON's application and customer data independently isolated. (Source C; see [16](16-group-ecosystem.md).)
+The security architecture should be integrated with the security-first approach of the owner's OPALAVA work, while keeping THYRON's application and customer data independently isolated. (Source C; see [16](16-group-ecosystem.md).)
 
 ---
 
-## 1. Zero Trust security model (source A)
+## 1. Mandatory controls (source F, engineering baseline)
+
+- MFA and passkeys.
+- OIDC authentication.
+- RBAC and ABAC.
+- PostgreSQL RLS.
+- Tenant isolation.
+- Encrypted secrets vault.
+- KMS envelope encryption.
+- TLS.
+- Secure session management.
+- API rate limiting.
+- Network segmentation.
+- Immutable or tamper-evident audit records.
+- Software dependency scanning.
+- Container image scanning.
+- Penetration testing.
+- Backup and disaster recovery.
+
+The tested behaviour of the RLS policy and its proposed hardening are in [06, section 5.3](06-database-schema.md#53-verification-of-the-rls-example-editors-test-2026-12-21).
+
+---
+
+## 2. Zero Trust security model (source A)
 
 | Security control | Implementation |
 |---|---|
@@ -29,7 +52,7 @@ The security architecture should be integrated with the security-first approach 
 
 ---
 
-## 2. Critical security principle (source A)
+## 3. Critical security principle (source A)
 
 The AI must never have direct unrestricted access to social media credentials.
 
@@ -44,9 +67,11 @@ Instead:
 
 This separation prevents an AI agent from taking arbitrary actions through an account.
 
+AI must not access platform credentials directly. Publishing authority belongs to the publishing service, which checks account permissions, client policy and editorial approval. (Source F)
+
 ---
 
-## 3. Identity and access management (source C)
+## 4. Identity and access management (source C)
 
 Implement RBAC combined with ABAC.
 
@@ -68,15 +93,28 @@ Initial roles:
 
 Use least privilege. A content creator must not automatically receive account management or publishing permissions.
 
+These roles are stored as `identity.memberships.role_code` in F's initial SQL ([06, section 4](06-database-schema.md#4-initial-sql-implementation-source-f)).
+
 Editor's note (GAP): the roles needed for the intelligence modules (for example case investigator, evidence custodian, incident coordinator) and for commercial administration (contract manager, licence administrator) are still to be defined.
 
 ---
 
-## 4. Credential security (source C)
+## 5. Credential architecture (sources C, F)
 
-Social media tokens are particularly sensitive.
+Social media credentials must be stored separately from account metadata. (Source F)
 
-Required controls:
+Use (source F):
+
+- Encrypted token vault.
+- Short-lived credentials where supported.
+- Scoped permissions.
+- Revocation.
+- Rotation.
+- No credentials in AI prompts.
+- No credentials in logs.
+- No unrestricted AI access.
+
+Required controls (source C) — social media tokens are particularly sensitive:
 
 - Encrypted credential vault.
 - Envelope encryption.
@@ -91,11 +129,23 @@ Required controls:
 
 ---
 
-## 5. AI security (source C)
+## 6. AI security (sources C, F)
 
-AI agents are treated as untrusted workload participants.
+AI agents are treated as untrusted workload participants. (Source C)
 
-Controls include:
+Enforce (source F):
+
+- Tool allowlists.
+- Input validation.
+- Output validation.
+- Prompt injection protection.
+- Source separation.
+- Execution budgets.
+- Permission checks.
+- Human approval for sensitive actions.
+- Emergency agent shutdown.
+
+Controls (source C):
 
 - Prompt injection protection.
 - Source isolation.
@@ -109,11 +159,11 @@ Controls include:
 - Agent execution logs.
 - Kill switches.
 
-An AI agent must not be able to modify its own permission boundaries.
+An AI agent must not be able to modify its own permission boundaries. (Source C)
 
 ---
 
-## 6. Audit and accountability (source C)
+## 7. Audit and accountability (source C)
 
 Record:
 
@@ -127,6 +177,6 @@ Record:
 - Whether publication succeeded.
 - Whether publication was subsequently withdrawn.
 
-Audit records must be tamper-evident, access-controlled and retained according to applicable policies.
+Audit records must be tamper-evident, access-controlled and retained according to applicable policies. F's initial `compliance.audit_events` table carries actor, action, resource, correlation ID and event data; tamper evidence (for example hash chaining) is still to be added before deployment, as F's own note requires "complete audit controls".
 
 Administrative access to customer data must be controlled, logged and restricted to authorised purposes (source E, §10.4).

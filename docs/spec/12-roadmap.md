@@ -1,14 +1,81 @@
-# 12 — Development roadmap and teams
+# 12 — Implementation plan and milestones
 
 [← Specification index](README.md)
 
-Source: C. The commercial roadmap (seven phases) is in [11, section 17](11-commercial-architecture.md#17-implementation-roadmap-for-the-commercial-architecture) and runs alongside this one. Source A's earlier five-phase plan is in the [appendix](appendix-superseded.md#3-first-development-roadmap-source-a) (reconciliation R-13).
+This is the implementation document: the order to build THYRON in, and for each milestone the parts of the specification it implements and the acceptance tests that prove it. The order is set by source F. The commercial roadmap (seven phases) in [11, section 17](11-commercial-architecture.md#17-implementation-roadmap-for-the-commercial-architecture) runs alongside. Source C's earlier build order and source A's five-phase plan are in the [appendix](appendix-superseded.md) (R-13).
+
+---
+
+## 1. Final engineering directive (source F)
+
+The first development release must implement the foundations in this order:
+
+1. Global Control Plane.
+2. National Configuration Engine.
+3. Tenant and Organisation Management.
+4. Module Entitlement Engine.
+5. Identity and Access Management.
+6. Account Control Plane.
+7. AI Orchestration.
+8. Content and Editorial Services.
+9. Publishing Infrastructure.
+10. Intelligence and Analytics.
+
+Do not start with bulk account operations or autonomous publishing.
+
+First establish the platform's global identity, tenant isolation, security model, configuration system and service boundaries.
 
 Do not attempt to build all 1,000-account capabilities at once. (Source A)
 
 ---
 
-## 1. Implementation programme (source C)
+## 2. Development milestones (source F)
+
+| Milestone | Deliverable |
+|---|---|
+| M1 | Repository, CI/CD, identity and database foundations |
+| M2 | Global control plane |
+| M3 | National configuration engine |
+| M4 | Agency and multi-tenant management |
+| M5 | Account control plane |
+| M6 | AI orchestration and content studio |
+| M7 | Editorial governance |
+| M8 | Publishing and integrations |
+| M9 | Intelligence and analytics |
+| M10 | Hybrid infrastructure |
+| M11 | Security and scale validation |
+| M12 | Initial US commercial deployment |
+
+Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
+
+---
+
+## 3. Milestone implementation map (editor's reorganisation)
+
+For each milestone: what to build, where it is specified, which tests prove it, and which open decisions must be settled first.
+
+| Milestone | Build | Specification | Acceptance tests ([13](13-acceptance-tests.md)) | Decide first | C stage |
+|---|---|---|---|---|---|
+| **M1** Repository, CI/CD, identity and database foundations | Monorepo; CI/CD; database migrations from F's initial SQL with RLS hardening; OIDC sign-in; users and memberships; audit events table; observability | [14](14-repository-governance.md); [06 §1–5](06-database-schema.md); [05 §2](05-technical-architecture.md); [08 §1](08-security.md) | S-002, S-006; RLS cases in 06 §5.3 | R-20 (RLS hardening) | 1 |
+| **M2** Global control plane | Country registry; module registry; connector registry; product versions; deployment registry; global monitoring | [02 §1.1, §2 level 1](02-platform-architecture.md); [07 §2.1](07-api-contracts.md); events `global.*` | — (supports F-001) | — | 1 |
+| **M3** National configuration engine | National environments; versioned configuration packages; country rules registry; jurisdiction profiles; localisation | [02 §1.2, §3–6, §8](02-platform-architecture.md); [07 §2.2, §3.1](07-api-contracts.md); [09 §2–3](09-governance-compliance.md) | F-001; F "multiple national environments", "independent countries" | — | 2 |
+| **M4** Agency and multi-tenant management, with the module entitlement engine and full IAM | Agencies, clients, workspaces; configurable organisation units; memberships and invitations; roles (RBAC + ABAC); module entitlements; licence and entitlement records | [02 §1.3, §2, §7, §11](02-platform-architecture.md); [06 §7–8](06-database-schema.md); [07 §2.3, §3.2](07-api-contracts.md); [08 §4](08-security.md) | F-002–F-005; S-001, S-007; F-013; C-001–C-005 | R-09 (hierarchy), R-10 (commercial schema), R-05 (module catalogue) | 2 |
+| **M5** Account control plane | Account registry; ownership verification; OAuth connect; credential vault; health checks; revocation; rate-limit registry | [04 §1–7](04-accounts-connectors-publishing.md); [07 §2.4, §3.3](07-api-contracts.md); [08 §5](08-security.md) | F-006, F-007; S-003 | — | 3 |
+| **M6** AI orchestration and content studio | LLM Provider Gateway; supervisor and agents; AI task lifecycle; content assets, versions and sources; media workers | [03](03-ai-agent-system.md); [05 §2](05-technical-architecture.md); [07 §2.5, §3.4](07-api-contracts.md); [08 §6](08-security.md) | F-008; S-005, S-010 | R-07 (AI provider), R-16 (compliance agent) | 4 |
+| **M7** Editorial governance | Review requests; approvals bound to exact versions; disclosures; correction and withdrawal | [09 §1 B](09-governance-compliance.md); [07 §3.5](07-api-contracts.md) | F-009 | R-18 (approval endpoint) | 4 |
+| **M8** Publishing and integrations | Publishing jobs, attempts and receipts; idempotency; reconciliation; platform connectors | [04 §6–8](04-accounts-connectors-publishing.md); [07 §2.6, §3.6](07-api-contracts.md); [08 §3](08-security.md) | F-010, F-011; S-004; scale "no duplicate publication" | — | 5 |
+| **M9** Intelligence and analytics | Public information monitoring; analytics snapshots; reports; intelligence modules once specified | [02 §9.1 layers 6–7](02-platform-architecture.md); [05 §5](05-technical-architecture.md); [07 §2.7, §3.7](07-api-contracts.md) | F-012 | R-11 (intelligence modules) | 6 |
+| **M10** Hybrid infrastructure | Terraform; dedicated and private deployments; secure connectivity; data portability; deployment registrations | [10](10-deployment-infrastructure.md) | Reliability tests; S-009; C-009, C-010 | R-06 (deployment mapping) | 7 |
+| **M11** Security and scale validation | Load tests (k6); penetration testing; disaster recovery; tenant-isolation suite | [13 §4–6](13-acceptance-tests.md) | All security, scale and reliability tests | — | 8 |
+| **M12** Initial US commercial deployment | US legal review; pilot; launch readiness | [09 §3](09-governance-compliance.md); [11 §14.4](11-commercial-architecture.md#144-institutional-pilots) | Release gates ([13 §9](13-acceptance-tests.md)) | R-03, R-04 | 8 |
+
+These are planning estimates, assuming a properly staffed development team and timely access to platform APIs. (Source A)
+
+---
+
+## 4. Stage detail (source C)
+
+The content of each delivery stage from Baseline 1.0. Section 3 shows which F milestone each stage belongs to.
 
 A 12-month programme divided into eight delivery stages. This is a proposed delivery sequence; milestones are subject to team capacity and platform approvals.
 
@@ -81,11 +148,13 @@ A 12-month programme divided into eight delivery stages. This is a proposed deli
 
 These are planning estimates, assuming a properly staffed development team and timely access to platform APIs. (Source A)
 
-Editor's note (GAP): the eight stages do not yet include source E's licensing and contract systems (06, section 6) or the intelligence modules (05, section 6). E's Phase 2 "Billing and entitlements" needs an engineering stage; the proposal is to build licence and entitlement records in Stage 2, alongside the module entitlement engine, and to schedule the intelligence modules once they are specified.
+Editor's note (GAP): the eight stages do not yet include source E's licensing and contract systems (06, section 8) or the intelligence modules (05, section 5). E's Phase 2 "Billing and entitlements" needs an engineering stage; the proposal is to build licence and entitlement records in Stage 2, alongside the module entitlement engine, and to schedule the intelligence modules once they are specified.
 
 ---
 
-## 2. Recommended engineering teams (source C)
+---
+
+## 5. Recommended engineering teams (source C)
 
 | Team | Responsibility |
 |---|---|
@@ -99,35 +168,14 @@ Editor's note (GAP): the eight stages do not yet include source E's licensing an
 
 ---
 
-## 3. Recommended implementation order (source C)
-
-Freeze the specification as the initial product baseline and implement in this order:
-
-1. Global Control Plane.
-2. National Configuration Engine.
-3. Agency and Multi-Tenant Management.
-4. Account Control Plane.
-5. AI Orchestration.
-6. Content Studio.
-7. Editorial and Governance.
-8. Publishing Infrastructure.
-9. Intelligence and Analytics.
-10. Hybrid Enterprise Deployment.
-
-Do not begin by building the AI agents or social media automation independently. The account, tenant, permission and governance foundations must exist first.
-
----
-
-## 4. Next engineering deliverable (source C)
+## 6. Next engineering deliverable (source C)
 
 The implementation-ready technical blueprint:
 
 - Architecture decision records.
-- Complete PostgreSQL DDL.
+- Complete PostgreSQL DDL (F's initial SQL is the first part; see [06 §4](06-database-schema.md#4-initial-sql-implementation-source-f)).
 - OpenAPI specifications.
 - Service contracts.
 - Event schemas.
 - Infrastructure manifests.
 - Executable acceptance-test definitions.
-
-Source D names the next version of the architecture document: **THYRON Global Architecture Specification 2.0**, superseding the US-centric assumptions in version 1.0 while retaining the US as the first deployment profile. This specification set is that baseline.

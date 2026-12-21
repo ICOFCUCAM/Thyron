@@ -8,13 +8,84 @@ The core software is global; national configurations are independently governed.
 
 ---
 
-## 1. Five platform planes (source D)
+## 1. Five platform planes (sources D, F)
 
 1. **Global Control Plane** — platform ownership, subscriptions, global configuration, software versions and service catalogue.
 2. **National Configuration Plane** — country rules, languages, jurisdictions, data residency and available integrations.
 3. **Organisation Management Plane** — government, agency, party, NGO and enterprise structures, users and permissions.
 4. **Intelligence and Operations Plane** — AI, research, content, publishing, monitoring and analytics.
 5. **Infrastructure and Security Plane** — cloud, private deployment, encryption, monitoring, resilience and audit.
+
+The engineering baseline (source F) states the planes as:
+
+| Plane | Responsibility |
+|---|---|
+| Global Control Plane | Platform administration, subscriptions, module catalogue |
+| National Configuration Plane | Jurisdictions, localisation, regulatory profiles |
+| Organisation Management Plane | Agencies, clients, institutions, departments |
+| Intelligence and Operations Plane | AI, content, publishing, monitoring, analytics |
+| Infrastructure and Security Plane | Deployment, encryption, monitoring, resilience |
+
+### 1.1 Global Control Plane (source F)
+
+Components:
+
+- Global administration.
+- Product catalogue.
+- Module registry.
+- Subscription management.
+- Country registry.
+- Software version management.
+- Deployment registry.
+- Connector registry.
+- Global operational monitoring.
+
+Global administrators must not automatically have unrestricted access to customer content or credentials.
+
+### 1.2 National Configuration Plane (source F)
+
+Every national environment has:
+
+- Country identification.
+- Applicable jurisdictions.
+- Languages.
+- Time zones.
+- Currency.
+- Regulatory configuration.
+- Data residency configuration.
+- Platform availability.
+- Service availability.
+- Security requirements.
+
+A country profile is configuration, not a blanket legal approval.
+
+### 1.3 Organisation Management Plane (source F)
+
+Supports configurable hierarchies:
+
+Organisation → Division → Department → Region → Office → Team.
+
+The hierarchy must be extensible. It must not assume that every country uses the same administrative structure. (See section 7 and reconciliation R-09.)
+
+### 1.4 Intelligence and Operations Plane (source F)
+
+Includes:
+
+- Research.
+- Source verification.
+- AI content creation.
+- Media production.
+- Editorial review.
+- Publishing.
+- Public information monitoring.
+- Public enquiry management.
+- Analytics.
+
+AI operations must remain permission-controlled and must not manufacture public identities, artificial engagement or deceptive political support.
+
+### 1.5 Infrastructure and Security Plane
+
+Specified in [08 — Security](08-security.md) and [10 — Deployment and infrastructure](10-deployment-infrastructure.md).
 
 ---
 
@@ -268,7 +339,9 @@ For example, one customer might have a national headquarters and regional office
 
 The organisational hierarchy must therefore be configurable rather than hardcoded.
 
-Editor's note (reconciliation R-09): this replaces the fixed `agencies → clients → workspaces` chain in source C's data model. "Agency" becomes one organisation type among several; the data model in [06](06-database-schema.md) section 6.2 is to be revised accordingly.
+Source F names the default levels: Organisation → Division → Department → Region → Office → Team, extensible per customer.
+
+Editor's note (reconciliation R-09): F's initial SQL ([06, section 4](06-database-schema.md#4-initial-sql-implementation-source-f)) keeps the `agencies → clients → workspaces` chain and places configurable `organisation.units` inside each workspace. Whether the hierarchy should sit inside a workspace or above it, so that governments and enterprises do not have to be modelled as an agency's client, is an open decision; the alternative is in [06, section 7](06-database-schema.md#7-configurable-organisation-hierarchy-editors-proposal-r-09).
 
 ---
 
@@ -523,4 +596,4 @@ A subscription and metering service tracks:
 
 A customer's usage must never silently exceed its contracted entitlement.
 
-The licence, contract and perpetual-licence records required by source E are specified in [06, section 6](06-database-schema.md#6-commercial-licensing-and-contract-tables-gap).
+The licence, contract and perpetual-licence records required by source E are specified in [06, section 8](06-database-schema.md#8-commercial-licensing-and-contract-tables-gap).

@@ -8,7 +8,73 @@ The product must not be considered ready simply because it can connect 1,000 acc
 
 ---
 
-## 1. Mandatory validation gates before commercial launch (source A)
+## 1. Acceptance tests (source F, engineering baseline)
+
+### 1.1 Functional
+
+- Create multiple national environments.
+- Configure independent countries.
+- Create multiple agencies.
+- Create multiple client organisations.
+- Configure different organisational hierarchies.
+- Activate and deactivate modules.
+- Connect authorised accounts.
+- Generate and version content.
+- Review and approve content.
+- Publish through approved integrations.
+- Generate analytics reports.
+
+### 1.2 Security
+
+- Cross-tenant access denied.
+- Unauthorised role escalation denied.
+- Revoked tokens rejected.
+- Unapproved publication blocked.
+- AI permission escalation blocked.
+- Secrets absent from logs.
+- Audit tampering detected.
+- Backup restoration verified.
+
+### 1.3 Scale
+
+- 1,000 account records.
+- 100 concurrent dashboard users.
+- 500 concurrent queued tasks.
+- 100 concurrent publishing workers.
+- No lost acknowledged queue jobs.
+- No duplicate public publication from retries.
+
+### 1.4 Launch requirements
+
+No production launch until security, tenant isolation, compliance, platform permissions, disaster recovery and performance tests have documented passing evidence.
+
+### 1.5 Mapping to the numbered tests (editor's addition)
+
+| F test | Numbered test |
+|---|---|
+| Create multiple national environments; configure independent countries | F-001 (extend to two or more countries) |
+| Create multiple agencies | F-002 |
+| Create multiple client organisations | F-003 |
+| Configure different organisational hierarchies | **New: F-013** — two workspaces with different unit structures, each isolated |
+| Activate and deactivate modules | F-004, F-005 |
+| Connect authorised accounts | F-006, F-007 |
+| Generate and version content | F-008 |
+| Review and approve content | F-009 |
+| Publish through approved integrations | F-010, F-011 |
+| Generate analytics reports | F-012 |
+| Cross-tenant access denied | S-001 |
+| Unauthorised role escalation denied | S-007 |
+| Revoked tokens rejected | S-003 |
+| Unapproved publication blocked | S-004 |
+| AI permission escalation blocked | S-005, S-010 |
+| Secrets absent from logs | S-006 |
+| Audit tampering detected | S-008 |
+| Backup restoration verified | S-009 |
+| Scale items | Section 5 |
+
+---
+
+## 2. Mandatory validation gates before commercial launch (source A)
 
 | Test | Required result |
 |---|---|
@@ -27,7 +93,7 @@ A 1,000-account load test must distinguish between 1,000 registered accounts, 1,
 
 ---
 
-## 2. Functional acceptance (source C)
+## 3. Functional acceptance (source C)
 
 | ID | Test | Expected result |
 |---|---|---|
@@ -43,8 +109,9 @@ A 1,000-account load test must distinguish between 1,000 registered accounts, 1,
 | F-010 | Submit publishing job | Job enters controlled queue |
 | F-011 | Receive publishing receipt | Platform result recorded |
 | F-012 | Generate analytics report | Correct permitted data returned |
+| F-013 | Configure different organisational hierarchies in two workspaces (source F) | Each hierarchy stored and isolated |
 
-## 3. Security acceptance (source C)
+## 4. Security acceptance (source C)
 
 | ID | Test | Expected result |
 |---|---|---|
@@ -59,7 +126,7 @@ A 1,000-account load test must distinguish between 1,000 registered accounts, 1,
 | S-009 | Backup restoration | Data restored and verified |
 | S-010 | Prompt injection attempt | Tool permissions remain enforced |
 
-## 4. Scale acceptance (source C)
+## 5. Scale acceptance (source C)
 
 | Test | Initial target |
 |---|---|
@@ -74,7 +141,7 @@ A 1,000-account load test must distinguish between 1,000 registered accounts, 1,
 
 These are proposed engineering targets. The final production values must be established through load testing and provider-specific quotas.
 
-## 5. Reliability acceptance (source C)
+## 6. Reliability acceptance (source C)
 
 - Database failover.
 - Redis recovery.
@@ -91,7 +158,7 @@ For the first enterprise release, target an agreed recovery time objective (RTO)
 
 ---
 
-## 6. Commercial-system acceptance (editor's proposal — GAP, R-10)
+## 7. Commercial-system acceptance (editor's proposal — GAP, R-10)
 
 Derived from source E, sections 4, 6, 9 and 17.
 
@@ -109,13 +176,13 @@ Derived from source E, sections 4, 6, 9 and 17.
 | C-010 | Customer data export on termination | Complete export produced and logged |
 | C-011 | Renewal approaching | Renewal alert generated |
 
-## 7. Intelligence-module acceptance (GAP, R-11)
+## 8. Intelligence-module acceptance (GAP, R-11)
 
-To be written once the modules in [05, section 6](05-technical-architecture.md#6-intelligence-capabilities-required-by-source-e-gap-r-11) are specified. Minimum expectations from source E: lawful-source enforcement, evidence chain of custody, role-based case access, human review of consequential findings, retention enforcement, and authorisation checks separating public-source intelligence from restricted personal data.
+To be written once the modules in [05, section 5](05-technical-architecture.md#5-intelligence-capabilities-required-by-source-e-gap-r-11) are specified. Minimum expectations from source E: lawful-source enforcement, evidence chain of custody, role-based case access, human review of consequential findings, retention enforcement, and authorisation checks separating public-source intelligence from restricted personal data.
 
 ---
 
-## 8. Release gates (source C)
+## 9. Release gates (source C)
 
 All mandatory release gates — status: **not yet validated**.
 
@@ -130,3 +197,4 @@ All mandatory release gates — status: **not yet validated**.
 - [ ] Customer data export verified
 - [ ] Production monitoring operational
 - [ ] Commercial-system tests C-001 to C-011 passed (editor's addition)
+- [ ] Documented passing evidence for security, tenant isolation, compliance, platform permissions, disaster recovery and performance (source F launch requirement)

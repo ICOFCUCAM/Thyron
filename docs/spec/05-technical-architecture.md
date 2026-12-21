@@ -37,122 +37,167 @@ Editor's note: the original diagram's node labels are reproduced; the connecting
 
 ---
 
-## 2. Application layer and backend services (source A)
+## 2. Technology stack (source F, engineering baseline)
 
-### 2.1 Application layer
+| Component | Technology |
+|---|---|
+| Frontend | Next.js |
+| Language | TypeScript |
+| Backend | NestJS |
+| AI workers | Python |
+| AI provider integration | OpenAI API (see note) |
+| Database | PostgreSQL |
+| Database extensions | pgvector |
+| Queue | Redis + BullMQ |
+| Event streaming | NATS JetStream |
+| Search | OpenSearch |
+| Object storage | S3-compatible |
+| Authentication | OIDC / OAuth 2.0 |
+| Infrastructure | Docker + Kubernetes |
+| Infrastructure as Code | Terraform |
+| Monitoring | OpenTelemetry |
+| Metrics | Prometheus + Grafana |
+| API documentation | OpenAPI |
+| Testing | Jest, Playwright, k6 |
 
-- Agency or Organisation Dashboard
-- Client Dashboard
-- Account Manager
-- Editorial Studio
-- Campaign Calendar
-- Analytics Studio
+Note (reconciliation R-07): F's principle 8 requires provider-independent AI orchestration. The OpenAI API is therefore integrated as one adapter behind the LLM Provider Gateway, not hard-wired into the orchestrator. Source C's stack table and source A's technology choices are kept in the [appendix](appendix-superseded.md#5-earlier-technology-choices-sources-a-and-c).
 
-### 2.2 Backend services
+### 2.1 Modular first (sources C, F)
 
-- Identity Service
-- Tenant Service
-- National Configuration Service (source B/C)
-- Account Service
-- AI Orchestrator
-- Content Service
-- Media Service
-- Publishing Service
-- Analytics Service
-- Compliance Service
-- Billing Service
+Begin with a modular NestJS application and independently deployable workers. Extract services into separate deployments as scale and operational requirements justify it. (Source F)
 
-### 2.3 Infrastructure components
+Do not begin with 30 independent microservices. Start with clearly separated domain modules and independently deployed workers. This reduces initial engineering complexity while preserving the ability to scale to 1,000+ accounts. (Source C)
+
+---
+
+## 3. Application layer and services
+
+### 3.1 Applications (source F repository; source A application layer)
+
+| Application (F) | Interfaces it holds (A) |
+|---|---|
+| `web` | Public and shared web interface |
+| `global-admin` | Global control plane administration |
+| `agency-portal` | Agency or Organisation Dashboard, Account Manager, Campaign Calendar |
+| `client-portal` | Client Dashboard, Editorial Studio, Analytics Studio |
+| `mobile` | Mobile access |
+
+### 3.2 Services (source F repository)
+
+- identity
+- global-control
+- national-config
+- organisation
+- tenant
+- accounts
+- ai-orchestrator
+- content
+- editorial
+- publishing
+- intelligence
+- analytics
+- compliance
+- billing
+- notifications
+
+Source A also listed a Media Service; in F, media processing runs in the `media` workers. Service ownership boundaries are in [02, section 10](02-platform-architecture.md#10-service-ownership-boundaries-source-c).
+
+### 3.3 Infrastructure components (source A)
 
 - PostgreSQL
 - Redis / BullMQ
 - Object Storage
-- Vector Database
-- Event Bus
+- Vector Database (pgvector)
+- Event Bus (NATS JetStream)
 - Observability
 
 ---
 
-## 3. Technology stack (source C)
+## 4. Event architecture (source F)
 
-| Layer | Selected technology |
-|---|---|
-| Web application | Next.js |
-| UI | React + TypeScript |
-| Backend | NestJS |
-| AI workers | Python |
-| AI orchestration | Provider-independent LLM Provider Gateway (source C named the OpenAI API — see note) |
-| Database | PostgreSQL |
-| Queue | Redis + BullMQ |
-| Event streaming | NATS JetStream |
-| Search | OpenSearch |
-| Vector database | pgvector |
-| Object storage | S3-compatible |
-| Authentication | OIDC / OAuth 2.0 |
-| Observability | OpenTelemetry |
-| Dashboards | Grafana |
-| Containerisation | Docker |
-| Orchestration | Kubernetes |
-| Deployment | THYRON's proprietary deployment infrastructure (source A) |
+Use NATS JetStream for asynchronous service coordination.
 
-Note (reconciliation R-07): source C's stack table named the OpenAI API for AI orchestration, while its development rule 10 says core platform functionality must not depend on one particular AI provider, and its decisions table says "Provider-independent orchestration". The baseline therefore uses a gateway with pluggable providers. Source A listed the same stack with "NATS or Kafka" for event streaming; source C selected NATS JetStream.
+### 4.1 Initial event catalogue
 
----
+```text
+global.country.registered
+national.environment.created
+national.configuration.updated
 
-## 4. Architectural recommendation: modular first (source C)
+agency.created
+client.created
+workspace.created
+membership.created
 
-Do not begin with 30 independent microservices.
+module.activated
+module.deactivated
 
-Start with a modular NestJS application, clearly separated domain modules, and independently deployed workers.
+account.registered
+account.authorised
+account.revoked
+account.health.changed
 
-Extract services into independent deployments when their operational requirements justify it.
-
-This reduces initial engineering complexity while preserving the ability to scale to 1,000+ accounts.
-
----
-
-## 5. Event-driven processing (source C)
-
-NATS JetStream coordinates operational events.
-
-Example event types:
-
-```
-tenant.created
-country.environment.activated
-account.connected
-account.disconnected
 content.created
+content.version.created
 content.review.requested
 content.approved
 content.rejected
+
+ai.task.created
+ai.task.completed
+ai.task.failed
+
 publishing.job.created
+publishing.job.started
 publishing.job.completed
 publishing.job.failed
-analytics.snapshot.received
-compliance.alert.created
+
+analytics.snapshot.created
+compliance.case.opened
+compliance.case.closed
 ```
 
-Each event has:
+Source C's earlier event list is in the [appendix](appendix-superseded.md#7-baseline-10-event-list-source-c) (R-21).
 
-- Unique event ID.
-- Tenant ID.
-- Event type.
-- Timestamp.
-- Actor identity.
-- Correlation ID.
+### 4.2 Event envelope
+
+All events must include:
+
+- Event ID.
 - Schema version.
-- Relevant resource reference.
+- Tenant and workspace context.
+- Actor or service identity.
+- Timestamp.
+- Correlation ID.
+- Resource reference.
 
-Use transactional outbox patterns to avoid database updates succeeding while corresponding events are lost.
+Implement transactional outbox, idempotent consumers, retry limits and dead-letter handling. (Source F)
 
-Editor's addition (GAP, R-10): source E's commercial systems imply further events, to be confirmed: `licence.issued`, `licence.entitlement.changed`, `contract.amended`, `maintenance.period.started`, `maintenance.period.expiring`, `deployment.registered`, `milestone.accepted`, `usage.limit.reached`.
+Use transactional outbox patterns to avoid database updates succeeding while corresponding events are lost. (Source C)
+
+### 4.3 Proposed additional events (editor's proposal — GAP)
+
+Not yet in F's catalogue, needed by sources C and E:
+
+```text
+account.disconnected            (C: account lifecycle)
+account.suspended               (C: account suspension subsystem)
+compliance.alert.created        (C)
+licence.issued                  (E §4, §17)
+licence.entitlement.changed     (E §4.3)
+contract.amended                (E §17)
+maintenance.period.started      (E §4.2)
+maintenance.period.expiring     (E §4.2, renewal alerts)
+deployment.registered           (E §3.3)
+milestone.accepted              (E §9.4)
+usage.limit.reached             (C §10.4, E §17)
+```
 
 ---
 
-## 6. Intelligence capabilities required by source E (GAP, R-11)
+## 5. Intelligence capabilities required by source E (GAP, R-11)
 
-Source E sells these capabilities, but no technical draft specifies them yet. The requirements below are taken word for word from E; the design is still to be written.
+Source E sells these capabilities, but no technical source specifies them yet. The requirements below are taken word for word from E; the design is still to be written.
 
 | Capability | Requirements stated in E |
 |---|---|
@@ -163,4 +208,4 @@ Source E sells these capabilities, but no technical draft specifies them yet. Th
 | Incident Management and Coordination | Transparent incident reporting; human review of consequential findings |
 | All of the above | Defined retention periods; independent auditability; lawful access authorisation; customer-controlled data governance; no unlawful mass surveillance |
 
-To be specified for each: data model, service boundary, agent or worker, API contract, security controls and acceptance tests.
+To be specified for each: data model, service boundary, agent or worker, API contract, security controls and acceptance tests. F's `intelligence` service and schema are the intended home.
