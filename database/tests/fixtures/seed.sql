@@ -6,8 +6,8 @@ BEGIN;
 INSERT INTO global.countries (id, iso_code, name, status)
 VALUES ('c0000000-0000-0000-0000-000000000001', 'ZZ', 'Testland', 'supported');
 
-INSERT INTO national.environments (id, country_id, name, default_language, default_currency, status)
-VALUES ('e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Testland national', 'en', 'USD', 'pending');
+INSERT INTO national.environments (id, country_id, name, default_language, default_currency, status, ai_processing_regions)
+VALUES ('e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Testland national', 'en', 'USD', 'pending', '{test-region}');
 INSERT INTO national.jurisdictions (id, environment_id, code, name, level)
 VALUES ('d0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'ZZ', 'Testland', 'national');
 INSERT INTO national.jurisdiction_profiles (jurisdiction_id, profile_type, version, review_status, reviewed_by, reviewed_at, effective_from)
