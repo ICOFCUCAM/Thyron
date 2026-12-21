@@ -48,4 +48,13 @@ BEGIN
   PERFORM set_config('app.scope',        p_scope, true);
   EXECUTE format('SET LOCAL ROLE %I', p_role);
 END $$;
+-- Ends a unit of change inside a test transaction, as a commit would: runs
+-- deferred triggers now (configuration snapshots) and closes open
+-- configuration versions, so the next change opens a new one.
+CREATE FUNCTION test.next_change() RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  PERFORM set_config('national.open_versions', '', true);
+END $$;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA test TO PUBLIC;
