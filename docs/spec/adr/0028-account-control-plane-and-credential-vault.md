@@ -4,10 +4,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (implemented in M5; awaiting the owner's approval) |
+| Status | Accepted (owner decision D-16, 2026-12-21; implemented in M5) |
 | Date | 2026-12-21 |
 | Reconciliation item | — (adds operations to F's Accounts paths, see decision 6) |
-| Deciders | THYRON owner, on THYRON engineering's proposal |
+| Deciders | THYRON owner (D-16), on THYRON engineering's proposal |
 
 ## Context
 
