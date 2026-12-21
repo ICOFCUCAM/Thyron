@@ -213,3 +213,49 @@ The system scales horizontally according to actual queue depth, CPU, memory, req
 - Software supply-chain controls.
 
 For the initial US launch, provide a US-hosted deployment option. A private deployment must be separately provisioned and independently monitored.
+
+---
+
+## 6. Sovereign cloud (editor's specification)
+
+### 6.1 Definition
+
+A **sovereign cloud** is cloud infrastructure in which a nation, or an institution acting under its law, keeps control in four ways:
+
+| Dimension | What it means | Question it answers |
+|---|---|---|
+| **Data sovereignty** | Data, backups and logs are stored and processed only inside the chosen jurisdiction | Where is our data, physically and legally? |
+| **Operational sovereignty** | The platform is run, supported and administered by staff who are located in the jurisdiction and cleared under its rules. No foreign operator has standing access | Who can touch the systems, and from where? |
+| **Legal sovereignty** | The operator is not subject to a foreign law that could compel it to disclose data or switch off service | Which courts and governments can order access? |
+| **Technical sovereignty** | The customer holds the encryption keys and can inspect, audit and keep running the system, even when disconnected from the vendor | Can we keep operating, and prove control, if the vendor or a foreign government withdraws? |
+
+"Data residency" alone covers only the first row. A deployment is sovereign only when all four hold. It can be built on a national provider's cloud, a hyperscaler's sovereign region operated by a local partner, or the customer's own data centres.
+
+### 6.2 Why it matters for THYRON
+
+- **The data is the most sensitive a state holds.** THYRON stores intelligence observations, case files, evidence, threat assessments and official communications credentials. A government cannot let a foreign party reach them through access or legal compulsion.
+- **It is often a legal or procurement precondition.** Public-sector security, data-protection and classification rules in many countries require in-country hosting, local operation and certified providers. Without a sovereign option, THYRON cannot bid for National and Sovereign edition contracts (E §5.4–5.5).
+- **Evidence must stand up in court.** Chain of custody is stronger when evidence never leaves the jurisdiction and the custodian controls the keys (THR-041, RSK-021).
+- **Continuity.** A national deployment must keep running through a dispute with the vendor, sanctions, export controls or loss of international connectivity (RSK-013, RSK-028).
+- **Trust and legitimacy.** Citizens and oversight bodies accept a government platform more readily when it is demonstrably under national control.
+- **Commercial value.** Sovereign deployment is a separately priced line: design $250,000–$750,000, implementation $1M–$5M, and operations $0.5M–$5M+ a year (E §5.5). It also supports perpetual, customer-operated licences (E §4.2).
+
+### 6.3 How THYRON delivers it
+
+| Requirement | THYRON design | Where |
+|---|---|---|
+| Data and processing stay in country | Customer-operated mode. Storage, processing, backup, access and AI locations are recorded per deployment, and the database refuses a registration that omits any of them | §2 above; `commercial.deployment_registrations` (0004); NFR-DRS-01–03 |
+| No vendor standing access | The customer operates the platform, or a certified in-country partner does. Vendor support uses just-in-time access granted by the customer and is logged in the audit chain | [08](08-security.md); NFR-SE-09; [23](23-operations.md) |
+| Customer-held keys | Customer KMS or HSM for database, object storage and vault encryption (`customer_managed_keys`) | 0004; [22](22-data-governance.md) |
+| Runs disconnected | Signed release bundles delivered offline or by controlled transfer. A signed licence file needs no call home, and perpetual licences never expire | §2 above; E §17 |
+| AI without foreign providers | The LLM provider gateway routes only to in-country or self-hosted models | [03](03-ai-agent-system.md); [05 §1.1](05-technical-architecture.md#11-target-runtime-architecture-editors-upgrade-built-on-source-f); NFR-DRS-03 |
+| Auditable by the state | Hash-chained audit and custody logs that the customer can verify itself (`verify_audit_chain`, `verify_custody_chain`) | 0006, 0007 |
+| Exit | Full export in open formats, then verified deletion | C-010; NFR-PO-01–04 |
+
+### 6.4 What still has to be built (M10)
+
+- An offline packaging and signing pipeline for release bundles and licence files.
+- A self-hosted model pack: approved open-weight models, sized and tested for in-country inference.
+- A certified-partner programme and in-country support arrangements.
+- An installation and verification kit that lets the customer confirm the four sovereignty dimensions on site.
+- Mapping to each target country's certification scheme. Which schemes apply is a legal question for each jurisdiction profile (09).

@@ -53,6 +53,7 @@
 | RBAC | Role-based access control |
 | RLS | PostgreSQL Row-Level Security |
 | RPO / RTO | Recovery point objective / recovery time objective |
+| Sovereign cloud | Cloud infrastructure under a nation's control in four ways: data stays in the jurisdiction, operation is local, no foreign law can compel access, and the customer holds the keys and can run disconnected; see [10 §6](10-deployment-infrastructure.md#6-sovereign-cloud-editors-specification) |
 | Sovereign deployment | An isolated national or customer-controlled deployment, separately designed and priced |
 | Subscription licence | Time-limited right of use for 12, 36 or 60 months |
 | TCV | Total Contract Value |
