@@ -4,10 +4,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (implemented in M4; awaiting owner approval) |
+| Status | Accepted (owner decision D-15, 2026-12-21; implemented in M4) |
 | Date | 2026-12-21 |
 | Reconciliation item | — (adjusts the F path `POST /agencies`, see decision 1) |
-| Deciders | THYRON engineering; owner approval pending |
+| Deciders | THYRON owner (D-15), on THYRON engineering's proposal |
 
 ## Context
 
