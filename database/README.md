@@ -1,0 +1,39 @@
+# THYRON database
+
+PostgreSQL 16 schema for the THYRON platform, written as ordered migrations,
+with a test suite that proves the security rules hold in the database itself
+(not only in application code). Design: [specification 06](../docs/spec/06-database-schema.md).
+
+## Migrations
+
+| File | Contents |
+|---|---|
+| `0001_roles_schemas_security.sql` | Roles (`thyron_owner`, `thyron_app`, `thyron_worker`, `thyron_auditor`, `thyron_relay`), 17 schemas, session-context functions, shared triggers |
+| `0002_global_national.sql` | Countries, product versions, module catalogue (11 modules), AI agent catalogue (13 agents, none may publish), platforms, national environments, jurisdictions and versioned jurisdiction profiles |
+| `0003_identity_organisation.sql` | Tenants, organisations, configurable unit hierarchy, workspaces, agency client engagements, users, 17 roles, memberships, invitations |
+| `0004_commercial_billing.sql` | Contracts, 14 programme documents, licences (subscription 12/36/60 months; perpetual never expires), entitlements, module entitlements, maintenance, deployment registration, usage metering, milestones, SLAs, renewals, data export, invoices, payments |
+| `0005_accounts_content_publishing.sql` | Official accounts and ownership verification, vault-referenced authorisations, content assets and immutable versions, AI tasks and logs, reviews, approvals, campaigns, publishing jobs, attempts, receipts |
+| `0006_intelligence.sql` | Legal authorisations, sources, collection tasks, observations, indicators, alerts, cases and access grants, findings, evidence, hash-chained custody, incidents |
+| `0007_analytics_compliance_events.sql` | Analytics aggregates, hash-chained audit log, compliance cases, policy decisions, retention, legal holds, data subject requests, transactional outbox |
+| `0008_rls_grants.sql` | Row-level security on every tenant table (enabled and forced), need-to-know case policies, least-privilege grants |
+
+## Rules the database enforces
+
+- Tenant and workspace isolation by row-level security, **forced** so the table owner is filtered as well; an unset context returns no rows and refuses writes.
+- Cross-tenant references are impossible: every child row points at its parent through `(id, tenant_id)`.
+- Publishing needs an `approved` decision on the **exact** version text (SHA-256 match), by someone other than the author, on a verified and connected account in the same workspace, with the `comms_ops` module licensed and no kill switch set. Retries cannot publish twice.
+- Platform tokens are never stored: only `vault://` references.
+- AI-generated content must carry a disclosure label; no AI agent may publish.
+- Licences: perpetual licences have no end date; subscriptions run 12, 36 or 60 months; exclusive, transferable or perpetual national licences need board approval; milestone invoices need acceptance.
+- Intelligence: collection on individuals, and any module that requires it, needs an active legal authorisation that covers the module, purpose and period, recorded and verified by two different people. Consequential findings need a second-person review. Case material is need-to-know. Evidence is immutable and its custody log is hash-chained.
+- Audit: append-only, hash-chained per tenant, readable only by the auditor role; edits, deletions and truncation are refused or detected.
+
+## Running the tests
+
+Needs PostgreSQL 16 and a superuser connection (migration 0001 creates roles).
+
+```bash
+PGHOST=localhost PGUSER=postgres database/tests/run.sh
+```
+
+The script creates `thyron_test` (override with `THYRON_TEST_DB`), applies every migration, loads `tests/fixtures/`, and runs each test file. Each assertion prints `ok …`; the first failure stops the run. CI runs the same script on every change under `database/` (`.github/workflows/database.yml`).

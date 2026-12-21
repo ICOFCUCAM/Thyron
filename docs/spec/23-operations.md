@@ -1,0 +1,208 @@
+# 23 — Operations
+
+[← Specification index](README.md)
+
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-23 |
+| Version | 1.0 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
+---
+
+## 1. Environments
+
+Separate development, staging and production environments are required (source C). THYRON standard adds the following detail.
+
+| Environment | Purpose | Data | Access | Deployed by |
+|---|---|---|---|---|
+| Local | Developer workstation | Synthetic seeds only | Developer | Developer |
+| Development (shared) | Integration of merged work | Synthetic | Engineering | CI on every merge to main |
+| Staging | Release candidate testing, load, chaos and DR tests | Synthetic or anonymised; never production credentials (source C rule 7) | Engineering, QA | CI on release tag |
+| Production — shared cloud | Multi-tenant SaaS | Customer | Just-in-time only | Release pipeline after change approval |
+| Production — dedicated | One customer per environment | Customer | Just-in-time only | Release pipeline, scheduled with customer |
+| Production — private | Customer-operated | Customer | Customer staff; THYRON only on invitation | Customer, using THYRON release packages |
+| Production — hybrid | Cloud plane by THYRON, private plane by customer | Split per deployment registration | As each plane | Coordinated release |
+| Production — sovereign | In-jurisdiction | Customer | In-jurisdiction cleared staff if contracted | Customer change board |
+
+Platform sandbox accounts (test pages and channels) are used for connector testing in staging; real customer accounts are never connected outside production.
+
+---
+
+## 2. Release management
+
+| Topic | Standard |
+|---|---|
+| Versioning | Semantic versioning `MAJOR.MINOR.PATCH` for the platform; API versioned by path (`/api/v1`); event schemas versioned per event |
+| Release cadence | Shared cloud: weekly minor/patch releases; security patches as needed. Dedicated, private, sovereign: monthly or customer-scheduled |
+| Change classes | **Standard** (pre-approved, low risk, e.g. patch); **Normal** (change approval by engineering lead and product owner); **Emergency** (security or SEV1 fix, approved by on-call lead, reviewed within 2 business days) |
+| Change approval | Normal changes need: passing CI, migration review, security review if touching identity, RLS, vault or AI tools, rollback plan (source C rule 9) |
+| Deployment method | Blue-green or rolling deployments (source C); database migrations are backward compatible for one release (expand–contract) |
+| Feature flags | Per tenant, linked to module entitlements; new risky behaviour ships dark first |
+| Rollback | Application: redeploy previous image within 15 min. Database: forward-fix preferred; down-migrations tested for every release; point-in-time restore as last resort |
+| Release notes | Published to customers 5 business days before minor releases on dedicated deployments; same day for shared cloud |
+| Freeze periods | Customer-declared freeze windows (for example election periods or national events) block non-emergency changes for that customer's environments |
+
+---
+
+## 3. Monitoring and alerting
+
+### 3.1 Golden signals
+
+Every service reports latency, traffic, errors and saturation through OpenTelemetry to Prometheus and Grafana (source F).
+
+### 3.2 Key alerts
+
+| Alert ID | Condition | Severity | Routed to |
+|---|---|---|---|
+| ALR-01 | API availability below 99.9% over rolling 1 h | SEV2 (SEV1 if < 95%) | On-call engineer |
+| ALR-02 | p95 interactive latency > 2× target for 10 min | SEV3 | On-call engineer |
+| ALR-03 | Publishing queue delay p95 > 5 min | SEV2 | On-call engineer |
+| ALR-04 | Dead-letter queue receives any message | SEV3 | Owning team |
+| ALR-05 | Audit hash-chain verification failure | SEV2 | Security on-call |
+| ALR-06 | Any query error "row-level security" in production logs above baseline | SEV2 | Security on-call |
+| ALR-07 | Secret pattern detected in logs | SEV2 | Security on-call |
+| ALR-08 | Publishing volume per tenant > 3× 30-day average within 1 h | SEV2 | Security on-call and compliance |
+| ALR-09 | Intelligence collection volume above authorisation threshold (21 THR-083) | SEV2 | Compliance |
+| ALR-10 | Platform connector error rate > 5% for 15 min | SEV3 | Integration team |
+| ALR-11 | Token expiry within 7 days for active accounts | Notice | Customer and agency operator |
+| ALR-12 | Database replication lag > 30 s | SEV2 | On-call engineer |
+| ALR-13 | Backup job failed | SEV2 | On-call engineer |
+| ALR-14 | Certificate expiry within 14 days | SEV3 | Platform team |
+| ALR-15 | AI spend per tenant > 90% of budget | Notice | Customer administrator |
+
+---
+
+## 4. On-call
+
+| Rota | Coverage | Size | Escalation |
+|---|---|---|---|
+| Platform on-call | 24/7 | Primary and secondary, weekly rotation, minimum 6 engineers in rota | Engineering lead → CTO |
+| Security on-call | 24/7 | Primary, weekly rotation | Security lead → CISO |
+| Compliance duty | Business hours, 24/7 for SEV1 misuse | Named officer | Compliance lead → legal counsel |
+
+Pages must be acknowledged within 5 minutes (SEV1) or 15 minutes (SEV2). Alert quality target: ≤ 10% non-actionable pages (NFR-OB-05).
+
+---
+
+## 5. Incident management
+
+### 5.1 Severity definitions
+
+| Severity | Definition | Examples | Response (24/7 tiers) | Customer update interval |
+|---|---|---|---|---|
+| SEV1 | Critical: platform or core function unavailable for many customers; confirmed security breach; unauthorised publication | API down; cross-tenant data exposure; compromised account publishing | 15 min | Every 30 min |
+| SEV2 | Major: a core function degraded, or a single large customer down; suspected security incident | Publishing delayed > 30 min; audit chain break | 1 h | Every 2 h |
+| SEV3 | Minor: non-core function impaired, workaround exists | One connector failing; report generation slow | 4 h | Daily |
+| SEV4 | Low: cosmetic or question | UI defect | 1 business day | On resolution |
+
+Response times per support tier are in [20, section 14](20-non-functional-requirements.md#14-supportability).
+
+### 5.2 Roles
+
+| Role | Responsibility |
+|---|---|
+| Incident commander | Owns the incident, decisions and timeline |
+| Technical lead | Diagnosis and fix |
+| Communications lead | Customer and status-page updates |
+| Security lead | Joins every security incident; evidence preservation |
+| Compliance officer | Joins misuse and data-protection incidents; regulator notification assessment |
+| Scribe | Timeline in the incident record |
+
+### 5.3 Customer and regulator notification
+
+- Customers affected by SEV1 or SEV2 are notified within 1 hour of declaration.
+- Personal-data breaches: THYRON as processor notifies the customer without undue delay and within 24 hours of confirmation, so the customer can meet its own statutory deadlines (for example 72 hours under GDPR); as controller THYRON notifies the regulator itself.
+- Notification content: what happened, data and accounts affected, actions taken, actions required by the customer, next update time.
+
+### 5.4 Post-incident review
+
+Required for every SEV1 and SEV2, within 5 business days: timeline, root cause, contributing factors, what went well, actions with owners and due dates. Blameless format. Customer-facing summary for SEV1 within 10 business days.
+
+---
+
+## 6. Security incident and account-compromise runbook
+
+Based on source A §7 F (account compromise procedures, emergency publication suspension, token revocation, incident investigation, client notification, evidence preservation).
+
+| Step | Action | Who | Target time |
+|---|---|---|---|
+| 1 | Declare incident (SEV1 if unauthorised publication) | Anyone; on-call confirms | Immediately |
+| 2 | **Emergency publication suspension**: set the tenant (or affected accounts) to `publishing_suspended`; queued jobs held, not deleted | On-call or customer administrator | ≤ 10 min |
+| 3 | **Token revocation**: revoke affected platform authorisations in the vault and at the platform; mark accounts `revoked` | On-call | ≤ 15 min |
+| 4 | Contain identity: force sign-out, disable compromised users, rotate service credentials if implicated | Security lead | ≤ 30 min |
+| 5 | **Evidence preservation**: snapshot relevant audit events, logs and job records; verify audit hash chain; record custody | Security lead | ≤ 1 h, before any clean-up |
+| 6 | Withdraw unauthorised posts where the platform supports it (source A layer 5) | Customer with on-call support | ≤ 1 h |
+| 7 | **Client notification** per 5.3 | Communications lead | ≤ 1 h |
+| 8 | Investigate root cause | Technical and security leads | Ongoing |
+| 9 | Restore: reconnect accounts with fresh authorisation and ownership re-verification; lift suspension with customer approval | Customer and on-call | After containment |
+| 10 | Post-incident review | Incident commander | ≤ 5 business days |
+
+AI kill switch: on-call can stop all agent execution platform-wide (≤ 60 s) or per tenant (≤ 10 s) (NFR-SE-12). Misuse kill switch: compliance can suspend a tenant's publishing, AI or intelligence modules (21 §7).
+
+---
+
+## 7. Backup and disaster recovery
+
+| Item | Procedure | Cadence |
+|---|---|---|
+| Database backup | Continuous WAL archiving plus daily full backup, encrypted, copied to a second region (shared cloud) | Continuous / daily |
+| Object storage | Versioning and cross-region replication; object lock for Legal-evidential objects | Continuous |
+| Event streams | JetStream replicated across 3 nodes; streams are rebuildable from the outbox | Continuous |
+| Vault | Encrypted snapshots, separate keys | Hourly |
+| Sample restore | Restore one tenant's data to an isolated environment and verify checksums | Monthly |
+| Full DR test | Fail over shared cloud to secondary region; measure RTO/RPO against NFR-DR-01 | Twice a year |
+| Dedicated and sovereign DR test | As contracted; minimum quarterly, customer may witness | Quarterly |
+| DR test report | Results, measured RTO/RPO, issues and actions | After each test |
+
+---
+
+## 8. Capacity management
+
+- Monthly capacity review against the scale stages in [20, section 4](20-non-functional-requirements.md#4-scalability).
+- Headroom rule: keep at least 40% spare capacity on API, workers and database at peak.
+- Scale triggers: CPU > 70% sustained 15 min, queue depth > 2× worker count, database connections > 70% of pool.
+- Before signing a contract that would exceed the current stage (for example more than 1,000 accounts), run the next stage's load test.
+- Platform API quotas tracked per connector; quota increase requests raised 60 days before forecast need.
+
+---
+
+## 9. Managed-services operating model
+
+Aligned with the managed-services catalogue in source E §8. Staffing figures are planning guidance for pricing, not contractual commitments.
+
+| Service (source E §8) | Coverage | Indicative staffing (THYRON standard) | Scope boundary |
+|---|---|---|---|
+| Technical platform operations | Business hours | 1–2 FTE shared across customers | Platform health, releases, configuration |
+| Extended-hours support | 07:00–22:00, 7 days | 3–4 FTE rota | Support tickets, account health |
+| 24/7 platform operations | 24/7 | 6–8 FTE rota (minimum for 24/7 cover) | As above, continuous |
+| Public-source intelligence operations | Agreed hours | 2–6 analysts plus 1 team lead | Lawful sources, defined purposes, authorisation and audit (source E §8) |
+| Digital incident management support | Agreed hours, on-call option | 2–4 incident specialists | Coordination support; customer retains decisions |
+| National managed operations | 24/7, named team | 10–40 FTE depending on scope | Contracted scope only; no unlimited analysis or investigations (source E §8) |
+
+Managed services are separately contracted, with clear responsibility for content, account ownership, approvals and publishing (source C). THYRON staff acting for a customer use the customer's workspace with their own named accounts; every action is attributed to them in the audit trail.
+
+---
+
+## 10. RACI
+
+R = responsible, A = accountable, C = consulted, I = informed.
+
+| Activity | Product owner | Engineering lead | Platform on-call | Security lead | Compliance officer | Customer administrator | Account manager |
+|---|---|---|---|---|---|---|---|
+| Release approval (normal change) | A | R | I | C | I | I | I |
+| Emergency change | I | A | R | C | I | I | I |
+| SEV1 incident | I | A | R | C | C | I | C |
+| Security incident | I | C | R | A | C | I | I |
+| Account-compromise response | I | C | R | A | I | R | C |
+| Emergency publication suspension | I | I | R | A | C | R | I |
+| Misuse investigation and tenant suspension | C | I | I | C | A/R | I | C |
+| Customer notification | C | C | I | C | C | I | A/R |
+| DR test | I | A | R | C | I | I | I |
+| Data subject request (processor role) | I | I | I | I | C | A/R | I |
+| Customer exit and data export | C | R | I | C | C | C | A |
+| Legal authorisation review for intelligence modules | C | I | I | C | A/R | R | I |
+| Capacity review | C | A/R | C | I | I | I | I |

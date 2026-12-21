@@ -1,0 +1,34 @@
+name: database
+
+on:
+  push:
+    paths: ['database/**', '.github/workflows/database.yml']
+  pull_request:
+    paths: ['database/**', '.github/workflows/database.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  migrations-and-security-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migrations and run database tests
+        run: database/tests/run.sh
