@@ -27,6 +27,16 @@ const schema = z.object({
   PLATFORM_OIDC_AUDIENCE: z.string().min(1).optional(),
   PLATFORM_OIDC_JWKS_URI: z.string().url().optional(),
   PLATFORM_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
+  // Account control plane (M5, ADR-0028). Platform tokens live in the
+  // credential vault only; 'memory' is for tests and development.
+  CREDENTIAL_VAULT: z.enum(['memory', 'kv']).default('memory'),
+  VAULT_ADDR: z.string().url().optional(),
+  VAULT_TOKEN: z.string().min(1).optional(),
+  VAULT_KV_MOUNT: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/).default('thyron'),
+  // Exact addresses a platform may send the consent result back to (the web application's callback pages).
+  OAUTH_REDIRECT_URIS: z.string().default('')
+    .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
+    .pipe(z.array(z.string().url().refine((u) => u.startsWith('https://'), 'must use https')).max(20)),
 }).superRefine((c, ctx) => {
   const platform = ['PLATFORM_OIDC_ISSUER', 'PLATFORM_OIDC_AUDIENCE', 'PLATFORM_OIDC_JWKS_URI', 'PLATFORM_DATABASE_URL'] as const;
   const set = platform.filter((k) => c[k] !== undefined);
@@ -36,7 +46,12 @@ const schema = z.object({
   if (c.PLATFORM_OIDC_ISSUER !== undefined && c.PLATFORM_OIDC_ISSUER === c.OIDC_ISSUER) {
     ctx.addIssue({ code: 'custom', path: ['PLATFORM_OIDC_ISSUER'], message: 'staff must sign in through a different identity provider from customers' });
   }
+  if (c.CREDENTIAL_VAULT === 'kv') {
+    for (const k of ['VAULT_ADDR', 'VAULT_TOKEN'] as const) if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the kv credential vault' });
+  }
   if (c.NODE_ENV === 'production') {
+    if (c.CREDENTIAL_VAULT !== 'kv') ctx.addIssue({ code: 'custom', path: ['CREDENTIAL_VAULT'], message: 'must be kv in production' });
+    if (c.VAULT_ADDR !== undefined && !c.VAULT_ADDR.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['VAULT_ADDR'], message: 'must use https in production' });
     for (const k of ['PLATFORM_OIDC_ISSUER', 'PLATFORM_OIDC_JWKS_URI'] as const) {
       const v = c[k];
       if (v !== undefined && !v.startsWith('https://')) ctx.addIssue({ code: 'custom', path: [k], message: 'must use https in production' });

@@ -71,6 +71,8 @@ Status values:
 | Memberships only from accepted invitations; grant authority checked from the caller's own memberships; no self-grant; the last owner stays | S-007; F §1.3 | [ADR-0027](adr/0027-tenant-management-and-membership-authority.md), [08](08-security.md) | Migration 0015 (`check_invitation`, `check_membership_change`, `actor_may_grant`, `accept_invitation`); token stored as SHA-256 only | `11_tenant_management.sql`; core-api `tenants.test.ts`, `invitation-token.test.ts`; S-007 | Enforced |
 | Customers onboarded only by THYRON super administrators; the country fixed; going live only in an active national environment | F-002; F §1.3 | [ADR-0027](adr/0027-tenant-management-and-membership-authority.md) | Migration 0015 (`onboard_tenant`, `check_tenant_lifecycle`) | `11_tenant_management.sql`; core-api `tenants.test.ts`; F-002 | Enforced |
 | Commercial records written only by THYRON commercial administration, which cannot read customer content or users; customers read their own | ADR-0025; E | [ADR-0027](adr/0027-tenant-management-and-membership-authority.md) | Migration 0015 (`thyron_commercial_admin`, revoked application writes) | `03_commercial_rules.sql`, `11_tenant_management.sql`; core-api `tenants.test.ts` | Enforced |
+| Official accounts registered only by a tenant owner or a client administrator of the workspace with the communications module; ownership only from recorded verifications; connection only with verified ownership, an active authorisation and a platform available globally and nationally | F-006, F-007; 04 §1–2 | [ADR-0028](adr/0028-account-control-plane-and-credential-vault.md), [04](04-accounts-connectors-publishing.md) | Migration 0016 (`check_account`, `apply_verification`, `check_authorisation`, column grants); core-api accounts API with OAuth 2.0 and PKCE | `12_account_control_plane.sql`; core-api `accounts.test.ts`; F-006, F-007 | Enforced |
+| Platform tokens only in the credential vault, never in the database, a response, a log or the browser; revocation stops access at once | S-003; 08 §5 | [ADR-0028](adr/0028-account-control-plane-and-credential-vault.md), [08 §5](08-security.md) | Migration 0016 (`follow_authorisation`, vault references only); `CredentialVault` (KV v2), in-memory refused in production | `12_account_control_plane.sql`, `02_publishing_controls.sql`; core-api `accounts.test.ts` (unit and integration); S-003 | Enforced |
 | Tokens and secrets never written to logs | 08; 20 | [08](08-security.md) | `packages/observability` (two-layer redaction); core-api access log omits headers, query strings and bodies | S-006; observability tests; core-api integration test | Enforced |
 | Data subject requests within 30 days | Editor (22) | [22](22-data-governance.md) | CHECK on `compliance.data_subject_requests` (0007) | NFR-PR-03 | Enforced (deadline) / Specified |
 | Retention and legal hold | E | [22](22-data-governance.md) | `retention_policies`, `legal_holds`, `observations.retention_until` | I-013 | Specified |
@@ -97,8 +99,8 @@ Status values:
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
 | Architecture principles (section 2) | 12 | 5 | 7 | 0 |
-| Safeguards (section 3) | 25 | 22 | 3 | 0 |
+| Safeguards (section 3) | 27 | 24 | 3 | 0 |
 | Commercial (section 4) | 12 | 7 | 4 | 1 |
-| **Total** | **49** | **34** | **14** | **1** |
+| **Total** | **51** | **36** | **14** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

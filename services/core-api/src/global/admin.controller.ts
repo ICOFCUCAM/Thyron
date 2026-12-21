@@ -27,6 +27,10 @@ const DeploymentCreate = z.strictObject({ code: z.string().regex(/^[a-z0-9][a-z0
 const DeploymentUpdate = z.strictObject({ status: z.enum(['planned', 'active', 'maintenance', 'retired']).optional(), product_version_id: z.uuid().nullable().optional(), region: z.string().trim().min(2).max(64).optional(), reason });
 const Heartbeat = z.strictObject({ product_version: semver, status: z.enum(['healthy', 'degraded', 'down']), metrics: z.record(z.string(), z.number()).default({}) });
 const AddonSwitch = z.strictObject({ enabled: z.boolean(), reason });
+const RateLimitCreate = z.strictObject({ scope: z.enum(['per_account', 'per_application', 'per_user']), operation: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
+  window_seconds: z.number().int().min(1).max(2678400), max_requests: z.number().int().min(1), source: z.string().trim().min(5).max(500) });
+const RateLimitUpdate = z.strictObject({ window_seconds: z.number().int().min(1).max(2678400).optional(), max_requests: z.number().int().min(1).optional(),
+  source: z.string().trim().min(5).max(500).optional(), reason });
 
 function uuidParam(name: string, v: string) {
   if (!isUuid(v)) throw Problems.validation([{ field: name, message: 'must be a UUID' }]);
@@ -47,6 +51,7 @@ const COUNTRY = 'id, iso_code, name, status, created_at';
 const MODULE = `id, code, name, category, requires_legal_authorisation, version, status, barred_tenant_types,
   COALESCE(restricted_to_tenant_types, '{}') AS restricted_to_tenant_types, requires_platform_approval, billing_class`;
 const PLATFORM = 'id, code, name, capabilities, condition, status';
+const RATE_LIMIT = 'id, platform_id, scope, operation, window_seconds, max_requests, source, updated_at';
 const VERSION = `id, version, channel, released_at, to_char(end_of_support, 'YYYY-MM-DD') AS end_of_support, notes`;
 const DEPLOYMENT = 'id, code, deployment_mode, region, product_version_id, status, created_at';
 const APPROVAL = 'id, tenant_id, module_code, approved_by, reason, approved_at, revoked_by, revoked_at, revoke_reason';
@@ -135,6 +140,38 @@ export class GlobalAdminController {
       const r = await patchRow(c, 'global.platforms', id, patch, ['name', 'capabilities', 'condition', 'status'], PLATFORM);
       await auditStaff(c, req, s, { action: 'global.platform.updated', objectType: 'platform', objectId: id, details: { reason: b.reason },
         event: { type: 'global.platform.updated', aggregateId: id, payload: { platform_id: id, code: r.code, status: r.status } } });
+      return r;
+    });
+    return envelope(req, row);
+  }
+
+  /** The rate-limit registry (M5): a platform's published limits, which connectors and the publishing engine respect. */
+  @Post('platforms/:id/rate-limits')
+  @Staff('platform_super_admin')
+  async addRateLimit(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentStaff() s: StaffPrincipal, @Param('id') id: string, @Body() body: unknown) {
+    uuidParam('platformId', id);
+    const b = parseBody(RateLimitCreate, body);
+    const row = await this.db.tx(s, async (c) => {
+      if ((await c.query('SELECT 1 FROM global.platforms WHERE id = $1', [id])).rowCount === 0) throw Problems.notFound();
+      const r = (await c.query(`INSERT INTO global.platform_rate_limits (platform_id, scope, operation, window_seconds, max_requests, source, updated_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${RATE_LIMIT}`, [id, b.scope, b.operation, b.window_seconds, b.max_requests, b.source, s.operatorId])).rows[0];
+      await auditStaff(c, req, s, { action: 'global.rate_limit.recorded', objectType: 'platform_rate_limit', objectId: r.id,
+        event: { type: 'global.rate_limit.changed', aggregateId: r.id, payload: { platform_id: id, scope: r.scope, operation: r.operation, window_seconds: r.window_seconds, max_requests: r.max_requests } } });
+      return r;
+    });
+    res.status(201).setHeader('Location', `/api/v1/global/rate-limits/${row.id}`);
+    return envelope(req, row);
+  }
+
+  @Patch('rate-limits/:id')
+  @Staff('platform_super_admin')
+  async updateRateLimit(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('id') id: string, @Body() body: unknown) {
+    uuidParam('rateLimitId', id);
+    const b = parseBody(RateLimitUpdate, body);
+    const row = await this.db.tx(s, async (c) => {
+      const r = await patchRow(c, 'global.platform_rate_limits', id, { ...b, updated_by: s.operatorId }, ['window_seconds', 'max_requests', 'source', 'updated_by'], RATE_LIMIT);
+      await auditStaff(c, req, s, { action: 'global.rate_limit.updated', objectType: 'platform_rate_limit', objectId: id, details: { reason: b.reason },
+        event: { type: 'global.rate_limit.changed', aggregateId: id, payload: { platform_id: r.platform_id, scope: r.scope, operation: r.operation, window_seconds: r.window_seconds, max_requests: r.max_requests } } });
       return r;
     });
     return envelope(req, row);

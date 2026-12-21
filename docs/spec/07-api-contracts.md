@@ -83,6 +83,15 @@ Endpoint paths in section 2 are relative to `/api/v1`. Where source C and source
 | GET | /accounts/:id/health | Connection status |
 | POST | /accounts/:id/revoke | Revoke access |
 
+**Implemented in M5 (editor).** These operations are served by `services/core-api` ([ADR-0028](adr/0028-account-control-plane-and-credential-vault.md)). `POST /accounts/{id}/connect` returns the platform's consent address (OAuth 2.0 authorisation code with PKCE). The web application's callback page then calls `POST /accounts/{id}/connect/complete` with the state and code, which are exchanged server-side; tokens never reach the browser. Also served:
+- `POST /accounts/bulk` (all or none);
+- `GET` and `PATCH /accounts/{id}`;
+- `POST /accounts/{id}/ownership-verifications`;
+- `POST /accounts/{id}/health-checks`;
+- `POST /accounts/{id}/publishing-suspension`;
+- `GET /accounts/summary`;
+- the platform rate-limit registry: `GET /global/rate-limits`, and for THYRON staff `POST /global/platforms/{id}/rate-limits` and `PATCH /global/rate-limits/{id}`.
+
 ### 2.5 Content APIs
 
 | Method | Endpoint | Function |

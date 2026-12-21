@@ -1,3 +1,6 @@
+import { AccountsController } from './accounts/accounts.controller';
+import { CONNECTORS, connectorsFromEnv, type ConnectorRegistry } from './accounts/connectors';
+import { CREDENTIAL_VAULT, KvVault, MemoryVault, type CredentialVault } from './accounts/vault';
 import { DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Logger } from '@thyron/observability';
@@ -26,6 +29,9 @@ export interface AppDeps {
   /** Global control plane (ADR-0025): both set, or both null on a customer-facing instance. */
   staffPool: Pool | null;
   staffVerifier: TokenVerifier | null;
+  /** Account control plane (M5): the credential vault and the platform connectors. Defaults: from configuration. */
+  vault?: CredentialVault;
+  connectors?: ConnectorRegistry;
 }
 
 /**
@@ -38,7 +44,8 @@ export class AppModule {
   static register(deps: AppDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController],
+      controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
+        AccountsController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -46,6 +53,8 @@ export class AppModule {
         { provide: TOKEN_VERIFIER, useValue: deps.verifier },
         { provide: STAFF_POOL, useValue: deps.staffPool },
         { provide: STAFF_VERIFIER, useValue: deps.staffVerifier },
+        { provide: CREDENTIAL_VAULT, useValue: deps.vault ?? vaultFromConfig(deps.config) },
+        { provide: CONNECTORS, useValue: deps.connectors ?? connectorsFromEnv(process.env, deps.config.NODE_ENV === 'production') },
         DbService,
         StaffDbService,
         { provide: APP_GUARD, useClass: AuthGuard },
@@ -54,4 +63,9 @@ export class AppModule {
       ],
     };
   }
+}
+
+function vaultFromConfig(c: AppConfig): CredentialVault {
+  if (c.CREDENTIAL_VAULT === 'kv') return new KvVault(c.VAULT_ADDR!, c.VAULT_TOKEN!, c.VAULT_KV_MOUNT);
+  return new MemoryVault();
 }

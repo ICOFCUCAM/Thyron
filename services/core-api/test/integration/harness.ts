@@ -9,6 +9,8 @@ import { Client, Pool } from 'pg';
 import { createApp } from '../../src/app';
 import { staffVerifierConfig, TokenVerifier } from '../../src/auth/token-verifier';
 import { loadConfig } from '../../src/config/config';
+import { ConnectorRegistry } from '../../src/accounts/connectors';
+import { MemoryVault, type CredentialVault } from '../../src/accounts/vault';
 
 /**
  * Integration harness: a fresh database with every migration and the shared
@@ -71,7 +73,15 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function startHarness(opts: { staff?: boolean } = {}): Promise<Harness> {
+export interface HarnessOptions {
+  staff?: boolean;
+  /** Extra configuration (for example OAUTH_REDIRECT_URIS). */
+  env?: Record<string, string>;
+  vault?: CredentialVault;
+  connectors?: ConnectorRegistry;
+}
+
+export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> {
   execFileSync(join(__dirname, '../../../../database/scripts/reset-db.sh'), [DB, '--fixtures'], { stdio: 'pipe' });
   const admin = new Client({ database: DB });
   await admin.connect();
@@ -94,6 +104,7 @@ export async function startHarness(opts: { staff?: boolean } = {}): Promise<Harn
     OIDC_JWKS_URI: `${base}/jwks`, OIDC_ALGORITHMS: 'RS256', LOG_LEVEL: 'info', REQUIRE_MFA: 'true',
     ...(opts.staff ? { PLATFORM_OIDC_ISSUER: `${base}/staff/`, PLATFORM_OIDC_AUDIENCE: 'thyron-global-admin',
       PLATFORM_OIDC_JWKS_URI: `${base}/staff/jwks`, PLATFORM_DATABASE_URL: 'postgres://placeholder/thyron' } : {}),
+    ...opts.env,
   });
   const logs: string[] = [];
   const logger = createLogger({ service: 'core-api', level: 'info', destination: new Writable({ write(c, _e, cb) { logs.push(c.toString()); cb(); } }) });
@@ -102,7 +113,8 @@ export async function startHarness(opts: { staff?: boolean } = {}): Promise<Harn
   const staffPool = opts.staff ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
     database: DB, user: STAFF_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 3 }) : null;
   const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config),
-    staffPool, staffVerifier: opts.staff ? new TokenVerifier(staffVerifierConfig(config)) : null });
+    staffPool, staffVerifier: opts.staff ? new TokenVerifier(staffVerifierConfig(config)) : null,
+    vault: opts.vault ?? new MemoryVault(), connectors: opts.connectors ?? new ConnectorRegistry(new Map()) });
   await app.init();
 
   const issued: string[] = [];

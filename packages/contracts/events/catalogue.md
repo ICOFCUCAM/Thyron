@@ -19,6 +19,7 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `global.module.updated` | Proposed (M2) | global-control | all services (entitlement cache), billing | `module_code`, `version`, `status` |
 | `global.platform.registered` | Proposed (M2) | global-control | accounts, national-config | `platform_id`, `code`, `status` |
 | `global.platform.updated` | Proposed (M2) | global-control | accounts (connector availability), publishing | `platform_id`, `code`, `status` |
+| `global.rate_limit.changed` | Proposed (M5) | global-control | accounts (connectors), publishing (scheduling) | `platform_id`, `scope`, `operation`, `window_seconds`, `max_requests` |
 | `global.version.released` | Proposed (M2) | global-control | deployment pipeline, notifications | `version_id`, `version`, `channel`, `released_at` |
 | `global.deployment.registered` | Proposed (M2) | global-control | national-config, operations | `deployment_id`, `code`, `deployment_mode`, `region` |
 | `global.deployment.status_changed` | Proposed (M2) | global-control | national-config, notifications, operations | `deployment_id`, `code`, `from`, `to`, `reason` |
@@ -65,7 +66,7 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `account.revoked` | F | accounts | publishing (fail queued jobs), compliance | `account_id`, `revoked_by`, `reason` |
 | `account.health.changed` | F | accounts (health worker) | notifications, publishing | `account_id`, `previous_status`, `status`, `detail` |
 | `account.disconnected` | Proposed | accounts | publishing, notifications | `account_id`, `connection_status` |
-| `account.suspended` | Proposed | accounts | publishing (hold jobs), compliance, notifications | `account_id`, `publishing_suspended`, `reason`, `suspended_by` |
+| `account.suspended` | Proposed (M5) | accounts | publishing (hold jobs), compliance, notifications | `account_id`, `publishing_suspended`, `reason`, `suspended_by` |
 
 ## Content and editorial
 

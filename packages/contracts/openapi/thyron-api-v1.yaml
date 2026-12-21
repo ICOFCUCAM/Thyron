@@ -461,6 +461,161 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/rate-limits:
+    get:
+      operationId: listPlatformRateLimits
+      summary: Platform rate-limit registry
+      description: The published limits of each platform, which connectors and the publishing engine respect.
+      tags:
+      - Global
+      x-thyron-roles:
+      - any_authenticated
+      - platform_super_admin
+      - platform_operator
+      - national_admin
+      x-thyron-source: editor (M5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformRateLimitListEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/platforms/{platformId}/rate-limits:
+    post:
+      operationId: addPlatformRateLimit
+      summary: Record a platform rate limit
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M5)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `global.rate_limit.changed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: platformId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformRateLimitCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformRateLimitEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/rate-limits/{rateLimitId}:
+    patch:
+      operationId: updatePlatformRateLimit
+      summary: Change a platform rate limit
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M5)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `global.rate_limit.changed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: rateLimitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformRateLimitUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformRateLimitEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /global/versions:
     get:
       operationId: listProductVersions
@@ -3686,12 +3841,14 @@ paths:
     post:
       operationId: registerAccount
       summary: Register account
+      description: Emits `account.registered`.
       tags:
       - Accounts
       x-thyron-roles:
+      - tenant_owner
       - client_admin
       x-thyron-module: comms_ops
-      x-thyron-source: F
+      x-thyron-source: editor (M5)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -3735,16 +3892,17 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     get:
       operationId: listAccounts
-      summary: List authorised accounts
+      summary: List accounts
       tags:
       - Accounts
       x-thyron-roles:
+      - tenant_owner
       - client_admin
       - publishing_operator
       - editorial_manager
       - analyst
       x-thyron-module: comms_ops
-      x-thyron-source: F
+      x-thyron-source: editor (M5)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -3762,6 +3920,12 @@ paths:
           - revoked
           - suspended
         description: Filter
+      - name: platform
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Platform code
       responses:
         '200':
           description: OK
@@ -3788,6 +3952,204 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /accounts/bulk:
+    post:
+      operationId: registerAccountsInBulk
+      summary: Register accounts in bulk
+      description: At most 100 at a time, all or none.
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SocialAccountBulkCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialAccountListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /accounts/summary:
+    get:
+      operationId: getAccountSummary
+      summary: Accounts by platform and status
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - analyst
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSummaryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /accounts/{accountId}:
+    get:
+      operationId: getAccount
+      summary: Get account
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - publishing_operator
+      - editorial_manager
+      - analyst
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialAccountEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateAccount
+      summary: Rename an account or change its publishing limits
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SocialAccountUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialAccountEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /accounts/{accountId}/ownership-verifications:
     post:
       operationId: verifyAccountOwnership
@@ -3795,9 +4157,10 @@ paths:
       tags:
       - Accounts
       x-thyron-roles:
+      - tenant_owner
       - client_admin
       x-thyron-module: comms_ops
-      x-thyron-source: editor (specification 04)
+      x-thyron-source: editor (M5)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -3848,15 +4211,16 @@ paths:
   /accounts/{accountId}/connect:
     post:
       operationId: connectAccount
-      summary: Initiate authorisation
-      description: Refused unless ownership is verified. The OAuth callback is handled server-side; tokens never reach the browser and are stored
-        only as vault references.
+      summary: Start the platform consent
+      description: Refused unless ownership is verified (`409 accounts.ownership_not_verified`) and a connector for the platform is configured
+        (`409 accounts.connector_not_configured`).
       tags:
       - Accounts
       x-thyron-roles:
+      - tenant_owner
       - client_admin
       x-thyron-module: comms_ops
-      x-thyron-source: F
+      x-thyron-source: editor (M5)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -3902,6 +4266,65 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /accounts/{accountId}/connect/complete:
+    post:
+      operationId: completeAccountConnection
+      summary: Complete the platform consent
+      description: Uses the state once (`409 accounts.oauth_state_invalid`). Refused when the platform connected a different account from the
+        registered one (`409 accounts.identity_mismatch`), or the platform is not available globally and in the customer's country (`409 accounts.platform_not_available`).
+        Replaces any earlier authorisation. Emits `account.authorised` (F-007).
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectComplete'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialAccountEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /accounts/{accountId}/health:
     get:
       operationId: getAccountHealth
@@ -3909,10 +4332,11 @@ paths:
       tags:
       - Accounts
       x-thyron-roles:
+      - tenant_owner
       - client_admin
       - publishing_operator
       x-thyron-module: comms_ops
-      x-thyron-source: F
+      x-thyron-source: editor (M5)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -3948,17 +4372,70 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /accounts/{accountId}/health-checks:
+    post:
+      operationId: checkAccountHealth
+      summary: Check the connection now
+      description: Refreshes a token that expires within 24 hours, asks the platform for the account profile and records the result. A lost permission
+        expires the authorisation and takes the account out of the connected state. Emits `account.health.changed` when the status changes.
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - publishing_operator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountHealthEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /accounts/{accountId}/revoke:
     post:
       operationId: revokeAccount
       summary: Revoke access
-      description: Revokes the authorisation in the vault and at the platform. Queued jobs for the account fail closed.
+      description: Revokes the authorisation in the database first, so nothing more is published, then at the platform, then destroys the vault
+        copy. Emits `account.revoked` (S-003).
       tags:
       - Accounts
       x-thyron-roles:
+      - tenant_owner
       - client_admin
       x-thyron-module: comms_ops
-      x-thyron-source: F
+      x-thyron-source: editor (M5)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -3989,7 +4466,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SocialAccountEnvelope'
+                $ref: '#/components/schemas/RevokedAccountEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4008,14 +4485,14 @@ paths:
     post:
       operationId: setAccountPublishingSuspension
       summary: Emergency suspension of publishing
-      description: Kill switch (specification 23). Queued jobs are held, not deleted.
+      description: Kill switch (specification 23). Queued jobs are held, not deleted. Emits `account.suspended`.
       tags:
       - Accounts
       x-thyron-roles:
-      - client_admin
       - tenant_owner
+      - client_admin
       x-thyron-module: comms_ops
-      x-thyron-source: editor (specification 23)
+      x-thyron-source: editor (M5)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9850,12 +10327,19 @@ components:
           type: string
           format: uuid
           readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+          readOnly: true
         workspace_id:
           type: string
           format: uuid
         platform_id:
           type: string
           format: uuid
+        platform_code:
+          type: string
+          readOnly: true
         external_account_id:
           type:
           - string
@@ -9887,11 +10371,53 @@ components:
           - revoked
           - suspended
           readOnly: true
+        permission_scope:
+          type: array
+          items:
+            type: string
+          description: Scopes the platform granted for the active authorisation
+          readOnly: true
         publishing_limits:
           type: object
           additionalProperties: true
+          description: 'Per-operation limits the customer sets for this account, e.g. `{"posts_per_day": 10}` (non-negative integers)'
         publishing_suspended:
           type: boolean
+          readOnly: true
+        status_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        registered_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        connected_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        last_health_check:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        last_health_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - healthy
+          - degraded
+          - token_expiring
+          - permission_lost
+          - unreachable
+          - null
           readOnly: true
         created_at:
           type: string
@@ -9922,6 +10448,8 @@ components:
           description: Platform code, e.g. `facebook`
         account_name:
           type: string
+          minLength: 1
+          maxLength: 200
         account_type:
           type: string
           enum:
@@ -9931,16 +10459,60 @@ components:
           - professional_account
         public_identity:
           type: string
+          minLength: 2
+          maxLength: 300
         external_account_id:
           type: string
+          maxLength: 200
+        publishing_limits:
+          type: object
+          additionalProperties: true
+          description: 'Per-operation limits the customer sets for this account, e.g. `{"posts_per_day": 10}` (non-negative integers)'
       required:
       - workspace_id
       - platform
       - account_name
       - account_type
       - public_identity
-      description: Registration creates the account with `ownership_status = pending` and `connection_status = disconnected`. It does not imply
-        a platform connection.
+      description: Registration creates the account with `ownership_status = pending` and `connection_status = disconnected`; it does not imply
+        a platform connection. Only a tenant owner, or a client administrator of the workspace, registers; the workspace must hold the `comms_ops`
+        module and the platform must not be suspended (F-006).
+      additionalProperties: false
+    SocialAccountBulkCreate:
+      type: object
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/SocialAccountCreate'
+          minItems: 1
+          maxItems: 100
+      required:
+      - accounts
+      description: 'Bulk onboarding of existing authorised accounts (specification 04 §1.1): all are registered, or none.'
+      additionalProperties: false
+    SocialAccountUpdate:
+      type: object
+      properties:
+        account_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        public_identity:
+          type: string
+          minLength: 2
+          maxLength: 300
+        publishing_limits:
+          type: object
+          additionalProperties: true
+          description: 'Per-operation limits the customer sets for this account, e.g. `{"posts_per_day": 10}` (non-negative integers)'
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      description: The platform, workspace and platform account identity never change.
       additionalProperties: false
     OwnershipVerificationCreate:
       type: object
@@ -9954,6 +10526,8 @@ components:
           - domain_verification
         evidence_ref:
           type: string
+          minLength: 3
+          maxLength: 500
         decision:
           type: string
           enum:
@@ -9963,6 +10537,7 @@ components:
       - method
       - evidence_ref
       - decision
+      description: Verifications are append-only; the account follows the latest decision. A rejection suspends a connected account.
       additionalProperties: false
     OwnershipVerification:
       type: object
@@ -10003,10 +10578,12 @@ components:
         redirect_uri:
           type: string
           format: uri
+          description: One of the callback addresses THYRON is configured with (https)
         scopes:
           type: array
           items:
             type: string
+          description: Defaults to the scopes approved for the platform; others are refused
       required:
       - redirect_uri
       additionalProperties: false
@@ -10016,9 +10593,10 @@ components:
         authorisation_url:
           type: string
           format: uri
-          description: Platform OAuth consent URL; the token is exchanged server-side and stored only in the vault
+          description: Platform OAuth consent URL (authorisation code with PKCE S256)
         state:
           type: string
+          description: One-time, valid for 10 minutes; only its SHA-256 is stored
         expires_at:
           type: string
           format: date-time
@@ -10026,6 +10604,22 @@ components:
       - authorisation_url
       - state
       - expires_at
+      additionalProperties: false
+    ConnectComplete:
+      type: object
+      properties:
+        state:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+        code:
+          type: string
+          maxLength: 4096
+          description: The authorisation code the platform returned to the callback page
+      required:
+      - state
+      - code
+      description: The code is exchanged server-side. The tokens go to the credential vault; the database keeps only the vault reference, and
+        no token is returned.
       additionalProperties: false
     AccountHealth:
       type: object
@@ -10041,31 +10635,96 @@ components:
           - expired
           - revoked
           - suspended
-        status:
+        ownership_status:
           type: string
+          enum:
+          - pending
+          - verified
+          - rejected
+        status:
+          type:
+          - string
+          - 'null'
           enum:
           - healthy
           - degraded
           - token_expiring
           - permission_lost
           - unreachable
+          - null
         detail:
           type:
           - string
           - 'null'
         checked_at:
-          type: string
+          type:
+          - string
+          - 'null'
           format: date-time
         token_expires_at:
           type:
           - string
           - 'null'
           format: date-time
+        scopes:
+          type: array
+          items:
+            type: string
+        refreshed:
+          type: boolean
+          description: 'Set by a check: whether an expiring token was refreshed'
       required:
       - account_id
       - connection_status
       - status
       - checked_at
+      additionalProperties: false
+    RevokedAccount:
+      allOf:
+      - $ref: '#/components/schemas/SocialAccount'
+      - type: object
+        properties:
+          platform_revoked:
+            type: boolean
+            description: Whether the platform confirmed the revocation; the token is destroyed in the vault either way
+        required:
+        - platform_revoked
+        additionalProperties: false
+    AccountSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        groups:
+          type: array
+          items:
+            type: object
+            properties:
+              platform_code:
+                type: string
+              ownership_status:
+                type: string
+              connection_status:
+                type: string
+                enum:
+                - disconnected
+                - connected
+                - expired
+                - revoked
+                - suspended
+              accounts:
+                type: integer
+              publishing_suspended:
+                type: integer
+            required:
+            - platform_code
+            - ownership_status
+            - connection_status
+            - accounts
+            additionalProperties: false
+      required:
+      - total
+      - groups
       additionalProperties: false
     RevokeRequest:
       type: object
@@ -10082,8 +10741,106 @@ components:
           type: boolean
         reason:
           type: string
+          minLength: 5
+          maxLength: 500
       required:
       - suspended
+      - reason
+      additionalProperties: false
+    PlatformRateLimit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        platform_id:
+          type: string
+          format: uuid
+        platform_code:
+          type: string
+          readOnly: true
+        scope:
+          type: string
+          enum:
+          - per_account
+          - per_application
+          - per_user
+        operation:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,40}$
+        window_seconds:
+          type: integer
+          minimum: 1
+          maximum: 2678400
+        max_requests:
+          type: integer
+          minimum: 1
+        source:
+          type: string
+          description: Where the limit is published
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - platform_id
+      - scope
+      - operation
+      - window_seconds
+      - max_requests
+      - source
+      additionalProperties: false
+    PlatformRateLimitCreate:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum:
+          - per_account
+          - per_application
+          - per_user
+        operation:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,40}$
+        window_seconds:
+          type: integer
+          minimum: 1
+          maximum: 2678400
+        max_requests:
+          type: integer
+          minimum: 1
+        source:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - scope
+      - operation
+      - window_seconds
+      - max_requests
+      - source
+      additionalProperties: false
+    PlatformRateLimitUpdate:
+      type: object
+      properties:
+        window_seconds:
+          type: integer
+          minimum: 1
+          maximum: 2678400
+        max_requests:
+          type: integer
+          minimum: 1
+        source:
+          type: string
+          minLength: 5
+          maxLength: 500
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
       - reason
       additionalProperties: false
     ContentAsset:
@@ -13521,6 +14278,30 @@ components:
       - data
       - meta
       additionalProperties: false
+    PlatformRateLimitListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformRateLimit'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PlatformRateLimitEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PlatformRateLimit'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     ProductVersionListEnvelope:
       type: object
       properties:
@@ -14065,6 +14846,17 @@ components:
       - data
       - meta
       additionalProperties: false
+    AccountSummaryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AccountSummary'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     OwnershipVerificationEnvelope:
       type: object
       properties:
@@ -14092,6 +14884,17 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/AccountHealth'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RevokedAccountEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RevokedAccount'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

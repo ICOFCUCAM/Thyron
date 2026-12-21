@@ -17,6 +17,8 @@ This is the technical basis of the Institutional Communications Operations modul
 
 ## 1. Account control plane
 
+> **Implemented in M5** ([ADR-0028](adr/0028-account-control-plane-and-credential-vault.md), migration 0016, `services/core-api/src/accounts`). This covers registration and bulk onboarding, ownership verification, OAuth 2.0 consent with PKCE, the credential vault, health checks with token refresh, revocation, the kill switch, the rate-limit registry and the account summary. The connector interface of §6 is implemented for its account operations; publishing and metrics come with M8. A platform can be connected only once THYRON has its official developer registration and platform administration has made it available.
+
 ### 1.1 Purpose (source A)
 
 The infrastructure responsible for managing 1,000+ connected accounts.

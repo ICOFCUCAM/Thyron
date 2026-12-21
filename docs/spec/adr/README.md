@@ -59,3 +59,4 @@ ADR-0020 records R-20, as migration 0008 cites.
 | [ADR-0025](0025-global-control-plane-staff-access.md) | Global control plane: separate staff sign-in and a database role without customer data (M2) | — | Proposed |
 | [ADR-0026](0026-national-configuration-engine.md) | National configuration engine: national administrators bound to one environment, and one immutable version per change (M3) | — | Proposed |
 | [ADR-0027](0027-tenant-management-and-membership-authority.md) | Tenant management: staff onboarding, invitation-only memberships with authority checked in the database, and a commercial administration role (M4) | — | Accepted (D-15) |
+| [ADR-0028](0028-account-control-plane-and-credential-vault.md) | Account control plane: lifecycle rules in the database, platform tokens only in a credential vault, connectors from official developer registrations (M5) | — | Proposed |

@@ -55,6 +55,18 @@ export class CatalogueController {
     return envelope(req, page, { nextCursor });
   }
 
+  /** The rate-limit registry (M5): each platform's published limits. */
+  @Get('rate-limits')
+  async rateLimits(@Req() req: Request, @Query() q: Record<string, unknown>) {
+    const { limit, after } = parsePage(q);
+    const rows = await this.read<{ id: string }>(req,
+      `SELECT r.id, r.platform_id, p.code AS platform_code, r.scope, r.operation, r.window_seconds, r.max_requests, r.source, r.updated_at
+         FROM global.platform_rate_limits r JOIN global.platforms p ON p.id = r.platform_id
+        WHERE ($1::uuid IS NULL OR r.id > $1::uuid) ORDER BY r.id LIMIT $2`, [after, limit + 1]);
+    const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
+    return envelope(req, page, { nextCursor });
+  }
+
   @Get('platforms')
   async platforms(@Req() req: Request, @Query() q: Record<string, unknown>) {
     const { limit, after } = parsePage(q);

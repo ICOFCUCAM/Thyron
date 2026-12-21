@@ -234,27 +234,53 @@ S['MembershipStatusChange'] = obj({'status': E('suspended', 'active'), 'reason':
 
 # ---------------------------------------------------------------- accounts
 ACC_TYPES = ('official_page', 'organisation_profile', 'channel', 'professional_account')
-S['SocialAccount'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'platform_id': T('uuid'), 'external_account_id': NUL(T('text')),
-    'account_name': T('text'), 'account_type': E(*ACC_TYPES), 'public_identity': T('text'),
-    'ownership_status': RO(E('pending', 'verified', 'rejected')), 'connection_status': RO(E('disconnected', 'connected', 'expired', 'revoked', 'suspended')),
-    'publishing_limits': T('json'), 'publishing_suspended': RO(T('bool')), 'created_at': RO(T('ts')), 'updated_at': RO(T('ts'))},
+CONN = E('disconnected', 'connected', 'expired', 'revoked', 'suspended')
+HEALTH = ('healthy', 'degraded', 'token_expiring', 'permission_lost', 'unreachable')
+LIMITS = T('json', description='Per-operation limits the customer sets for this account, e.g. `{"posts_per_day": 10}` (non-negative integers)')
+S['SocialAccount'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'workspace_id': T('uuid'), 'platform_id': T('uuid'), 'platform_code': RO(T('text')),
+    'external_account_id': NUL(T('text')), 'account_name': T('text'), 'account_type': E(*ACC_TYPES), 'public_identity': T('text'),
+    'ownership_status': RO(E('pending', 'verified', 'rejected')), 'connection_status': RO(CONN),
+    'permission_scope': RO(T('texts', description='Scopes the platform granted for the active authorisation')),
+    'publishing_limits': LIMITS, 'publishing_suspended': RO(T('bool')), 'status_reason': RO(NUL(T('text'))), 'registered_by': RO(NUL(T('uuid'))),
+    'connected_at': RO(NUL(T('ts'))), 'last_health_check': RO(NUL(T('ts'))), 'last_health_status': RO(NUL(E(*HEALTH))),
+    'created_at': RO(T('ts')), 'updated_at': RO(T('ts'))},
     ['id', 'workspace_id', 'platform_id', 'account_name', 'account_type', 'public_identity', 'ownership_status', 'connection_status'])
-S['SocialAccountCreate'] = obj({'workspace_id': T('uuid'), 'platform': T('text', description='Platform code, e.g. `facebook`'), 'account_name': T('text'),
-    'account_type': E(*ACC_TYPES), 'public_identity': T('text'), 'external_account_id': T('text')},
+S['SocialAccountCreate'] = obj({'workspace_id': T('uuid'), 'platform': T('text', description='Platform code, e.g. `facebook`'), 'account_name': T('text', minLength=1, maxLength=200),
+    'account_type': E(*ACC_TYPES), 'public_identity': T('text', minLength=2, maxLength=300), 'external_account_id': T('text', maxLength=200), 'publishing_limits': LIMITS},
     ['workspace_id', 'platform', 'account_name', 'account_type', 'public_identity'],
-    'Registration creates the account with `ownership_status = pending` and `connection_status = disconnected`. It does not imply a platform connection.')
+    'Registration creates the account with `ownership_status = pending` and `connection_status = disconnected`; it does not imply a platform connection. '
+    'Only a tenant owner, or a client administrator of the workspace, registers; the workspace must hold the `comms_ops` module and the platform must not be suspended (F-006).')
+S['SocialAccountBulkCreate'] = obj({'accounts': {'type': 'array', 'items': ref('SocialAccountCreate'), 'minItems': 1, 'maxItems': 100}}, ['accounts'],
+    'Bulk onboarding of existing authorised accounts (specification 04 §1.1): all are registered, or none.')
+S['SocialAccountUpdate'] = obj({'account_name': T('text', minLength=1, maxLength=200), 'public_identity': T('text', minLength=2, maxLength=300), 'publishing_limits': LIMITS,
+    'reason': T('text', minLength=5, maxLength=500)}, ['reason'], 'The platform, workspace and platform account identity never change.')
 S['OwnershipVerificationCreate'] = obj({'method': E('platform_admin_role', 'oauth_owner_confirmation', 'signed_declaration', 'domain_verification'),
-    'evidence_ref': T('text'), 'decision': E('verified', 'rejected')}, ['method', 'evidence_ref', 'decision'])
+    'evidence_ref': T('text', minLength=3, maxLength=500), 'decision': E('verified', 'rejected')}, ['method', 'evidence_ref', 'decision'],
+    'Verifications are append-only; the account follows the latest decision. A rejection suspends a connected account.')
 S['OwnershipVerification'] = obj({'id': RO(T('uuid')), 'account_id': T('uuid'), 'method': T('text'), 'evidence_ref': T('text'), 'decision': E('verified', 'rejected'),
     'verified_by': T('uuid'), 'verified_at': T('ts')}, ['id', 'account_id', 'method', 'decision', 'verified_by', 'verified_at'])
-S['ConnectStart'] = obj({'redirect_uri': T('text', format='uri'), 'scopes': T('texts')}, ['redirect_uri'])
-S['ConnectRedirect'] = obj({'authorisation_url': T('text', format='uri', description='Platform OAuth consent URL; the token is exchanged server-side and stored only in the vault'),
-    'state': T('text'), 'expires_at': T('ts')}, ['authorisation_url', 'state', 'expires_at'])
-S['AccountHealth'] = obj({'account_id': T('uuid'), 'connection_status': E('disconnected', 'connected', 'expired', 'revoked', 'suspended'),
-    'status': E('healthy', 'degraded', 'token_expiring', 'permission_lost', 'unreachable'), 'detail': NUL(T('text')), 'checked_at': T('ts'),
-    'token_expires_at': NUL(T('ts'))}, ['account_id', 'connection_status', 'status', 'checked_at'])
+S['ConnectStart'] = obj({'redirect_uri': T('text', format='uri', description='One of the callback addresses THYRON is configured with (https)'),
+    'scopes': T('texts', description='Defaults to the scopes approved for the platform; others are refused')}, ['redirect_uri'])
+S['ConnectRedirect'] = obj({'authorisation_url': T('text', format='uri', description='Platform OAuth consent URL (authorisation code with PKCE S256)'),
+    'state': T('text', description='One-time, valid for 10 minutes; only its SHA-256 is stored'), 'expires_at': T('ts')}, ['authorisation_url', 'state', 'expires_at'])
+S['ConnectComplete'] = obj({'state': T('text', pattern='^[A-Za-z0-9_-]{43}$'), 'code': T('text', maxLength=4096, description='The authorisation code the platform returned to the callback page')},
+    ['state', 'code'], 'The code is exchanged server-side. The tokens go to the credential vault; the database keeps only the vault reference, and no token is returned.')
+S['AccountHealth'] = obj({'account_id': T('uuid'), 'connection_status': CONN, 'ownership_status': E('pending', 'verified', 'rejected'),
+    'status': NUL(E(*HEALTH)), 'detail': NUL(T('text')), 'checked_at': NUL(T('ts')), 'token_expires_at': NUL(T('ts')), 'scopes': T('texts'),
+    'refreshed': T('bool', description='Set by a check: whether an expiring token was refreshed')}, ['account_id', 'connection_status', 'status', 'checked_at'])
+S['RevokedAccount'] = {'allOf': [ref('SocialAccount'), obj({'platform_revoked': T('bool', description='Whether the platform confirmed the revocation; the token is destroyed in the vault either way')}, ['platform_revoked'])]}
+S['AccountSummary'] = obj({'total': T('int'), 'groups': {'type': 'array', 'items': obj({'platform_code': T('text'), 'ownership_status': T('text'), 'connection_status': CONN,
+    'accounts': T('int'), 'publishing_suspended': T('int')}, ['platform_code', 'ownership_status', 'connection_status', 'accounts'])}}, ['total', 'groups'])
 S['RevokeRequest'] = obj({'reason': T('text')}, ['reason'])
-S['SuspendPublishing'] = obj({'suspended': T('bool'), 'reason': T('text')}, ['suspended', 'reason'])
+S['SuspendPublishing'] = obj({'suspended': T('bool'), 'reason': T('text', minLength=5, maxLength=500)}, ['suspended', 'reason'])
+S['PlatformRateLimit'] = obj({'id': RO(T('uuid')), 'platform_id': T('uuid'), 'platform_code': RO(T('text')), 'scope': E('per_account', 'per_application', 'per_user'),
+    'operation': T('text', pattern='^[a-z][a-z0-9_]{1,40}$'), 'window_seconds': T('int', minimum=1, maximum=2678400), 'max_requests': T('int', minimum=1),
+    'source': T('text', description='Where the limit is published'), 'updated_at': RO(T('ts'))}, ['id', 'platform_id', 'scope', 'operation', 'window_seconds', 'max_requests', 'source'])
+S['PlatformRateLimitCreate'] = obj({'scope': E('per_account', 'per_application', 'per_user'), 'operation': T('text', pattern='^[a-z][a-z0-9_]{1,40}$'),
+    'window_seconds': T('int', minimum=1, maximum=2678400), 'max_requests': T('int', minimum=1), 'source': T('text', minLength=5, maxLength=500)},
+    ['scope', 'operation', 'window_seconds', 'max_requests', 'source'])
+S['PlatformRateLimitUpdate'] = obj({'window_seconds': T('int', minimum=1, maximum=2678400), 'max_requests': T('int', minimum=1), 'source': T('text', minLength=5, maxLength=500),
+    'reason': T('text', minLength=5, maxLength=500)}, ['reason'])
 
 # ---------------------------------------------------------------- content
 CTYPES = ('policy_article', 'public_statement', 'press_release', 'infographic', 'educational_video', 'short_video', 'public_announcement',
@@ -623,6 +649,12 @@ op('post', '/global/platforms', 'registerPlatform', 'Register a connector', 'Glo
    staff=True, source='editor (M2)', desc='Emits `global.platform.registered`.')
 op('patch', '/global/platforms/{platformId}', 'updatePlatform', 'Change a connector', 'Global', ['platform_super_admin'], body='PlatformUpdate', resp='Platform', ws=False,
    staff=True, source='editor (M2)', desc='Emits `global.platform.updated`.')
+op('get', '/global/rate-limits', 'listPlatformRateLimits', 'Platform rate-limit registry', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'],
+   lst=True, resp='PlatformRateLimit', ws=False, errors=('401', '429'), source='editor (M5)', desc='The published limits of each platform, which connectors and the publishing engine respect.')
+op('post', '/global/platforms/{platformId}/rate-limits', 'addPlatformRateLimit', 'Record a platform rate limit', 'Global', ['platform_super_admin'], body='PlatformRateLimitCreate',
+   resp='PlatformRateLimit', status='201', ws=False, staff=True, source='editor (M5)', desc='Emits `global.rate_limit.changed`.')
+op('patch', '/global/rate-limits/{rateLimitId}', 'updatePlatformRateLimit', 'Change a platform rate limit', 'Global', ['platform_super_admin'], body='PlatformRateLimitUpdate',
+   resp='PlatformRateLimit', ws=False, staff=True, source='editor (M5)', desc='Emits `global.rate_limit.changed`.')
 op('get', '/global/versions', 'listProductVersions', 'Product versions', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'], lst=True, resp='ProductVersion', ws=False,
    errors=('401', '429'), desc='Customers see released versions only.')
 op('post', '/global/versions', 'addProductVersion', 'Add a product version (unreleased)', 'Global', ['platform_super_admin'], body='ProductVersionCreate', resp='ProductVersion',
@@ -769,19 +801,40 @@ op('get', '/memberships', 'listMemberships', 'List memberships', 'Organisation',
 op('post', '/memberships/{membershipId}/revoke', 'revokeMembership', 'Revoke a membership', 'Organisation', ['tenant_owner', 'client_admin'], body='RevokeRequest',
    resp='Membership', source='editor')
 # Accounts
-op('post', '/accounts', 'registerAccount', 'Register account', 'Accounts', ['client_admin'], module='comms_ops', body='SocialAccountCreate', resp='SocialAccount', status='201')
-op('get', '/accounts', 'listAccounts', 'List authorised accounts', 'Accounts', ['client_admin', 'publishing_operator', 'editorial_manager', 'analyst'], module='comms_ops',
-   lst=True, resp='SocialAccount', query=[q('connection_status', E('disconnected', 'connected', 'expired', 'revoked', 'suspended'), 'Filter')])
-op('post', '/accounts/{accountId}/ownership-verifications', 'verifyAccountOwnership', 'Record ownership verification', 'Accounts', ['client_admin'], module='comms_ops',
-   body='OwnershipVerificationCreate', resp='OwnershipVerification', status='201', source='editor (specification 04)')
-op('post', '/accounts/{accountId}/connect', 'connectAccount', 'Initiate authorisation', 'Accounts', ['client_admin'], module='comms_ops', body='ConnectStart',
-   resp='ConnectRedirect', desc='Refused unless ownership is verified. The OAuth callback is handled server-side; tokens never reach the browser and are stored only as vault references.')
-op('get', '/accounts/{accountId}/health', 'getAccountHealth', 'Connection status', 'Accounts', ['client_admin', 'publishing_operator'], module='comms_ops', resp='AccountHealth')
-op('post', '/accounts/{accountId}/revoke', 'revokeAccount', 'Revoke access', 'Accounts', ['client_admin'], module='comms_ops', body='RevokeRequest', resp='SocialAccount',
-   desc='Revokes the authorisation in the vault and at the platform. Queued jobs for the account fail closed.')
+ACC_ADMIN = ['tenant_owner', 'client_admin']
+ACC_READ = ['tenant_owner', 'client_admin', 'publishing_operator', 'editorial_manager', 'analyst']
+op('post', '/accounts', 'registerAccount', 'Register account', 'Accounts', ACC_ADMIN, module='comms_ops', body='SocialAccountCreate', resp='SocialAccount', status='201',
+   source='editor (M5)', desc='Emits `account.registered`.')
+op('post', '/accounts/bulk', 'registerAccountsInBulk', 'Register accounts in bulk', 'Accounts', ACC_ADMIN, module='comms_ops', body='SocialAccountBulkCreate', resp='SocialAccount',
+   lst=True, status='201', source='editor (M5)', desc='At most 100 at a time, all or none.')
+op('get', '/accounts', 'listAccounts', 'List accounts', 'Accounts', ACC_READ, module='comms_ops',
+   lst=True, resp='SocialAccount', query=[q('connection_status', CONN, 'Filter'), q('platform', T('text'), 'Platform code')], source='editor (M5)')
+op('get', '/accounts/summary', 'getAccountSummary', 'Accounts by platform and status', 'Accounts', ['tenant_owner', 'client_admin', 'analyst'], module='comms_ops',
+   resp='AccountSummary', source='editor (M5)')
+op('get', '/accounts/{accountId}', 'getAccount', 'Get account', 'Accounts', ACC_READ, module='comms_ops', resp='SocialAccount', source='editor (M5)')
+op('patch', '/accounts/{accountId}', 'updateAccount', 'Rename an account or change its publishing limits', 'Accounts', ACC_ADMIN, module='comms_ops',
+   body='SocialAccountUpdate', resp='SocialAccount', source='editor (M5)')
+op('post', '/accounts/{accountId}/ownership-verifications', 'verifyAccountOwnership', 'Record ownership verification', 'Accounts', ACC_ADMIN, module='comms_ops',
+   body='OwnershipVerificationCreate', resp='OwnershipVerification', status='201', source='editor (M5)')
+op('post', '/accounts/{accountId}/connect', 'connectAccount', 'Start the platform consent', 'Accounts', ACC_ADMIN, module='comms_ops', body='ConnectStart',
+   resp='ConnectRedirect', source='editor (M5)',
+   desc='Refused unless ownership is verified (`409 accounts.ownership_not_verified`) and a connector for the platform is configured (`409 accounts.connector_not_configured`).')
+op('post', '/accounts/{accountId}/connect/complete', 'completeAccountConnection', 'Complete the platform consent', 'Accounts', ACC_ADMIN, module='comms_ops',
+   body='ConnectComplete', resp='SocialAccount', source='editor (M5)',
+   desc='Uses the state once (`409 accounts.oauth_state_invalid`). Refused when the platform connected a different account from the registered one '
+        '(`409 accounts.identity_mismatch`), or the platform is not available globally and in the customer\'s country (`409 accounts.platform_not_available`). '
+        'Replaces any earlier authorisation. Emits `account.authorised` (F-007).')
+op('get', '/accounts/{accountId}/health', 'getAccountHealth', 'Connection status', 'Accounts', ['tenant_owner', 'client_admin', 'publishing_operator'], module='comms_ops',
+   resp='AccountHealth', source='editor (M5)')
+op('post', '/accounts/{accountId}/health-checks', 'checkAccountHealth', 'Check the connection now', 'Accounts', ['tenant_owner', 'client_admin', 'publishing_operator'],
+   module='comms_ops', resp='AccountHealth', source='editor (M5)',
+   desc='Refreshes a token that expires within 24 hours, asks the platform for the account profile and records the result. A lost permission expires the authorisation and '
+        'takes the account out of the connected state. Emits `account.health.changed` when the status changes.')
+op('post', '/accounts/{accountId}/revoke', 'revokeAccount', 'Revoke access', 'Accounts', ACC_ADMIN, module='comms_ops', body='RevokeRequest', resp='RevokedAccount',
+   source='editor (M5)', desc='Revokes the authorisation in the database first, so nothing more is published, then at the platform, then destroys the vault copy. Emits `account.revoked` (S-003).')
 op('post', '/accounts/{accountId}/publishing-suspension', 'setAccountPublishingSuspension', 'Emergency suspension of publishing', 'Accounts',
-   ['client_admin', 'tenant_owner'], module='comms_ops', body='SuspendPublishing', resp='SocialAccount',
-   desc='Kill switch (specification 23). Queued jobs are held, not deleted.', source='editor (specification 23)')
+   ACC_ADMIN, module='comms_ops', body='SuspendPublishing', resp='SocialAccount',
+   desc='Kill switch (specification 23). Queued jobs are held, not deleted. Emits `account.suspended`.', source='editor (M5)')
 # Content
 op('post', '/content', 'createContent', 'Create content', 'Content', ['content_creator'], module='comms_ops', body='ContentCreate', resp='ContentCreated', status='201')
 op('get', '/content', 'listContent', 'Retrieve content', 'Content', ['content_creator', 'editorial_manager', 'publishing_operator'], module='comms_ops', lst=True,
