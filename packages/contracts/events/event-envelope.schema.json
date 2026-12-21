@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.thyron.example/events/event-envelope.schema.json",
+  "title": "THYRON event envelope",
+  "description": "Envelope of every event a THYRON service writes to events.outbox (migration 0007) and the relay publishes to NATS JetStream. One row of events.outbox maps one-to-one to one envelope; `actor` comes from the outbox columns actor_type and actor_id. Payload schemas per event type are listed in catalogue.md.",
+  "type": "object",
+  "required": [
+    "id",
+    "event_type",
+    "event_version",
+    "tenant_id",
+    "workspace_id",
+    "aggregate_type",
+    "aggregate_id",
+    "correlation_id",
+    "occurred_at",
+    "actor",
+    "payload"
+  ],
+  "properties": {
+    "id": {
+      "description": "Event id (events.outbox.id). Consumers deduplicate on it (events.processed_events).",
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "description": "Dotted, lower-case name from catalogue.md, for example publishing.job.completed. Also the NATS subject suffix.",
+      "type": "string",
+      "pattern": "^[a-z]+(\\.[a-z_]+)+$",
+      "maxLength": 120
+    },
+    "event_version": {
+      "description": "Schema version of the payload for this event type. Additive changes keep the version; breaking changes increment it and both versions are published during the deprecation period.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "tenant_id": {
+      "description": "Tenant context; null only for platform-level events (global.*, national.*).",
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "workspace_id": {
+      "description": "Workspace context; null for tenant-level and platform-level events.",
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "aggregate_type": {
+      "description": "Resource type the event is about (resource reference), for example publishing_job.",
+      "type": "string",
+      "pattern": "^[a-z][a-z_]*$"
+    },
+    "aggregate_id": {
+      "description": "Resource id the event is about (resource reference).",
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlation_id": {
+      "description": "X-Request-Id of the originating request, or the id of the event that caused this one.",
+      "type": ["string", "null"],
+      "maxLength": 128
+    },
+    "occurred_at": {
+      "description": "When the state change was committed (UTC, RFC 3339).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "actor": {
+      "$ref": "#/$defs/actor"
+    },
+    "payload": {
+      "description": "Event-specific data. Must not contain credentials, tokens, raw personal data beyond what the consumer needs, or content bodies; reference stored objects by id instead.",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": { "event_type": { "pattern": "^(global|national)\\." } }
+      },
+      "else": {
+        "properties": { "tenant_id": { "type": "string" } }
+      }
+    }
+  ],
+  "$defs": {
+    "actor": {
+      "description": "Who caused the event: a user, a service, an AI agent or the system.",
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "enum": ["user", "service", "ai_agent", "system"] },
+        "id": {
+          "description": "User id (uuid), service name, or AI agent code.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "examples": [
+    {
+      "id": "0b8c6f0e-6d1e-4c1e-9f0a-3f4f2b7f9a11",
+      "event_type": "publishing.job.completed",
+      "event_version": 1,
+      "tenant_id": "a0000000-0000-0000-0000-000000000000",
+      "workspace_id": "a0000000-0000-0000-0000-00000000a001",
+      "aggregate_type": "publishing_job",
+      "aggregate_id": "5f1d2c3b-4a59-4e6f-8a7b-9c0d1e2f3a4b",
+      "correlation_id": "req-7f3a2c",
+      "occurred_at": "2027-01-15T14:00:03Z",
+      "actor": { "type": "service", "id": "publishing-worker" },
+      "payload": {
+        "job_id": "5f1d2c3b-4a59-4e6f-8a7b-9c0d1e2f3a4b",
+        "account_id": "a0000000-0000-0000-0000-00000000ac01",
+        "version_id": "a0000000-0000-0000-0000-00000000c101",
+        "external_post_id": "1234567890",
+        "published_at": "2027-01-15T14:00:02Z"
+      }
+    }
+  ]
+}

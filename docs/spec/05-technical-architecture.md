@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-05 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 ---
 
 ## 1. Overall architecture (source C)
@@ -34,6 +43,114 @@ flowchart TD
 ```
 
 Editor's note: the original diagram's node labels are reproduced; the connecting arrows are reconstructed and should be checked.
+
+### 1.1 Target runtime architecture (editor's upgrade, built on source F)
+
+Source C's diagram above leaves out several parts of the design:
+- the **policy and entitlement checks** that every request passes;
+- the **transactional outbox**, which links the database to NATS;
+- **search** and **analytics**;
+- the **security boundary** between the application and the vault;
+- the rule that no AI path reaches a publishing token.
+
+The diagram below adds them. It is the reference for implementation.
+
+```mermaid
+flowchart TB
+  subgraph Clients["Clients"]
+    WEB["Web console<br/>(Next.js, TypeScript)"]
+    MOB["Mobile / partner apps"]
+    EXT["Customer systems<br/>(API, webhooks)"]
+  end
+
+  subgraph Edge["Edge"]
+    WAF["WAF, DDoS protection, TLS 1.3"]
+    GW["API gateway<br/>OIDC token check, rate limits, request id"]
+  end
+
+  subgraph Core["THYRON core (NestJS modular monolith first, F §3)"]
+    direction TB
+    AUTHZ["Policy and entitlement guard<br/>role · workspace · module licence · jurisdiction profile"]
+    subgraph Mods["Domain modules"]
+      IAM["Identity and tenancy"]
+      COM["Commercial and licensing"]
+      ACP["Account control plane"]
+      CNT["Content and editorial"]
+      PUB["Publishing"]
+      INT["Intelligence and cases"]
+      INC["Incidents"]
+      ANA["Analytics"]
+      CMP["Compliance and audit"]
+    end
+    OUTBOX["Transactional outbox<br/>(same transaction as state change)"]
+  end
+
+  subgraph Async["Asynchronous processing"]
+    RELAY["Outbox relay"]
+    NATS[["NATS JetStream<br/>domain events"]]
+    BULL[["Redis + BullMQ<br/>jobs, retries, dead-letter"]]
+    PUBW["Publishing workers"]
+    AIW["AI workers (Python)<br/>supervisor + 12 agents"]
+    MONW["Monitoring / collection workers"]
+  end
+
+  subgraph AI["AI boundary"]
+    LLMGW["LLM provider gateway<br/>provider-independent, residency-aware,<br/>budget and kill switch"]
+    LLM1["Provider A"]
+    LLM2["Provider B / self-hosted"]
+  end
+
+  subgraph Data["Data plane (per deployment)"]
+    PG[("PostgreSQL 16 + pgvector<br/>RLS forced, hash-chained audit")]
+    OS[("Object storage<br/>WORM for evidence")]
+    SRCH[("OpenSearch")]
+    VAULT[("Secrets vault / KMS<br/>platform tokens")]
+  end
+
+  subgraph External["External"]
+    CONN["Platform connector layer<br/>(official APIs only)"]
+    SOC["Official social platform APIs"]
+    SRC["Licensed and public sources"]
+  end
+
+  OBS["Observability<br/>OpenTelemetry → Prometheus, Grafana, logs"]
+
+  WEB --> WAF
+  MOB --> WAF
+  EXT --> WAF
+  WAF --> GW --> AUTHZ --> Mods
+  Mods --> PG
+  Mods --> OUTBOX --> PG
+  CNT --> OS
+  INT --> OS
+  RELAY -- reads unpublished --> PG
+  RELAY --> NATS
+  NATS --> ANA
+  NATS --> CMP
+  NATS --> SRCH
+  PUB --> BULL --> PUBW
+  CNT -- AI task --> BULL --> AIW
+  INT -- collection task --> BULL --> MONW
+  AIW --> LLMGW
+  LLMGW --> LLM1
+  LLMGW --> LLM2
+  PUBW -- token by reference --> VAULT
+  PUBW --> CONN --> SOC
+  MONW --> SRC
+  AIW -. "no token access, cannot publish" .-x VAULT
+  Core -.-> OBS
+  Async -.-> OBS
+```
+
+| Design rule | Why | Specification |
+|---|---|---|
+| Every request passes the policy and entitlement guard before reaching a module, and the database enforces the same rules again. | Defence in depth: one bug cannot bypass a licence or an approval. | 08 §1; 06 §3.1 |
+| State change and its event are written in one transaction (outbox) and relayed to NATS. | No lost or phantom events (NFR-RL-04). | 05 §4; 0007 |
+| Long-running and external work goes through BullMQ with idempotency keys and dead-letter queues. | Retries never publish twice (NFR-RL-02). | 04; 0005 |
+| AI workers reach models only through the LLM provider gateway and hold no platform tokens. | Provider independence (R-07); AI cannot publish (03). | 03; 08 §6 |
+| Platform tokens live only in the vault and are fetched by reference by publishing workers. | Token leakage threats THR-020 and THR-021. | 08 §5; 21 |
+| Evidence is written to WORM object storage, with its hash recorded in PostgreSQL. | Chain of custody (THR-041). | 19; 0006 |
+| All components emit OpenTelemetry traces with the request id. | End-to-end correlation (NFR-OB-01). | 20; 23 |
 
 ---
 
@@ -196,6 +313,8 @@ usage.limit.reached             (C §10.4, E §17)
 ---
 
 ## 5. Intelligence capabilities required by source E (GAP, R-11)
+
+> **Update (2026-12-21):** this gap is now closed. The modules are specified in [19 — Intelligence and operations modules](19-intelligence-modules.md), their safeguards are enforced by migration 0006, and their acceptance tests are in [13 §8](13-acceptance-tests.md). The text below is kept as the original statement of the requirement ([ADR-0011](adr/0011-intelligence-modules-specified-and-enforced-in-the.md)).
 
 Source E sells these capabilities, but no technical source specifies them yet. The requirements below are taken word for word from E; the design is still to be written.
 

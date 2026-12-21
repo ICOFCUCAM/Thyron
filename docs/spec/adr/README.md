@@ -1,0 +1,57 @@
+# Architecture decision records
+
+[← Specification index](../README.md)
+
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-ADR |
+| Version | 1.0 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
+Each ADR records one decision in Michael Nygard's format (Status, Context, Decision, Consequences), with references added. Once an ADR is accepted, only its status changes. A later decision supersedes it with a new ADR.
+
+## Numbering
+
+ADR-00NN normally records reconciliation item R-NN of the [register](../README.md). There are two exceptions, which keep the numbers the migrations already cite:
+
+- R-09 is ADR-0003 and R-10 is ADR-0004. ADR-0009 and ADR-0010 are reserved pointers to them.
+- R-03 and R-04, whose numbers are therefore taken, are ADR-0022 and ADR-0023.
+
+ADR-0020 records R-20, as migration 0008 cites.
+
+## Statuses
+
+- **Accepted** means the decision is in force. "Owner ratification requested" means the editor decided it to unblock implementation, and the owner should confirm it.
+- **Proposed** means a recommendation awaiting the owner's decision; nothing depends on it yet.
+- **Superseded** means the ADR named replaces it.
+
+## Index
+
+| ADR | Decision | Register item | Status |
+|---|---|---|---|
+| [ADR-0001](0001-positioning-institutional-intelligence-and-digital-operations.md) | Positioning: institutional intelligence and digital operations | R-01 | Accepted |
+| [ADR-0002](0002-product-name-thyron-and-the-five-editions.md) | Product name THYRON and the five editions | R-02 | Accepted |
+| [ADR-0003](0003-organisation-hierarchy-above-workspaces.md) | Organisation hierarchy above workspaces; agencies serve clients through engagements | R-09 | Accepted |
+| [ADR-0004](0004-commercial-system-in-the-database.md) | Commercial system: contracts, licences, entitlements, milestones and SLAs in the database | R-10 | Accepted |
+| [ADR-0005](0005-one-unified-module-catalogue.md) | One unified module catalogue | R-05 | Accepted |
+| [ADR-0006](0006-commercial-deployment-models-mapped-to-technical-modes.md) | Commercial deployment models mapped to technical modes | R-06 | Accepted |
+| [ADR-0007](0007-provider-independent-llm-provider-gateway.md) | Provider-independent LLM Provider Gateway | R-07 | Accepted |
+| [ADR-0008](0008-agent-list-source-f-s-agents-are.md) | Agent list: source F's agents are current | R-08 | Accepted |
+| [ADR-0009](0009-reserved-see-adr-0003.md) | Reserved: see ADR-0003 | R-09 | Superseded by ADR-0003 |
+| [ADR-0010](0010-reserved-see-adr-0004.md) | Reserved: see ADR-0004 | R-10 | Superseded by ADR-0004 |
+| [ADR-0011](0011-intelligence-modules-specified-and-enforced-in-the.md) | Intelligence modules specified and enforced in the database | R-11 | Accepted |
+| [ADR-0012](0012-single-home-for-the-national-implementation-price.md) | Single home for the national implementation price line | R-12 | Proposed |
+| [ADR-0013](0013-roadmap-f-s-milestones-govern-engineering.md) | Roadmap: F's milestones govern engineering | R-13 | Accepted |
+| [ADR-0014](0014-group-ecosystem-wankong.md) | Group ecosystem (WANKONG) | R-14 | Proposed |
+| [ADR-0015](0015-scale-target-1-000-accounts.md) | Scale target 1,000+ accounts | R-15 | Accepted |
+| [ADR-0016](0016-compliance-agent-reinstated-as-advisory-only.md) | Compliance agent reinstated as advisory only | R-16 | Accepted |
+| [ADR-0017](0017-f-s-api-paths-govern-c-s.md) | F's API paths govern; C's bodies are the contract bodies | R-17 | Accepted |
+| [ADR-0018](0018-approvals-record-decisions-review-requests-are-separate.md) | Approvals record decisions; review requests are separate | R-18 | Accepted |
+| [ADR-0019](0019-create-the-intelligence-and-analytics-schemas-with.md) | Create the intelligence and analytics schemas with their first tables | R-19 | Accepted |
+| [ADR-0020](0020-forced-row-level-security.md) | Row-level security forced, non-owner roles, fail-closed context | R-20 | Accepted |
+| [ADR-0021](0021-event-names-f-s-catalogue-governs-transactional.md) | Event names: F's catalogue governs; transactional outbox | R-21 | Accepted |
+| [ADR-0022](0022-self-service-saas-plans.md) | Self-service SaaS plans | R-03 | Proposed |
+| [ADR-0023](0023-political-organisations-as-customers.md) | Political organisations as customers | R-04 | Proposed |

@@ -1,0 +1,32 @@
+name: contracts
+
+on:
+  push:
+    paths: ['packages/contracts/**', '.github/workflows/contracts.yml']
+  pull_request:
+    paths: ['packages/contracts/**', '.github/workflows/contracts.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openapi-spec-validator jsonschema pyyaml
+      - name: Validate OpenAPI contract
+        run: python -c "import yaml; from openapi_spec_validator import validate; validate(yaml.safe_load(open('packages/contracts/openapi/thyron-api-v1.yaml'))); print('openapi valid')"
+      - name: Validate event envelope schema and its examples
+        run: |
+          python - <<'PY'
+          import json, jsonschema
+          s = json.load(open('packages/contracts/events/event-envelope.schema.json'))
+          jsonschema.Draft202012Validator.check_schema(s)
+          for e in s.get('examples', []):
+              jsonschema.validate(e, s)
+          print('envelope valid')
+          PY

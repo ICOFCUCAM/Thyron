@@ -234,6 +234,8 @@ CREATE TABLE events.outbox (
     aggregate_type text NOT NULL,
     aggregate_id   uuid NOT NULL,
     correlation_id text,
+    actor_type     text NOT NULL DEFAULT 'system' CHECK (actor_type IN ('user', 'service', 'ai_agent', 'system')),
+    actor_id       text,                  -- user id, service name or AI agent code (specification 05 section 4.2)
     payload        jsonb NOT NULL,
     occurred_at    timestamptz NOT NULL DEFAULT now(),
     published_at   timestamptz,

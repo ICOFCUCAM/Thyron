@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-07 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 ---
 
 ## 1. Base path and authentication (sources C, F)
@@ -292,3 +301,36 @@ Actual availability depends on platform API permissions.
 - A separate "request review" endpoint, if R-18 is accepted: `POST /content/:id/review-requests`.
 - Commercial endpoints for contracts, licences, entitlements, milestones and usage (R-10).
 - Endpoints for the intelligence modules (R-11).
+
+---
+
+## 6. Machine-readable contract
+
+The machine-readable contract is the source of truth for implementation. This document explains it; where the two disagree, the YAML governs, and this document is corrected.
+
+| File | Contents |
+|---|---|
+| [`packages/contracts/openapi/thyron-api-v1.yaml`](../../packages/contracts/openapi/thyron-api-v1.yaml) | OpenAPI 3.1 contract, validated: 106 operations on 81 paths. It covers every endpoint in section 2, the bodies in section 3, and the gaps in section 5: review requests (R-18), commercial read and acceptance endpoints (R-10), and intelligence, evidence, incident and compliance endpoints (R-11). |
+| [`packages/contracts/tools/generate_openapi.py`](../../packages/contracts/tools/generate_openapi.py) | Generator for the YAML. Edit it, then regenerate. |
+| [`packages/contracts/events/event-envelope.schema.json`](../../packages/contracts/events/event-envelope.schema.json) | JSON Schema 2020-12 of the event envelope (section 4.2 of specification 05), mapped to `events.outbox`. |
+| [`packages/contracts/events/catalogue.md`](../../packages/contracts/events/catalogue.md) | Every event type, with its producer, consumers and payload fields. |
+| [`packages/contracts/README.md`](../../packages/contracts/README.md) | Conventions, validation commands and change rules. |
+
+The contract closes the response-envelope gap in section 5:
+
+- **Success responses** use `{ "data", "meta": { "request_id", "next_cursor", "has_more" } }`.
+- **Errors** use RFC 9457 `application/problem+json` with a stable `code`.
+
+Each operation states three things:
+
+- the roles that may call it (`x-thyron-roles`);
+- the licensed module it needs (`x-thyron-module`);
+- its origin (`x-thyron-source`): F, C or editor.
+
+Where source C's bodies differ from the database model, the contract follows the migrations, as follows:
+
+- **Agency and clients.** `POST /agencies` creates an agency tenant. `POST /clients` creates a client organisation and an engagement in the caller's tenant, so C's `agency_id` comes from the token and is not accepted in the body (ADR-0003).
+- **Account registration.** `POST /accounts` takes `workspace_id` instead of C's `client_id`.
+- **Approvals.** An approval carries `version_id` and the `version_sha256` the reviewer read, instead of C's `version` number. The server refuses the approval if the text has changed.
+- **Publishing.** `POST /publishing/jobs` accepts several `account_ids` and creates one job per account, each with the idempotency key `<Idempotency-Key>:<account_id>`. It returns `job_ids`, not C's single `job_id`.
+- **National environments.** C's `deployment_mode` and `enabled_modules` are not columns of `national.environments`. The deployment is linked by `deployment_id`. Modules are listed in `module_availability`, which is stored in `national.service_availability`. Activation is a separate operation, refused without an approved jurisdiction profile.

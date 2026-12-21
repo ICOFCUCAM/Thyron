@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-06 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 ---
 
 ## 1. Principles (sources C, F)
@@ -61,6 +70,74 @@ erDiagram
 ```
 
 Editor's note: the entity names and relationship labels are from source C. Which entity each label joins is reconstructed; the joins match the foreign keys in F's SQL (section 4).
+
+### 3.1 Implemented relational model (migrations 0001–0008)
+
+Source C's model above is kept as written. It has two flaws, and the implemented model replaces it:
+- **Agencies are placed above clients for every customer.** Under R-09 / ADR-0003, the tenant is the licensed customer. An agency is one tenant type, and it serves client organisations through engagements.
+- **Subscriptions belong to clients.** Under R-10 / ADR-0004, contracts and licences belong to the tenant.
+
+The diagram shows the main entities and their keys. Every child table also carries `tenant_id` and references its parent through `(id, tenant_id)`.
+
+```mermaid
+erDiagram
+  COUNTRY ||--o{ NATIONAL_ENVIRONMENT : "configured as"
+  NATIONAL_ENVIRONMENT ||--o{ JURISDICTION : contains
+  JURISDICTION ||--o{ JURISDICTION_PROFILE : "versioned rules (counsel-approved)"
+  NATIONAL_ENVIRONMENT ||--o{ TENANT : hosts
+  TENANT ||--o{ ORGANISATION : "owns (ministries, subsidiaries, clients)"
+  ORGANISATION ||--o{ UNIT : "configurable hierarchy"
+  ORGANISATION ||--o{ WORKSPACE : operates
+  UNIT |o--o{ WORKSPACE : "optionally scopes"
+  TENANT ||--o{ CLIENT_ENGAGEMENT : "agency tenants only"
+  ORGANISATION ||--o{ CLIENT_ENGAGEMENT : "is client in"
+  TENANT ||--o{ MEMBERSHIP : grants
+  USER ||--o{ MEMBERSHIP : holds
+  ROLE ||--o{ MEMBERSHIP : "defines (17 roles)"
+
+  TENANT ||--o{ CONTRACT : signs
+  CONTRACT ||--o{ LICENCE : grants
+  LICENCE ||--o{ MODULE_ENTITLEMENT : "enables modules"
+  CONTRACT ||--o{ MILESTONE : "payment gated on acceptance"
+  MILESTONE |o--o{ INVOICE : "billed after acceptance"
+
+  WORKSPACE ||--o{ SOCIAL_ACCOUNT : "verified official accounts"
+  SOCIAL_ACCOUNT ||--o{ AUTHORISATION : "vault:// token reference"
+  WORKSPACE ||--o{ CONTENT_ASSET : contains
+  CONTENT_ASSET ||--o{ CONTENT_VERSION : "immutable, SHA-256"
+  CONTENT_VERSION ||--o{ APPROVAL : "two-person rule"
+  APPROVAL ||--o{ PUBLISHING_JOB : "authorises exact version"
+  SOCIAL_ACCOUNT ||--o{ PUBLISHING_JOB : receives
+  PUBLISHING_JOB ||--o{ PUBLISHING_ATTEMPT : "retries (idempotent)"
+  PUBLISHING_JOB ||--o| PUBLISHING_RECEIPT : confirms
+  WORKSPACE ||--o{ AI_TASK : requests
+  AI_TASK ||--o{ AI_EXECUTION_LOG : "append-only"
+
+  WORKSPACE ||--o{ LEGAL_AUTHORISATION : "recorded and verified by two people"
+  LEGAL_AUTHORISATION |o--o{ COLLECTION_TASK : "required for individuals"
+  COLLECTION_TASK ||--o{ OBSERVATION : returns
+  LEGAL_AUTHORISATION |o--o{ CASE : "required for crime intelligence"
+  CASE ||--o{ CASE_ACCESS_GRANT : "need to know"
+  CASE ||--o{ FINDING : "second-person review"
+  CASE ||--o{ EVIDENCE_ITEM : "immutable"
+  EVIDENCE_ITEM ||--o{ CUSTODY_EVENT : "hash-chained"
+  CASE |o--o{ INCIDENT : escalates
+
+  TENANT ||--o{ AUDIT_EVENT : "hash-chained per tenant"
+  TENANT ||--o{ OUTBOX_EVENT : "published to NATS"
+```
+
+| Rule | Where it is enforced | Tested in |
+|---|---|---|
+| Tenant and workspace isolation (row-level security enabled and forced; the context fails closed) | `0008_rls_grants.sql` | `database/tests/01_tenant_isolation.sql` |
+| No cross-tenant references | Composite foreign keys `(id, tenant_id)` in every migration | `01_tenant_isolation.sql` |
+| Approval of the exact version and the two-person rule | `editorial.check_approval()` in 0005 | `02_publishing_controls.sql` |
+| Publishing gate (approval, account state, module, kill switch, idempotency) | `publishing.check_job()` in 0005 | `02_publishing_controls.sql` |
+| Licence terms, board approval and milestone gating | 0004 | `03_commercial_rules.sql` |
+| Lawful authorisation, finding review, need-to-know and custody | 0006 and 0008 | `04_intelligence_controls.sql` |
+| Tamper-evident audit and the outbox | 0007 and 0008 | `05_audit_and_outbox.sql` |
+
+The full DDL is in [`database/migrations/`](../../database/migrations/), and how to run it is described in [`database/README.md`](../../database/README.md). F's SQL in section 4 is the starting point; the migrations supersede it where they differ (section 5.3).
 
 ---
 

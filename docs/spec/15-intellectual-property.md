@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-15 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — commercial |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 The binding commercial IP and customer-data terms are source E, section 10: [11, section 10](11-commercial-architecture.md#10-intellectual-property-and-customer-data-ownership). This page keeps source F's product-ownership statement and source C's technical scope, which E does not repeat.
 
 ---

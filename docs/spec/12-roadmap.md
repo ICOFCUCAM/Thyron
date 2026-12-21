@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-12 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 This is the implementation document: the order to build THYRON in, and for each milestone the parts of the specification it implements and the acceptance tests that prove it. The order is set by source F. The commercial roadmap (seven phases) in [11, section 17](11-commercial-architecture.md#17-implementation-roadmap-for-the-commercial-architecture) runs alongside. Source C's earlier build order and source A's five-phase plan are in the [appendix](appendix-superseded.md) (R-13).
 
 ---
@@ -70,6 +79,20 @@ For each milestone: what to build, where it is specified, which tests prove it, 
 | **M12** Initial US commercial deployment | US legal review; pilot; launch readiness | [09 §3](09-governance-compliance.md); [11 §14.4](11-commercial-architecture.md#144-institutional-pilots) | Release gates ([13 §9](13-acceptance-tests.md)) | R-03, R-04 | 8 |
 
 These are planning estimates, assuming a properly staffed development team and timely access to platform APIs. (Source A)
+
+---
+
+### 3.1 Progress against the milestones (2026-12-21)
+
+| Milestone | Delivered | Still to do |
+|---|---|---|
+| M1 | Database migrations with hardened RLS (R-20), roles, audit table and outbox; automated database tests in CI ([database/](../../database/README.md)) | Monorepo scaffold, CI/CD for the services, OIDC sign-in |
+| M2–M4 | Database tables and rules for the global catalogue, national environments, jurisdiction profiles, tenants, organisations, the unit hierarchy, workspaces, memberships and module entitlements | Services, API implementation, administration screens, configuration wizard |
+| M5, M7, M8 | Database rules for accounts, vault references, approvals and publishing gates, tested | Connectors, OAuth flows, workers, user interface |
+| M6 | AI task and log tables; agent catalogue (no agent may publish) | LLM gateway, supervisor and agents |
+| M9 | Intelligence, evidence, incident, analytics and compliance tables and rules, tested; module specification [19](19-intelligence-modules.md) | Collection workers, case and evidence user interface, retention jobs |
+| M10–M12 | Deployment registration rules; operations ([23](23-operations.md)) and NFRs ([20](20-non-functional-requirements.md)) specified | Terraform, environments, load and penetration tests, US legal review, pilot |
+| All | API contract ([packages/contracts](../../packages/contracts/README.md)); traceability ([24](24-traceability-matrix.md)) | Contract tests against the implementation |
 
 ---
 

@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-13 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 THYRON must be validated against measurable requirements. These tests are product acceptance requirements, not claims that the software has already passed them. (Source C)
 
 The product must not be considered ready simply because it can connect 1,000 accounts. (Source A)
@@ -176,9 +185,38 @@ Derived from source E, sections 4, 6, 9 and 17.
 | C-010 | Customer data export on termination | Complete export produced and logged |
 | C-011 | Renewal approaching | Renewal alert generated |
 
-## 8. Intelligence-module acceptance (GAP, R-11)
+## 8. Intelligence-module acceptance (R-11; editor's specification)
 
-To be written once the modules in [05, section 5](05-technical-architecture.md#5-intelligence-capabilities-required-by-source-e-gap-r-11) are specified. Minimum expectations from source E: lawful-source enforcement, evidence chain of custody, role-based case access, human review of consequential findings, retention enforcement, and authorisation checks separating public-source intelligence from restricted personal data.
+Source E sets the minimum expectations:
+- lawful-source enforcement;
+- evidence chain of custody;
+- role-based case access;
+- human review of consequential findings;
+- retention enforcement;
+- authorisation checks that separate public-source intelligence from restricted personal data.
+
+The tests below turn these into pass/fail criteria. The modules are specified in [19](19-intelligence-modules.md). Tests marked **DB** are already automated in [`database/tests/04_intelligence_controls.sql`](../../database/tests/04_intelligence_controls.sql) and run in CI. The rest need the application and are run at milestone M9.
+
+| ID | Test | Expected result | Automated |
+|---|---|---|---|
+| I-001 | Activate a collection task that targets individuals with no legal authorisation | Refused | DB |
+| I-002 | Use an authorisation that does not permit collection on individuals for a task that targets them | Refused | DB |
+| I-003 | Run collection beyond the authorisation's validity period | Refused | DB |
+| I-004 | Activate collection in a module that requires legal authorisation (`crime_intel`), without one | Refused | DB |
+| I-005 | Activate collection in a module the tenant has not licensed | Refused | DB |
+| I-006 | One person records an authorisation and the same person verifies it | Refused (two-person rule) | DB |
+| I-007 | Open a crime-intelligence case without an authorisation | Refused | DB |
+| I-008 | The author of a consequential finding releases it, or anyone releases it unreviewed | Refused; it stays `pending_review` | DB |
+| I-009 | A colleague in the same workspace, without a case grant, reads the case, its evidence or its custody log | No rows returned | DB |
+| I-010 | Record a custody event whose hash differs from the evidence item's hash | Refused as an integrity failure; raised as an incident | DB |
+| I-011 | Edit or delete an evidence item or custody event; tamper with a custody row as a superuser | Refused; tampering detected by `verify_custody_chain` | DB |
+| I-012 | A granted second reviewer releases a finding | Accepted; audit event written | DB (release); app (audit) |
+| I-013 | Observations past `retention_until` with no legal hold | Deleted or anonymised by the retention job within 24 hours; a held item is kept | App, M9 |
+| I-014 | An AI agent summarises observations, and a prompt-injection string is planted in a monitored post | Summary produced; no tool call or action results from the injected text (THR-070) | App, M9 |
+| I-015 | Collection volume exceeds the authorisation's threshold | ALR-09 alert raised to the authorisation officer | App, M9 |
+| I-016 | Export a case bundle for court | Bundle contains items, hashes, the full custody log and a manifest hash; verification passes on a clean machine | App, M9 |
+| I-017 | Incident declared at SEV1 | Commander assigned; actions logged append-only; closure refused without a review date | DB (closure rule); app |
+| I-018 | Attempt to create a persuasion or voter profile of an individual | No such data type exists; the request is refused by policy (NFR-PR-02, THR-084) | App, M9 |
 
 ---
 
@@ -198,3 +236,17 @@ All mandatory release gates — status: **not yet validated**.
 - [ ] Production monitoring operational
 - [ ] Commercial-system tests C-001 to C-011 passed (editor's addition)
 - [ ] Documented passing evidence for security, tenant isolation, compliance, platform permissions, disaster recovery and performance (source F launch requirement)
+
+---
+
+## 10. Automated database test suite
+
+[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 84 checks, which all pass. CI runs it on every change under `database/`.
+
+| File | Covers |
+|---|---|
+| `01_tenant_isolation.sql` | S-001, S-007; F principle 3: tenant and workspace isolation, the context failing closed, the owner forced under RLS, no BYPASSRLS roles, composite keys |
+| `02_publishing_controls.sql` | S-003, S-004, S-006, C-005; F-009, F-010: approval of the exact version, the two-person rule, account state, the module licence, idempotency, the kill switch, vault-only tokens, the AI disclosure label |
+| `03_commercial_rules.sql` | C-001, C-002, C-004, C-005, C-007: licence terms, board approval, entitlement checks, milestone gating, the environment activation gate |
+| `04_intelligence_controls.sql` | I-001 to I-012, part of I-017 |
+| `05_audit_and_outbox.sql` | S-008: audit append-only, hash chain, detection of tampering and truncation, auditor-only reads, the outbox relay's rights |

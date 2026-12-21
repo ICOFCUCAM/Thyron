@@ -1,0 +1,737 @@
+import yaml, sys
+from collections import OrderedDict
+
+# ---------------------------------------------------------------- type helpers
+def T(t, **kw):
+    m = {
+        'uuid': {'type': 'string', 'format': 'uuid'},
+        'ts': {'type': 'string', 'format': 'date-time'},
+        'date': {'type': 'string', 'format': 'date'},
+        'text': {'type': 'string'},
+        'bool': {'type': 'boolean'},
+        'int': {'type': 'integer'},
+        'num': {'type': 'number'},
+        'json': {'type': 'object', 'additionalProperties': True},
+        'texts': {'type': 'array', 'items': {'type': 'string'}},
+        'sha': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+        'lang': {'type': 'string', 'description': 'BCP 47 language tag', 'pattern': '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'},
+        'iso2': {'type': 'string', 'pattern': '^[A-Z]{2}$'},
+        'cur': {'type': 'string', 'pattern': '^[A-Z]{3}$'},
+    }[t]
+    d = dict(m); d.update(kw); return d
+def E(*vals, **kw):
+    d = {'type': 'string', 'enum': list(vals)}; d.update(kw); return d
+def RO(s):
+    s = dict(s); s['readOnly'] = True; return s
+def NUL(s):
+    if '$ref' in s:
+        return {'oneOf': [s, {'type': 'null'}]}
+    s = dict(s)
+    s['type'] = [s['type'], 'null']
+    if 'enum' in s:
+        s['enum'] = list(s['enum']) + [None]
+    return s
+def ref(n): return {'$ref': f'#/components/schemas/{n}'}
+def obj(props, required=(), desc=None):
+    o = {'type': 'object', 'properties': props}
+    if required: o['required'] = list(required)
+    if desc: o['description'] = desc
+    o['additionalProperties'] = False
+    return o
+
+S = OrderedDict()
+
+# ---------------------------------------------------------------- shared
+S['Problem'] = {
+    'type': 'object',
+    'description': 'Error response, RFC 9457 (application/problem+json). `code` is a stable machine-readable THYRON error code.',
+    'required': ['type', 'title', 'status', 'code', 'request_id'],
+    'properties': {
+        'type': {'type': 'string', 'format': 'uri', 'example': 'https://docs.thyron.example/problems/approval-mismatch'},
+        'title': {'type': 'string', 'example': 'Approval does not match this version'},
+        'status': {'type': 'integer', 'minimum': 400, 'maximum': 599},
+        'detail': {'type': 'string'},
+        'instance': {'type': 'string', 'description': 'The request path'},
+        'code': {'type': 'string', 'pattern': '^[a-z][a-z0-9_.]*$', 'example': 'publishing.approval_mismatch'},
+        'request_id': {'type': 'string'},
+        'errors': {'type': 'array', 'description': 'Field-level validation errors',
+                   'items': obj({'field': T('text', description='JSON Pointer to the field'), 'message': T('text'), 'code': T('text')}, ['field', 'message'])},
+    },
+    'additionalProperties': True,
+}
+S['Meta'] = obj({
+    'request_id': T('text', description='Echo of X-Request-Id, or the id the server assigned'),
+    'next_cursor': NUL(T('text', description='Opaque cursor for the next page; null on the last page')),
+    'has_more': T('bool'),
+}, ['request_id'])
+
+def env(name):  # single-item envelope
+    return obj({'data': ref(name), 'meta': ref('Meta')}, ['data', 'meta'])
+def envlist(name):
+    return obj({'data': {'type': 'array', 'items': ref(name)}, 'meta': ref('Meta')}, ['data', 'meta'])
+
+# ---------------------------------------------------------------- global / national
+S['Country'] = obj({'id': RO(T('uuid')), 'iso_code': T('iso2'), 'name': T('text'),
+    'status': E('pending', 'supported', 'suspended', 'withdrawn'), 'created_at': RO(T('ts'))}, ['id', 'iso_code', 'name', 'status'])
+S['CountryCreate'] = obj({'iso_code': T('iso2'), 'name': T('text')}, ['iso_code', 'name'])
+S['ServiceModule'] = obj({'code': E('platform_admin', 'psi', 'threat_detection', 'crime_intel', 'media_monitoring', 'evidence', 'incident', 'comms_ops', 'analytics', 'governance', 'integration'),
+    'name': T('text'), 'category': E('intelligence', 'operations', 'communications', 'governance', 'platform', 'integration'),
+    'requires_legal_authorisation': T('bool'), 'version': T('text'), 'status': E('available', 'preview', 'deprecated', 'withdrawn')},
+    ['code', 'name', 'category', 'requires_legal_authorisation', 'status'])
+S['Platform'] = obj({'id': RO(T('uuid')), 'code': T('text', example='linkedin'), 'name': T('text'), 'capabilities': T('json'), 'condition': T('text'),
+    'status': E('available', 'pending_approval', 'suspended')}, ['id', 'code', 'name', 'status'])
+S['ProductVersion'] = obj({'id': RO(T('uuid')), 'version': T('text', pattern=r'^[0-9]+\.[0-9]+\.[0-9]+$'), 'channel': E('stable', 'lts', 'preview'),
+    'released_at': NUL(T('ts')), 'end_of_support': NUL(T('date')), 'notes': NUL(T('text'))}, ['id', 'version', 'channel'])
+S['AiAgent'] = obj({'code': T('text'), 'name': T('text'), 'responsibility': T('text'), 'allowed_tools': T('texts'),
+    'may_publish': {'type': 'boolean', 'const': False, 'description': 'Always false: no AI agent may publish'}, 'status': E('active', 'disabled')},
+    ['code', 'name', 'responsibility', 'allowed_tools', 'may_publish', 'status'])
+S['NationalEnvironment'] = obj({'id': RO(T('uuid')), 'country_id': T('uuid'), 'name': T('text'), 'default_language': T('lang'),
+    'additional_languages': T('texts'), 'default_currency': NUL(T('cur')), 'time_zones': T('texts'), 'deployment_id': NUL(T('uuid')),
+    'data_region': NUL(T('text')), 'configuration': T('json'), 'configuration_version': RO(T('int', minimum=1)),
+    'status': RO(E('pending', 'pending_validation', 'active', 'suspended', 'retired')), 'created_at': RO(T('ts')), 'updated_at': RO(T('ts'))},
+    ['id', 'country_id', 'name', 'default_language', 'configuration_version', 'status'])
+S['NationalEnvironmentCreate'] = obj({'country_code': T('iso2'), 'name': T('text'), 'default_language': T('lang'),
+    'additional_languages': T('texts'), 'default_currency': T('cur'), 'time_zones': T('texts'), 'data_region': T('text'),
+    'deployment_id': T('uuid'), 'configuration': T('json'),
+    'module_availability': {'type': 'array', 'description': 'Rows for national.service_availability',
+        'items': obj({'module_code': T('text'), 'status': E('available', 'restricted', 'unavailable'), 'restriction_note': T('text')}, ['module_code', 'status'])}},
+    ['country_code', 'name', 'default_language'],
+    'Creates the environment with status `pending_validation`. It becomes `active` only through the activate operation, which requires an approved jurisdiction profile.')
+S['NationalEnvironmentUpdate'] = obj({'name': T('text'), 'additional_languages': T('texts'), 'time_zones': T('texts'),
+    'configuration': T('json'), 'change_reason': T('text', description='Stored in national.configuration_versions')}, ['change_reason'],
+    'Every change creates a new configuration version.')
+S['JurisdictionProfile'] = obj({'id': RO(T('uuid')), 'jurisdiction_id': T('uuid'),
+    'profile_type': E('election', 'political_advertising', 'campaign_finance', 'privacy', 'data_protection', 'platform_rules', 'accessibility', 'records', 'intelligence_law', 'evidence'),
+    'version': T('int', minimum=1), 'rules': T('json'), 'review_status': E('draft', 'under_review', 'approved', 'superseded', 'withdrawn'),
+    'reviewed_by': NUL(T('text')), 'reviewed_at': NUL(T('ts')), 'effective_from': NUL(T('date')), 'effective_until': NUL(T('date'))},
+    ['id', 'jurisdiction_id', 'profile_type', 'version', 'review_status'],
+    'Configuration, not legal advice: usable only once qualified counsel has approved it.')
+S['ConfigurationVersion'] = obj({'id': RO(T('uuid')), 'environment_id': T('uuid'), 'version': T('int'), 'configuration': T('json'),
+    'changed_by': NUL(T('uuid')), 'change_reason': T('text'), 'created_at': T('ts')}, ['id', 'environment_id', 'version', 'configuration', 'change_reason'])
+
+# ---------------------------------------------------------------- organisation
+TENANT_TYPES = ('government', 'public_institution', 'regulator', 'enterprise', 'agency', 'ngo', 'international_organisation', 'political_organisation')
+EDITIONS = ('institutional', 'enterprise', 'agency', 'national', 'sovereign')
+ORG_TYPES = ('government', 'ministry', 'agency_body', 'regulator', 'public_institution', 'enterprise', 'subsidiary', 'agency', 'client', 'ngo', 'international_organisation', 'political_organisation', 'other')
+S['Tenant'] = obj({'id': RO(T('uuid')), 'national_environment_id': T('uuid'), 'tenant_type': E(*TENANT_TYPES), 'edition': E(*EDITIONS),
+    'legal_name': T('text'), 'registration_country': NUL(T('iso2')), 'status': RO(E('onboarding', 'active', 'suspended', 'terminated')),
+    'publishing_suspended': RO(T('bool')), 'created_at': RO(T('ts'))}, ['id', 'national_environment_id', 'tenant_type', 'edition', 'legal_name', 'status'])
+S['AgencyCreate'] = obj({'national_environment_id': T('uuid'), 'legal_name': T('text'), 'edition': E('agency', 'enterprise'),
+    'registration_country': T('iso2')}, ['national_environment_id', 'legal_name'],
+    'F path `POST /agencies`. Creates a tenant of type `agency` and its own organisation (ADR-0003).')
+S['Organisation'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'parent_organisation_id': NUL(T('uuid')),
+    'organisation_type': E(*ORG_TYPES), 'legal_name': T('text'), 'is_agency_client': T('bool'), 'verified_identity': RO(T('bool')),
+    'funding_disclosure': NUL(T('text')), 'status': RO(E('pending', 'active', 'suspended', 'closed')), 'created_at': RO(T('ts'))},
+    ['id', 'tenant_id', 'organisation_type', 'legal_name', 'status'])
+S['OrganisationCreate'] = obj({'parent_organisation_id': T('uuid'), 'organisation_type': E(*ORG_TYPES), 'legal_name': T('text'),
+    'funding_disclosure': T('text')}, ['organisation_type', 'legal_name'])
+S['ClientCreate'] = obj({'legal_name': T('text'), 'organisation_type': E(*ORG_TYPES), 'workspace_name': T('text'),
+    'engagement': obj({'services': T('texts'), 'scope': T('text'), 'content_responsibility': E('client', 'agency', 'shared'),
+        'starts_on': T('date'), 'ends_on': T('date')}, ['scope', 'starts_on'])},
+    ['legal_name', 'organisation_type', 'engagement'],
+    'F path `POST /clients`. In the agency tenant of the session, creates a client organisation (`is_agency_client = true`), an engagement and, if `workspace_name` is given, a workspace. C\'s `agency_id` is taken from the session tenant, never from the body.')
+S['ClientCreated'] = obj({'organisation': ref('Organisation'), 'engagement': ref('ClientEngagement'), 'workspace': NUL(ref('Workspace'))}, ['organisation', 'engagement'])
+S['ClientEngagement'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'client_organisation_id': T('uuid'), 'services': T('texts'),
+    'scope': T('text'), 'content_responsibility': E('client', 'agency', 'shared'), 'starts_on': T('date'), 'ends_on': NUL(T('date')),
+    'status': E('draft', 'active', 'ended', 'terminated'), 'created_at': RO(T('ts'))}, ['id', 'client_organisation_id', 'scope', 'starts_on', 'status'])
+S['UnitLevel'] = obj({'id': RO(T('uuid')), 'organisation_id': T('uuid'), 'level_order': T('int', minimum=1, maximum=20), 'label': T('text', example='Department')},
+    ['id', 'organisation_id', 'level_order', 'label'])
+S['UnitLevelCreate'] = obj({'organisation_id': T('uuid'), 'level_order': T('int', minimum=1, maximum=20), 'label': T('text')}, ['organisation_id', 'level_order', 'label'])
+S['Unit'] = obj({'id': RO(T('uuid')), 'organisation_id': T('uuid'), 'parent_id': NUL(T('uuid')), 'level_id': T('uuid'), 'name': T('text'), 'created_at': RO(T('ts'))},
+    ['id', 'organisation_id', 'level_id', 'name'])
+S['UnitCreate'] = obj({'organisation_id': T('uuid'), 'parent_id': T('uuid'), 'level_id': T('uuid'), 'name': T('text')}, ['organisation_id', 'level_id', 'name'],
+    'The unit level must sit below its parent\'s level within the same organisation.')
+S['Workspace'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'organisation_id': T('uuid'), 'unit_id': NUL(T('uuid')), 'name': T('text'),
+    'purpose': NUL(T('text')), 'status': RO(E('active', 'suspended', 'archived')), 'created_at': RO(T('ts'))}, ['id', 'organisation_id', 'name', 'status'])
+S['WorkspaceCreate'] = obj({'organisation_id': T('uuid'), 'unit_id': T('uuid'), 'name': T('text'), 'purpose': T('text')}, ['organisation_id', 'name'])
+ROLES = ('platform_super_admin', 'national_admin', 'tenant_owner', 'tenant_operator', 'client_admin', 'editorial_manager', 'content_creator',
+         'publishing_operator', 'analyst', 'compliance_officer', 'auditor', 'case_investigator', 'evidence_custodian', 'incident_coordinator',
+         'authorisation_officer', 'contract_manager', 'licence_admin')
+S['Membership'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'user_id': T('uuid'), 'workspace_id': NUL(T('uuid')), 'role_code': E(*ROLES),
+    'status': RO(E('invited', 'active', 'suspended', 'revoked')), 'granted_by': RO(NUL(T('uuid'))), 'granted_at': RO(T('ts')), 'expires_at': NUL(T('ts'))},
+    ['id', 'user_id', 'role_code', 'status'])
+S['MembershipInvite'] = obj({'email': T('text', format='email'), 'role_code': E(*ROLES), 'workspace_id': T('uuid'), 'expires_at': T('ts')}, ['email', 'role_code'],
+    'Workspace-scoped roles need `workspace_id`; tenant-scoped roles must not have one.')
+
+# ---------------------------------------------------------------- accounts
+ACC_TYPES = ('official_page', 'organisation_profile', 'channel', 'professional_account')
+S['SocialAccount'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'platform_id': T('uuid'), 'external_account_id': NUL(T('text')),
+    'account_name': T('text'), 'account_type': E(*ACC_TYPES), 'public_identity': T('text'),
+    'ownership_status': RO(E('pending', 'verified', 'rejected')), 'connection_status': RO(E('disconnected', 'connected', 'expired', 'revoked', 'suspended')),
+    'publishing_limits': T('json'), 'publishing_suspended': RO(T('bool')), 'created_at': RO(T('ts')), 'updated_at': RO(T('ts'))},
+    ['id', 'workspace_id', 'platform_id', 'account_name', 'account_type', 'public_identity', 'ownership_status', 'connection_status'])
+S['SocialAccountCreate'] = obj({'workspace_id': T('uuid'), 'platform': T('text', description='Platform code, e.g. `facebook`'), 'account_name': T('text'),
+    'account_type': E(*ACC_TYPES), 'public_identity': T('text'), 'external_account_id': T('text')},
+    ['workspace_id', 'platform', 'account_name', 'account_type', 'public_identity'],
+    'Registration creates the account with `ownership_status = pending` and `connection_status = disconnected`. It does not imply a platform connection.')
+S['OwnershipVerificationCreate'] = obj({'method': E('platform_admin_role', 'oauth_owner_confirmation', 'signed_declaration', 'domain_verification'),
+    'evidence_ref': T('text'), 'decision': E('verified', 'rejected')}, ['method', 'evidence_ref', 'decision'])
+S['OwnershipVerification'] = obj({'id': RO(T('uuid')), 'account_id': T('uuid'), 'method': T('text'), 'evidence_ref': T('text'), 'decision': E('verified', 'rejected'),
+    'verified_by': T('uuid'), 'verified_at': T('ts')}, ['id', 'account_id', 'method', 'decision', 'verified_by', 'verified_at'])
+S['ConnectStart'] = obj({'redirect_uri': T('text', format='uri'), 'scopes': T('texts')}, ['redirect_uri'])
+S['ConnectRedirect'] = obj({'authorisation_url': T('text', format='uri', description='Platform OAuth consent URL; the token is exchanged server-side and stored only in the vault'),
+    'state': T('text'), 'expires_at': T('ts')}, ['authorisation_url', 'state', 'expires_at'])
+S['AccountHealth'] = obj({'account_id': T('uuid'), 'connection_status': E('disconnected', 'connected', 'expired', 'revoked', 'suspended'),
+    'status': E('healthy', 'degraded', 'token_expiring', 'permission_lost', 'unreachable'), 'detail': NUL(T('text')), 'checked_at': T('ts'),
+    'token_expires_at': NUL(T('ts'))}, ['account_id', 'connection_status', 'status', 'checked_at'])
+S['RevokeRequest'] = obj({'reason': T('text')}, ['reason'])
+S['SuspendPublishing'] = obj({'suspended': T('bool'), 'reason': T('text')}, ['suspended', 'reason'])
+
+# ---------------------------------------------------------------- content
+CTYPES = ('policy_article', 'public_statement', 'press_release', 'infographic', 'educational_video', 'short_video', 'public_announcement',
+          'event_notice', 'fact_sheet', 'faq', 'public_information', 'report')
+S['ContentAsset'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'content_type': E(*CTYPES), 'responsible_organisation_id': T('uuid'),
+    'status': RO(E('draft', 'in_review', 'approved', 'published', 'withdrawn', 'archived')), 'created_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts')),
+    'current_version': RO(ref('ContentVersion'))}, ['id', 'workspace_id', 'content_type', 'responsible_organisation_id', 'status'])
+S['ContentCreate'] = obj({'workspace_id': T('uuid'), 'content_type': E(*CTYPES), 'responsible_organisation_id': T('uuid'), 'language': T('lang'),
+    'title': T('text'), 'body': T('text'), 'source_ids': {'type': 'array', 'items': T('uuid')}, 'ai_generated': T('bool'), 'ai_task_id': T('uuid'),
+    'disclosure_label': T('text', description='Required when ai_generated is true')},
+    ['workspace_id', 'content_type', 'responsible_organisation_id', 'language'],
+    'Creates the asset and version 1. Response `requires_review` is always true: nothing publishes without approval.')
+S['ContentCreated'] = obj({'id': T('uuid'), 'version': T('int'), 'version_id': T('uuid'), 'status': E('draft'), 'requires_review': {'type': 'boolean', 'const': True}},
+    ['id', 'version', 'version_id', 'status', 'requires_review'])
+S['ContentVersion'] = obj({'id': RO(T('uuid')), 'asset_id': T('uuid'), 'version_number': T('int', minimum=1), 'title': NUL(T('text')), 'body': NUL(T('text')),
+    'language': T('lang'), 'ai_generated': T('bool'), 'ai_task_id': NUL(T('uuid')), 'disclosure_label': NUL(T('text')), 'created_by': NUL(T('uuid')),
+    'content_sha256': RO(T('sha', description='SHA-256 of title, U+001F, body. Approvals bind to this value')), 'created_at': RO(T('ts'))},
+    ['id', 'asset_id', 'version_number', 'language', 'ai_generated', 'content_sha256'], 'Immutable once written; a change is a new version.')
+S['ContentVersionCreate'] = obj({'title': T('text'), 'body': T('text'), 'language': T('lang'), 'ai_generated': T('bool'), 'ai_task_id': T('uuid'),
+    'disclosure_label': T('text')}, ['language'])
+S['ContentSource'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'source_url': NUL(T('text', format='uri')), 'source_title': NUL(T('text')),
+    'publisher': NUL(T('text')), 'retrieved_at': NUL(T('ts')), 'verification_status': RO(E('pending', 'verified', 'disputed', 'rejected')),
+    'verified_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts'))}, ['id', 'version_id', 'verification_status'])
+S['ContentSourceCreate'] = obj({'version_id': T('uuid'), 'source_url': T('text', format='uri'), 'source_title': T('text'), 'publisher': T('text'),
+    'retrieved_at': T('ts')}, ['version_id'], 'At least one of source_url and source_title is required.')
+S['ReviewRequestCreate'] = obj({'version_id': T('uuid'), 'note': T('text')}, ['version_id'])
+S['ReviewRequest'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'requested_by': T('uuid'), 'status': E('open', 'decided', 'cancelled'), 'created_at': T('ts')},
+    ['id', 'version_id', 'requested_by', 'status'])
+S['ApprovalCreate'] = obj({'version_id': T('uuid'), 'version_sha256': T('sha', description='content_sha256 of the version the reviewer read; refused if it differs'),
+    'decision': E('approved', 'rejected', 'changes_requested'), 'reviewer_comment': T('text')}, ['version_id', 'version_sha256', 'decision'],
+    'Records a decision. The reviewer must not be the author of the version (two-person rule) and must hold `approval.decide` in the workspace.')
+S['Approval'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'version_sha256': T('sha'), 'reviewer_id': T('uuid'),
+    'decision': E('approved', 'rejected', 'changes_requested'), 'reviewer_comment': NUL(T('text')), 'created_at': T('ts')},
+    ['id', 'version_id', 'version_sha256', 'reviewer_id', 'decision', 'created_at'], 'Append-only.')
+
+# ---------------------------------------------------------------- ai
+TASK_STATUS = ('created', 'validating', 'queued', 'executing', 'review_required', 'approved', 'rejected', 'completed', 'failed', 'cancelled')
+S['AiTaskCreate'] = obj({'workspace_id': T('uuid'), 'task_type': T('text', example='draft_public_information'), 'agent_code': T('text', example='content'),
+    'input': T('json'), 'token_budget': T('int', minimum=1)}, ['workspace_id', 'task_type', 'agent_code', 'input'])
+S['AiTask'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'task_type': T('text'), 'agent_code': T('text'), 'status': RO(E(*TASK_STATUS)),
+    'requested_by': T('uuid'), 'model_provider': NUL(T('text')), 'model_name': NUL(T('text')), 'output_ref': NUL(T('text')),
+    'token_budget': NUL(T('int')), 'usage': T('json'), 'created_at': T('ts'), 'updated_at': T('ts')},
+    ['id', 'workspace_id', 'task_type', 'agent_code', 'status', 'requested_by'])
+
+# ---------------------------------------------------------------- publishing
+S['CampaignCreate'] = obj({'workspace_id': T('uuid'), 'name': T('text'), 'objective': T('text'), 'attribution_statement': T('text'),
+    'paid_advertising': T('bool'), 'sponsor_disclosure': T('text', description='Required when paid_advertising is true')},
+    ['workspace_id', 'name', 'attribution_statement'])
+S['Campaign'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'name': T('text'), 'objective': NUL(T('text')), 'attribution_statement': T('text'),
+    'paid_advertising': T('bool'), 'sponsor_disclosure': NUL(T('text')), 'created_by': T('uuid'), 'created_at': T('ts')},
+    ['id', 'workspace_id', 'name', 'attribution_statement', 'paid_advertising'])
+S['PublishingRequest'] = obj({'content_version_id': T('uuid'), 'account_ids': {'type': 'array', 'items': T('uuid'), 'minItems': 1, 'maxItems': 50, 'uniqueItems': True},
+    'approval_reference': T('uuid', description='editorial.approvals.id of an `approved` decision on this exact version'),
+    'campaign_id': T('uuid'), 'schedule_at': T('ts')}, ['content_version_id', 'account_ids', 'approval_reference'],
+    'Creates one publishing job per account in one transaction. Each job\'s idempotency key is `<Idempotency-Key>:<account_id>`, so a retried request creates nothing new.')
+S['PublishingRequestAccepted'] = obj({'job_ids': {'type': 'array', 'items': T('uuid')}, 'status': E('queued'), 'account_count': T('int')},
+    ['job_ids', 'status', 'account_count'])
+S['PublishingJob'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'campaign_id': NUL(T('uuid')), 'version_id': T('uuid'), 'account_id': T('uuid'),
+    'approval_id': T('uuid'), 'idempotency_key': T('text'), 'status': E('queued', 'started', 'completed', 'failed', 'ambiguous', 'cancelled'),
+    'scheduled_at': NUL(T('ts')), 'created_by': T('uuid'), 'created_at': T('ts'),
+    'attempts': {'type': 'array', 'items': ref('PublishingAttempt')}},
+    ['id', 'workspace_id', 'version_id', 'account_id', 'approval_id', 'status', 'created_at'])
+S['PublishingAttempt'] = obj({'attempt_no': T('int', minimum=1, maximum=10), 'started_at': T('ts'), 'finished_at': NUL(T('ts')),
+    'outcome': NUL(E('succeeded', 'failed', 'ambiguous')), 'error': NUL(T('text'))}, ['attempt_no', 'started_at'])
+S['PublishingReceipt'] = obj({'id': T('uuid'), 'job_id': T('uuid'), 'external_post_id': T('text'), 'published_at': T('ts'),
+    'withdrawn_at': NUL(T('ts')), 'withdrawn_by': NUL(T('uuid'))}, ['id', 'job_id', 'external_post_id', 'published_at'])
+S['CancelRequest'] = obj({'reason': T('text')}, ['reason'])
+
+# ---------------------------------------------------------------- analytics
+S['Period'] = E('last_7_days', 'last_30_days', 'last_90_days', 'custom')
+S['AnalyticsOverview'] = obj({'workspace_id': T('uuid'), 'period': ref('Period'), 'publications': T('int'), 'accounts_connected': T('int'),
+    'pending_approvals': T('int'), 'failed_jobs': T('int'), 'impressions': NUL(T('int')), 'engagements': NUL(T('int')), 'last_updated': T('ts')},
+    ['workspace_id', 'period', 'last_updated'])
+S['AccountMetrics'] = obj({'account_id': T('uuid'), 'period': ref('Period'),
+    'metrics': obj({'publications': T('int'), 'impressions': NUL(T('int')), 'engagements': NUL(T('int'))}),
+    'source': E('platform_api', 'thyron', 'estimate'), 'last_updated': T('ts')}, ['account_id', 'period', 'metrics', 'source', 'last_updated'],
+    'Availability depends on platform API permissions; absent metrics are null, never zero.')
+S['ContentMetrics'] = obj({'asset_id': T('uuid'), 'period': ref('Period'), 'publications': T('int'), 'impressions': NUL(T('int')),
+    'engagements': NUL(T('int')), 'last_updated': T('ts')}, ['asset_id', 'period', 'last_updated'])
+S['ReportCreate'] = obj({'workspace_id': T('uuid'), 'report_type': T('text', example='monthly_communications'), 'title': T('text'),
+    'period_start': T('ts'), 'period_end': T('ts')}, ['workspace_id', 'report_type', 'title'])
+S['Report'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'report_type': T('text'), 'title': T('text'), 'storage_ref': NUL(T('text')),
+    'download_url': NUL(T('text', format='uri', description='Short-lived signed URL when status is ready')),
+    'status': E('requested', 'generating', 'ready', 'failed'), 'requested_by': T('uuid'), 'created_at': T('ts')},
+    ['id', 'workspace_id', 'report_type', 'title', 'status'])
+
+# ---------------------------------------------------------------- commercial
+S['Contract'] = obj({'id': T('uuid'), 'reference': T('text'), 'contract_type': E('master_services', 'programme', 'agency_partner', 'enterprise', 'pilot'),
+    'status': E('draft', 'negotiation', 'signed', 'active', 'expired', 'terminated'),
+    'approval_authority': E('commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security'),
+    'signed_at': NUL(T('ts')), 'term_start': NUL(T('date')), 'term_end': NUL(T('date')), 'currency': T('cur'),
+    'total_contract_value_minor': NUL(T('int', minimum=0, description='Minor currency units'))}, ['id', 'reference', 'contract_type', 'status', 'currency'])
+S['Licence'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'licence_model': E('subscription', 'perpetual'), 'edition': E(*EDITIONS),
+    'licensed_entity': T('text'), 'licensed_version_scope': NUL(T('text')), 'term_months': NUL({'type': 'integer', 'enum': [12, 36, 60]}),
+    'term_start': T('date'), 'term_end': NUL(T('date', description='Always null for a perpetual licence: it never expires')),
+    'exclusive': T('bool'), 'transferable': T('bool'), 'status': E('pending', 'active', 'suspended', 'terminated')},
+    ['id', 'contract_id', 'licence_model', 'edition', 'licensed_entity', 'term_start', 'status'])
+S['ModuleEntitlement'] = obj({'id': T('uuid'), 'licence_id': T('uuid'), 'module_code': T('text'), 'workspace_id': NUL(T('uuid', description='Null: tenant-wide')),
+    'enabled': T('bool'), 'limits': T('json'), 'activated_at': T('ts'), 'deactivated_at': NUL(T('ts'))}, ['id', 'licence_id', 'module_code', 'enabled'])
+S['UsageStatus'] = obj({'licence_id': T('uuid'), 'metric': T('text'), 'period': T('text'), 'contracted_limit': T('num'), 'alert_threshold_pct': T('num'),
+    'hard_limit': T('bool'), 'used': T('num'), 'limit_reached': T('bool'), 'alert': T('bool')}, ['licence_id', 'metric', 'contracted_limit', 'used', 'limit_reached'])
+S['Milestone'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'sequence': T('int'), 'name': T('text'), 'payment_percentage': T('num', minimum=0, maximum=100),
+    'acceptance_criteria': T('text'), 'payment_requires_acceptance': T('bool'), 'accepted_at': NUL(T('ts')), 'accepted_by': NUL(T('text'))},
+    ['id', 'contract_id', 'sequence', 'name', 'payment_percentage', 'acceptance_criteria'])
+S['MilestoneAcceptance'] = obj({'accepted_by': T('text', description='Name and role of the customer signatory'), 'evidence_ref': T('text')}, ['accepted_by'])
+
+# ---------------------------------------------------------------- intelligence
+MODS_INTEL = ('psi', 'threat_detection', 'crime_intel', 'media_monitoring')
+S['LegalAuthorisationCreate'] = obj({'workspace_id': T('uuid'), 'reference': T('text', example='WARRANT-2027-014'), 'legal_basis': T('text'),
+    'issuing_authority': T('text'), 'purpose': T('text'), 'permitted_modules': {'type': 'array', 'items': T('text'), 'minItems': 1},
+    'permits_individuals': T('bool'), 'subject_scope': T('text'), 'valid_from': T('date'), 'valid_until': T('date'),
+    'document_ref': T('text', description='Vault or records-system reference to the authorising document')},
+    ['workspace_id', 'reference', 'legal_basis', 'issuing_authority', 'purpose', 'permitted_modules', 'subject_scope', 'valid_from', 'valid_until', 'document_ref'],
+    'Recorded with status `pending`; a second person activates it through the verify operation.')
+S['LegalAuthorisation'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'reference': T('text'), 'legal_basis': T('text'), 'issuing_authority': T('text'),
+    'purpose': T('text'), 'permitted_modules': T('texts'), 'permits_individuals': T('bool'), 'subject_scope': T('text'),
+    'valid_from': T('date'), 'valid_until': T('date'), 'status': RO(E('pending', 'active', 'expired', 'revoked')), 'recorded_by': RO(T('uuid')),
+    'verified_by': RO(NUL(T('uuid'))), 'document_ref': T('text'), 'created_at': RO(T('ts'))},
+    ['id', 'reference', 'legal_basis', 'purpose', 'permitted_modules', 'permits_individuals', 'valid_from', 'valid_until', 'status', 'recorded_by'])
+S['Verification'] = obj({'decision': E('activate', 'reject'), 'note': T('text')}, ['decision'])
+S['CollectionTaskCreate'] = obj({'workspace_id': T('uuid'), 'module_code': E(*MODS_INTEL), 'purpose': T('text'), 'query_definition': T('json'),
+    'targets_individuals': T('bool'), 'authorisation_id': T('uuid', description='Required when targets_individuals is true or the module requires legal authorisation'),
+    'starts_at': T('ts'), 'ends_at': T('ts')}, ['workspace_id', 'module_code', 'purpose', 'query_definition', 'ends_at'],
+    'Created as `draft`; collection starts only on activate, which re-checks licence and authorisation.')
+S['CollectionTask'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'module_code': T('text'), 'purpose': T('text'), 'query_definition': T('json'),
+    'targets_individuals': T('bool'), 'authorisation_id': NUL(T('uuid')), 'starts_at': T('ts'), 'ends_at': T('ts'),
+    'status': RO(E('draft', 'active', 'paused', 'ended', 'stopped')), 'created_by': RO(T('uuid')), 'created_at': RO(T('ts'))},
+    ['id', 'workspace_id', 'module_code', 'purpose', 'targets_individuals', 'starts_at', 'ends_at', 'status'])
+S['Alert'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'module_code': T('text'), 'severity': E('info', 'low', 'medium', 'high', 'critical'),
+    'title': T('text'), 'observation_id': NUL(T('uuid')), 'indicator_id': NUL(T('uuid')), 'generated_by': E('rule', 'ai_agent', 'analyst'),
+    'status': E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': NUL(T('uuid')), 'created_at': T('ts')},
+    ['id', 'workspace_id', 'module_code', 'severity', 'title', 'generated_by', 'status', 'created_at'])
+S['AlertUpdate'] = obj({'status': E('acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': T('uuid'), 'note': T('text')})
+CASE_TYPES = ('threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety', 'compliance', 'other')
+S['CaseCreate'] = obj({'workspace_id': T('uuid'), 'case_number': T('text'), 'case_type': E(*CASE_TYPES), 'title': T('text'),
+    'classification': E('internal', 'restricted', 'confidential', 'secret'),
+    'authorisation_id': T('uuid', description='Required for crime_intelligence cases')}, ['workspace_id', 'case_number', 'case_type', 'title'],
+    'The caller becomes lead investigator. Case material is visible only to the lead and to holders of an access grant.')
+S['Case'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'case_number': T('text'), 'case_type': E(*CASE_TYPES), 'title': T('text'),
+    'classification': E('internal', 'restricted', 'confidential', 'secret'), 'authorisation_id': NUL(T('uuid')), 'lead_investigator': T('uuid'),
+    'status': E('open', 'suspended', 'closed', 'archived'), 'opened_at': T('ts'), 'closed_at': NUL(T('ts'))},
+    ['id', 'workspace_id', 'case_number', 'case_type', 'title', 'classification', 'lead_investigator', 'status', 'opened_at'])
+S['CaseUpdate'] = obj({'title': T('text'), 'classification': E('internal', 'restricted', 'confidential', 'secret'), 'status': E('open', 'suspended', 'closed', 'archived'),
+    'reason': T('text')}, ['reason'])
+S['CaseAccessGrantCreate'] = obj({'user_id': T('uuid'), 'access_level': E('read', 'contribute', 'manage'), 'expires_at': T('ts')}, ['user_id', 'access_level'])
+S['CaseAccessGrant'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'user_id': T('uuid'), 'access_level': E('read', 'contribute', 'manage'), 'granted_by': T('uuid'),
+    'granted_at': T('ts'), 'expires_at': NUL(T('ts')), 'revoked_at': NUL(T('ts'))}, ['id', 'case_id', 'user_id', 'access_level', 'granted_by', 'granted_at'])
+S['FindingCreate'] = obj({'statement': T('text'), 'confidence': E('low', 'moderate', 'high'), 'consequential': T('bool'), 'ai_assisted': T('bool')},
+    ['statement', 'confidence'])
+S['Finding'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'statement': T('text'), 'confidence': E('low', 'moderate', 'high'), 'consequential': T('bool'),
+    'ai_assisted': T('bool'), 'status': E('draft', 'pending_review', 'released', 'withdrawn'), 'created_by': T('uuid'), 'reviewed_by': NUL(T('uuid')),
+    'reviewed_at': NUL(T('ts')), 'created_at': T('ts')}, ['id', 'case_id', 'statement', 'confidence', 'consequential', 'ai_assisted', 'status', 'created_by'])
+S['FindingReview'] = obj({'decision': E('release', 'withdraw', 'return_to_draft'), 'note': T('text')}, ['decision'],
+    'A consequential finding is released only by a reviewer who is not its author.')
+S['EvidenceCreate'] = obj({'evidence_number': T('text'), 'description': T('text'), 'source_id': T('uuid'), 'observation_id': T('uuid'),
+    'upload_ref': T('text', description='Reference returned by the evidence upload endpoint; the server stores the object write-once and computes the hash'),
+    'sha256': T('sha', description='Hash computed by the submitter; must equal the server\'s'), 'acquired_at': T('ts'), 'acquisition_method': T('text')},
+    ['evidence_number', 'description', 'upload_ref', 'sha256', 'acquired_at', 'acquisition_method'])
+S['EvidenceItem'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'evidence_number': T('text'), 'description': T('text'), 'source_id': NUL(T('uuid')),
+    'observation_id': NUL(T('uuid')), 'storage_ref': T('text'), 'sha256': T('sha'), 'size_bytes': T('int', minimum=0), 'acquired_at': T('ts'),
+    'acquired_by': T('uuid'), 'acquisition_method': T('text'), 'created_at': T('ts')},
+    ['id', 'case_id', 'evidence_number', 'description', 'storage_ref', 'sha256', 'size_bytes', 'acquired_at', 'acquired_by', 'acquisition_method'],
+    'Immutable.')
+CUSTODY = ('acquired', 'registered', 'accessed', 'copied', 'transferred', 'analysed', 'exported', 'sealed', 'returned', 'disposed')
+S['CustodyEventCreate'] = obj({'action': E(*CUSTODY), 'to_custodian': T('uuid'), 'observed_sha256': T('sha', description='Hash re-computed at the time of handling'),
+    'reason': T('text')}, ['action', 'observed_sha256', 'reason'],
+    'Sequence number and chain hashes are assigned by the database. A hash mismatch is refused (422 `evidence.integrity_failure`) and must be raised as an incident.')
+S['CustodyEvent'] = obj({'seq': T('int'), 'evidence_id': T('uuid'), 'action': E(*CUSTODY), 'actor_id': T('uuid'), 'from_custodian': NUL(T('uuid')),
+    'to_custodian': NUL(T('uuid')), 'observed_sha256': T('sha'), 'reason': T('text'), 'occurred_at': T('ts'), 'prev_hash': T('sha'), 'row_hash': T('sha')},
+    ['seq', 'evidence_id', 'action', 'actor_id', 'observed_sha256', 'reason', 'occurred_at', 'prev_hash', 'row_hash'])
+S['ChainVerification'] = obj({'intact': T('bool'), 'first_broken_seq': NUL(T('int', description='-1 when rows are missing from the end of the chain')),
+    'verified_at': T('ts')}, ['intact', 'first_broken_seq', 'verified_at'])
+INC_CAT = ('public_safety', 'disinformation', 'account_compromise', 'unauthorised_publication', 'data_breach', 'service_outage', 'threat_to_staff', 'other')
+S['IncidentCreate'] = obj({'workspace_id': T('uuid'), 'incident_number': T('text'), 'title': T('text'), 'severity': E('SEV1', 'SEV2', 'SEV3', 'SEV4'),
+    'category': E(*INC_CAT), 'case_id': T('uuid'), 'commander_id': T('uuid')}, ['workspace_id', 'incident_number', 'title', 'severity', 'category', 'commander_id'])
+S['Incident'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'incident_number': T('text'), 'title': T('text'), 'severity': E('SEV1', 'SEV2', 'SEV3', 'SEV4'),
+    'category': E(*INC_CAT), 'case_id': NUL(T('uuid')), 'commander_id': T('uuid'), 'status': E('declared', 'responding', 'stabilised', 'resolved', 'closed'),
+    'declared_at': T('ts'), 'resolved_at': NUL(T('ts')), 'review_due': NUL(T('date'))},
+    ['id', 'workspace_id', 'incident_number', 'title', 'severity', 'category', 'commander_id', 'status', 'declared_at'])
+S['IncidentUpdate'] = obj({'severity': E('SEV1', 'SEV2', 'SEV3', 'SEV4'), 'status': E('declared', 'responding', 'stabilised', 'resolved', 'closed'),
+    'commander_id': T('uuid'), 'review_due': T('date', description='Required before closing a SEV1 or SEV2 incident'), 'reason': T('text')}, ['reason'],
+    'Each change is also written as an incident action.')
+INC_ACT = ('declared', 'severity_changed', 'assigned', 'containment', 'communication', 'escalation', 'decision', 'resolved', 'closed', 'note')
+S['IncidentActionCreate'] = obj({'action_type': E(*INC_ACT), 'description': T('text')}, ['action_type', 'description'])
+S['IncidentAction'] = obj({'id': T('int'), 'incident_id': T('uuid'), 'action_type': E(*INC_ACT), 'description': T('text'), 'actor_id': T('uuid'), 'occurred_at': T('ts')},
+    ['id', 'incident_id', 'action_type', 'description', 'actor_id', 'occurred_at'])
+
+# ---------------------------------------------------------------- compliance
+S['AuditEvent'] = obj({'chain_id': T('uuid'), 'seq': T('int'), 'tenant_id': NUL(T('uuid')), 'workspace_id': NUL(T('uuid')),
+    'actor_type': E('user', 'service', 'ai_agent', 'system'), 'actor_id': NUL(T('uuid')), 'action': T('text', example='content.version.approved'),
+    'object_type': T('text'), 'object_id': NUL(T('uuid')), 'outcome': E('success', 'denied', 'failure'), 'reason': NUL(T('text')),
+    'request_id': NUL(T('text')), 'ip_address': NUL(T('text')), 'details': T('json'), 'occurred_at': T('ts'), 'prev_hash': T('sha'), 'row_hash': T('sha')},
+    ['chain_id', 'seq', 'actor_type', 'action', 'object_type', 'outcome', 'occurred_at', 'prev_hash', 'row_hash'])
+CC_TYPES = ('content_review', 'policy_breach', 'misuse_report', 'platform_notice', 'legal_request', 'dsr', 'exit', 'audit_finding', 'other')
+S['ComplianceCaseCreate'] = obj({'workspace_id': T('uuid'), 'case_type': E(*CC_TYPES), 'subject_ref': T('text'), 'description': T('text'), 'owner_id': T('uuid'),
+    'due_at': T('ts')}, ['case_type', 'subject_ref', 'description', 'owner_id'])
+S['ComplianceCase'] = obj({'id': T('uuid'), 'workspace_id': NUL(T('uuid')), 'case_type': E(*CC_TYPES), 'subject_ref': T('text'), 'description': T('text'),
+    'status': E('open', 'investigating', 'action_required', 'closed'), 'owner_id': T('uuid'), 'due_at': NUL(T('ts')), 'opened_at': T('ts'), 'closed_at': NUL(T('ts'))},
+    ['id', 'case_type', 'subject_ref', 'description', 'status', 'owner_id', 'opened_at'])
+S['ComplianceCaseUpdate'] = obj({'status': E('open', 'investigating', 'action_required', 'closed'), 'owner_id': T('uuid'), 'note': T('text')})
+S['PolicyDecision'] = obj({'id': T('int'), 'policy_code': T('text'), 'policy_version': T('text'), 'subject_type': T('text'), 'subject_id': T('uuid'),
+    'decision': E('allow', 'block', 'escalate'), 'reasons': T('texts'), 'decided_at': T('ts')},
+    ['id', 'policy_code', 'policy_version', 'subject_type', 'subject_id', 'decision', 'decided_at'])
+DSR = ('access', 'rectification', 'erasure', 'restriction', 'portability', 'objection')
+S['DataSubjectRequestCreate'] = obj({'request_type': E(*DSR), 'received_at': T('ts'), 'subject_ref': T('text', description='Pseudonymous reference; identity documents are held in the records system, not here'),
+    'description': T('text')}, ['request_type', 'subject_ref'], 'Opens a compliance case of type `dsr`; due within 30 days unless formally extended.')
+S['DataSubjectRequest'] = obj({'id': T('uuid'), 'compliance_case_id': T('uuid'), 'request_type': E(*DSR), 'received_at': T('ts'), 'due_at': T('ts'),
+    'identity_verified': T('bool'), 'status': E('received', 'verifying', 'in_progress', 'completed', 'refused', 'extended'),
+    'response_ref': NUL(T('text')), 'completed_at': NUL(T('ts'))}, ['id', 'compliance_case_id', 'request_type', 'received_at', 'due_at', 'status'])
+S['DataExportCreate'] = obj({'termination_related': T('bool'), 'scope': T('text', default='full'), 'format': E('jsonl+files', 'csv+files', 'sql_dump')})
+S['DataExport'] = obj({'id': T('uuid'), 'requested_by': T('uuid'), 'termination_related': T('bool'), 'scope': T('text'), 'format': E('jsonl+files', 'csv+files', 'sql_dump'),
+    'status': E('requested', 'in_progress', 'delivered', 'failed'), 'manifest_sha256': NUL(T('sha')), 'requested_at': T('ts'), 'delivered_at': NUL(T('ts')),
+    'download_url': NUL(T('text', format='uri'))}, ['id', 'requested_by', 'format', 'status', 'requested_at'])
+S['LegalHoldCreate'] = obj({'scope': T('json', description='Object types and ids, or a case'), 'reason': T('text')}, ['scope', 'reason'])
+S['LegalHold'] = obj({'id': T('uuid'), 'scope': T('json'), 'reason': T('text'), 'placed_by': T('uuid'), 'placed_at': T('ts'), 'released_by': NUL(T('uuid')),
+    'released_at': NUL(T('ts'))}, ['id', 'scope', 'reason', 'placed_by', 'placed_at'])
+
+# ---------------------------------------------------------------- operations
+paths = OrderedDict()
+ERR = {'400': 'BadRequest', '401': 'Unauthorized', '403': 'Forbidden', '404': 'NotFound', '409': 'Conflict', '422': 'Unprocessable', '429': 'TooManyRequests'}
+
+def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=None, status='200', lst=False, idem=False,
+       desc=None, query=None, errors=('400', '401', '403', '404', '429'), ws=True, source='F'):
+    params = [{'$ref': '#/components/parameters/RequestId'}]
+    if ws: params.append({'$ref': '#/components/parameters/WorkspaceId'})
+    if idem: params.append({'$ref': '#/components/parameters/IdempotencyKey'})
+    for seg in path.split('/'):
+        if seg.startswith('{'):
+            n = seg[1:-1]
+            params.append({'name': n, 'in': 'path', 'required': True, 'schema': T('uuid')})
+    if lst:
+        params += [{'$ref': '#/components/parameters/Cursor'}, {'$ref': '#/components/parameters/Limit'}]
+    for q in (query or []):
+        params.append(q)
+    o = OrderedDict()
+    o['operationId'] = op_id
+    o['summary'] = summary
+    if desc: o['description'] = desc
+    o['tags'] = [tag]
+    o['x-thyron-roles'] = list(roles)
+    if module: o['x-thyron-module'] = module
+    o['x-thyron-source'] = source
+    o['parameters'] = params
+    if body:
+        o['requestBody'] = {'required': True, 'content': {'application/json': {'schema': ref(body)}}}
+    rs = OrderedDict()
+    hdr = {'X-Request-Id': {'$ref': '#/components/headers/X-Request-Id'}, 'RateLimit-Limit': {'$ref': '#/components/headers/RateLimit-Limit'},
+           'RateLimit-Remaining': {'$ref': '#/components/headers/RateLimit-Remaining'}, 'RateLimit-Reset': {'$ref': '#/components/headers/RateLimit-Reset'}}
+    if resp is None:
+        rs[status] = {'description': 'Done', 'headers': hdr}
+    else:
+        nm = resp + ('List' if lst else '') + 'Envelope'
+        if nm not in S:
+            S[nm] = envlist(resp) if lst else env(resp)
+        if status == '201':
+            hdr = dict(hdr); hdr['Location'] = {'$ref': '#/components/headers/Location'}
+        rs[status] = {'description': {'200': 'OK', '201': 'Created', '202': 'Accepted'}[status], 'headers': hdr,
+                      'content': {'application/json': {'schema': ref(nm)}}}
+    errs = set(errors)
+    if body: errs |= {'422'}
+    if idem or method == 'post': errs |= {'409'}
+    for e in sorted(errs):
+        rs[e] = {'$ref': f'#/components/responses/{ERR[e]}'}
+    o['responses'] = rs
+    paths.setdefault(path, OrderedDict())[method] = o
+
+def q(name, schema, desc):
+    return {'name': name, 'in': 'query', 'required': False, 'schema': schema, 'description': desc}
+ANY_TENANT = ('tenant_owner', 'client_admin')
+
+# Global
+op('get', '/global/countries', 'listCountries', 'List supported countries', 'Global', ['any_authenticated'], lst=True, resp='Country', ws=False, errors=('401', '429'))
+op('post', '/global/countries', 'registerCountry', 'Register country', 'Global', ['platform_super_admin'], body='CountryCreate', resp='Country', status='201', ws=False)
+op('get', '/global/modules', 'listModules', 'List service modules', 'Global', ['any_authenticated'], lst=True, resp='ServiceModule', ws=False, errors=('401', '429'))
+op('get', '/global/platforms', 'listPlatforms', 'List integrations', 'Global', ['any_authenticated'], lst=True, resp='Platform', ws=False, errors=('401', '429'))
+op('get', '/global/versions', 'listProductVersions', 'Product versions', 'Global', ['any_authenticated'], lst=True, resp='ProductVersion', ws=False, errors=('401', '429'))
+op('get', '/global/agents', 'listAiAgents', 'List AI agents and their allowed tools', 'Global', ['any_authenticated'], lst=True, resp='AiAgent', ws=False,
+   errors=('401', '429'), source='editor (specification 03)')
+# National
+op('post', '/national/environments', 'createEnvironment', 'Create environment', 'National', ['platform_super_admin', 'national_admin'],
+   body='NationalEnvironmentCreate', resp='NationalEnvironment', status='201', ws=False)
+op('get', '/national/environments', 'listEnvironments', 'List environments', 'National', ['platform_super_admin', 'national_admin'], lst=True, resp='NationalEnvironment', ws=False)
+op('get', '/national/environments/{environmentId}', 'getEnvironment', 'Read configuration', 'National', ['platform_super_admin', 'national_admin'], resp='NationalEnvironment', ws=False)
+op('patch', '/national/environments/{environmentId}', 'updateEnvironment', 'Update configuration', 'National', ['platform_super_admin', 'national_admin'],
+   body='NationalEnvironmentUpdate', resp='NationalEnvironment', ws=False)
+op('get', '/national/environments/{environmentId}/rules', 'listEnvironmentRules', 'Retrieve compliance profiles', 'National',
+   ['platform_super_admin', 'national_admin', 'compliance_officer'], lst=True, resp='JurisdictionProfile', ws=False,
+   query=[q('review_status', E('draft', 'under_review', 'approved', 'superseded', 'withdrawn'), 'Filter by review status')])
+op('post', '/national/environments/{environmentId}/activate', 'activateEnvironment', 'Activate environment', 'National', ['platform_super_admin'],
+   resp='NationalEnvironment', ws=False, desc='Refused with 422 `national.no_approved_profile` unless an approved jurisdiction profile exists.',
+   errors=('401', '403', '404', '409', '422', '429'), source='editor (migration 0002)')
+op('get', '/national/environments/{environmentId}/configuration-versions', 'listConfigurationVersions', 'Configuration history', 'National',
+   ['platform_super_admin', 'national_admin', 'auditor'], lst=True, resp='ConfigurationVersion', ws=False, source='editor (migration 0002)')
+# Organisation
+op('post', '/agencies', 'registerAgency', 'Register agency', 'Organisation', ['platform_super_admin', 'national_admin'], body='AgencyCreate', resp='Tenant', status='201', ws=False)
+op('post', '/clients', 'registerClient', 'Register client', 'Organisation', ['tenant_owner'], body='ClientCreate', resp='ClientCreated', status='201', ws=False)
+op('get', '/organisations', 'listOrganisations', 'List organisations in the tenant', 'Organisation', ['tenant_owner', 'tenant_operator'], lst=True, resp='Organisation', ws=False,
+   source='editor (ADR-0003)')
+op('post', '/organisations', 'createOrganisation', 'Create organisation', 'Organisation', ['tenant_owner'], body='OrganisationCreate', resp='Organisation', status='201', ws=False,
+   source='editor (ADR-0003)')
+op('post', '/organisations/unit-levels', 'createUnitLevel', 'Define a hierarchy level', 'Organisation', ['tenant_owner'], body='UnitLevelCreate', resp='UnitLevel', status='201',
+   ws=False, source='editor (F section 2.3)')
+op('post', '/organisations/units', 'createUnit', 'Create organisational unit', 'Organisation', ['tenant_owner'], body='UnitCreate', resp='Unit', status='201', ws=False)
+op('get', '/agency/engagements', 'listEngagements', 'List client engagements', 'Organisation', ['tenant_owner', 'tenant_operator'], lst=True, resp='ClientEngagement', ws=False,
+   source='editor (E section 5.3)')
+op('post', '/workspaces', 'createWorkspace', 'Create workspace', 'Organisation', ['tenant_owner'], body='WorkspaceCreate', resp='Workspace', status='201', ws=False)
+op('get', '/workspaces', 'listWorkspaces', 'List workspaces visible to the caller', 'Organisation', ['any_authenticated'], lst=True, resp='Workspace', ws=False, source='editor')
+op('post', '/memberships', 'inviteMember', 'Invite authorised user', 'Organisation', ['tenant_owner', 'client_admin'], body='MembershipInvite', resp='Membership', status='201')
+op('get', '/memberships', 'listMemberships', 'List memberships', 'Organisation', ['tenant_owner', 'client_admin', 'auditor'], lst=True, resp='Membership', source='editor')
+op('post', '/memberships/{membershipId}/revoke', 'revokeMembership', 'Revoke a membership', 'Organisation', ['tenant_owner', 'client_admin'], body='RevokeRequest',
+   resp='Membership', source='editor')
+# Accounts
+op('post', '/accounts', 'registerAccount', 'Register account', 'Accounts', ['client_admin'], module='comms_ops', body='SocialAccountCreate', resp='SocialAccount', status='201')
+op('get', '/accounts', 'listAccounts', 'List authorised accounts', 'Accounts', ['client_admin', 'publishing_operator', 'editorial_manager', 'analyst'], module='comms_ops',
+   lst=True, resp='SocialAccount', query=[q('connection_status', E('disconnected', 'connected', 'expired', 'revoked', 'suspended'), 'Filter')])
+op('post', '/accounts/{accountId}/ownership-verifications', 'verifyAccountOwnership', 'Record ownership verification', 'Accounts', ['client_admin'], module='comms_ops',
+   body='OwnershipVerificationCreate', resp='OwnershipVerification', status='201', source='editor (specification 04)')
+op('post', '/accounts/{accountId}/connect', 'connectAccount', 'Initiate authorisation', 'Accounts', ['client_admin'], module='comms_ops', body='ConnectStart',
+   resp='ConnectRedirect', desc='Refused unless ownership is verified. The OAuth callback is handled server-side; tokens never reach the browser and are stored only as vault references.')
+op('get', '/accounts/{accountId}/health', 'getAccountHealth', 'Connection status', 'Accounts', ['client_admin', 'publishing_operator'], module='comms_ops', resp='AccountHealth')
+op('post', '/accounts/{accountId}/revoke', 'revokeAccount', 'Revoke access', 'Accounts', ['client_admin'], module='comms_ops', body='RevokeRequest', resp='SocialAccount',
+   desc='Revokes the authorisation in the vault and at the platform. Queued jobs for the account fail closed.')
+op('post', '/accounts/{accountId}/publishing-suspension', 'setAccountPublishingSuspension', 'Emergency suspension of publishing', 'Accounts',
+   ['client_admin', 'tenant_owner'], module='comms_ops', body='SuspendPublishing', resp='SocialAccount',
+   desc='Kill switch (specification 23). Queued jobs are held, not deleted.', source='editor (specification 23)')
+# Content
+op('post', '/content', 'createContent', 'Create content', 'Content', ['content_creator'], module='comms_ops', body='ContentCreate', resp='ContentCreated', status='201')
+op('get', '/content', 'listContent', 'Retrieve content', 'Content', ['content_creator', 'editorial_manager', 'publishing_operator'], module='comms_ops', lst=True,
+   resp='ContentAsset', query=[q('status', E('draft', 'in_review', 'approved', 'published', 'withdrawn', 'archived'), 'Filter'), q('content_type', E(*CTYPES), 'Filter')])
+op('get', '/content/{contentId}', 'getContent', 'Read one content asset', 'Content', ['content_creator', 'editorial_manager', 'publishing_operator'], module='comms_ops',
+   resp='ContentAsset', source='editor')
+op('post', '/content/{contentId}/versions', 'createContentVersion', 'Create revision', 'Content', ['content_creator'], module='comms_ops', body='ContentVersionCreate',
+   resp='ContentVersion', status='201')
+op('get', '/content/{contentId}/versions', 'listContentVersions', 'Version history', 'Content', ['content_creator', 'editorial_manager'], module='comms_ops', lst=True,
+   resp='ContentVersion', source='editor')
+op('post', '/content/{contentId}/sources', 'addContentSource', 'Add source', 'Content', ['content_creator', 'editorial_manager'], module='comms_ops',
+   body='ContentSourceCreate', resp='ContentSource', status='201')
+op('post', '/content/{contentId}/review-requests', 'requestReview', 'Request approval', 'Content', ['content_creator'], module='comms_ops', body='ReviewRequestCreate',
+   resp='ReviewRequest', status='201', desc='Separates "request review" from "decide" (R-18).', source='editor (R-18)')
+op('post', '/content/{contentId}/approvals', 'decideApproval', 'Record an editorial decision', 'Content', ['editorial_manager'], module='comms_ops',
+   body='ApprovalCreate', resp='Approval', status='201',
+   desc='F lists this path as "Request approval"; under R-18 it records the reviewer\'s decision (C section 3.5). Refused with 403 `editorial.two_person_rule` if the reviewer wrote the version, and with 422 `editorial.version_mismatch` if the hash differs.')
+# AI
+op('post', '/ai/tasks', 'createAiTask', 'Create AI task', 'AI', ['content_creator', 'analyst', 'case_investigator'], body='AiTaskCreate', resp='AiTask', status='202', idem=True,
+   desc='Asynchronous. Output is a draft for human review; no agent may publish.', source='editor (specification 03)')
+op('get', '/ai/tasks/{taskId}', 'getAiTask', 'AI task status', 'AI', ['content_creator', 'analyst', 'case_investigator'], resp='AiTask', source='editor (specification 03)')
+op('post', '/ai/tasks/{taskId}/cancel', 'cancelAiTask', 'Cancel AI task', 'AI', ['content_creator', 'analyst', 'case_investigator'], resp='AiTask', source='editor (specification 03)')
+# Publishing
+op('post', '/publishing/campaigns', 'createCampaign', 'Create campaign', 'Publishing', ['publishing_operator', 'editorial_manager'], module='comms_ops',
+   body='CampaignCreate', resp='Campaign', status='201', source='editor (migration 0005)')
+op('get', '/publishing/campaigns', 'listCampaigns', 'List campaigns', 'Publishing', ['publishing_operator', 'editorial_manager', 'analyst'], module='comms_ops', lst=True,
+   resp='Campaign', source='editor (migration 0005)')
+op('post', '/publishing/jobs', 'createPublishingJobs', 'Create publishing job', 'Publishing', ['publishing_operator'], module='comms_ops', body='PublishingRequest',
+   resp='PublishingRequestAccepted', status='202', idem=True,
+   desc='The server verifies independently that the approval is an `approved` decision on this exact version, every account is verified, connected and in the workspace, '
+        'the module is licensed and no suspension is set. Any failure refuses the whole request.')
+op('get', '/publishing/jobs', 'listPublishingJobs', 'List jobs', 'Publishing', ['publishing_operator', 'editorial_manager', 'analyst'], module='comms_ops', lst=True,
+   resp='PublishingJob', query=[q('status', E('queued', 'started', 'completed', 'failed', 'ambiguous', 'cancelled'), 'Filter')])
+op('get', '/publishing/jobs/{jobId}', 'getPublishingJob', 'Job status', 'Publishing', ['publishing_operator', 'editorial_manager'], module='comms_ops', resp='PublishingJob')
+op('post', '/publishing/jobs/{jobId}/cancel', 'cancelPublishingJob', 'Cancel eligible job', 'Publishing', ['publishing_operator', 'editorial_manager'], module='comms_ops',
+   body='CancelRequest', resp='PublishingJob', desc='Only `queued` jobs can be cancelled; otherwise 409 `publishing.not_cancellable`.')
+op('get', '/publishing/jobs/{jobId}/receipts', 'listPublishingReceipts', 'Publication receipts', 'Publishing', ['publishing_operator', 'editorial_manager', 'auditor'],
+   module='comms_ops', lst=True, resp='PublishingReceipt')
+# Analytics
+period = q('period', ref('Period'), 'Reporting period (default last_30_days)')
+op('get', '/analytics/overview', 'getAnalyticsOverview', 'Workspace overview', 'Analytics', ['analyst', 'client_admin', 'editorial_manager'], module='analytics',
+   resp='AnalyticsOverview', query=[period])
+op('get', '/analytics/accounts', 'listAccountMetrics', 'Account metrics', 'Analytics', ['analyst', 'client_admin'], module='analytics', lst=True, resp='AccountMetrics', query=[period])
+op('get', '/analytics/accounts/{accountId}', 'getAccountMetrics', 'Metrics for one account', 'Analytics', ['analyst', 'client_admin'], module='analytics',
+   resp='AccountMetrics', query=[period], source='C section 3.7')
+op('get', '/analytics/content', 'listContentMetrics', 'Content metrics', 'Analytics', ['analyst', 'editorial_manager'], module='analytics', lst=True, resp='ContentMetrics', query=[period])
+op('get', '/analytics/reports', 'listReports', 'Reports', 'Analytics', ['analyst', 'client_admin'], module='analytics', lst=True, resp='Report')
+op('post', '/analytics/reports', 'generateReport', 'Generate report', 'Analytics', ['analyst'], module='analytics', body='ReportCreate', resp='Report', status='202', idem=True)
+# Commercial
+CR = ['tenant_owner', 'contract_manager', 'licence_admin']
+op('get', '/commercial/contracts', 'listContracts', 'List contracts', 'Commercial', CR, lst=True, resp='Contract', ws=False, source='editor (R-10)')
+op('get', '/commercial/contracts/{contractId}', 'getContract', 'Read contract', 'Commercial', CR, resp='Contract', ws=False, source='editor (R-10)')
+op('get', '/commercial/licences', 'listLicences', 'List licences', 'Commercial', CR, lst=True, resp='Licence', ws=False, source='editor (R-10)')
+op('get', '/commercial/entitlements', 'listModuleEntitlements', 'List module entitlements', 'Commercial', CR + ['client_admin'], lst=True, resp='ModuleEntitlement',
+   ws=False, source='editor (R-10)')
+op('get', '/commercial/usage', 'getUsageStatus', 'Usage against contracted limits', 'Commercial', CR, lst=True, resp='UsageStatus', ws=False, source='editor (R-10)')
+op('get', '/commercial/milestones', 'listMilestones', 'Programme milestones', 'Commercial', CR, lst=True, resp='Milestone', ws=False, source='editor (R-10)')
+op('post', '/commercial/milestones/{milestoneId}/acceptance', 'acceptMilestone', 'Record customer acceptance of a milestone', 'Commercial', ['tenant_owner', 'contract_manager'],
+   body='MilestoneAcceptance', resp='Milestone', ws=False, desc='Milestone invoices are refused until acceptance is recorded (E section 9.4).', source='editor (R-10)')
+# Intelligence
+op('post', '/intelligence/legal-authorisations', 'recordLegalAuthorisation', 'Record a legal authorisation', 'Intelligence', ['authorisation_officer'],
+   body='LegalAuthorisationCreate', resp='LegalAuthorisation', status='201', source='editor (R-11)')
+op('get', '/intelligence/legal-authorisations', 'listLegalAuthorisations', 'List legal authorisations', 'Intelligence', ['authorisation_officer', 'compliance_officer', 'auditor'],
+   lst=True, resp='LegalAuthorisation', source='editor (R-11)')
+op('get', '/intelligence/legal-authorisations/{authorisationId}', 'getLegalAuthorisation', 'Read legal authorisation', 'Intelligence',
+   ['authorisation_officer', 'compliance_officer', 'auditor', 'case_investigator'], resp='LegalAuthorisation', source='editor (R-11)')
+op('post', '/intelligence/legal-authorisations/{authorisationId}/verification', 'verifyLegalAuthorisation', 'Verify (activate) or reject an authorisation', 'Intelligence',
+   ['authorisation_officer', 'compliance_officer'], body='Verification', resp='LegalAuthorisation',
+   desc='The verifier must not be the person who recorded it (403 `intelligence.same_person`).', source='editor (R-11)')
+INT = ['case_investigator']
+op('post', '/intelligence/collection-tasks', 'createCollectionTask', 'Create collection task (draft)', 'Intelligence', INT, module=['psi', 'threat_detection', 'crime_intel', 'media_monitoring'],
+   body='CollectionTaskCreate', resp='CollectionTask', status='201', source='editor (R-11)')
+op('get', '/intelligence/collection-tasks', 'listCollectionTasks', 'List collection tasks', 'Intelligence', INT + ['compliance_officer', 'auditor'], lst=True,
+   resp='CollectionTask', source='editor (R-11)')
+op('post', '/intelligence/collection-tasks/{taskId}/activation', 'activateCollectionTask', 'Start collection', 'Intelligence', INT, resp='CollectionTask',
+   desc='Re-checks licence and legal authorisation (module, individuals, period). Refused with 403 `intelligence.authorisation_required` or 422 `intelligence.outside_authorisation`.',
+   errors=('401', '403', '404', '409', '422', '429'), source='editor (R-11)')
+op('post', '/intelligence/collection-tasks/{taskId}/stop', 'stopCollectionTask', 'Stop collection', 'Intelligence', INT + ['compliance_officer'], body='CancelRequest',
+   resp='CollectionTask', source='editor (R-11)')
+op('get', '/intelligence/alerts', 'listAlerts', 'List alerts', 'Intelligence', ['analyst', 'case_investigator', 'incident_coordinator'], lst=True, resp='Alert',
+   query=[q('severity', E('info', 'low', 'medium', 'high', 'critical'), 'Filter'), q('status', E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'Filter')],
+   source='editor (R-11)')
+op('patch', '/intelligence/alerts/{alertId}', 'updateAlert', 'Triage an alert', 'Intelligence', ['analyst', 'case_investigator', 'incident_coordinator'], body='AlertUpdate',
+   resp='Alert', source='editor (R-11)')
+op('post', '/intelligence/cases', 'openCase', 'Open case', 'Intelligence', INT, body='CaseCreate', resp='Case', status='201', source='editor (R-11)')
+op('get', '/intelligence/cases', 'listCases', 'List cases the caller may see', 'Intelligence', INT, lst=True, resp='Case', source='editor (R-11)')
+op('get', '/intelligence/cases/{caseId}', 'getCase', 'Read case', 'Intelligence', INT, resp='Case',
+   desc='Returns 404, not 403, to callers without access, so a case\'s existence is not disclosed.', source='editor (R-11)')
+op('patch', '/intelligence/cases/{caseId}', 'updateCase', 'Update or close case', 'Intelligence', INT, body='CaseUpdate', resp='Case', source='editor (R-11)')
+op('post', '/intelligence/cases/{caseId}/access-grants', 'grantCaseAccess', 'Grant case access', 'Intelligence', INT, body='CaseAccessGrantCreate', resp='CaseAccessGrant',
+   status='201', desc='Only the lead or a `manage` grant holder may grant access.', source='editor (R-11)')
+op('get', '/intelligence/cases/{caseId}/access-grants', 'listCaseAccessGrants', 'List case access grants', 'Intelligence', INT + ['auditor'], lst=True, resp='CaseAccessGrant',
+   source='editor (R-11)')
+op('post', '/intelligence/cases/{caseId}/access-grants/{grantId}/revoke', 'revokeCaseAccess', 'Revoke case access', 'Intelligence', INT, body='RevokeRequest',
+   resp='CaseAccessGrant', source='editor (R-11)')
+op('post', '/intelligence/cases/{caseId}/findings', 'createFinding', 'Record finding', 'Intelligence', INT, body='FindingCreate', resp='Finding', status='201',
+   desc='Consequential findings start as `pending_review`.', source='editor (R-11)')
+op('get', '/intelligence/cases/{caseId}/findings', 'listFindings', 'List findings', 'Intelligence', INT, lst=True, resp='Finding', source='editor (R-11)')
+op('post', '/intelligence/findings/{findingId}/review', 'reviewFinding', 'Review, release or withdraw a finding', 'Intelligence', INT, body='FindingReview', resp='Finding',
+   source='editor (R-11)')
+op('post', '/intelligence/cases/{caseId}/evidence', 'registerEvidence', 'Register evidence', 'Intelligence', ['evidence_custodian', 'case_investigator'], module='evidence',
+   body='EvidenceCreate', resp='EvidenceItem', status='201', idem=True, desc='Also writes custody events `acquired` and `registered`.', source='editor (R-11)')
+op('get', '/intelligence/cases/{caseId}/evidence', 'listEvidence', 'List evidence', 'Intelligence', ['evidence_custodian', 'case_investigator'], module='evidence', lst=True,
+   resp='EvidenceItem', source='editor (R-11)')
+op('post', '/intelligence/evidence/{evidenceId}/custody-events', 'recordCustodyEvent', 'Record handling of evidence', 'Intelligence', ['evidence_custodian', 'case_investigator'],
+   module='evidence', body='CustodyEventCreate', resp='CustodyEvent', status='201', source='editor (R-11)')
+op('get', '/intelligence/evidence/{evidenceId}/custody-events', 'listCustodyEvents', 'Chain of custody', 'Intelligence', ['evidence_custodian', 'case_investigator', 'auditor'],
+   module='evidence', lst=True, resp='CustodyEvent', source='editor (R-11)')
+op('post', '/intelligence/evidence/{evidenceId}/verification', 'verifyCustodyChain', 'Verify custody chain', 'Intelligence', ['evidence_custodian', 'auditor'], module='evidence',
+   resp='ChainVerification', source='editor (R-11)')
+op('post', '/intelligence/incidents', 'declareIncident', 'Declare incident', 'Intelligence', ['incident_coordinator'], module='incident', body='IncidentCreate', resp='Incident',
+   status='201', source='editor (R-11)')
+op('get', '/intelligence/incidents', 'listIncidents', 'List incidents', 'Intelligence', ['incident_coordinator', 'analyst', 'auditor'], module='incident', lst=True,
+   resp='Incident', source='editor (R-11)')
+op('get', '/intelligence/incidents/{incidentId}', 'getIncident', 'Read incident', 'Intelligence', ['incident_coordinator', 'analyst', 'auditor'], module='incident',
+   resp='Incident', source='editor (R-11)')
+op('patch', '/intelligence/incidents/{incidentId}', 'updateIncident', 'Change severity, status or commander', 'Intelligence', ['incident_coordinator'], module='incident',
+   body='IncidentUpdate', resp='Incident', source='editor (R-11)')
+op('post', '/intelligence/incidents/{incidentId}/actions', 'recordIncidentAction', 'Log an incident action', 'Intelligence', ['incident_coordinator'], module='incident',
+   body='IncidentActionCreate', resp='IncidentAction', status='201', source='editor (R-11)')
+op('get', '/intelligence/incidents/{incidentId}/actions', 'listIncidentActions', 'Incident log', 'Intelligence', ['incident_coordinator', 'auditor'], module='incident', lst=True,
+   resp='IncidentAction', source='editor (R-11)')
+# Compliance
+op('get', '/compliance/audit-events', 'queryAuditEvents', 'Query the audit log', 'Compliance', ['auditor'], lst=True, resp='AuditEvent', ws=False,
+   query=[q('action', T('text'), 'Exact action, e.g. content.version.approved'), q('object_type', T('text'), 'Filter'), q('object_id', T('uuid'), 'Filter'),
+          q('actor_id', T('uuid'), 'Filter'), q('from', T('ts'), 'Inclusive start'), q('to', T('ts'), 'Exclusive end')],
+   desc='Read-only. Served with the `thyron_auditor` database role; no other role can read audit rows.', source='editor (specification 08 section 7)')
+op('post', '/compliance/audit-chain/verification', 'verifyAuditChain', 'Verify the tenant audit chain', 'Compliance', ['auditor', 'compliance_officer'], resp='ChainVerification',
+   ws=False, desc='A broken chain is a SEV2 incident (NFR-SE-07).', source='editor (specification 08 section 7)')
+op('get', '/compliance/policy-decisions', 'listPolicyDecisions', 'Automated policy decisions', 'Compliance', ['compliance_officer', 'auditor'], lst=True, resp='PolicyDecision',
+   ws=False, source='editor (migration 0007)')
+op('post', '/compliance/cases', 'openComplianceCase', 'Open compliance case', 'Compliance', ['compliance_officer'], body='ComplianceCaseCreate', resp='ComplianceCase', status='201',
+   ws=False, source='F events compliance.case.opened')
+op('get', '/compliance/cases', 'listComplianceCases', 'List compliance cases', 'Compliance', ['compliance_officer', 'auditor'], lst=True, resp='ComplianceCase', ws=False,
+   source='F events compliance.case.opened')
+op('patch', '/compliance/cases/{complianceCaseId}', 'updateComplianceCase', 'Update or close compliance case', 'Compliance', ['compliance_officer'], body='ComplianceCaseUpdate',
+   resp='ComplianceCase', ws=False, source='F events compliance.case.closed')
+op('post', '/compliance/data-subject-requests', 'receiveDataSubjectRequest', 'Log a data subject request', 'Compliance', ['compliance_officer'], body='DataSubjectRequestCreate',
+   resp='DataSubjectRequest', status='201', ws=False, source='editor (specification 22)')
+op('get', '/compliance/data-subject-requests', 'listDataSubjectRequests', 'List data subject requests', 'Compliance', ['compliance_officer', 'auditor'], lst=True,
+   resp='DataSubjectRequest', ws=False, source='editor (specification 22)')
+op('post', '/compliance/legal-holds', 'placeLegalHold', 'Place legal hold', 'Compliance', ['compliance_officer'], body='LegalHoldCreate', resp='LegalHold', status='201', ws=False,
+   source='editor (migration 0007)')
+op('post', '/compliance/legal-holds/{holdId}/release', 'releaseLegalHold', 'Release legal hold', 'Compliance', ['compliance_officer'], body='RevokeRequest', resp='LegalHold',
+   ws=False, source='editor (migration 0007)')
+op('post', '/compliance/data-exports', 'requestDataExport', 'Request full data export', 'Compliance', ['tenant_owner'], body='DataExportCreate', resp='DataExport', status='202',
+   idem=True, ws=False, desc='Portability and exit (E section 17; NFR-PO-01..03).', source='editor (E section 17)')
+op('get', '/compliance/data-exports/{exportId}', 'getDataExport', 'Data export status', 'Compliance', ['tenant_owner'], resp='DataExport', ws=False, source='editor (E section 17)')
+
+# ---------------------------------------------------------------- document
+doc = OrderedDict()
+doc['openapi'] = '3.1.0'
+doc['info'] = {
+    'title': 'THYRON Platform API',
+    'version': '1.0.0',
+    'summary': 'Versioned REST API of the THYRON platform.',
+    'description': (
+        'Contract for implementation of the THYRON Platform API (specification 07). Paths are relative to the server URL, which ends in `/api/v1`.\n\n'
+        '**Conventions**\n\n'
+        '- Every success response is an envelope `{ "data": ..., "meta": { "request_id", "next_cursor", "has_more" } }`.\n'
+        '- Every error is `application/problem+json` (RFC 9457) with a stable `code`.\n'
+        '- Collections use cursor pagination (`cursor`, `limit`); `meta.next_cursor` is null on the last page.\n'
+        '- Send `X-Request-Id` to correlate; the server echoes or assigns one.\n'
+        '- Workspace-scoped operations need `X-Workspace-Id`; the server checks it against the caller\'s memberships and sets the database session context from it. Tenant identity always comes from the token, never from a parameter.\n'
+        '- Operations that create jobs, tasks, reports, evidence or exports require `Idempotency-Key`; a retry with the same key returns the original result.\n'
+        '- `x-thyron-roles` lists the roles that may call an operation (`any_authenticated` means any signed-in member); `x-thyron-module` names the licensed module the tenant needs. Both are enforced by the server and, for modules, again by the database.\n'
+        '- `x-thyron-source` records where an operation comes from: `F` (Global Architecture Specification 2.0 catalogue), `C` (Baseline 1.0 bodies) or `editor` (added to close a gap recorded in specification 07 section 5).\n'
+        '- Rate limits are reported with `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a 429 carries `Retry-After`.\n'
+        '- Deprecation: an operation is marked `deprecated: true` and announced with `Deprecation` and `Sunset` headers at least 12 months before removal.'
+    ),
+    'contact': {'name': 'THYRON platform engineering'},
+    'license': {'name': 'Proprietary', 'identifier': 'LicenseRef-THYRON-Proprietary'},
+}
+doc['servers'] = [{'url': 'https://api.{region}.thyron.example/api/v1', 'description': 'Vendor-operated regional endpoint (placeholder host)',
+                   'variables': {'region': {'default': 'eu', 'description': 'Data region of the national environment'}}}]
+doc['security'] = [{'bearerAuth': []}, {'oidc': []}]
+doc['tags'] = [{'name': n, 'description': d} for n, d in [
+    ('Global', 'Global control plane catalogues'), ('National', 'National environments and jurisdiction profiles'),
+    ('Organisation', 'Tenants, organisations, hierarchy, workspaces and memberships'), ('Accounts', 'Official account control plane'),
+    ('Content', 'Content, versions, sources and editorial decisions'), ('AI', 'AI tasks (drafts for human review)'),
+    ('Publishing', 'Campaigns and publishing jobs'), ('Analytics', 'Aggregated analytics and reports'),
+    ('Commercial', 'Contracts, licences, entitlements, usage and milestones (read and accept)'),
+    ('Intelligence', 'Lawfully authorised intelligence, cases, evidence and incidents'),
+    ('Compliance', 'Audit, compliance cases, data subject rights, legal holds and data export')]]
+doc['paths'] = paths
+problem = {'application/problem+json': {'schema': ref('Problem')}}
+doc['components'] = {
+    'securitySchemes': {
+        'bearerAuth': {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT', 'description': 'OIDC access token from the tenant\'s identity provider'},
+        'oidc': {'type': 'openIdConnect', 'openIdConnectUrl': 'https://id.{region}.thyron.example/.well-known/openid-configuration'},
+    },
+    'parameters': {
+        'RequestId': {'name': 'X-Request-Id', 'in': 'header', 'required': False, 'schema': {'type': 'string', 'maxLength': 128}, 'description': 'Correlation id'},
+        'WorkspaceId': {'name': 'X-Workspace-Id', 'in': 'header', 'required': False, 'schema': T('uuid'),
+                        'description': 'Workspace for workspace-scoped operations; omitted by tenant-scoped roles'},
+        'IdempotencyKey': {'name': 'Idempotency-Key', 'in': 'header', 'required': True, 'schema': {'type': 'string', 'minLength': 8, 'maxLength': 128},
+                           'description': 'Unique per logical request; kept for 24 hours'},
+        'Cursor': {'name': 'cursor', 'in': 'query', 'required': False, 'schema': {'type': 'string'}, 'description': 'Opaque cursor from meta.next_cursor'},
+        'Limit': {'name': 'limit', 'in': 'query', 'required': False, 'schema': {'type': 'integer', 'minimum': 1, 'maximum': 200, 'default': 50}},
+    },
+    'headers': {
+        'X-Request-Id': {'schema': {'type': 'string'}, 'description': 'Correlation id of this request'},
+        'RateLimit-Limit': {'schema': {'type': 'integer'}, 'description': 'Requests allowed in the current window'},
+        'RateLimit-Remaining': {'schema': {'type': 'integer'}, 'description': 'Requests left in the current window'},
+        'RateLimit-Reset': {'schema': {'type': 'integer'}, 'description': 'Seconds until the window resets'},
+        'Retry-After': {'schema': {'type': 'integer'}, 'description': 'Seconds to wait before retrying'},
+        'Location': {'schema': {'type': 'string', 'format': 'uri-reference'}, 'description': 'URL of the created resource'},
+    },
+    'responses': {
+        'BadRequest': {'description': 'Malformed request', 'content': problem},
+        'Unauthorized': {'description': 'Missing or invalid token', 'content': problem},
+        'Forbidden': {'description': 'Role, module licence, two-person rule or legal authorisation refused the operation', 'content': problem},
+        'NotFound': {'description': 'Not found, or not visible to the caller', 'content': problem},
+        'Conflict': {'description': 'State conflict, or Idempotency-Key reused with a different body', 'content': problem},
+        'Unprocessable': {'description': 'Validation or business-rule failure', 'content': problem},
+        'TooManyRequests': {'description': 'Rate limit exceeded', 'headers': {'Retry-After': {'$ref': '#/components/headers/Retry-After'}}, 'content': problem},
+    },
+    'schemas': S,
+}
+
+class D(yaml.SafeDumper):
+    def ignore_aliases(self, data): return True
+D.add_representer(OrderedDict, lambda d, o: d.represent_mapping('tag:yaml.org,2002:map', o.items()))
+def str_rep(d, s):
+    if '\n' in s: return d.represent_scalar('tag:yaml.org,2002:str', s, style='|')
+    return d.represent_scalar('tag:yaml.org,2002:str', s)
+D.add_representer(str, str_rep)
+out = sys.argv[1]
+with open(out, 'w') as f:
+    f.write('# THYRON Platform API, version 1. Contract for implementation (specification 07).\n'
+            '# Generated from the specification and database/migrations; edit with care and re-validate (see ../README.md).\n')
+    yaml.dump(doc, f, Dumper=D, sort_keys=False, allow_unicode=True, width=140)
+n = sum(len(v) for v in paths.values())
+print('paths', len(paths), 'operations', n, 'schemas', len(S))

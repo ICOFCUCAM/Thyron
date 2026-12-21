@@ -43,6 +43,21 @@ SELECT test.succeeds($$INSERT INTO billing.invoices (tenant_id, contract_id, mil
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000c0001', 'a0000000-0000-0000-0000-0000000d0001',
           'implementation', 100000, 'USD', current_date + 30)$$,
   'an accepted milestone can be invoiced');
+SELECT test.fails($$INSERT INTO commercial.deployment_registrations (tenant_id, licence_id, deployment_model, technical_mode,
+  data_storage_locations, processing_locations, backup_locations, access_locations)
+  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000e0001', 'customer_operated', 'shared_cloud',
+          '{US}', '{US}', '{US}', '{US}')$$,
+  '23514', 'a customer-operated licence cannot be registered on the shared cloud');
+SELECT test.fails($$INSERT INTO commercial.deployment_registrations (tenant_id, licence_id, deployment_model, technical_mode,
+  data_storage_locations, processing_locations, backup_locations, access_locations)
+  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000e0001', 'vendor_operated', 'dedicated_cloud',
+          '{}', '{US}', '{US}', '{US}')$$,
+  '23514', 'a deployment registration must state where data is stored');
+SELECT test.succeeds($$INSERT INTO commercial.deployment_registrations (tenant_id, licence_id, deployment_model, technical_mode,
+  data_storage_locations, processing_locations, backup_locations, access_locations)
+  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000e0001', 'vendor_operated', 'dedicated_cloud',
+          '{us-east-1}', '{us-east-1}', '{us-west-2}', '{US}')$$,
+  'a complete, consistent deployment registration is accepted');
 ROLLBACK;
 
 -- A lapsed subscription switches modules off; a suspended licence does too.

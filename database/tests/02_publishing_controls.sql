@@ -49,6 +49,16 @@ SELECT test.fails($$INSERT INTO content.versions (tenant_id, workspace_id, asset
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'a0000000-0000-0000-0000-00000000c001',
           3, 'Drafted by an agent', 'en', true)$$,
   '23514', 'AI-generated content must carry a disclosure label');
+SELECT test.fails($$INSERT INTO publishing.campaigns (tenant_id, workspace_id, name, attribution_statement, paid_advertising, created_by)
+  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'Flood safety',
+          'Paid for by the Ministry of Information', true, '11111111-0000-0000-0000-000000000002')$$,
+  '23514', 'paid advertising needs a sponsor disclosure');
+ROLLBACK;
+
+-- No AI agent can ever be given publishing rights.
+BEGIN;
+SELECT test.fails($$UPDATE global.ai_agents SET may_publish = true WHERE code = 'executive_supervisor'$$,
+  '23514', 'no AI agent may publish, even if an administrator tries');
 ROLLBACK;
 
 -- Tenant B holds no comms_ops entitlement.

@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-17 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 ---
 
 ## 1. Decisions taken, in order
@@ -59,3 +68,23 @@
 | O-12 | Approve F's API paths over C's, and the split between requesting review and recording approval (R-17, R-18) | C, F |
 | O-13 | Approve the RLS hardening (R-20) before M1's first migration | F |
 | O-14 | Approve the event additions in 05, section 4.3 (R-21) | C, E, F |
+
+---
+
+## 4. Proposals implemented, awaiting owner approval (2026-12-21)
+
+To make the baseline buildable and testable, the editor implemented the recommended resolution of the open items below in the database, the contracts and the specifications. **This is not an owner decision.** Each choice is recorded in an ADR and can be reversed before M1 ends. Once the owner approves an item, it moves to section 1 as a D-number.
+
+| Open item | Implemented as | ADR | Where |
+|---|---|---|---|
+| O-03 (R-05) | One catalogue of 11 modules, seeded in `global.service_modules` | [ADR-0005](adr/0005-one-unified-module-catalogue.md) | 02 §9.4; migration 0002 |
+| O-04 (R-06) | Commercial model mapped to technical mode, enforced on every deployment registration | [ADR-0006](adr/0006-commercial-deployment-models-mapped-to-technical-modes.md) | 10 §2; migration 0004 |
+| O-05 (R-09) | Tenant → organisations → configurable units → workspaces; agencies serve clients through engagements. This deviates from F's SQL | [ADR-0003](adr/0003-organisation-hierarchy-above-workspaces.md) | 06 §3.1; migration 0003 |
+| O-06 (R-10) | Contracts, licences, entitlements, maintenance, registrations, usage, milestones and invoices, with E's rules as database constraints | [ADR-0004](adr/0004-commercial-system-in-the-database.md) | migration 0004; 13 §7 |
+| O-07 (R-11) | Intelligence modules specified and their safeguards enforced | [ADR-0011](adr/0011-intelligence-modules-specified-and-enforced-in-the.md) | [19](19-intelligence-modules.md); migration 0006; 13 §8 |
+| O-11 (R-16) | `compliance_advisory` agent reinstated; advisory only, cannot block or publish | [ADR-0016](adr/0016-compliance-agent-reinstated-as-advisory-only.md) | 03; migration 0002 |
+| O-12 (R-17, R-18) | F's API paths; review requests kept separate from recorded approvals | [ADR-0017](adr/0017-f-s-api-paths-govern-c-s.md), [ADR-0018](adr/0018-approvals-record-decisions-review-requests-are-separate.md) | 07; OpenAPI contract |
+| O-13 (R-20) | RLS forced, non-owner application roles, context fails closed; tested | [ADR-0020](adr/0020-forced-row-level-security.md) | migration 0008; `database/tests/01_tenant_isolation.sql` |
+| O-14 (R-21) | F's event catalogue governs; envelope written through the transactional outbox | [ADR-0021](adr/0021-event-names-f-s-catalogue-governs-transactional.md) | 05 §4; migration 0007; event schema |
+
+Still open with no implementation choice made: O-01, O-02, O-08, O-09 and O-10. These are business decisions; see [00 §8](00-executive-summary.md).

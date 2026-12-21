@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-08 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 Security is a foundational component, not an optional module. (Source C)
 
 Institutional and political communication systems need particularly strong security, because compromised accounts can cause serious reputational and operational damage. (Source A)

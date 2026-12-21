@@ -1,0 +1,91 @@
+# 24 — Traceability matrix
+
+[← Specification index](README.md)
+
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-24 |
+| Version | 1.0 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
+---
+
+## 1. Purpose
+
+This matrix shows, for each binding requirement, four things:
+1. where the requirement comes from;
+2. where it is specified;
+3. where it is implemented;
+4. how it is proven.
+
+A requirement with no test is not complete. A release gate ([13 §9](13-acceptance-tests.md)) passes only when every row it depends on has a passing test.
+
+Status values:
+- **Enforced:** implemented in the database and covered by an automated test that passes.
+- **Specified:** designed and contracted, but its application code is not written yet.
+- **Open:** waiting for an owner decision.
+
+## 2. Architecture principles (source F §1.1)
+
+| # | Principle | Specified in | Implemented in | Proven by | Related NFR / threat / risk | Status |
+|---|---|---|---|---|---|---|
+| P1 | Global-by-design | [02](02-platform-architecture.md), [10](10-deployment-infrastructure.md) | `global.*`, `national.*` (0002) | F-001; NFR-SC-07 test plan | NFR-SC-07, NFR-LC-* | Specified |
+| P2 | Country-independent application logic | [02 §3–8](02-platform-architecture.md) | Jurisdiction profiles and the activation gate (0002) | `03_commercial_rules.sql` (activation gate) | NFR-LC-01; RSK-002 | Enforced (gate) / Specified |
+| P3 | Multi-tenant isolation | [06 §5](06-database-schema.md), [08](08-security.md) | Forced RLS and composite keys (0008) | `01_tenant_isolation.sql`; S-001 | NFR-SE-02, NFR-SE-03; THR-010–012; RSK-017 | Enforced |
+| P4 | Configurable organisational hierarchy | [02 §7](02-platform-architecture.md), [ADR R-09](adr/README.md) | `organisation.unit_levels`, `units` with a hierarchy trigger (0003) | F-013 (application test, M4) | — | Specified (DB rules built) |
+| P5 | Modular service activation | [02 §9.4, §11](02-platform-architecture.md) | `module_entitlements` and `security.module_enabled()` (0004), checked in the publishing and collection triggers | `02_publishing_controls.sql`, `03_commercial_rules.sql`, `04_intelligence_controls.sql`; C-004, C-005 | THR-060 | Enforced |
+| P6 | Independent service boundaries | [02 §10](02-platform-architecture.md), [05](05-technical-architecture.md) | One schema per domain (0001); events through the outbox (0007) | Contract tests (M1) | NFR-MT-03 | Specified |
+| P7 | Hybrid deployment | [10](10-deployment-infrastructure.md) | `deployment_registrations` with a model-to-mode check (0004) | C-009 | NFR-DR-04, NFR-DRS-*; THR-056 | Enforced (registration) / Specified |
+| P8 | Provider-independent AI orchestration | [03](03-ai-agent-system.md), [05 §1.1](05-technical-architecture.md) | `ai.tasks.model_provider` (0005); LLM gateway (M6) | AI tests (M6) | NFR-PO-06; RSK-005 | Specified |
+| P9 | API-first integration | [07](07-api-contracts.md) | [OpenAPI contract](../../packages/contracts/openapi/thyron-api-v1.yaml) | Contract validation in CI | NFR-MT-03 | Specified |
+| P10 | Transparent account ownership and communications governance | [04](04-accounts-connectors-publishing.md), [09](09-governance-compliance.md) | Ownership verification, vault-only tokens, campaign attribution and sponsor disclosure (0005) | `02_publishing_controls.sql`; F-006, F-007 | THR-020–023; RSK-008 | Enforced |
+| P11 | Auditable AI and publishing operations | [08 §7](08-security.md), [03](03-ai-agent-system.md) | Hash-chained audit (0007); append-only AI logs and approvals (0005) | `05_audit_and_outbox.sql`; S-008 | NFR-SE-07; THR-004, THR-013 | Enforced |
+| P12 | Proprietary intellectual property | [15](15-intellectual-property.md), [11 §10](11-commercial-architecture.md) | Licence restrictions in contracts (0004) | Legal review | RSK-023, RSK-024 | Specified |
+
+## 3. Safeguards and governance (sources A, C, E)
+
+| Requirement | Source | Specified in | Implemented in | Proven by | Status |
+|---|---|---|---|---|---|
+| No publication without human approval of the exact version | A, C §7.5 | [09 §1](09-governance-compliance.md) | `editorial.check_approval`, `publishing.check_job` (0005) | S-004; `02_publishing_controls.sql` | Enforced |
+| Two-person rule for approvals | C | [08](08-security.md) | `editorial.check_approval` | `02_publishing_controls.sql` | Enforced |
+| AI agents never publish | A, C, F | [03](03-ai-agent-system.md) | `global.ai_agents.may_publish CHECK = false` (0002); no token access | `02_publishing_controls.sql` | Enforced |
+| AI-generated content is disclosed | A §7 B | [09](09-governance-compliance.md) | CHECK on `content.versions`, `media_assets` | `02_publishing_controls.sql` | Enforced |
+| Paid political or advocacy content carries sponsor disclosure | C, E | [09 §3](09-governance-compliance.md) | CHECK on `publishing.campaigns` | `02_publishing_controls.sql` | Enforced |
+| Emergency stop for publishing | Editor (23) | [23](23-operations.md) | `publishing_suspended` on tenant and account (0003, 0005) | `02_publishing_controls.sql` | Enforced |
+| Lawful authorisation for intelligence work | E §15 | [19](19-intelligence-modules.md), [09](09-governance-compliance.md) | `intelligence.check_collection_task`, CHECKs on cases and authorisations (0006) | I-001–I-007 | Enforced |
+| Human review of consequential findings | E §15 | [19](19-intelligence-modules.md) | CHECK on `intelligence.findings` | I-008, I-012 | Enforced |
+| Need-to-know case access | E | [19](19-intelligence-modules.md), [08](08-security.md) | Restrictive policies with `has_case_access` (0008) | I-009 | Enforced |
+| Evidence chain of custody | E | [19](19-intelligence-modules.md) | Immutable evidence; hash-chained custody (0006) | I-010, I-011; RSK-021 | Enforced |
+| No individual voter or persuasion profiling | E §15 | [20](20-non-functional-requirements.md), [22](22-data-governance.md) | No such data type exists; analytics hold aggregates only (0007) | I-018; THR-084 | Enforced by design / Specified |
+| Data subject requests within 30 days | Editor (22) | [22](22-data-governance.md) | CHECK on `compliance.data_subject_requests` (0007) | NFR-PR-03 | Enforced (deadline) / Specified |
+| Retention and legal hold | E | [22](22-data-governance.md) | `retention_policies`, `legal_holds`, `observations.retention_until` | I-013 | Specified |
+
+## 4. Commercial rules (source E)
+
+| Requirement | E section | Implemented in | Proven by | Status |
+|---|---|---|---|---|
+| Subscriptions of 12, 36 or 60 months | 4.1 | `licence_term_rules` CHECK | C-001; `03_commercial_rules.sql` | Enforced |
+| Perpetual licences never expire | 4.2, 17 | `licence_term_rules` CHECK | C-002; `03_commercial_rules.sql` | Enforced |
+| Maintenance at 18–22% | 4.2 | `commercial.maintenance_periods` | C-003 (application) | Specified |
+| Board approval for exclusive, transferable or perpetual national licences | 16 | `commercial.check_licence_approval` | `03_commercial_rules.sql` | Enforced |
+| Milestone invoices need acceptance | 9.4 | `billing.check_milestone_acceptance` | C-007; `03_commercial_rules.sql` | Enforced |
+| Module use limited to the licence | 6 | `security.module_enabled` | C-004, C-005 | Enforced |
+| Usage limits and alerts | 4.3 | `usage_limits`, `usage_records`, view `usage_status` | C-006 | Specified |
+| Deployment registration | 3, 17 | `deployment_registrations` | C-009; `03_commercial_rules.sql` | Enforced |
+| Data export on termination | 10.2 | `data_export_requests` | C-010; NFR-PO-03 | Specified |
+| Renewal alerts | 4.1 | `renewal_alerts` | C-011 | Specified |
+| Pricing catalogue | 5 | — | — | Open (R-03, R-12) |
+
+## 5. Coverage summary
+
+| Area | Requirements | Enforced and tested | Specified only | Open |
+|---|---:|---:|---:|---:|
+| Architecture principles (section 2) | 12 | 4 | 8 | 0 |
+| Safeguards (section 3) | 13 | 10 | 3 | 0 |
+| Commercial (section 4) | 11 | 6 | 4 | 1 |
+| **Total** | **36** | **20** | **15** | **1** |
+
+Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

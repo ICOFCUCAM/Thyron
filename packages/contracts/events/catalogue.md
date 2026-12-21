@@ -1,0 +1,118 @@
+# THYRON event catalogue
+
+Every event is carried in the envelope defined by [`event-envelope.schema.json`](event-envelope.schema.json) and written to `events.outbox` in the same transaction as the state change ([migration 0007](../../../database/migrations/0007_analytics_compliance_events.sql)). The relay publishes each event to NATS JetStream on subject `thyron.<event_type>`, partitioned by tenant. Consumers are idempotent: they record each processed event id in `events.processed_events`. After 5 failed deliveries a message goes to the dead-letter stream and raises alert ALR-04 ([specification 23](../../../docs/spec/23-operations.md)).
+
+Status values:
+
+- **F**: from the initial catalogue in specification 05 §4.1 (source F). These are baseline events.
+- **Proposed**: from specification 05 §4.3. Not yet in F's catalogue; owner approval needed.
+- **Editor**: added to cover intelligence and compliance tables in migrations 0006–0007. Owner approval needed.
+
+Payload fields are the minimum for version 1. All ids are UUIDs and all times are RFC 3339 UTC. Payloads never carry tokens or content bodies, and they carry no personal data beyond ids; consumers fetch details through the API under their own authorisation.
+
+## Global and national
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `global.country.registered` | F | global-control | national-config, analytics | `country_id`, `iso_code`, `name`, `status` |
+| `national.environment.created` | F | national-config | global-control, billing, analytics | `environment_id`, `country_id`, `name`, `default_language`, `data_region`, `status` |
+| `national.configuration.updated` | F | national-config | all services (config cache), compliance | `environment_id`, `configuration_version`, `changed_by`, `change_reason` |
+
+## Organisation and membership
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `agency.created` | F | organisation | billing, notifications, analytics | `tenant_id`, `legal_name`, `edition`, `national_environment_id` |
+| `client.created` | F | organisation | billing, notifications | `organisation_id`, `engagement_id`, `legal_name`, `organisation_type` |
+| `workspace.created` | F | organisation | accounts, content, analytics | `workspace_id`, `organisation_id`, `unit_id`, `name` |
+| `membership.created` | F | identity | notifications, compliance | `membership_id`, `user_id`, `role_code`, `workspace_id`, `granted_by` |
+
+## Modules and commercial
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `module.activated` | F | billing | all services (entitlement cache), analytics | `module_code`, `licence_id`, `workspace_id`, `activated_at` |
+| `module.deactivated` | F | billing | all services (entitlement cache), intelligence (stop collection), publishing (hold jobs) | `module_code`, `licence_id`, `workspace_id`, `deactivated_at`, `reason` |
+| `licence.issued` | Proposed | billing | identity, notifications, analytics | `licence_id`, `contract_id`, `licence_model`, `edition`, `term_start`, `term_end` |
+| `licence.entitlement.changed` | Proposed | billing | all services (entitlement cache) | `licence_id`, `changed_fields` |
+| `contract.amended` | Proposed | billing | compliance, notifications | `contract_id`, `amendment_no`, `effective_at` |
+| `maintenance.period.started` | Proposed | billing | notifications | `maintenance_period_id`, `licence_id`, `starts_on`, `ends_on` |
+| `maintenance.period.expiring` | Proposed | billing (scheduler) | notifications | `maintenance_period_id`, `licence_id`, `ends_on`, `days_remaining` |
+| `deployment.registered` | Proposed | global-control | billing, compliance | `deployment_registration_id`, `commercial_model`, `technical_mode`, `region` |
+| `milestone.accepted` | Proposed | billing | billing (invoicing), notifications | `milestone_id`, `contract_id`, `sequence`, `accepted_by`, `accepted_at` |
+| `usage.limit.reached` | Proposed | billing (metering) | notifications, ai-orchestrator, publishing | `licence_id`, `metric`, `period`, `contracted_limit`, `used`, `hard_limit` |
+
+## Accounts
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `account.registered` | F | accounts | notifications, analytics | `account_id`, `workspace_id`, `platform_code`, `account_type` |
+| `account.authorised` | F | accounts | publishing, analytics | `account_id`, `scopes`, `expires_at` |
+| `account.revoked` | F | accounts | publishing (fail queued jobs), compliance | `account_id`, `revoked_by`, `reason` |
+| `account.health.changed` | F | accounts (health worker) | notifications, publishing | `account_id`, `previous_status`, `status`, `detail` |
+| `account.disconnected` | Proposed | accounts | publishing, notifications | `account_id`, `connection_status` |
+| `account.suspended` | Proposed | accounts | publishing (hold jobs), compliance, notifications | `account_id`, `publishing_suspended`, `reason`, `suspended_by` |
+
+## Content and editorial
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `content.created` | F | content | editorial, analytics | `asset_id`, `workspace_id`, `content_type`, `created_by` |
+| `content.version.created` | F | content | editorial, ai-orchestrator | `asset_id`, `version_id`, `version_number`, `content_sha256`, `ai_generated` |
+| `content.review.requested` | F | editorial | notifications | `review_request_id`, `version_id`, `requested_by` |
+| `content.approved` | F | editorial | publishing, notifications, compliance | `approval_id`, `version_id`, `version_sha256`, `reviewer_id` |
+| `content.rejected` | F | editorial | notifications, content | `approval_id`, `version_id`, `decision`, `reviewer_id` |
+
+## AI
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `ai.task.created` | F | ai-orchestrator | AI workers, billing (metering) | `task_id`, `workspace_id`, `task_type`, `agent_code`, `requested_by` |
+| `ai.task.completed` | F | AI workers | content, notifications, billing (metering) | `task_id`, `status`, `output_ref`, `usage` |
+| `ai.task.failed` | F | AI workers | notifications, operations | `task_id`, `status`, `error_code` |
+
+## Publishing
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `publishing.job.created` | F | publishing | publishing workers, analytics | `job_id`, `version_id`, `account_id`, `approval_id`, `scheduled_at` |
+| `publishing.job.started` | F | publishing workers | analytics | `job_id`, `attempt_no` |
+| `publishing.job.completed` | F | publishing workers | analytics, notifications, compliance | `job_id`, `account_id`, `version_id`, `external_post_id`, `published_at` |
+| `publishing.job.failed` | F | publishing workers | notifications, operations | `job_id`, `attempt_no`, `outcome` (`failed` or `ambiguous`), `error_code` |
+
+## Analytics and compliance
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `analytics.snapshot.created` | F | analytics | notifications | `snapshot_id`, `snapshot_type`, `period_start`, `period_end` |
+| `compliance.case.opened` | F | compliance | notifications | `compliance_case_id`, `case_type`, `owner_id`, `due_at` |
+| `compliance.case.closed` | F | compliance | notifications, analytics | `compliance_case_id`, `case_type`, `closed_at` |
+| `compliance.alert.created` | Proposed | compliance | notifications | `policy_decision_id`, `policy_code`, `decision`, `subject_type`, `subject_id` |
+| `compliance.audit_chain.broken` | Editor | compliance (verifier) | operations (SEV2, ALR-05), notifications | `chain_id`, `first_broken_seq`, `verified_at` |
+| `compliance.dsr.received` | Editor | compliance | notifications | `data_subject_request_id`, `request_type`, `due_at` |
+| `compliance.legal_hold.placed` | Editor | compliance | all services holding data (suspend retention deletion) | `legal_hold_id`, `scope` |
+| `compliance.legal_hold.released` | Editor | compliance | all services holding data | `legal_hold_id` |
+| `compliance.data_export.delivered` | Editor | compliance | notifications, billing (exit) | `export_id`, `manifest_sha256`, `delivered_at` |
+
+## Intelligence and operations
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `intelligence.authorisation.activated` | Editor | intelligence | compliance | `authorisation_id`, `reference`, `permitted_modules`, `valid_until`, `verified_by` |
+| `intelligence.authorisation.expired` | Editor | intelligence (scheduler) | intelligence (stop dependent collection), compliance, notifications | `authorisation_id`, `reference` |
+| `intelligence.collection.started` | Editor | intelligence | collection workers, compliance | `collection_task_id`, `module_code`, `targets_individuals`, `authorisation_id`, `ends_at` |
+| `intelligence.collection.stopped` | Editor | intelligence | collection workers, compliance | `collection_task_id`, `status`, `reason` |
+| `intelligence.alert.raised` | Editor | intelligence (rules, AI agents) | notifications, incident | `alert_id`, `module_code`, `severity`, `generated_by` |
+| `intelligence.case.opened` | Editor | intelligence | compliance | `case_id`, `case_type`, `classification`, `authorisation_id` |
+| `intelligence.finding.released` | Editor | intelligence | notifications, compliance | `finding_id`, `case_id`, `consequential`, `reviewed_by` |
+| `intelligence.evidence.registered` | Editor | intelligence | compliance | `evidence_id`, `case_id`, `sha256` |
+| `intelligence.evidence.integrity_failed` | Editor | intelligence | incident (declare SEV2), compliance, operations | `evidence_id`, `expected_sha256`, `observed_sha256` |
+| `incident.declared` | Editor | intelligence (incident) | notifications, operations | `incident_id`, `severity`, `category`, `commander_id` |
+| `incident.severity.changed` | Editor | intelligence (incident) | notifications | `incident_id`, `previous_severity`, `severity` |
+| `incident.closed` | Editor | intelligence (incident) | analytics, compliance | `incident_id`, `resolved_at`, `review_due` |
+
+## Versioning rules
+
+- Adding an optional payload field keeps `event_version`.
+- Removing or renaming a field, or changing its meaning, increments `event_version`. Producers publish both versions for at least one release cycle, and consumers declare which versions they accept.
+- Events are facts in the past tense, and they are never edited. A correction is a new event.

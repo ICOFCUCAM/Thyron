@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-10 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 ---
 
 ## 1. Commercial deployment models mapped to technical modes (R-06)
@@ -81,6 +90,50 @@ flowchart LR
     LSA[Local Security and Audit]
   end
 ```
+
+#### Upgraded view: the three deployment models (editor's upgrade)
+
+Source C's diagram shows only the hybrid case. The view below shows all three commercial deployment models from source E. For each one it shows what runs where, which way the connections are opened, and what never leaves the customer environment.
+
+```mermaid
+flowchart TB
+  subgraph V["1 · Vendor-operated (shared or dedicated cloud)"]
+    direction LR
+    V_CP["THYRON control plane"] --- V_DP["THYRON-operated data plane<br/>in the registered region"]
+    V_DP --- V_DB[("PostgreSQL, storage, search<br/>tenant-isolated (RLS) or dedicated")]
+  end
+
+  subgraph H["2 · Hybrid"]
+    direction LR
+    H_CP["THYRON control plane<br/>catalogue, licences, updates, AI gateway"]
+    H_CP <== "private link, mutual TLS,<br/>opened outbound from the customer side" ==> H_AG["Customer data plane agent"]
+    subgraph H_C["Customer private environment"]
+      H_AG --- H_WL["Customer workloads"]
+      H_WL --- H_DB[("Private database and storage")]
+      H_WL --- H_SA["Local security and audit<br/>customer-held keys"]
+    end
+  end
+
+  subgraph C["3 · Customer-operated (on-premises / sovereign)"]
+    direction LR
+    C_REL["Signed release bundles<br/>and licence file"] -. "offline or controlled transfer" .-> C_ENV
+    subgraph C_ENV["Customer data centre or sovereign cloud"]
+      C_K8S["Kubernetes: full THYRON stack"] --- C_DB[("Database, storage, search, vault, HSM")]
+      C_K8S --- C_LLM["Self-hosted or approved in-country models"]
+    end
+  end
+  V ~~~ H
+  H ~~~ C
+```
+
+| Model | Who operates it | Customer data location | Connection to THYRON | Licence check | Typical edition |
+|---|---|---|---|---|---|
+| Vendor-operated: shared | THYRON | Shared cluster in the registered region, with row-level security isolation | Not applicable | Online | Institutional, Enterprise |
+| Vendor-operated: dedicated | THYRON | Dedicated cluster in the registered region | Not applicable | Online | Enterprise, Agency, National |
+| Hybrid | THYRON (control plane) and the customer (data plane) | Customer environment only | Outbound private link from the customer side; metadata and updates only | Online, with an offline grace period | National |
+| Customer-operated | The customer, or a certified partner | Customer environment only | None required; updates are signed bundles | Signed licence file; perpetual licences never expire (E §17) | National, Sovereign |
+
+The registered deployment model is recorded in `commercial.deployment_registrations` (migration 0004). The database refuses any combination of commercial model and technical mode that does not match this table.
 
 ### 2.1 Plane A — THYRON Cloud Control Plane
 

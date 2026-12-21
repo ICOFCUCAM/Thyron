@@ -1,5 +1,14 @@
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-11 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — commercial |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 > Source E — the owner's document, reproduced in full. The only change is the product name, which is THYRON throughout (owner's instruction, 2026-12-21). Reconciliation notes R-03, R-04 and R-12 in the [index](README.md#7-reconciliation-register) refer to this document; its text is not altered by them.
 
 # THYRON

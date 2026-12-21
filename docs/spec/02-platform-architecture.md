@@ -2,6 +2,15 @@
 
 [← Specification index](README.md)
 
+| Field | Value |
+|---|---|
+| Document ID | THY-SPEC-02 |
+| Version | 1.1 |
+| Status | Draft for owner approval |
+| Classification | Confidential — internal |
+| Owner | THYRON product owner |
+| Last updated | 2026-12-21 |
+
 The key architectural decision is to separate the global product, national environments, agency or organisation operations and individual client workspaces. This gives THYRON a reusable commercial foundation rather than a collection of country-specific applications. (Source C)
 
 The core software is global; national configurations are independently governed. (Source B)
