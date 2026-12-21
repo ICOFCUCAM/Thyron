@@ -122,7 +122,7 @@ There are 30 risks in total: 2 critical, 20 high and 8 medium. All are in [25](2
 | # | Decision | Recommendation | Reference |
 |---|---|---|---|
 | 1 | Keep or drop a self-service SaaS tier below the editions | Drop it at launch; keep it as an agency on-ramp later | R-03 |
-| 2 | Whether political organisations are customers | Yes, for official communications only, with stricter vetting and no intelligence modules | R-04 |
+| 2 | ~~Whether political organisations are customers~~ **Decided (D-12): all six categories adopted.** Still open: each category's modules, permissions and governance (O-15) | For political organisations: no intelligence modules; enhanced vetting | R-04, O-15 |
 | 3 | Fix the duplicate price line in E §5.5 | Keep it under Sovereign only | R-12 |
 | 4 | Group structure (WANKONG) | Decide before incorporation; it does not affect the build | R-14 |
 | 5 | Legal entity, first pilot customer, trademark filing | Needed before any contract | O-10; [NAME-CLEARANCE](../NAME-CLEARANCE.md) |

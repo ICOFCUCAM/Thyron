@@ -57,7 +57,7 @@ Every milestone, service and table traces back to one or more of these. The tabl
 | 4. Hybrid infrastructure: shared cloud, dedicated cloud, private | Infrastructure and Security plane; [10](10-deployment-infrastructure.md); [ADR-0006](adr/0006-commercial-deployment-models-mapped-to-technical-modes.md) | `commercial.deployment_registrations` with technical modes `shared_cloud`, `dedicated_cloud`, `private` and `hybrid`, and the data, processing, backup and AI locations; each mode must match its commercial model (0004) | M10 | `03_commercial_rules.sql`; C-009; NFR-DR-*, NFR-DRS-* |
 
 Notes:
-- **Decision 2 names four customer types.** The database also allows public institutions, regulators, NGOs, international organisations and political organisations, as sources D, E and F list them. Whether political organisations are customers is still open (R-04, [ADR-0023](adr/0023-political-organisations-as-customers.md)). Nothing was removed.
+- **Decision 2 names four customer types.** The owner has since adopted six categories (D-12): national governments, political organisations, public institutions, communications agencies, NGOs and international organisations, and enterprises. All are already values of `tenant_type` (migration 0003). Each category's modules, permissions and governance are defined under O-15.
 - **Decision 4 includes hybrid.** It is a combination of the modes it names: the control plane runs in THYRON's cloud and the data plane runs in the customer's private environment.
 
 

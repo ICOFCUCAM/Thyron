@@ -28,6 +28,7 @@
 | D-09 | 2026-12-21 | Global Architecture Specification 2.0 (source F) adopted as the engineering baseline for implementation: 12 non-negotiable principles, stack, repository structure, initial SQL, API catalogue, event catalogue, milestones M1–M12 and build order | F |
 | D-10 | — | Pricing and account limits are configurable commercial parameters, not fixed architectural restrictions | F |
 | D-11 | 2026-12-21 | The implementation will be organised around four foundational decisions: (1) Global platform with independently configurable national environments. (2) Multi-tenant architecture supporting agencies, governments, institutions and enterprises. (3) Modular services that customers select and activate independently. (4) Hybrid infrastructure supporting shared cloud, dedicated cloud and private deployments. How each is carried through is in [12 §1.1](12-roadmap.md#11-foundational-decisions-owner-d-11) | Owner |
+| D-12 | 2026-12-21 | Adopt all six customer categories: national governments, political organisations, public institutions, communications agencies, NGOs and international organisations, and enterprises. Each gets its own configuration, available modules, permission model and governance requirements. Closes O-02 / R-04 ([ADR-0023](adr/0023-political-organisations-as-customers.md)) | Owner |
 
 ## 2. Baseline 1.0 decisions table (source C, with later changes marked)
 
@@ -56,7 +57,7 @@
 | # | Question | Raised by |
 |---|---|---|
 | O-01 | Does a self-service tier for small organisations survive E's pricing? (R-03) | A, C vs E |
-| O-02 | Are political organisations a customer category under E's positioning? (R-04) | D vs E |
+| O-02 | ~~Are political organisations a customer category under E's positioning? (R-04)~~ **Decided: D-12** | D vs E |
 | O-03 | Approve the unified module catalogue (R-05) | B, C, E |
 | O-04 | Approve the commercial-to-technical deployment mapping (R-06) | C, E |
 | O-05 | Approve the configurable organisation hierarchy model (R-09) | C, D |
@@ -69,6 +70,7 @@
 | O-12 | Approve F's API paths over C's, and the split between requesting review and recording approval (R-17, R-18) | C, F |
 | O-13 | Approve the RLS hardening (R-20) before M1's first migration | F |
 | O-14 | Approve the event additions in 05, section 4.3 (R-21) | C, E, F |
+| O-15 | Per-category configuration under D-12: the modules each category may license, its permission model and governance requirements (proposal: no intelligence modules and enhanced vetting for political organisations; [ADR-0023](adr/0023-political-organisations-as-customers.md)) | D, editor |
 
 ---
 
@@ -88,4 +90,4 @@ To make the baseline buildable and testable, the editor implemented the recommen
 | O-13 (R-20) | RLS forced, non-owner application roles, context fails closed; tested | [ADR-0020](adr/0020-forced-row-level-security.md) | migration 0008; `database/tests/01_tenant_isolation.sql` |
 | O-14 (R-21) | F's event catalogue governs; envelope written through the transactional outbox | [ADR-0021](adr/0021-event-names-f-s-catalogue-governs-transactional.md) | 05 §4; migration 0007; event schema |
 
-Still open with no implementation choice made: O-01, O-02, O-08, O-09 and O-10. These are business decisions; see [00 §8](00-executive-summary.md).
+Still open with no implementation choice made: O-01, O-08, O-09 and O-10 (O-02 was decided as D-12). A new item, O-15, defines the per-category configuration. These are business decisions; see [00 §8](00-executive-summary.md).

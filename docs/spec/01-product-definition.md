@@ -191,6 +191,8 @@ The platform should support factual communication, public information and transp
 
 ## 7. Customer categories (source D)
 
+> **Owner decision D-12 (2026-12-21):** all six categories below are adopted ([ADR-0023](adr/0023-political-organisations-as-customers.md)).
+
 | Customer category | Potential applications |
 |---|---|
 | National governments | Public information and government communications |
