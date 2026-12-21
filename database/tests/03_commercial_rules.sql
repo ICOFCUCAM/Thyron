@@ -1,7 +1,8 @@
 -- Acceptance C-001..C-011 (specification 13 section 7): licence terms, board
 -- approval, milestone gating, module entitlement checks.
 BEGIN;
-SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', NULL, '11111111-0000-0000-0000-000000000002', 'tenant');
+-- Commercial records are written by THYRON commercial administration (migration 0015).
+SET LOCAL ROLE thyron_commercial_admin;
 SELECT test.fails($$INSERT INTO commercial.licences (tenant_id, contract_id, licence_model, edition, licensed_entity,
                      licensed_version_scope, term_start, term_end)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000c0001', 'perpetual', 'institutional',
@@ -27,8 +28,17 @@ SELECT test.succeeds($$INSERT INTO commercial.licences (tenant_id, contract_id, 
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000c0001', 'perpetual', 'institutional',
           'Ministry', '3.x', current_date - 2000)$$,
   'a perpetual institutional licence is accepted without an end date');
+RESET ROLE;
+SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', NULL, '11111111-0000-0000-0000-000000000002', 'tenant');
 SELECT test.ok(security.module_enabled('comms_ops'), 'comms_ops is enabled under the active licence');
 SELECT test.ok(NOT security.module_enabled('media_monitoring'), 'an unlicensed module is not enabled');
+SELECT test.fails($$INSERT INTO commercial.licences (tenant_id, contract_id, licence_model, edition, licensed_entity, licensed_version_scope, term_start)
+  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000c0001', 'perpetual', 'institutional', 'Ministry', '3.x', current_date)$$,
+  '42501', 'a customer cannot issue itself a licence');
+SELECT test.fails($$UPDATE commercial.module_entitlements SET enabled = true WHERE tenant_id = 'a0000000-0000-0000-0000-000000000000'$$,
+  '42501', 'nor change its module entitlements');
+RESET ROLE;
+SET LOCAL ROLE thyron_commercial_admin;
 
 INSERT INTO commercial.contract_milestones (id, tenant_id, contract_id, sequence, name, payment_percentage, acceptance_criteria)
 VALUES ('a0000000-0000-0000-0000-0000000d0001', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000c0001',
@@ -37,8 +47,14 @@ SELECT test.fails($$INSERT INTO billing.invoices (tenant_id, contract_id, milest
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000c0001', 'a0000000-0000-0000-0000-0000000d0001',
           'implementation', 100000, 'USD', current_date + 30)$$,
   '23514', 'an unaccepted milestone cannot be invoiced');
-UPDATE commercial.contract_milestones SET accepted_at = now(), accepted_by = 'Customer programme board'
- WHERE id = 'a0000000-0000-0000-0000-0000000d0001';
+RESET ROLE;
+SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', NULL, '11111111-0000-0000-0000-000000000002', 'tenant');
+SELECT test.succeeds($$UPDATE commercial.contract_milestones SET accepted_at = now(), accepted_by = 'Customer programme board'
+ WHERE id = 'a0000000-0000-0000-0000-0000000d0001'$$, 'the customer records its acceptance of a milestone');
+SELECT test.fails($$UPDATE commercial.contract_milestones SET payment_percentage = 1 WHERE id = 'a0000000-0000-0000-0000-0000000d0001'$$,
+  '42501', 'but cannot change the milestone itself');
+RESET ROLE;
+SET LOCAL ROLE thyron_commercial_admin;
 SELECT test.succeeds($$INSERT INTO billing.invoices (tenant_id, contract_id, milestone_id, invoice_type, amount_minor, currency, due_at)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000c0001', 'a0000000-0000-0000-0000-0000000d0001',
           'implementation', 100000, 'USD', current_date + 30)$$,

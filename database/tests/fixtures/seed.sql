@@ -13,6 +13,13 @@ VALUES ('d0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-0000000
 INSERT INTO national.jurisdiction_profiles (jurisdiction_id, profile_type, version, review_status, reviewed_by, reviewed_at, effective_from)
 VALUES ('d0000000-0000-0000-0000-000000000001', 'data_protection', 1, 'approved', 'Counsel of record', now(), current_date);
 UPDATE national.environments SET status = 'active' WHERE id = 'e0000000-0000-0000-0000-000000000001';
+-- Testland makes every module available (migration 0015: entitlements need
+-- national availability); modules needing legal authorisation need an
+-- approved intelligence-law profile first (migration 0014).
+INSERT INTO national.jurisdiction_profiles (jurisdiction_id, profile_type, version, review_status, reviewed_by, reviewed_at, effective_from)
+VALUES ('d0000000-0000-0000-0000-000000000001', 'intelligence_law', 1, 'approved', 'Counsel of record', now(), current_date);
+INSERT INTO national.service_availability (environment_id, module_code, status)
+SELECT 'e0000000-0000-0000-0000-000000000001', code, 'available' FROM global.service_modules;
 
 INSERT INTO organisation.tenants (id, national_environment_id, tenant_type, edition, legal_name, status) VALUES
   ('a0000000-0000-0000-0000-000000000000', 'e0000000-0000-0000-0000-000000000001', 'government', 'national',   'Tenant A Ministry', 'active'),
