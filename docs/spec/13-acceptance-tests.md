@@ -241,7 +241,7 @@ All mandatory release gates — status: **not yet validated**.
 
 ## 10. Automated database test suite
 
-[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 98 checks, which all pass. CI runs it on every change under `database/`.
+[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 107 checks, which all pass. CI runs it on every change under `database/`.
 
 | File | Covers |
 |---|---|

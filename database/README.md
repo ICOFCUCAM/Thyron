@@ -17,6 +17,7 @@ with a test suite that proves the security rules hold in the database itself
 | `0007_analytics_compliance_events.sql` | Analytics aggregates, hash-chained audit log, compliance cases, policy decisions, retention, legal holds, data subject requests, transactional outbox |
 | `0008_rls_grants.sql` | Row-level security on every tenant table (enabled and forced), need-to-know case policies, least-privilege grants |
 | `0009_customer_category_rules.sql` | Per-category rules (D-13): political organisations need enhanced vetting and cannot license `psi`, `threat_detection`, `crime_intel`, `media_monitoring` or `evidence` |
+| `0010_authentication_principal.sql` | Milestone M1: narrow `thyron_authn` role and `identity.resolve_principal()` so the API can map a signed-in subject to its active memberships before any tenant context exists |
 
 ## Rules the database enforces
 
@@ -37,5 +38,7 @@ Needs PostgreSQL 16 and a superuser connection (migration 0001 creates roles).
 ```bash
 PGHOST=localhost PGUSER=postgres database/tests/run.sh
 ```
+
+To create an empty database with all migrations (no fixtures), run `database/scripts/reset-db.sh <name>`.
 
 The script creates `thyron_test` (override with `THYRON_TEST_DB`), applies every migration, loads `tests/fixtures/`, and runs each test file. Each assertion prints `ok …`; the first failure stops the run. CI runs the same script on every change under `database/` (`.github/workflows/database.yml`).

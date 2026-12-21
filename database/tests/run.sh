@@ -8,18 +8,10 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 db="${THYRON_TEST_DB:-thyron_test}"
-psql_db() { psql -X -v ON_ERROR_STOP=1 -q -d "$db" "$@"; }
-
-psql -X -q -d postgres -c "DROP DATABASE IF EXISTS \"$db\"" -c "CREATE DATABASE \"$db\""
-for f in "$here"/../migrations/[0-9]*.sql; do
-  echo "migrate  $(basename "$f")"
-  psql_db -f "$f"
-done
-psql_db -f "$here/fixtures/helpers.sql"
-psql_db -f "$here/fixtures/seed.sql"
+"$here/../scripts/reset-db.sh" "$db" --fixtures
 for t in "$here"/[0-9]*_*.sql; do
   echo "test     $(basename "$t")"
-  if ! psql_db -f "$t" 2>&1 | sed -nE 's/^psql:[^:]*:[0-9]*: //; s/^NOTICE:  //p; /ERROR|FAIL|CONTEXT/p'; then
+  if ! psql -X -v ON_ERROR_STOP=1 -q -d "$db" -f "$t" 2>&1 | sed -nE 's/^psql:[^:]*:[0-9]*: //; s/^NOTICE:  //p; /ERROR|FAIL|CONTEXT/p'; then
     echo "FAILED   $(basename "$t")"; exit 1
   fi
 done
