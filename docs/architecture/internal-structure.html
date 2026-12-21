@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>THYRON internal structure (M1–M4)</title>
+<style>
+  :root { --ink:#1b2430; --muted:#5b6675; --line:#c9d1dc; --bg:#f6f8fb;
+          --cust:#2f6fde; --staff:#b4532a; --db:#2c7a59; --pkg:#6b4fbb; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.35 "Inter","Segoe UI",Helvetica,Arial,sans-serif; }
+  .page { width:1400px; padding:28px 32px 24px; }
+  h1 { font-size:22px; margin:0 0 4px; letter-spacing:.3px; }
+  .sub { color:var(--muted); margin:0 0 18px; }
+  .band { display:grid; grid-template-columns:170px 1fr; gap:14px; margin-bottom:10px; align-items:stretch; }
+  .label { font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted);
+           display:flex; align-items:center; border-right:3px solid var(--line); padding-right:10px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .box { background:#fff; border:1px solid var(--line); border-radius:8px; padding:9px 11px; flex:1; min-width:150px; }
+  .box b { display:block; font-size:13.5px; margin-bottom:2px; }
+  .box small { color:var(--muted); font-size:12px; display:block; }
+  .cust { border-top:4px solid var(--cust); } .staff { border-top:4px solid var(--staff); }
+  .db { border-top:4px solid var(--db); } .pkg { border-top:4px solid var(--pkg); }
+  .arrow { text-align:center; color:var(--muted); font-size:12px; margin:-2px 0 6px 184px; }
+  .arrow span { display:inline-block; padding:0 8px; }
+  .schemas { display:grid; grid-template-columns:repeat(9,1fr); gap:6px; }
+  .schema { background:#fff; border:1px solid var(--line); border-left:4px solid var(--db); border-radius:6px; padding:6px 7px; font-size:12px; }
+  .schema b { display:block; font-family:"SFMono-Regular",Consolas,monospace; font-size:12px; }
+  .schema small { color:var(--muted); font-size:11px; }
+  code { font-family:"SFMono-Regular",Consolas,monospace; font-size:12px; background:#eef2f7; padding:0 3px; border-radius:3px; }
+  .legend { display:flex; gap:18px; margin-top:14px; color:var(--muted); font-size:12px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
+  .rules { margin-top:12px; background:#fff; border:1px dashed var(--line); border-radius:8px; padding:10px 14px; font-size:12.5px; }
+  .rules ul { margin:4px 0 0 18px; padding:0; columns:2; column-gap:36px; }
+  .rules li { margin-bottom:3px; }
+  .split { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>THYRON: internal structure as built (milestones M1–M4)</h1>
+  <p class="sub">One API service, one PostgreSQL database with forced row-level security. Customers and THYRON staff sign in through separate identity providers and reach the data through separate database roles.</p>
+
+  <div class="band">
+    <div class="label">Who calls</div>
+    <div class="row">
+      <div class="box cust"><b>Customer users</b><small>Tenant owner, client administrator, editors, analysts, investigators, auditors (15 customer roles)</small></div>
+      <div class="box cust"><b>Invited person</b><small>Signed in, no membership yet; accepts an invitation with its one-time token</small></div>
+      <div class="box staff"><b>THYRON super administrators / operators</b><small>Countries, modules, versions, deployments; onboard and suspend customers</small></div>
+      <div class="box staff"><b>National administrators</b><small>Bound to one country's environment</small></div>
+      <div class="box staff"><b>Commercial administrators</b><small>Contracts, licences, module switches</small></div>
+    </div>
+  </div>
+  <div class="arrow"><span>▼ OIDC access token, multi-factor sign-in required</span></div>
+
+  <div class="band">
+    <div class="label">Sign-in</div>
+    <div class="split">
+      <div class="box cust"><b>Customer identity provider</b><small>Token verified: signature, issuer, audience, expiry, asymmetric algorithms only. Tenant from the token; workspace from <code>X-Workspace-Id</code>, checked against memberships</small></div>
+      <div class="box staff"><b>THYRON staff identity provider (separate)</b><small>Resolved to an active <code>global.platform_operators</code> record; people always need multi-factor sign-in</small></div>
+    </div>
+  </div>
+  <div class="arrow"><span>▼</span></div>
+
+  <div class="band">
+    <div class="label">services/core-api<br>(NestJS)</div>
+    <div>
+      <div class="row" style="margin-bottom:8px">
+        <div class="box cust"><b>Identity</b><small><code>/identity/me</code>, <code>/memberships</code> list</small></div>
+        <div class="box cust"><b>Organisation (M4)</b><small>Organisations, hierarchy, units, workspaces, agency clients and engagements, invitations, membership suspend / restore / revoke, commercial reads</small></div>
+        <div class="box cust"><b>Catalogue</b><small>Countries, modules, platforms, versions, language packs, AI agents (read)</small></div>
+      </div>
+      <div class="row">
+        <div class="box staff"><b>Global admin (M2)</b><small>Country, module, connector, version and deployment registries; health monitoring; own-mention add-on switch</small></div>
+        <div class="box staff"><b>National (M3)</b><small>Environments, settings, availability, jurisdictions, rules registry, configuration versions and package export</small></div>
+        <div class="box staff"><b>Tenants and commercial (M4)</b><small>Onboard, list and change customers; contracts, licences, module entitlements</small></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div class="box pkg"><b>packages/observability</b><small>Logs with secret redaction, request ids, tracing</small></div>
+        <div class="box pkg"><b>packages/audit-sdk</b><small>Hash-chained audit records</small></div>
+        <div class="box pkg"><b>packages/contracts</b><small>OpenAPI 3.1: 118 paths, 153 operations; events catalogue</small></div>
+        <div class="box pkg"><b>Transactional outbox</b><small>Events written in the same transaction as the change</small></div>
+      </div>
+    </div>
+  </div>
+  <div class="arrow"><span>▼ every request is one transaction: <code>SET LOCAL ROLE</code> and request context (<code>app.tenant_id</code>, <code>app.workspace_id</code>, <code>app.actor_id</code>…)</span></div>
+
+  <div class="band">
+    <div class="label">Database roles</div>
+    <div class="row">
+      <div class="box cust"><b>thyron_app</b><small>Customer requests; sees one tenant only</small></div>
+      <div class="box cust"><b>thyron_authn / thyron_enrol</b><small>Resolve sign-in to memberships; accept invitations</small></div>
+      <div class="box staff"><b>thyron_platform_admin</b><small>Registries; no customer content, credentials or licences</small></div>
+      <div class="box staff"><b>thyron_national_admin</b><small>One environment only</small></div>
+      <div class="box staff"><b>thyron_commercial_admin</b><small>Commercial and billing only</small></div>
+      <div class="box db"><b>worker / relay / auditor</b><small>Jobs, event delivery, audit reads</small></div>
+    </div>
+  </div>
+  <div class="arrow"><span>▼ PostgreSQL 16, 15 migrations, row-level security forced on every tenant table</span></div>
+
+  <div class="band">
+    <div class="label">Schemas (17)</div>
+    <div class="schemas">
+      <div class="schema"><b>global</b><small>countries, modules, platforms, versions, deployments, staff</small></div>
+      <div class="schema"><b>national</b><small>environments, availability, jurisdictions, rules, versions</small></div>
+      <div class="schema"><b>organisation</b><small>tenants, organisations, levels, units, workspaces</small></div>
+      <div class="schema"><b>agency</b><small>client engagements</small></div>
+      <div class="schema"><b>identity</b><small>users, roles, memberships, invitations</small></div>
+      <div class="schema"><b>commercial</b><small>contracts, licences, entitlements, milestones</small></div>
+      <div class="schema"><b>billing</b><small>invoices, payments</small></div>
+      <div class="schema"><b>security</b><small>context and module checks</small></div>
+      <div class="schema"><b>accounts</b><small>social accounts, vault references</small></div>
+      <div class="schema"><b>content</b><small>assets and versions</small></div>
+      <div class="schema"><b>ai</b><small>agents, tasks, logs</small></div>
+      <div class="schema"><b>editorial</b><small>reviews and approvals</small></div>
+      <div class="schema"><b>publishing</b><small>jobs and gates</small></div>
+      <div class="schema"><b>intelligence</b><small>cases, evidence, incidents</small></div>
+      <div class="schema"><b>analytics</b><small>aggregates only</small></div>
+      <div class="schema"><b>compliance</b><small>audit chain, retention, requests</small></div>
+      <div class="schema"><b>events</b><small>outbox</small></div>
+      <div class="schema" style="border-left-color:var(--line);background:transparent"><small>Tables for accounts, content, AI, editorial, publishing and intelligence exist with their rules; their APIs come in M5–M9</small></div>
+    </div>
+  </div>
+
+  <div class="rules"><b>Rules the database itself enforces (an API fault cannot bypass them)</b>
+    <ul>
+      <li>A customer sees only its own tenant; an unset context returns nothing</li>
+      <li>Memberships only from accepted invitations; nobody grants or changes their own; the last owner stays</li>
+      <li>Only the tenant owner changes the organisation structure</li>
+      <li>A module works only under an active licence, a live customer and the country's availability</li>
+      <li>Publishing needs approval of the exact text by another person; no AI agent may publish</li>
+      <li>Political organisations: no intelligence or evidence modules; own-mention add-on off by default</li>
+      <li>Every national configuration change is a versioned, immutable package with its reason</li>
+      <li>Audit is append-only and hash-chained; staff never read customer content</li>
+    </ul>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--cust)"></i>Customer side</span>
+    <span><i style="background:var(--staff)"></i>THYRON staff side</span>
+    <span><i style="background:var(--db)"></i>Database</span>
+    <span><i style="background:var(--pkg)"></i>Shared packages</span>
+    <span>Not built yet: web application, workers, connectors, AI gateway, infrastructure (M5–M12)</span>
+  </div>
+</div>
+</body>
+</html>
