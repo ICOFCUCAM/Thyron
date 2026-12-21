@@ -70,6 +70,8 @@ Every national environment has:
 
 A country profile is configuration, not a blanket legal approval.
 
+> **Implemented (M3, 2026-12-21):** national environments, their settings, availability, jurisdictions and the rules registry are enforced in the database (migration 0014, tested in `database/tests/10_national_configuration.sql`) and served by the national API of `services/core-api`. Each country's national administrator works through the `thyron_national_admin` database role and reaches only its own environment. Every committed change needs a reason and becomes one immutable configuration version holding the whole package. Activation needs an approved data-protection profile, and rules are approved by a second person who names the qualified counsel ([ADR-0026](adr/0026-national-configuration-engine.md)).
+
 ### 1.3 Organisation Management Plane (source F)
 
 Supports configurable hierarchies:

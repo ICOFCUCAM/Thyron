@@ -4,6 +4,8 @@ import type { PoolClient } from 'pg';
 import type { StaffPrincipal } from '../auth/staff';
 import { emitEvent } from '../events/outbox';
 
+export interface StaffEvent { type: string; aggregateId: string; aggregateType?: string; payload: Record<string, unknown> }
+
 /**
  * Every staff change is recorded twice, in the same transaction as the change:
  * in the platform audit chain (tenant_id NULL, hash-chained) and, where other
@@ -11,17 +13,20 @@ import { emitEvent } from '../events/outbox';
  */
 export async function auditStaff(c: PoolClient, req: Request, s: StaffPrincipal, a: {
   action: string; objectType: string; objectId: string | null; details?: Record<string, unknown>;
-  event?: { type: string; aggregateId: string; payload: Record<string, unknown> };
+  event?: StaffEvent;
+  /** Further events of the same change, after `event`. */
+  events?: StaffEvent[];
 }) {
   const actorType = s.kind === 'service' ? 'service' : 'user';
   await recordAudit(c, {
     tenantId: null, actorType, actorId: s.operatorId, action: a.action, objectType: a.objectType,
     objectId: a.objectId, outcome: 'success', requestId: req.requestId ?? null, details: a.details ?? {},
   });
-  if (a.event) {
+  for (const ev of [a.event, ...(a.events ?? [])]) {
+    if (!ev) continue;
     await emitEvent(c, {
-      eventType: a.event.type, aggregateType: a.objectType, aggregateId: a.event.aggregateId,
-      actorType, actorId: s.operatorId, payload: a.event.payload, correlationId: req.requestId ?? null,
+      eventType: ev.type, aggregateType: ev.aggregateType ?? a.objectType, aggregateId: ev.aggregateId,
+      actorType, actorId: s.operatorId, payload: ev.payload, correlationId: req.requestId ?? null,
     });
   }
 }

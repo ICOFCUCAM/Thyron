@@ -67,7 +67,7 @@ export class GlobalAdminController {
   @Staff('platform_super_admin')
   async registerCountry(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentStaff() s: StaffPrincipal, @Body() body: unknown) {
     const b = parseBody(CountryCreate, body);
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const r = (await c.query(`INSERT INTO global.countries (iso_code, name) VALUES ($1, $2) RETURNING ${COUNTRY}`, [b.iso_code, b.name])).rows[0];
       await auditStaff(c, req, s, { action: 'global.country.registered', objectType: 'country', objectId: r.id,
         event: { type: 'global.country.registered', aggregateId: r.id, payload: { country_id: r.id, iso_code: r.iso_code, name: r.name, status: r.status } } });
@@ -82,7 +82,7 @@ export class GlobalAdminController {
   async updateCountry(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('id') id: string, @Body() body: unknown) {
     uuidParam('countryId', id);
     const b = parseBody(CountryUpdate, body);
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const before = (await c.query('SELECT status FROM global.countries WHERE id = $1', [id])).rows[0];
       if (!before) throw Problems.notFound();
       const r = await patchRow(c, 'global.countries', id, b, ['name', 'status'], COUNTRY);
@@ -100,7 +100,7 @@ export class GlobalAdminController {
   async updateModule(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('id') id: string, @Body() body: unknown) {
     uuidParam('moduleId', id);
     const b = parseBody(ModuleUpdate, body);
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const r = await patchRow(c, 'global.service_modules', id, b, ['name', 'version', 'status'], MODULE);
       await auditStaff(c, req, s, { action: 'global.module.updated', objectType: 'service_module', objectId: id, details: { reason: b.reason, changes: { ...b, reason: undefined } },
         event: { type: 'global.module.updated', aggregateId: id, payload: { module_code: r.code, version: r.version, status: r.status } } });
@@ -114,7 +114,7 @@ export class GlobalAdminController {
   @Staff('platform_super_admin')
   async registerPlatform(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentStaff() s: StaffPrincipal, @Body() body: unknown) {
     const b = parseBody(PlatformCreate, body);
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const r = (await c.query(`INSERT INTO global.platforms (code, name, capabilities, condition, status) VALUES ($1, $2, $3::jsonb, $4, $5) RETURNING ${PLATFORM}`,
         [b.code, b.name, JSON.stringify(b.capabilities), b.condition, b.status])).rows[0];
       await auditStaff(c, req, s, { action: 'global.platform.registered', objectType: 'platform', objectId: r.id,
@@ -131,7 +131,7 @@ export class GlobalAdminController {
     uuidParam('platformId', id);
     const b = parseBody(PlatformUpdate, body);
     const patch = { ...b, capabilities: b.capabilities === undefined ? undefined : JSON.stringify(b.capabilities) };
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const r = await patchRow(c, 'global.platforms', id, patch, ['name', 'capabilities', 'condition', 'status'], PLATFORM);
       await auditStaff(c, req, s, { action: 'global.platform.updated', objectType: 'platform', objectId: id, details: { reason: b.reason },
         event: { type: 'global.platform.updated', aggregateId: id, payload: { platform_id: id, code: r.code, status: r.status } } });
@@ -145,7 +145,7 @@ export class GlobalAdminController {
   @Staff('platform_super_admin')
   async addVersion(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentStaff() s: StaffPrincipal, @Body() body: unknown) {
     const b = parseBody(VersionCreate, body);
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const r = (await c.query(`INSERT INTO global.product_versions (version, channel, end_of_support, notes) VALUES ($1, $2, $3, $4) RETURNING ${VERSION}`,
         [b.version, b.channel, b.end_of_support ?? null, b.notes ?? null])).rows[0];
       await auditStaff(c, req, s, { action: 'global.version.added', objectType: 'product_version', objectId: r.id });
@@ -160,7 +160,7 @@ export class GlobalAdminController {
   @HttpCode(200)
   async releaseVersion(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('id') id: string) {
     uuidParam('versionId', id);
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const r = (await c.query(`UPDATE global.product_versions SET released_at = now() WHERE id = $1 AND released_at IS NULL RETURNING ${VERSION}`, [id])).rows[0];
       if (!r) {
         const exists = (await c.query('SELECT 1 FROM global.product_versions WHERE id = $1', [id])).rowCount;
@@ -178,7 +178,7 @@ export class GlobalAdminController {
   async updateVersion(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('id') id: string, @Body() body: unknown) {
     uuidParam('versionId', id);
     const b = parseBody(VersionUpdate, body);
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const r = await patchRow(c, 'global.product_versions', id, b, ['end_of_support', 'notes'], VERSION);
       await auditStaff(c, req, s, { action: 'global.version.updated', objectType: 'product_version', objectId: id, details: { reason: b.reason } });
       return r;
@@ -191,7 +191,7 @@ export class GlobalAdminController {
   @Staff('platform_super_admin', 'platform_operator')
   async listDeployments(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Query() q: Record<string, unknown>) {
     const { limit, after } = parsePage(q);
-    const rows = await this.db.tx(s.operatorId, async (c) => (await c.query(
+    const rows = await this.db.tx(s, async (c) => (await c.query(
       `SELECT ${DEPLOYMENT} FROM global.deployments WHERE ($1::uuid IS NULL OR id > $1::uuid) ORDER BY id LIMIT $2`, [after, limit + 1])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
     return envelope(req, page, { nextCursor });
@@ -201,7 +201,7 @@ export class GlobalAdminController {
   @Staff('platform_super_admin')
   async registerDeployment(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentStaff() s: StaffPrincipal, @Body() body: unknown) {
     const b = parseBody(DeploymentCreate, body);
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const r = (await c.query(`INSERT INTO global.deployments (code, deployment_mode, region, product_version_id) VALUES ($1, $2, $3, $4) RETURNING ${DEPLOYMENT}`,
         [b.code, b.deployment_mode, b.region, b.product_version_id ?? null])).rows[0];
       await auditStaff(c, req, s, { action: 'global.deployment.registered', objectType: 'deployment', objectId: r.id,
@@ -221,7 +221,7 @@ export class GlobalAdminController {
     if (s.role === 'platform_operator' && (b.product_version_id !== undefined || b.region !== undefined || (b.status !== undefined && !['active', 'maintenance'].includes(b.status)))) {
       throw Problems.roleRequired();
     }
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const before = (await c.query('SELECT status FROM global.deployments WHERE id = $1', [id])).rows[0];
       if (!before) throw Problems.notFound();
       const r = await patchRow(c, 'global.deployments', id, b, ['status', 'product_version_id', 'region'], DEPLOYMENT);
@@ -240,7 +240,7 @@ export class GlobalAdminController {
   async heartbeat(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('id') id: string, @Body() body: unknown) {
     uuidParam('deploymentId', id);
     const b = parseBody(Heartbeat, body);
-    await this.db.tx(s.operatorId, (c) => c.query(
+    await this.db.tx(s, (c) => c.query(
       `INSERT INTO global.deployment_heartbeats (deployment_id, reported_by, product_version, status, metrics) VALUES ($1, $2, $3, $4, $5::jsonb)`,
       [id, s.operatorId, b.product_version, b.status, JSON.stringify(b.metrics)]));
     return envelope(req, { accepted: true });
@@ -249,7 +249,7 @@ export class GlobalAdminController {
   @Get('monitoring/deployments')
   @Staff('platform_super_admin', 'platform_operator')
   async health(@Req() req: Request, @CurrentStaff() s: StaffPrincipal) {
-    const rows = await this.db.tx(s.operatorId, async (c) => (await c.query(
+    const rows = await this.db.tx(s, async (c) => (await c.query(
       `SELECT deployment_id, code, deployment_mode, region, deployment_status, registered_version, reported_version, reported_at,
               health, version_drift, metrics, active_environments::int AS active_environments
          FROM global.deployment_health ORDER BY code`)).rows);
@@ -262,7 +262,7 @@ export class GlobalAdminController {
   @Staff('platform_super_admin')
   async tenants(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Query() q: Record<string, unknown>) {
     const { limit, after } = parsePage(q);
-    const rows = await this.db.tx(s.operatorId, async (c) => (await c.query(
+    const rows = await this.db.tx(s, async (c) => (await c.query(
       `SELECT id, national_environment_id, tenant_type, edition, legal_name, status, vetting_level, vetted_at
          FROM organisation.tenants WHERE ($1::uuid IS NULL OR id > $1::uuid) ORDER BY id LIMIT $2`, [after, limit + 1])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
@@ -274,7 +274,7 @@ export class GlobalAdminController {
   async addons(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('tenantId') tenantId: string, @Query() q: Record<string, unknown>) {
     uuidParam('tenantId', tenantId);
     const { limit, after } = parsePage(q);
-    const rows = await this.db.tx(s.operatorId, async (c) => (await c.query(
+    const rows = await this.db.tx(s, async (c) => (await c.query(
       `SELECT ${APPROVAL} FROM commercial.platform_addon_approvals
         WHERE tenant_id = $1 AND ($2::uuid IS NULL OR id > $2::uuid) ORDER BY id LIMIT $3`, [tenantId, after, limit + 1])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
@@ -288,7 +288,7 @@ export class GlobalAdminController {
     uuidParam('tenantId', tenantId);
     const b = parseBody(AddonSwitch, body);
     const by = `${s.displayName} (${s.operatorId})`;
-    const row = await this.db.tx(s.operatorId, async (c) => {
+    const row = await this.db.tx(s, async (c) => {
       const tenant = (await c.query('SELECT id FROM organisation.tenants WHERE id = $1', [tenantId])).rows[0];
       if (!tenant) throw Problems.notFound();
       const active = (await c.query(`SELECT ${APPROVAL} FROM commercial.platform_addon_approvals

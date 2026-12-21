@@ -44,9 +44,12 @@ DO $$ BEGIN
     CREATE ROLE ${LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_app;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${STAFF_LOGIN_ROLE}') THEN
-    CREATE ROLE ${STAFF_LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_platform_admin;
+    CREATE ROLE ${STAFF_LOGIN_ROLE} LOGIN NOINHERIT PASSWORD '${LOGIN_PASSWORD}';
   END IF;
 END $$;
+-- As in production: no privileges of its own; each transaction takes one of the two roles (SET LOCAL ROLE).
+ALTER ROLE ${STAFF_LOGIN_ROLE} NOINHERIT;
+GRANT thyron_platform_admin, thyron_national_admin TO ${STAFF_LOGIN_ROLE} WITH INHERIT FALSE, SET TRUE;
 -- THYRON staff (global control plane, M2) and a vetted political organisation for the add-on switch.
 INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code, status) VALUES
   ('99999999-0000-0000-0000-000000000001', 'staff|admin',    'Staff Admin',    'human',   'platform_super_admin', 'active'),

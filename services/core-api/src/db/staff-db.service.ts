@@ -1,13 +1,23 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import type { Pool, PoolClient } from 'pg';
+import type { StaffPrincipal } from '../auth/staff';
 
 export const STAFF_POOL = Symbol('STAFF_POOL');
 
+/** The database role a staff request runs as (migrations 0013 and 0014). */
+export function staffDbRole(s: Pick<StaffPrincipal, 'role'> | null): 'thyron_platform_admin' | 'thyron_national_admin' {
+  return s?.role === 'national_admin' ? 'thyron_national_admin' : 'thyron_platform_admin';
+}
+
 /**
- * Database access for the global control plane. The pool's login is a
- * member of thyron_platform_admin only: it can change the global catalogue
- * and read the tenant list, and cannot read customer content or credentials
- * (migration 0013). It never sets a tenant context.
+ * Database access for the global control plane and the national
+ * configuration engine. The pool's login is a NOINHERIT member of
+ * thyron_platform_admin and thyron_national_admin, so it has no privileges
+ * of its own: every transaction takes one of the two roles with SET LOCAL
+ * ROLE. A national administrator runs as thyron_national_admin with
+ * app.environment_id set to its one environment, and row-level security
+ * keeps it there. Neither role can read customer content or credentials.
+ * No transaction sets a tenant context.
  */
 @Injectable()
 export class StaffDbService implements OnModuleDestroy {
@@ -17,12 +27,19 @@ export class StaffDbService implements OnModuleDestroy {
     return this.pool !== null;
   }
 
-  async tx<T>(operatorId: string | null, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+  /**
+   * One transaction as `s` (null: resolving who is signing in). `reason` is
+   * stored with the configuration version a national change creates.
+   */
+  async tx<T>(s: StaffPrincipal | null, fn: (c: PoolClient) => Promise<T>, reason?: string): Promise<T> {
     if (!this.pool) throw new Error('the global control plane is not configured');
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`SELECT set_config('app.actor_id', $1, true)`, [operatorId ?? '']);
+      await client.query(`SET LOCAL ROLE ${staffDbRole(s)}`);
+      await client.query(
+        `SELECT set_config('app.actor_id', $1, true), set_config('app.environment_id', $2, true), set_config('app.change_reason', $3, true)`,
+        [s?.operatorId ?? '', s?.role === 'national_admin' ? s.environmentId ?? '' : '', reason ?? '']);
       const out = await fn(client);
       await client.query('COMMIT');
       return out;

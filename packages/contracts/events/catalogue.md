@@ -25,6 +25,8 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `global.addon.switched` | Proposed (M2, D-14) | global-control | billing (extra charge), intelligence (stop collection when off), compliance | `tenant_id`, `module_code`, `enabled` |
 | `national.environment.created` | F | national-config | global-control, billing, analytics | `environment_id`, `country_id`, `name`, `default_language`, `data_region`, `status` |
 | `national.configuration.updated` | F | national-config | all services (config cache), compliance | `environment_id`, `configuration_version`, `changed_by`, `change_reason` |
+| `national.environment.status_changed` | Proposed (M3) | national-config | global-control, billing, notifications, all services (config cache) | `environment_id`, `country_id`, `from`, `to`, `reason` |
+| `national.rules.approved` | Proposed (M3) | national-config | compliance, publishing (rule checks), intelligence (legal basis) | `environment_id`, `jurisdiction_id`, `profile_type`, `version`, `reviewed_by`, `effective_from`, `effective_until` |
 
 ## Organisation and membership
 

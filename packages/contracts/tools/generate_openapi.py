@@ -89,25 +89,78 @@ S['ProductVersion'] = obj({'id': RO(T('uuid')), 'version': T('text', pattern=r'^
 S['AiAgent'] = obj({'code': T('text'), 'name': T('text'), 'responsibility': T('text'), 'allowed_tools': T('texts'),
     'may_publish': {'type': 'boolean', 'const': False, 'description': 'Always false: no AI agent may publish'}, 'status': E('active', 'disabled')},
     ['code', 'name', 'responsibility', 'allowed_tools', 'may_publish', 'status'])
-S['NationalEnvironment'] = obj({'id': RO(T('uuid')), 'country_id': T('uuid'), 'name': T('text'), 'default_language': T('lang'),
+ENV_STATUS = ('pending', 'pending_validation', 'active', 'suspended', 'retired')
+TRANSFERS = E('prohibited', 'with_safeguards', 'permitted', description='Whether personal data may leave the country')
+SECURITY_REQ = T('json', description='Keys: session_timeout_minutes (5 to 720), customer_managed_keys, ip_allowlist_required, phishing_resistant_mfa (booleans). '
+    'Settings can only make security stricter; multi-factor sign-in is always required.')
+LANG_TAG = T('lang')
+ZONES = {'type': 'array', 'items': T('text', description='IANA time zone, for example Europe/Oslo'), 'minItems': 1}
+REGIONS = {'type': 'array', 'items': T('text')}
+S['NationalEnvironment'] = obj({'id': RO(T('uuid')), 'country_id': T('uuid'), 'country_code': RO(T('iso2')), 'name': T('text'), 'default_language': T('lang'),
     'additional_languages': T('texts'), 'default_currency': NUL(T('cur')), 'time_zones': T('texts'), 'deployment_id': NUL(T('uuid')),
-    'data_region': NUL(T('text')), 'configuration': T('json'), 'configuration_version': RO(T('int', minimum=1)),
-    'status': RO(E('pending', 'pending_validation', 'active', 'suspended', 'retired')), 'created_at': RO(T('ts')), 'updated_at': RO(T('ts'))},
+    'data_region': NUL(T('text')), 'processing_regions': T('texts'), 'ai_processing_regions': T('texts'), 'cross_border_transfers': TRANSFERS,
+    'security_requirements': SECURITY_REQ, 'configuration': T('json'), 'configuration_version': RO(T('int', minimum=1)),
+    'status': RO(E(*ENV_STATUS)), 'created_at': RO(T('ts')), 'updated_at': RO(T('ts'))},
     ['id', 'country_id', 'name', 'default_language', 'configuration_version', 'status'])
-S['NationalEnvironmentCreate'] = obj({'country_code': T('iso2'), 'name': T('text'), 'default_language': T('lang'),
-    'additional_languages': T('texts'), 'default_currency': T('cur'), 'time_zones': T('texts'), 'data_region': T('text'),
-    'deployment_id': T('uuid'), 'configuration': T('json'),
+ENV_SETTINGS = {'additional_languages': {'type': 'array', 'items': LANG_TAG, 'description': 'Each must be an available or beta language pack'},
+    'time_zones': ZONES, 'default_currency': NUL(T('cur')), 'configuration': T('json', description='At most 64 KB'),
+    'security_requirements': SECURITY_REQ, 'processing_regions': REGIONS, 'ai_processing_regions': REGIONS, 'cross_border_transfers': TRANSFERS}
+CHANGE_REASON = T('text', minLength=5, maxLength=500, description='Why; stored with the configuration version and in the platform audit chain')
+S['NationalEnvironmentCreate'] = obj({'country_code': T('iso2'), 'name': T('text'), 'default_language': T('lang', description='Must be an available language pack'),
+    'data_region': NUL(T('text')), 'deployment_id': NUL(T('uuid')), **ENV_SETTINGS,
     'module_availability': {'type': 'array', 'description': 'Rows for national.service_availability',
-        'items': obj({'module_code': T('text'), 'status': E('available', 'restricted', 'unavailable'), 'restriction_note': T('text')}, ['module_code', 'status'])}},
-    ['country_code', 'name', 'default_language'],
-    'Creates the environment with status `pending_validation`. It becomes `active` only through the activate operation, which requires an approved jurisdiction profile.')
-S['NationalEnvironmentUpdate'] = obj({'name': T('text'), 'additional_languages': T('texts'), 'time_zones': T('texts'),
-    'configuration': T('json'), 'change_reason': T('text', description='Stored in national.configuration_versions')}, ['change_reason'],
-    'Every change creates a new configuration version.')
+        'items': obj({'module_code': T('text'), 'status': E('available', 'restricted', 'unavailable'), 'restriction_note': NUL(T('text'))}, ['module_code', 'status'])},
+    'reason': CHANGE_REASON},
+    ['country_code', 'name', 'default_language', 'reason'],
+    'The country must be supported. Creates the environment with status `pending_validation` and configuration version 1. '
+    'It becomes `active` only through the activate operation.')
+S['NationalEnvironmentUpdate'] = obj({'name': T('text'), **ENV_SETTINGS,
+    'default_language': T('lang', description='platform_super_admin only'), 'data_region': NUL(T('text', description='platform_super_admin only; fixed once the environment has been active')),
+    'deployment_id': NUL(T('uuid', description='platform_super_admin only; fixed once the environment has been active')), 'reason': CHANGE_REASON}, ['reason'],
+    'Every committed change creates one new, immutable configuration version holding the whole package and the reason. '
+    'A national administrator may change every field except default_language, data_region and deployment_id. A retired environment cannot change.')
+S['EnvironmentStatusChange'] = obj({'status': E('suspended', 'active', 'retired', description='active: resume a suspended environment'), 'reason': CHANGE_REASON}, ['status', 'reason'],
+    'active to suspended or retired; suspended to active or retired. Retirement is final. First activation uses the activate operation.')
+S['ChangeReason'] = obj({'reason': CHANGE_REASON}, ['reason'])
+S['PlatformAvailability'] = obj({'environment_id': T('uuid'), 'platform_id': T('uuid'), 'platform_code': T('text'),
+    'status': E('unverified', 'verified_available', 'restricted', 'unavailable'), 'note': NUL(T('text')),
+    'verified_at': RO(NUL(T('ts'))), 'verified_by': RO(NUL(T('uuid')))}, ['environment_id', 'platform_id', 'status'])
+S['PlatformAvailabilitySet'] = obj({'status': E('unverified', 'verified_available', 'restricted', 'unavailable'),
+    'note': NUL(T('text', description='Required when restricted or unavailable')), 'reason': CHANGE_REASON}, ['status', 'reason'],
+    'The database records who verified the platform and when.')
+S['ServiceAvailability'] = obj({'environment_id': T('uuid'), 'module_code': T('text'), 'status': E('available', 'restricted', 'unavailable'),
+    'restriction_note': NUL(T('text'))}, ['environment_id', 'module_code', 'status'])
+S['ServiceAvailabilitySet'] = obj({'status': E('available', 'restricted', 'unavailable'), 'restriction_note': NUL(T('text')), 'reason': CHANGE_REASON}, ['status', 'reason'],
+    'A module that needs legal authorisation can be made available only under an approved, effective intelligence_law profile '
+    '(`409 national.legal_basis_required`).')
+S['Jurisdiction'] = obj({'id': RO(T('uuid')), 'environment_id': T('uuid'), 'parent_id': NUL(T('uuid')), 'code': T('text'), 'name': T('text'),
+    'level': E('supranational', 'national', 'state', 'province', 'region', 'district', 'municipality')}, ['id', 'environment_id', 'code', 'name', 'level'])
+S['JurisdictionCreate'] = obj({'code': T('text', pattern=r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$'), 'name': T('text'),
+    'level': E('supranational', 'national', 'state', 'province', 'region', 'district', 'municipality'),
+    'parent_id': NUL(T('uuid', description='A jurisdiction of the same environment')), 'reason': CHANGE_REASON}, ['code', 'name', 'level', 'reason'])
+PROFILE_TYPES = ('election', 'political_advertising', 'campaign_finance', 'privacy', 'data_protection', 'platform_rules', 'accessibility', 'records', 'intelligence_law', 'evidence')
+S['JurisdictionProfileCreate'] = obj({'jurisdiction_id': T('uuid'), 'profile_type': E(*PROFILE_TYPES), 'rules': T('json'),
+    'effective_from': NUL(T('date')), 'effective_until': NUL(T('date')), 'reason': CHANGE_REASON}, ['jurisdiction_id', 'profile_type', 'rules', 'reason'],
+    'Created as a draft with the next version number for this jurisdiction and type; the author is recorded.')
+S['JurisdictionProfileUpdate'] = obj({'rules': T('json'), 'effective_from': NUL(T('date')), 'effective_until': NUL(T('date')), 'reason': CHANGE_REASON}, ['reason'],
+    'Drafts only. Submitted, approved, superseded and withdrawn rules never change; draft a new version instead.')
+S['JurisdictionProfileReview'] = obj({'decision': E('approve', 'return', description='return: back to draft for changes'),
+    'reviewed_by': T('text', description='The qualified counsel who reviewed the rules; required to approve'), 'reason': CHANGE_REASON}, ['decision', 'reason'],
+    'Rules under review only. The approver must not be the author (`409 national.second_person_required`). Approval needs an effective_from date, '
+    'supersedes the previous approved version and creates a new configuration version.')
+S['ConfigurationPackage'] = T('json', description='The whole national configuration as a deployment loads it: country, languages, time zones, currency, '
+    'data_residency, security_requirements, regulatory_configuration, platform_availability, service_availability and jurisdictions with their approved profiles. '
+    'Each configuration version stores this package.')
+S['LanguagePack'] = obj({'code': T('lang'), 'name': T('text'), 'direction': E('ltr', 'rtl'), 'completeness': T('int', minimum=0, maximum=100),
+    'status': E('available', 'beta', 'withdrawn', description='A default language must be available; additional languages may be beta')},
+    ['code', 'name', 'direction', 'completeness', 'status'])
 S['JurisdictionProfile'] = obj({'id': RO(T('uuid')), 'jurisdiction_id': T('uuid'),
     'profile_type': E('election', 'political_advertising', 'campaign_finance', 'privacy', 'data_protection', 'platform_rules', 'accessibility', 'records', 'intelligence_law', 'evidence'),
     'version': T('int', minimum=1), 'rules': T('json'), 'review_status': E('draft', 'under_review', 'approved', 'superseded', 'withdrawn'),
-    'reviewed_by': NUL(T('text')), 'reviewed_at': NUL(T('ts')), 'effective_from': NUL(T('date')), 'effective_until': NUL(T('date'))},
+    'reviewed_by': NUL(T('text', description='The qualified counsel who reviewed the rules')), 'reviewed_at': NUL(T('ts')),
+    'effective_from': NUL(T('date')), 'effective_until': NUL(T('date')),
+    'created_by': RO(NUL(T('uuid', description='The staff account that drafted the rules'))), 'approved_by': RO(NUL(T('uuid', description='The second person who approved them'))),
+    'created_at': RO(T('ts'))},
     ['id', 'jurisdiction_id', 'profile_type', 'version', 'review_status'],
     'Configuration, not legal advice: usable only once qualified counsel has approved it.')
 S['ConfigurationVersion'] = obj({'id': RO(T('uuid')), 'environment_id': T('uuid'), 'version': T('int'), 'configuration': T('json'),
@@ -511,23 +564,23 @@ def q(name, schema, desc):
 ANY_TENANT = ('tenant_owner', 'client_admin')
 
 # Global
-op('get', '/global/countries', 'listCountries', 'List supported countries', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator'], lst=True, resp='Country', ws=False,
+op('get', '/global/countries', 'listCountries', 'List supported countries', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'], lst=True, resp='Country', ws=False,
    errors=('400', '401', '429'), desc='Customers see supported countries; staff see all and may filter by `status`.',
    query=[q('status', E('pending', 'supported', 'suspended', 'withdrawn'), 'Staff only')])
 op('post', '/global/countries', 'registerCountry', 'Register country', 'Global', ['platform_super_admin'], body='CountryCreate', resp='Country', status='201', ws=False, staff=True,
    desc='Registered as pending. Emits `global.country.registered`.')
 op('patch', '/global/countries/{countryId}', 'updateCountry', 'Rename a country or change its status', 'Global', ['platform_super_admin'], body='CountryUpdate', resp='Country',
    ws=False, staff=True, source='editor (M2)', desc='Emits `global.country.status_changed` when the status changes. An invalid change is `409 rule.violated`.')
-op('get', '/global/modules', 'listModules', 'List service modules', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator'], lst=True, resp='ServiceModule', ws=False,
+op('get', '/global/modules', 'listModules', 'List service modules', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'], lst=True, resp='ServiceModule', ws=False,
    errors=('401', '429'), desc='Customers do not see withdrawn modules.')
 op('patch', '/global/modules/{moduleId}', 'updateModule', 'Change a module\'s name, version or status', 'Global', ['platform_super_admin'], body='ServiceModuleUpdate',
    resp='ServiceModule', ws=False, staff=True, source='editor (M2)', desc='Emits `global.module.updated`.')
-op('get', '/global/platforms', 'listPlatforms', 'List integrations', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator'], lst=True, resp='Platform', ws=False, errors=('401', '429'))
+op('get', '/global/platforms', 'listPlatforms', 'List integrations', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'], lst=True, resp='Platform', ws=False, errors=('401', '429'))
 op('post', '/global/platforms', 'registerPlatform', 'Register a connector', 'Global', ['platform_super_admin'], body='PlatformCreate', resp='Platform', status='201', ws=False,
    staff=True, source='editor (M2)', desc='Emits `global.platform.registered`.')
 op('patch', '/global/platforms/{platformId}', 'updatePlatform', 'Change a connector', 'Global', ['platform_super_admin'], body='PlatformUpdate', resp='Platform', ws=False,
    staff=True, source='editor (M2)', desc='Emits `global.platform.updated`.')
-op('get', '/global/versions', 'listProductVersions', 'Product versions', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator'], lst=True, resp='ProductVersion', ws=False,
+op('get', '/global/versions', 'listProductVersions', 'Product versions', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'], lst=True, resp='ProductVersion', ws=False,
    errors=('401', '429'), desc='Customers see released versions only.')
 op('post', '/global/versions', 'addProductVersion', 'Add a product version (unreleased)', 'Global', ['platform_super_admin'], body='ProductVersionCreate', resp='ProductVersion',
    status='201', ws=False, staff=True, source='editor (M2)')
@@ -548,6 +601,8 @@ op('get', '/global/monitoring/deployments', 'getPlatformHealth', 'Global operati
    ws=False, staff=True, source='editor (M2)', errors=('401', '403', '429'))
 op('get', '/global/tenants', 'listTenantsForAdmin', 'Admin section: list customers', 'Global', ['platform_super_admin'], lst=True, resp='TenantAdminView', ws=False,
    staff=True, source='editor (M2)')
+op('get', '/global/language-packs', 'listLanguagePacks', 'List language packs', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'],
+   lst=True, resp='LanguagePack', ws=False, errors=('400', '401', '429'), source='editor (M3)', desc='Customers see packs that are not withdrawn; staff see all.')
 op('get', '/global/agents', 'listAiAgents', 'List AI agents and their allowed tools', 'Global', ['any_authenticated'], lst=True, resp='AiAgent', ws=False,
    errors=('401', '429'), source='editor (specification 03)')
 # National
@@ -557,20 +612,59 @@ op('put', '/global/tenants/{tenantId}/addons/own_mention_monitoring', 'setOwnMen
    'Admin section: switch own-mention monitoring on or off for a political organisation', 'Global', ['platform_super_admin'],
    body='AddonSwitch', resp='AddonApproval', ws=False, source='editor', staff=True,
    desc='The tick box in THYRON\'s admin section (owner decision D-14). Off by default. Can be switched on before deployment or at any time during it, and off again; switching off disables the add-on immediately. Only political organisations that passed enhanced vetting are eligible. The add-on is charged in addition to the licence.')
-op('post', '/national/environments', 'createEnvironment', 'Create environment', 'National', ['platform_super_admin', 'national_admin'],
-   body='NationalEnvironmentCreate', resp='NationalEnvironment', status='201', ws=False)
-op('get', '/national/environments', 'listEnvironments', 'List environments', 'National', ['platform_super_admin', 'national_admin'], lst=True, resp='NationalEnvironment', ws=False)
-op('get', '/national/environments/{environmentId}', 'getEnvironment', 'Read configuration', 'National', ['platform_super_admin', 'national_admin'], resp='NationalEnvironment', ws=False)
-op('patch', '/national/environments/{environmentId}', 'updateEnvironment', 'Update configuration', 'National', ['platform_super_admin', 'national_admin'],
-   body='NationalEnvironmentUpdate', resp='NationalEnvironment', ws=False)
-op('get', '/national/environments/{environmentId}/rules', 'listEnvironmentRules', 'Retrieve compliance profiles', 'National',
-   ['platform_super_admin', 'national_admin', 'compliance_officer'], lst=True, resp='JurisdictionProfile', ws=False,
-   query=[q('review_status', E('draft', 'under_review', 'approved', 'superseded', 'withdrawn'), 'Filter by review status')])
-op('post', '/national/environments/{environmentId}/activate', 'activateEnvironment', 'Activate environment', 'National', ['platform_super_admin'],
-   resp='NationalEnvironment', ws=False, desc='Refused with 422 `national.no_approved_profile` unless an approved jurisdiction profile exists.',
-   errors=('401', '403', '404', '409', '422', '429'), source='editor (migration 0002)')
+NAT_READ = ['platform_super_admin', 'platform_operator', 'national_admin']
+NAT_EDIT = ['platform_super_admin', 'national_admin']
+NAT_NOTE = 'A national administrator reaches only its own environment; any other answers 404.'
+M3 = 'editor (M3)'
+op('post', '/national/environments', 'createEnvironment', 'Create a national environment', 'National', ['platform_super_admin'],
+   body='NationalEnvironmentCreate', resp='NationalEnvironment', status='201', ws=False, staff=True, source=M3,
+   desc='Emits `national.environment.created`. `409 national.country_not_supported` unless the country is supported; '
+        '`409 national.language_unavailable` for a language without a usable pack.')
+op('get', '/national/environments', 'listEnvironments', 'List national environments', 'National', NAT_READ, lst=True, resp='NationalEnvironment', ws=False,
+   staff=True, source=M3, desc=NAT_NOTE, query=[q('status', E(*ENV_STATUS), 'Filter by status')])
+op('get', '/national/environments/{environmentId}', 'getEnvironment', 'Read a national environment', 'National', NAT_READ, resp='NationalEnvironment', ws=False,
+   staff=True, source=M3, desc=NAT_NOTE)
+op('patch', '/national/environments/{environmentId}', 'updateEnvironment', 'Change national settings', 'National', NAT_EDIT,
+   body='NationalEnvironmentUpdate', resp='NationalEnvironment', ws=False, staff=True, source=M3,
+   desc=NAT_NOTE + ' Emits `national.configuration.updated` with the new version. `409 national.residency_fixed` for a residency change after activation.')
+op('post', '/national/environments/{environmentId}/activate', 'activateEnvironment', 'Activate a national environment', 'National', ['platform_super_admin'],
+   body='ChangeReason', resp='NationalEnvironment', ws=False, staff=True, source=M3,
+   desc='The database refuses activation with `409` and a stable code: `national.country_not_supported`, `national.no_approved_profile` '
+        '(no approved, effective data_protection profile) or `national.deployment_mismatch` (the deployment is not active or is in another region). '
+        'Emits `national.environment.status_changed`.')
+op('post', '/national/environments/{environmentId}/status', 'changeEnvironmentStatus', 'Suspend, resume or retire a national environment', 'National',
+   ['platform_super_admin'], body='EnvironmentStatusChange', resp='NationalEnvironment', ws=False, staff=True, source=M3,
+   desc='Emits `national.environment.status_changed`.')
 op('get', '/national/environments/{environmentId}/configuration-versions', 'listConfigurationVersions', 'Configuration history', 'National',
-   ['platform_super_admin', 'national_admin', 'auditor'], lst=True, resp='ConfigurationVersion', ws=False, source='editor (migration 0002)')
+   NAT_READ, lst=True, resp='ConfigurationVersion', ws=False, staff=True, source=M3,
+   desc=NAT_NOTE + ' Newest first. One immutable version per committed change, holding the whole package and the reason.')
+op('get', '/national/environments/{environmentId}/package', 'getConfigurationPackage', 'Export the current configuration package', 'National',
+   NAT_READ, resp='ConfigurationPackage', ws=False, staff=True, source=M3, desc=NAT_NOTE)
+op('put', '/national/environments/{environmentId}/platforms/{platformId}', 'setPlatformAvailability', 'Set a platform\'s availability in the country', 'National',
+   NAT_EDIT, body='PlatformAvailabilitySet', resp='PlatformAvailability', ws=False, staff=True, source=M3,
+   desc=NAT_NOTE + ' Emits `national.configuration.updated`.')
+op('put', '/national/environments/{environmentId}/modules/{moduleId}', 'setServiceAvailability', 'Set a service module\'s availability in the country', 'National',
+   NAT_EDIT, body='ServiceAvailabilitySet', resp='ServiceAvailability', ws=False, staff=True, source=M3,
+   desc=NAT_NOTE + ' Emits `national.configuration.updated`.')
+op('get', '/national/environments/{environmentId}/jurisdictions', 'listJurisdictions', 'List jurisdictions', 'National', NAT_READ, lst=True, resp='Jurisdiction',
+   ws=False, staff=True, source=M3, desc=NAT_NOTE)
+op('post', '/national/environments/{environmentId}/jurisdictions', 'addJurisdiction', 'Add a jurisdiction', 'National', NAT_EDIT, body='JurisdictionCreate',
+   resp='Jurisdiction', status='201', ws=False, staff=True, source=M3, desc=NAT_NOTE)
+op('get', '/national/environments/{environmentId}/rules', 'listEnvironmentRules', 'Rules registry: list jurisdiction profiles', 'National',
+   NAT_READ, lst=True, resp='JurisdictionProfile', ws=False, staff=True, source=M3, desc=NAT_NOTE,
+   query=[q('review_status', E('draft', 'under_review', 'approved', 'superseded', 'withdrawn'), 'Filter by review status')])
+op('post', '/national/environments/{environmentId}/rules', 'draftJurisdictionProfile', 'Rules registry: draft a profile version', 'National', NAT_EDIT,
+   body='JurisdictionProfileCreate', resp='JurisdictionProfile', status='201', ws=False, staff=True, source=M3, desc=NAT_NOTE)
+op('patch', '/national/environments/{environmentId}/rules/{profileId}', 'editJurisdictionProfile', 'Rules registry: edit a draft', 'National', NAT_EDIT,
+   body='JurisdictionProfileUpdate', resp='JurisdictionProfile', ws=False, staff=True, source=M3, desc=NAT_NOTE)
+op('post', '/national/environments/{environmentId}/rules/{profileId}/submit', 'submitJurisdictionProfile', 'Rules registry: submit a draft for review', 'National',
+   NAT_EDIT, body='ChangeReason', resp='JurisdictionProfile', ws=False, staff=True, source=M3, desc=NAT_NOTE)
+op('post', '/national/environments/{environmentId}/rules/{profileId}/review', 'reviewJurisdictionProfile', 'Rules registry: approve or return', 'National',
+   ['platform_super_admin'], body='JurisdictionProfileReview', resp='JurisdictionProfile', ws=False, staff=True, source=M3,
+   desc='Emits `national.rules.approved` and `national.configuration.updated` on approval.')
+op('post', '/national/environments/{environmentId}/rules/{profileId}/withdraw', 'withdrawJurisdictionProfile', 'Rules registry: withdraw a profile', 'National',
+   NAT_EDIT, body='ChangeReason', resp='JurisdictionProfile', ws=False, staff=True, source=M3,
+   desc=NAT_NOTE + ' A national administrator may withdraw only drafts; approved rules are withdrawn by a THYRON super administrator.')
 # Organisation
 op('post', '/agencies', 'registerAgency', 'Register agency', 'Organisation', ['platform_super_admin', 'national_admin'], body='AgencyCreate', resp='Tenant', status='201', ws=False)
 op('post', '/clients', 'registerClient', 'Register client', 'Organisation', ['tenant_owner'], body='ClientCreate', resp='ClientCreated', status='201', ws=False)

@@ -57,3 +57,4 @@ ADR-0020 records R-20, as migration 0008 cites.
 | [ADR-0023](0023-political-organisations-as-customers.md) | Political organisations as customers | R-04 | Accepted (D-12, D-13, D-14) |
 | [ADR-0024](0024-core-api-modular-monolith.md) | Core API as a modular monolith; sign-in, request context and observability (M1) | — | Proposed |
 | [ADR-0025](0025-global-control-plane-staff-access.md) | Global control plane: separate staff sign-in and a database role without customer data (M2) | — | Proposed |
+| [ADR-0026](0026-national-configuration-engine.md) | National configuration engine: national administrators bound to one environment, and one immutable version per change (M3) | — | Proposed |

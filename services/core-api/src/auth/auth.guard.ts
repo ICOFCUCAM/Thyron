@@ -69,7 +69,10 @@ export class AuthGuard implements CanActivate {
     if (op.kind === 'human' && !verified.mfa) throw Problems.mfaRequired();
     if (roles && !roles.includes(op.role_code)) throw Problems.roleRequired();
     if (!roles && op.role_code === 'deployment_reporter') throw Problems.roleRequired();
-    req.staff = { operatorId: op.operator_id, displayName: op.display_name, kind: op.kind, role: op.role_code, subject: verified.subject };
+    // A national administrator is bound to one environment; an account without one is refused.
+    if (op.role_code === 'national_admin' && !op.environment_id) throw Problems.staffNotProvisioned();
+    req.staff = { operatorId: op.operator_id, displayName: op.display_name, kind: op.kind, role: op.role_code,
+      environmentId: op.role_code === 'national_admin' ? op.environment_id : null, subject: verified.subject };
     return true;
   }
 

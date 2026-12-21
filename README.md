@@ -18,7 +18,7 @@ THYRON is a global institutional intelligence company. It helps organisations un
 | [`packages/contracts/`](packages/contracts/README.md) | OpenAPI 3.1 contract and event schemas |
 | `packages/observability/` | Logging with secret redaction, request ids, OpenTelemetry tracing |
 | `packages/audit-sdk/` | Writes to the tamper-evident audit log |
-| `services/core-api/` | The core API: OIDC sign-in, request context, memberships ([ADR-0024](docs/spec/adr/0024-core-api-modular-monolith.md)); the global control plane for THYRON staff ([ADR-0025](docs/spec/adr/0025-global-control-plane-staff-access.md)) |
+| `services/core-api/` | The core API: OIDC sign-in, request context, memberships ([ADR-0024](docs/spec/adr/0024-core-api-modular-monolith.md)); the global control plane for THYRON staff ([ADR-0025](docs/spec/adr/0025-global-control-plane-staff-access.md)); the national configuration engine ([ADR-0026](docs/spec/adr/0026-national-configuration-engine.md)) |
 
 Run the tests locally (Node 22 and a PostgreSQL 16 superuser in the libpq variables `PGHOST`, `PGPORT`, `PGUSER` and `PGPASSWORD`):
 

@@ -7,6 +7,7 @@ import { parse } from 'yaml';
 import { GlobalAdminController } from '../../src/global/admin.controller';
 import { CatalogueController } from '../../src/global/catalogue.controller';
 import { IdentityController } from '../../src/identity/identity.controller';
+import { NationalController } from '../../src/national/national.controller';
 import { ALLOW_STAFF, ROLES, STAFF_ROLES } from '../../src/auth/decorators';
 
 /**
@@ -15,7 +16,7 @@ import { ALLOW_STAFF, ROLES, STAFF_ROLES } from '../../src/auth/decorators';
  * contract's x-thyron-roles; staff routes use the staffBearer scheme.
  */
 const contract = parse(readFileSync(join(__dirname, '../../../../packages/contracts/openapi/thyron-api-v1.yaml'), 'utf8'));
-const controllers = [IdentityController, CatalogueController, GlobalAdminController];
+const controllers = [IdentityController, CatalogueController, GlobalAdminController, NationalController];
 
 interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean }
 
@@ -30,7 +31,7 @@ function routes(): Route[] {
       const path = Reflect.getMetadata(PATH_METADATA, fn);
       if (path === undefined) continue;
       const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, fn) as number]!.toLowerCase();
-      const full = `/${base}/${path}`.replace(/\/+/g, '/').replace(/^\/api\/v1/, '').replace(/:([A-Za-z]+)/g, '{$1}');
+      const full = `/${base}/${path}`.replace(/\/+/g, '/').replace(/^\/api\/v1/, '').replace(/:([A-Za-z]+)/g, '{$1}').replace(/(.)\/$/, '$1');
       out.push({ method, path: full, roles: Reflect.getMetadata(ROLES, fn), staff: Reflect.getMetadata(STAFF_ROLES, fn), allowStaff: classAllow });
     }
   }

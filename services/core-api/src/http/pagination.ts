@@ -7,9 +7,8 @@ export function isUuid(v: unknown): v is string {
   return typeof v === 'string' && UUID.test(v);
 }
 
-/** Keyset pagination on a uuid key: the cursor is opaque base64url of the last id. */
-/** Keyset pagination. `key` says what the cursor holds: a uuid (default) or a short code. */
-export function parsePage(query: Record<string, unknown>, key: 'uuid' | 'code' = 'uuid'): { limit: number; after: string | null } {
+/** Keyset pagination. `key` says what the cursor holds: a uuid (default), a short code, a positive integer or a BCP 47 language tag. */
+export function parsePage(query: Record<string, unknown>, key: 'uuid' | 'code' | 'int' | 'lang' = 'uuid'): { limit: number; after: string | null } {
   const errors = [];
   let limit = 50;
   if (query.limit !== undefined) {
@@ -20,7 +19,7 @@ export function parsePage(query: Record<string, unknown>, key: 'uuid' | 'code' =
   let after: string | null = null;
   if (query.cursor !== undefined) {
     const decoded = typeof query.cursor === 'string' ? Buffer.from(query.cursor, 'base64url').toString('utf8') : '';
-    const valid = key === 'uuid' ? isUuid(decoded) : /^[a-z][a-z0-9_]{0,63}$/.test(decoded);
+    const valid = key === 'uuid' ? isUuid(decoded) : key === 'int' ? /^[1-9][0-9]{0,8}$/.test(decoded) : key === 'lang' ? /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,4}$/.test(decoded) : /^[a-z][a-z0-9_]{0,63}$/.test(decoded);
     if (!valid) errors.push({ field: '/cursor', message: 'is not a cursor this API issued' });
     else after = decoded;
   }

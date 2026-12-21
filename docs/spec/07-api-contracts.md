@@ -45,6 +45,22 @@ Endpoint paths in section 2 are relative to `/api/v1`. Where source C and source
 | PATCH | /national/environments/:id | Update configuration |
 | GET | /national/environments/:id/rules | Retrieve compliance profiles |
 
+**Implemented in M3 (editor).** The five operations above, plus the operations below, are served by `services/core-api` for THYRON staff and national administrators ([ADR-0026](adr/0026-national-configuration-engine.md)); the full definitions are in the [OpenAPI contract](../../packages/contracts/openapi/thyron-api-v1.yaml). Every change carries a `reason`, stored with the configuration version it creates.
+
+| Method | Endpoint | Function |
+|---|---|---|
+| POST | /national/environments/:id/activate | Activate (database gate: supported country, approved data-protection profile, matching deployment) |
+| POST | /national/environments/:id/status | Suspend, resume or retire |
+| GET | /national/environments/:id/configuration-versions | Configuration history, newest first |
+| GET | /national/environments/:id/package | Export the current configuration package |
+| PUT | /national/environments/:id/platforms/:platformId | Set a platform's availability |
+| PUT | /national/environments/:id/modules/:moduleId | Set a service module's availability |
+| GET, POST | /national/environments/:id/jurisdictions | List and add jurisdictions |
+| POST | /national/environments/:id/rules | Draft a rules profile version |
+| PATCH | /national/environments/:id/rules/:profileId | Edit a draft |
+| POST | /national/environments/:id/rules/:profileId/submit, /review, /withdraw | Submit, approve or return (second person, named counsel), withdraw |
+| GET | /global/language-packs | Language packs |
+
 ### 2.3 Organisation APIs
 
 | Method | Endpoint | Function |

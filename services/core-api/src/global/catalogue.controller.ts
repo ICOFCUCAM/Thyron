@@ -21,7 +21,7 @@ export class CatalogueController {
   constructor(private readonly db: DbService, private readonly staffDb: StaffDbService) {}
 
   private async read<R extends Record<string, unknown>>(req: Request, sql: string, params: unknown[]): Promise<R[]> {
-    if (req.staff) return this.staffDb.tx(req.staff.operatorId, async (c) => (await c.query<R>(sql, params)).rows);
+    if (req.staff) return this.staffDb.tx(req.staff, async (c) => (await c.query<R>(sql, params)).rows);
     return (await this.db.query<R>(sql, params)).rows;
   }
 
@@ -82,6 +82,18 @@ export class CatalogueController {
     const rows = await this.read<{ code: string }>(req,
       `SELECT code, name, responsibility, allowed_tools, may_publish, status FROM global.ai_agents
         WHERE ($1::text IS NULL OR code > $1::text) ORDER BY code LIMIT $2`, [after, limit + 1]);
+    const { page, nextCursor } = pageOf(rows, limit, (r) => r.code);
+    return envelope(req, page, { nextCursor });
+  }
+
+  /** Language packs (specification 02 section 1.2): customers see those not withdrawn. */
+  @Get('language-packs')
+  async languagePacks(@Req() req: Request, @Query() q: Record<string, unknown>) {
+    const { limit, after } = parsePage(q, 'lang');
+    const rows = await this.read<{ code: string }>(req,
+      `SELECT code, name, direction, completeness, status FROM global.language_packs
+        WHERE ($1::text IS NULL OR code > $1::text) AND ($2::boolean OR status <> 'withdrawn') ORDER BY code LIMIT $3`,
+      [after, Boolean(req.staff), limit + 1]);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.code);
     return envelope(req, page, { nextCursor });
   }

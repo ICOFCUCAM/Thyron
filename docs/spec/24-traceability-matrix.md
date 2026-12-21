@@ -65,6 +65,9 @@ Status values:
 | Sign-in: OIDC access tokens verified (signature against the issuer's keys, issuer, audience, expiry, asymmetric algorithms only); multi-factor sign-in required; tenant taken from the token, workspace checked against memberships | F §1.1; 08 §1 | [08](08-security.md), [ADR-0024](adr/0024-core-api-modular-monolith.md) | `services/core-api` (`TokenVerifier`, `AuthGuard`); `identity.resolve_principal` (0010) | S-002; `core-api` unit and integration tests | Enforced |
 | Global administrators have no automatic access to customer content or credentials | F §1.1; [02 §1.1](02-platform-architecture.md) | [ADR-0025](adr/0025-global-control-plane-staff-access.md) | Migration 0013 (`thyron_platform_admin` privileges); separate staff identity provider and database login in `services/core-api` | `09_global_control_plane.sql`; core-api `global.test.ts` | Enforced |
 | Add-on switch only for an eligible, vetted customer; approvals never edited, revocation final | Owner D-14 | [ADR-0023](adr/0023-political-organisations-as-customers.md) | Migration 0013 (`check_addon_approval`) | `09_global_control_plane.sql`; core-api `global.test.ts` | Enforced |
+| National environments configured independently; a national administrator reaches only its own country | F-001; F §1.2 | [ADR-0026](adr/0026-national-configuration-engine.md), [02 §1.2](02-platform-architecture.md) | Migration 0014 (`thyron_national_admin`, `own_environment` policies, column grants); `services/core-api` national API | `10_national_configuration.sql`; core-api `national.test.ts` | Enforced |
+| Every configuration change versioned with its reason, immutable, and the whole package recoverable | F §1.2 | [ADR-0026](adr/0026-national-configuration-engine.md) | Migration 0014 (`record_configuration_version`, `configuration_package`, `require_change_reason`) | `10_national_configuration.sql`; core-api `national.test.ts` | Enforced |
+| Jurisdiction rules approved by a second person naming qualified counsel; activation and legally restricted modules wait for approved rules | F §1.2; 09 §2 | [ADR-0026](adr/0026-national-configuration-engine.md), [09](09-governance-compliance.md) | Migration 0014 (`check_profile_change`, activation gate, `check_service_availability`) | `10_national_configuration.sql`; core-api `national.test.ts` | Enforced |
 | Tokens and secrets never written to logs | 08; 20 | [08](08-security.md) | `packages/observability` (two-layer redaction); core-api access log omits headers, query strings and bodies | S-006; observability tests; core-api integration test | Enforced |
 | Data subject requests within 30 days | Editor (22) | [22](22-data-governance.md) | CHECK on `compliance.data_subject_requests` (0007) | NFR-PR-03 | Enforced (deadline) / Specified |
 | Retention and legal hold | E | [22](22-data-governance.md) | `retention_policies`, `legal_holds`, `observations.retention_until` | I-013 | Specified |
@@ -90,8 +93,8 @@ Status values:
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
 | Architecture principles (section 2) | 12 | 4 | 8 | 0 |
-| Safeguards (section 3) | 19 | 16 | 3 | 0 |
+| Safeguards (section 3) | 22 | 19 | 3 | 0 |
 | Commercial (section 4) | 11 | 6 | 4 | 1 |
-| **Total** | **42** | **26** | **15** | **1** |
+| **Total** | **45** | **29** | **15** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

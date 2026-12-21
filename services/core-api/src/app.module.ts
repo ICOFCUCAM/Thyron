@@ -14,6 +14,7 @@ import { HealthController } from './health/health.controller';
 import { ProblemFilter } from './http/problem.filter';
 import { IdentityController } from './identity/identity.controller';
 import { LOGGER } from './logger.provider';
+import { NationalController } from './national/national.controller';
 
 export interface AppDeps {
   config: AppConfig;
@@ -27,7 +28,7 @@ export interface AppDeps {
 
 /**
  * The core API is a modular monolith (ADR-0024). M1 holds the identity
- * module and M2 the global control plane; later milestones add one Nest module per bounded context, matching
+ * module, M2 the global control plane and M3 the national configuration engine; later milestones add one Nest module per bounded context, matching
  * the service boundaries in specification 05, so any of them can be split out.
  */
 @Module({})
@@ -35,7 +36,7 @@ export class AppModule {
   static register(deps: AppDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController],
+      controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
