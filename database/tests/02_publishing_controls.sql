@@ -31,20 +31,27 @@ SELECT test.fails($$INSERT INTO publishing.jobs (tenant_id, workspace_id, versio
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'a0000000-0000-0000-0000-00000000c101',
           'a0000000-0000-0000-0000-00000000ac01', 'a0000000-0000-0000-0000-0000000a0001', 'job-1', '11111111-0000-0000-0000-000000000002')$$,
   '23505', 'a retried request with the same idempotency key cannot publish twice');
+-- Platform events, simulated as the owner (the application cannot set these, migration 0016).
+RESET ROLE;
 UPDATE accounts.social_accounts SET connection_status = 'expired' WHERE id = 'a0000000-0000-0000-0000-00000000ac01';
+SET LOCAL ROLE thyron_app;
 SELECT test.fails($$INSERT INTO publishing.jobs (tenant_id, workspace_id, version_id, account_id, approval_id, idempotency_key, created_by)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'a0000000-0000-0000-0000-00000000c101',
           'a0000000-0000-0000-0000-00000000ac01', 'a0000000-0000-0000-0000-0000000a0001', 'job-2', '11111111-0000-0000-0000-000000000002')$$,
   '23514', 'an account whose token expired cannot publish');
-UPDATE accounts.social_accounts SET connection_status = 'connected', publishing_suspended = true WHERE id = 'a0000000-0000-0000-0000-00000000ac01';
+RESET ROLE;
+UPDATE accounts.social_accounts SET publishing_suspended = true WHERE id = 'a0000000-0000-0000-0000-00000000ac01';
+SET LOCAL ROLE thyron_app;
 SELECT test.fails($$INSERT INTO publishing.jobs (tenant_id, workspace_id, version_id, account_id, approval_id, idempotency_key, created_by)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'a0000000-0000-0000-0000-00000000c101',
           'a0000000-0000-0000-0000-00000000ac01', 'a0000000-0000-0000-0000-0000000a0001', 'job-3', '11111111-0000-0000-0000-000000000002')$$,
   '42501', 'the emergency kill switch stops publishing');
+RESET ROLE;   -- the CHECK holds for everyone, not only for the application
 SELECT test.fails($$INSERT INTO accounts.authorisations (tenant_id, workspace_id, account_id, token_reference, scopes)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'a0000000-0000-0000-0000-00000000ac01',
           'EAABwzLixnjYBO1234rawtoken', '{publish}')$$,
   '23514', 'a raw token cannot be stored; only a vault reference');
+SET LOCAL ROLE thyron_app;
 SELECT test.fails($$INSERT INTO content.versions (tenant_id, workspace_id, asset_id, version_number, body, language, ai_generated)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'a0000000-0000-0000-0000-00000000c001',
           3, 'Drafted by an agent', 'en', true)$$,
