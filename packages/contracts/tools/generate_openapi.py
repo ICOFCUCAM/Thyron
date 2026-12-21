@@ -115,7 +115,7 @@ EDITIONS = ('institutional', 'enterprise', 'agency', 'national', 'sovereign')
 ORG_TYPES = ('government', 'ministry', 'agency_body', 'regulator', 'public_institution', 'enterprise', 'subsidiary', 'agency', 'client', 'ngo', 'international_organisation', 'political_organisation', 'other')
 S['Tenant'] = obj({'id': RO(T('uuid')), 'national_environment_id': T('uuid'), 'tenant_type': E(*TENANT_TYPES), 'edition': E(*EDITIONS),
     'legal_name': T('text'), 'registration_country': NUL(T('iso2')), 'status': RO(E('onboarding', 'active', 'suspended', 'terminated')),
-    'publishing_suspended': RO(T('bool')), 'created_at': RO(T('ts'))}, ['id', 'national_environment_id', 'tenant_type', 'edition', 'legal_name', 'status'])
+    'publishing_suspended': RO(T('bool')), 'vetting_level': RO(E('standard', 'enhanced')), 'vetted_by': RO(NUL(T('text'))), 'vetted_at': RO(NUL(T('ts'))), 'created_at': RO(T('ts'))}, ['id', 'national_environment_id', 'tenant_type', 'edition', 'legal_name', 'status'])
 S['AgencyCreate'] = obj({'national_environment_id': T('uuid'), 'legal_name': T('text'), 'edition': E('agency', 'enterprise'),
     'registration_country': T('iso2')}, ['national_environment_id', 'legal_name'],
     'F path `POST /agencies`. Creates a tenant of type `agency` and its own organisation (ADR-0003).')

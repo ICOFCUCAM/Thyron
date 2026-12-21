@@ -65,7 +65,7 @@ Read these in this order when building. The order follows F's final engineering 
 | 2 | [14 — Repository and development governance](14-repository-governance.md) | Repository structure; development rules | C, F |
 | 3 | [06 — Database architecture and schema](06-database-schema.md) | Schemas; initial SQL (verified on PostgreSQL 16); RLS (tested); target tables by domain; organisation hierarchy; commercial tables (**GAP**); performance | A, C, E, F |
 | 4 | [07 — API contracts](07-api-contracts.md) | Endpoint catalogue; request and response contracts; API-wide requirements | C, F |
-| 3a | [Database implementation](../../database/README.md) | Eight PostgreSQL 16 migrations and the automated test suite (84 checks, run in CI) that implement 06 | editor |
+| 3a | [Database implementation](../../database/README.md) | Nine PostgreSQL 16 migrations and the automated test suite (98 checks, run in CI) that implement 06 | editor |
 | 4a | [Machine-readable contracts](../../packages/contracts/README.md) | OpenAPI 3.1 contract and event envelope schema that implement 07 | editor |
 | 5 | [13 — Acceptance tests and release gates](13-acceptance-tests.md) | Launch requirements; functional, security, scale and reliability tests; commercial-system tests (**GAP**); release gates | A, C, E, F |
 
@@ -97,7 +97,7 @@ Read these in this order when building. The order follows F's final engineering 
 | Payment milestones (E 9.4) | Sum of percentages | 100% ✓ |
 | Initial SQL schema (F 5.2) | Run on PostgreSQL 16 | All 19 tables created without error ✓ |
 | RLS policy (F 5.3) | Tested with a non-owner role | Isolates workspaces for reads and inserts ✓; findings in [06, section 5.3](06-database-schema.md#53-verification-of-the-rls-example-editors-test-2026-12-21) |
-| THYRON migrations 0001–0008 | Applied to a fresh PostgreSQL 16 database; `database/tests/run.sh` | All applied; 84 of 84 checks pass ✓ |
+| THYRON migrations 0001–0009 | Applied to a fresh PostgreSQL 16 database; `database/tests/run.sh` | All applied; 98 of 98 checks pass ✓ |
 | Diagrams | Every Mermaid diagram in this folder rendered with mermaid-cli 11 | 15 of 15 render ✓ |
 
 ---

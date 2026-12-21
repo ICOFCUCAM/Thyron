@@ -16,6 +16,7 @@ with a test suite that proves the security rules hold in the database itself
 | `0006_intelligence.sql` | Legal authorisations, sources, collection tasks, observations, indicators, alerts, cases and access grants, findings, evidence, hash-chained custody, incidents |
 | `0007_analytics_compliance_events.sql` | Analytics aggregates, hash-chained audit log, compliance cases, policy decisions, retention, legal holds, data subject requests, transactional outbox |
 | `0008_rls_grants.sql` | Row-level security on every tenant table (enabled and forced), need-to-know case policies, least-privilege grants |
+| `0009_customer_category_rules.sql` | Per-category rules (D-13): political organisations need enhanced vetting and cannot license `psi`, `threat_detection`, `crime_intel`, `media_monitoring` or `evidence` |
 
 ## Rules the database enforces
 
@@ -26,6 +27,7 @@ with a test suite that proves the security rules hold in the database itself
 - AI-generated content must carry a disclosure label; no AI agent may publish.
 - Licences: perpetual licences have no end date; subscriptions run 12, 36 or 60 months; exclusive, transferable or perpetual national licences need board approval; milestone invoices need acceptance.
 - Intelligence: collection on individuals, and any module that requires it, needs an active legal authorisation that covers the module, purpose and period, recorded and verified by two different people. Consequential findings need a second-person review. Case material is need-to-know. Evidence is immutable and its custody log is hash-chained.
+- Customer categories: political organisations go live only after enhanced vetting and can never license the intelligence or evidence modules (owner decision D-13).
 - Audit: append-only, hash-chained per tenant, readable only by the auditor role; edits, deletions and truncation are refused or detected.
 
 ## Running the tests

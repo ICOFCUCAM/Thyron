@@ -29,6 +29,7 @@
 | D-10 | — | Pricing and account limits are configurable commercial parameters, not fixed architectural restrictions | F |
 | D-11 | 2026-12-21 | The implementation will be organised around four foundational decisions: (1) Global platform with independently configurable national environments. (2) Multi-tenant architecture supporting agencies, governments, institutions and enterprises. (3) Modular services that customers select and activate independently. (4) Hybrid infrastructure supporting shared cloud, dedicated cloud and private deployments. How each is carried through is in [12 §1.1](12-roadmap.md#11-foundational-decisions-owner-d-11) | Owner |
 | D-12 | 2026-12-21 | Adopt all six customer categories: national governments, political organisations, public institutions, communications agencies, NGOs and international organisations, and enterprises. Each gets its own configuration, available modules, permission model and governance requirements. Closes O-02 / R-04 ([ADR-0023](adr/0023-political-organisations-as-customers.md)) | Owner |
+| D-13 | 2026-12-21 | Political organisations are barred from the intelligence modules (Public Source Intelligence, Digital Threat Detection, Digital Crime Intelligence Support, Media and Information Monitoring) and from Digital Evidence Management, and undergo enhanced vetting before activation. Enforced by migration 0009 and tested (`database/tests/06_customer_category_rules.sql`). Resolves O-15 for political organisations ([ADR-0023](adr/0023-political-organisations-as-customers.md)) | Owner |
 
 ## 2. Baseline 1.0 decisions table (source C, with later changes marked)
 
@@ -70,7 +71,7 @@
 | O-12 | Approve F's API paths over C's, and the split between requesting review and recording approval (R-17, R-18) | C, F |
 | O-13 | Approve the RLS hardening (R-20) before M1's first migration | F |
 | O-14 | Approve the event additions in 05, section 4.3 (R-21) | C, E, F |
-| O-15 | Per-category configuration under D-12: the modules each category may license, its permission model and governance requirements (proposal: no intelligence modules and enhanced vetting for political organisations; [ADR-0023](adr/0023-political-organisations-as-customers.md)) | D, editor |
+| O-15 | Per-category configuration under D-12: the modules each category may license, its permission model and governance requirements. **Political organisations decided (D-13).** The other five categories are still to be defined | D, editor |
 
 ---
 

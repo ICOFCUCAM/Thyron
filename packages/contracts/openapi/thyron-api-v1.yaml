@@ -5910,6 +5910,23 @@ components:
         publishing_suspended:
           type: boolean
           readOnly: true
+        vetting_level:
+          type: string
+          enum:
+          - standard
+          - enhanced
+          readOnly: true
+        vetted_by:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        vetted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
         created_at:
           type: string
           format: date-time

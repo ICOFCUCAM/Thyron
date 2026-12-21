@@ -60,6 +60,7 @@ Status values:
 | Need-to-know case access | E | [19](19-intelligence-modules.md), [08](08-security.md) | Restrictive policies with `has_case_access` (0008) | I-009 | Enforced |
 | Evidence chain of custody | E | [19](19-intelligence-modules.md) | Immutable evidence; hash-chained custody (0006) | I-010, I-011; RSK-021 | Enforced |
 | No individual voter or persuasion profiling | E §15 | [20](20-non-functional-requirements.md), [22](22-data-governance.md) | No such data type exists; analytics hold aggregates only (0007) | I-018; THR-084 | Enforced by design / Specified |
+| Political organisations: enhanced vetting; no intelligence or evidence modules | Owner D-13 | [ADR-0023](adr/0023-political-organisations-as-customers.md), [19](19-intelligence-modules.md) | Migration 0009 | `06_customer_category_rules.sql` | Enforced |
 | Data subject requests within 30 days | Editor (22) | [22](22-data-governance.md) | CHECK on `compliance.data_subject_requests` (0007) | NFR-PR-03 | Enforced (deadline) / Specified |
 | Retention and legal hold | E | [22](22-data-governance.md) | `retention_policies`, `legal_holds`, `observations.retention_until` | I-013 | Specified |
 
@@ -84,8 +85,8 @@ Status values:
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
 | Architecture principles (section 2) | 12 | 4 | 8 | 0 |
-| Safeguards (section 3) | 13 | 10 | 3 | 0 |
+| Safeguards (section 3) | 14 | 11 | 3 | 0 |
 | Commercial (section 4) | 11 | 6 | 4 | 1 |
-| **Total** | **36** | **20** | **15** | **1** |
+| **Total** | **37** | **21** | **15** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

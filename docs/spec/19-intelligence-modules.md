@@ -69,6 +69,10 @@ Roles are seeded in `identity.roles` ([08 §4](08-security.md#4-identity-and-acc
 
 ---
 
+### 1.3 Availability by customer category (owner decision D-13)
+
+Political organisations cannot license `psi`, `threat_detection`, `crime_intel`, `media_monitoring` or `evidence`, and must pass enhanced vetting before activation. The database enforces this (migration 0009; `database/tests/06_customer_category_rules.sql`). The `incident` module remains available to them for crisis communications. Availability for the other customer categories follows each tenant's licence and the national service availability.
+
 ## 2. Module: Public Source Intelligence (`psi`)
 
 **Purpose.** Lawful monitoring and analysis of information that is publicly available, so that an institution understands the public information environment that concerns its mandate: issues, narratives, public concerns and emerging risks.

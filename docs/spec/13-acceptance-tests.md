@@ -241,7 +241,7 @@ All mandatory release gates — status: **not yet validated**.
 
 ## 10. Automated database test suite
 
-[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 84 checks, which all pass. CI runs it on every change under `database/`.
+[`database/tests/run.sh`](../../database/tests/run.sh) applies every migration to a fresh PostgreSQL 16 database and runs 98 checks, which all pass. CI runs it on every change under `database/`.
 
 | File | Covers |
 |---|---|
@@ -249,4 +249,5 @@ All mandatory release gates — status: **not yet validated**.
 | `02_publishing_controls.sql` | S-003, S-004, S-006, C-005; F-009, F-010: approval of the exact version, the two-person rule, account state, the module licence, idempotency, the kill switch, vault-only tokens, the AI disclosure label |
 | `03_commercial_rules.sql` | C-001, C-002, C-004, C-005, C-007: licence terms, board approval, entitlement checks, milestone gating, the environment activation gate |
 | `04_intelligence_controls.sql` | I-001 to I-012, part of I-017 |
+| `06_customer_category_rules.sql` | D-12, D-13: enhanced vetting for political organisations; intelligence and evidence modules barred to them, also checked again by `module_enabled()`; re-typing a tenant refused; all six categories exist |
 | `05_audit_and_outbox.sql` | S-008: audit append-only, hash chain, detection of tampering and truncation, auditor-only reads, the outbox relay's rights |

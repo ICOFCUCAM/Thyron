@@ -4,7 +4,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted (owner decision D-12, 2026-12-21) |
+| Status | Accepted (owner decisions D-12 and D-13, 2026-12-21) |
 | Date | 2026-12-21 |
 | Reconciliation item | R-04 ([register](../README.md)) |
 | Deciders | THYRON owner |
@@ -35,9 +35,12 @@ Each category gets its own configuration, available modules, permission model an
 - Sales may onboard political organisations.
 - Political communications use the political-advertising controls ([09 §1 C](../09-governance-compliance.md#c-political-advertising-controls)): attribution and, for paid content, sponsor disclosure. These are already enforced on `publishing.campaigns`.
 - Voter profiling of individuals stays prohibited for every category (NFR-PR-02, THR-084).
-- **Still to define (proposal, not yet owner-approved):** the per-category configuration — which modules each category may license, its permission model and its governance requirements. The editor's recommendation is:
-  - political organisations get communications and analytics modules but no intelligence modules (`psi`, `threat_detection`, `crime_intel`, `evidence`);
-  - political organisations undergo enhanced customer vetting.
+- **Per-category rules for political organisations (D-13, owner-approved):**
+  - Barred from Public Source Intelligence (`psi`), Digital Threat Detection (`threat_detection`), Digital Crime Intelligence Support (`crime_intel`), Media and Information Monitoring (`media_monitoring`) and Digital Evidence Management (`evidence`). They may license communications operations, analytics, governance, incident management, integration and administration.
+  - A political organisation cannot become active until enhanced vetting is recorded (`vetting_level = 'enhanced'`, who vetted it and when).
+  - Enforced by migration 0009 in three places: the entitlement trigger, a guard on re-typing a tenant, and `security.module_enabled()`. Tested in `database/tests/06_customer_category_rules.sql`.
+  - The barred list is data (`global.service_modules.barred_tenant_types`), so rules for the other five categories (O-15) need no code change.
+- Political organisations therefore cannot use THYRON to monitor, investigate or build evidence against opponents, journalists or citizens.
 
 ## References
 
