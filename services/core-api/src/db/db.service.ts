@@ -12,6 +12,15 @@ export interface DbContext {
   scope: 'tenant' | 'workspace';
 }
 
+/** Sets the request's context for the rest of the transaction (SET LOCAL semantics). */
+export async function setContext(c: PoolClient, ctx: DbContext) {
+  await c.query(
+    `SELECT set_config('app.tenant_id', $1, true), set_config('app.workspace_id', $2, true),
+            set_config('app.actor_id', $3, true), set_config('app.scope', $4, true)`,
+    [ctx.tenantId, ctx.workspaceId ?? '', ctx.actorId, ctx.scope],
+  );
+}
+
 @Injectable()
 export class DbService implements OnModuleDestroy {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
@@ -22,14 +31,24 @@ export class DbService implements OnModuleDestroy {
    * can never leak to the next user of the pooled connection.
    */
   async withContext<T>(ctx: DbContext, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    return this.transaction(async (c) => {
+      await setContext(c, ctx);
+      return fn(c);
+    });
+  }
+
+  /**
+   * A transaction with no tenant context yet: for a step that learns the
+   * tenant from a SECURITY DEFINER function (accepting an invitation), which
+   * then calls setContext before writing anything else.
+   */
+  async transaction<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(
-        `SELECT set_config('app.tenant_id', $1, true), set_config('app.workspace_id', $2, true),
-                set_config('app.actor_id', $3, true), set_config('app.scope', $4, true)`,
-        [ctx.tenantId, ctx.workspaceId ?? '', ctx.actorId, ctx.scope],
-      );
+      // The database's rules for customer requests apply to thyron_app (migration 0015):
+      // take it explicitly, whatever the login is called.
+      await client.query('SET LOCAL ROLE thyron_app');
       const out = await fn(client);
       await client.query('COMMIT');
       return out;

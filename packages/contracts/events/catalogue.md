@@ -33,18 +33,22 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | Event | Status | Producer | Consumers | Payload fields |
 |---|---|---|---|---|
 | `agency.created` | F | organisation | billing, notifications, analytics | `tenant_id`, `legal_name`, `edition`, `national_environment_id` |
-| `client.created` | F | organisation | billing, notifications | `organisation_id`, `engagement_id`, `legal_name`, `organisation_type` |
-| `workspace.created` | F | organisation | accounts, content, analytics | `workspace_id`, `organisation_id`, `unit_id`, `name` |
-| `membership.created` | F | identity | notifications, compliance | `membership_id`, `user_id`, `role_code`, `workspace_id`, `granted_by` |
+| `organisation.tenant.onboarded` | Implemented (M4) | core-api (staff) | billing, notifications, analytics | `tenant_id`, `tenant_type`, `edition`, `legal_name`, `national_environment_id`. Emitted for every customer category; for an agency it stands in for `agency.created` (ADR-0027) |
+| `organisation.tenant.status_changed` | Implemented (M4) | core-api (staff) | all services (stop or resume work), billing, notifications | `tenant_id`, `from`, `to`, `reason` |
+| `client.created` | F; implemented (M4) | organisation | billing, notifications | `organisation_id`, `engagement_id`, `legal_name`, `organisation_type` |
+| `workspace.created` | F; implemented (M4) | organisation | accounts, content, analytics | `workspace_id`, `organisation_id`, `unit_id`, `name` |
+| `membership.created` | F; implemented (M4) | identity | notifications, compliance | `membership_id`, `user_id`, `role_code`, `workspace_id`, `granted_by`. Emitted when an invitation is accepted |
+| `membership.status_changed` | Implemented (M4) | identity | notifications, compliance | `membership_id`, `user_id`, `role_code`, `workspace_id`, `from`, `to` |
 
 ## Modules and commercial
 
 | Event | Status | Producer | Consumers | Payload fields |
 |---|---|---|---|---|
-| `module.activated` | F | billing | all services (entitlement cache), analytics | `module_code`, `licence_id`, `workspace_id`, `activated_at` |
-| `module.deactivated` | F | billing | all services (entitlement cache), intelligence (stop collection), publishing (hold jobs) | `module_code`, `licence_id`, `workspace_id`, `deactivated_at`, `reason` |
-| `licence.issued` | Proposed | billing | identity, notifications, analytics | `licence_id`, `contract_id`, `licence_model`, `edition`, `term_start`, `term_end` |
-| `licence.entitlement.changed` | Proposed | billing | all services (entitlement cache) | `licence_id`, `changed_fields` |
+| `module.activated` | F; implemented (M4) | billing | all services (entitlement cache), analytics | `module_code`, `licence_id`, `workspace_id`, `activated_at` |
+| `module.deactivated` | F; implemented (M4) | billing | all services (entitlement cache), intelligence (stop collection), publishing (hold jobs) | `module_code`, `licence_id`, `workspace_id`, `deactivated_at`, `reason` |
+| `licence.issued` | Implemented (M4) | billing | identity, notifications, analytics | `licence_id`, `contract_id`, `licence_model`, `edition`, `term_start`, `term_end` |
+| `licence.entitlement.changed` | Implemented (M4: licence status changes) | billing | all services (entitlement cache) | `licence_id`, `changed_fields` |
+| `commercial.contract.signed` | Implemented (M4) | core-api (staff) | billing, notifications | `contract_id`, `tenant_id`, `approved_by`, `signed_at` |
 | `contract.amended` | Proposed | billing | compliance, notifications | `contract_id`, `amendment_no`, `effective_at` |
 | `maintenance.period.started` | Proposed | billing | notifications | `maintenance_period_id`, `licence_id`, `starts_on`, `ends_on` |
 | `maintenance.period.expiring` | Proposed | billing (scheduler) | notifications | `maintenance_period_id`, `licence_id`, `ends_on`, `days_remaining` |

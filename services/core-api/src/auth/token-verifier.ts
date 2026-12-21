@@ -11,6 +11,10 @@ export interface VerifiedToken {
   /** Tenant the identity provider issued the token for, if it says. */
   tenantId: string | null;
   mfa: boolean;
+  /** The e-mail address, only when the identity provider says it verified it (email_verified: true). */
+  verifiedEmail: string | null;
+  /** The person's name, if the token carries one. */
+  name: string | null;
   claims: JWTPayload;
 }
 
@@ -57,6 +61,8 @@ export class TokenVerifier {
       subject: payload.sub,
       tenantId: typeof tenant === 'string' ? tenant : null,
       mfa: amr.some((m) => typeof m === 'string' && MFA_AMR.has(m)),
+      verifiedEmail: payload.email_verified === true && typeof payload.email === 'string' && payload.email.length <= 320 ? payload.email.toLowerCase() : null,
+      name: typeof payload.name === 'string' ? payload.name.slice(0, 200) : null,
       claims: payload,
     };
   }

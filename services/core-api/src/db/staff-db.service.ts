@@ -5,16 +5,19 @@ import type { StaffPrincipal } from '../auth/staff';
 export const STAFF_POOL = Symbol('STAFF_POOL');
 
 /** The database role a staff request runs as (migrations 0013 and 0014). */
-export function staffDbRole(s: Pick<StaffPrincipal, 'role'> | null): 'thyron_platform_admin' | 'thyron_national_admin' {
-  return s?.role === 'national_admin' ? 'thyron_national_admin' : 'thyron_platform_admin';
+export function staffDbRole(s: Pick<StaffPrincipal, 'role'> | null): 'thyron_platform_admin' | 'thyron_national_admin' | 'thyron_commercial_admin' {
+  if (s?.role === 'national_admin') return 'thyron_national_admin';
+  if (s?.role === 'commercial_admin') return 'thyron_commercial_admin';
+  return 'thyron_platform_admin';
 }
 
 /**
  * Database access for the global control plane and the national
  * configuration engine. The pool's login is a NOINHERIT member of
- * thyron_platform_admin and thyron_national_admin, so it has no privileges
- * of its own: every transaction takes one of the two roles with SET LOCAL
- * ROLE. A national administrator runs as thyron_national_admin with
+ * thyron_platform_admin, thyron_national_admin and thyron_commercial_admin,
+ * so it has no privileges of its own: every transaction takes one of them
+ * with SET LOCAL ROLE (commercial administrators: contracts, licences and
+ * module entitlements, migration 0015). A national administrator runs as thyron_national_admin with
  * app.environment_id set to its one environment, and row-level security
  * keeps it there. Neither role can read customer content or credentials.
  * No transaction sets a tenant context.

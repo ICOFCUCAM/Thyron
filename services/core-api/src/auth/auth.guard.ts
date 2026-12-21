@@ -8,7 +8,7 @@ import { DbService } from '../db/db.service';
 import { StaffDbService } from '../db/staff-db.service';
 import { ApiProblem, Problems } from '../http/problem';
 import { LOGGER } from '../logger.provider';
-import { ALLOW_STAFF, IS_PUBLIC, STAFF_ROLES } from './decorators';
+import { ALLOW_STAFF, IS_PUBLIC, SIGNED_IN, STAFF_ROLES } from './decorators';
 import { selectContext, type PrincipalRow } from './principal';
 import type { StaffRow } from './staff';
 import { bearerToken, claimedIssuer, TokenVerifier } from './token-verifier';
@@ -50,6 +50,12 @@ export class AuthGuard implements CanActivate {
     if (!token) throw Problems.tokenMissing();
 
     if (staffRoles) return this.authenticateStaff(req, token, staffRoles);
+    if (this.reflector.getAllAndOverride<boolean>(SIGNED_IN, targets)) {
+      const v = await this.verifier.verify(token);
+      if (this.cfg.REQUIRE_MFA && !v.mfa) throw Problems.mfaRequired();
+      req.identity = { subject: v.subject, verifiedEmail: v.verifiedEmail, name: v.name };
+      return true;
+    }
     if (allowStaff && this.staffVerifier && claimedIssuer(token) === this.cfg.PLATFORM_OIDC_ISSUER) {
       return this.authenticateStaff(req, token, null);
     }

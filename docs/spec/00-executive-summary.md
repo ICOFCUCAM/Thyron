@@ -68,10 +68,10 @@ The build is organised around the owner's four foundational decisions (D-11; [12
 | Deliverable | State | Where |
 |---|---|---|
 | Specification set: 26 documents, an appendix and the ADRs | Written; reconciled across six source documents (A–F); 21 conflicts recorded and resolved or proposed | [README](README.md) |
-| Database: 14 migrations and 17 schemas, covering identity, tenancy, commercial, accounts, content, AI, editorial, publishing, intelligence, evidence, incidents, analytics, compliance, audit and the outbox | **Implemented and tested.** 235 automated checks pass on PostgreSQL 16; CI runs them on every change | [database/](../../database/README.md) |
+| Database: 15 migrations and 17 schemas, covering identity, tenancy, commercial, accounts, content, AI, editorial, publishing, intelligence, evidence, incidents, analytics, compliance, audit and the outbox | **Implemented and tested.** 235 automated checks pass on PostgreSQL 16; CI runs them on every change | [database/](../../database/README.md) |
 | API contract (OpenAPI 3.1) and event envelope schema | Machine-readable contract for implementation | [packages/contracts/](../../packages/contracts/) |
 | Brand and name clearance | Identity defined; a trademark search is still required before launch | [BRAND](../BRAND.md), [NAME-CLEARANCE](../NAME-CLEARANCE.md) |
-| Application code: core API | **M1–M3 implemented and tested:** sign-in and memberships, the global control plane, the national configuration engine; unit, integration and contract tests in CI. Web application and workers not started; next milestone M4 in [12](12-roadmap.md) | [services/core-api](../../services/core-api/) |
+| Application code: core API | **M1–M4 implemented and tested:** sign-in and memberships, the global control plane, the national configuration engine, tenant management with invitations, membership authority and the module entitlement engine; unit, integration and contract tests in CI. Web application and workers not started; next milestone M5 in [12](12-roadmap.md) | [services/core-api](../../services/core-api/) |
 
 ## 5. Safeguards the database itself enforces
 

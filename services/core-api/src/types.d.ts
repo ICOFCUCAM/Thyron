@@ -7,6 +7,8 @@ declare global {
       requestId?: string;
       principal?: Principal;
       staff?: StaffPrincipal;
+      /** @SignedIn routes: a verified customer token, with no membership needed. */
+      identity?: { subject: string; verifiedEmail: string | null; name: string | null };
     }
   }
 }

@@ -65,3 +65,12 @@ describe('TokenVerifier', () => {
     expect(await code(verifier.verify('a'.repeat(9000)))).toBe('auth.token_invalid');
   });
 });
+
+describe('verified e-mail (M4: accepting an invitation)', () => {
+  it('reads the address only when the identity provider says it verified it', async () => {
+    expect((await verifier.verify(await token({ email: 'Person@Example.test', email_verified: true }))).verifiedEmail).toBe('person@example.test');
+    expect((await verifier.verify(await token({ email: 'person@example.test', email_verified: false }))).verifiedEmail).toBeNull();
+    expect((await verifier.verify(await token({ email: 'person@example.test', email_verified: 'true' }))).verifiedEmail).toBeNull();
+    expect((await verifier.verify(await token({ email: 'person@example.test' }))).verifiedEmail).toBeNull();
+  });
+});

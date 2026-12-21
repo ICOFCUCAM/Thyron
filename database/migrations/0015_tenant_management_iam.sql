@@ -73,7 +73,7 @@ BEGIN
          (OLD.status = 'onboarding' AND NEW.status IN ('active', 'terminated'))
       OR (OLD.status = 'active'     AND NEW.status IN ('suspended', 'terminated'))
       OR (OLD.status = 'suspended'  AND NEW.status IN ('active', 'terminated'))) THEN
-      RAISE EXCEPTION 'customer status cannot change from % to %', OLD.status, NEW.status USING ERRCODE = 'check_violation';
+      RAISE EXCEPTION 'customer status cannot change from % to %', OLD.status, NEW.status USING ERRCODE = 'check_violation', HINT = 'organisation.tenant_transition';
     END IF;
     IF OLD.status = 'terminated' AND NEW IS DISTINCT FROM OLD THEN
       RAISE EXCEPTION 'a terminated customer cannot change' USING ERRCODE = 'check_violation';

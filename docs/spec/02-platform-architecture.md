@@ -80,6 +80,8 @@ Organisation → Division → Department → Region → Office → Team.
 
 The hierarchy must be extensible. It must not assume that every country uses the same administrative structure. (See section 7 and reconciliation R-09.)
 
+**Implemented in M4 (editor).** Each organisation names its own levels and units, so two organisations of one customer can have different hierarchies (F-013). THYRON super administrators onboard customers; the tenant owner alone changes the structure; memberships come only from accepted invitations, with grant authority checked in the database; THYRON commercial administrators switch modules on per customer or workspace ([ADR-0027](adr/0027-tenant-management-and-membership-authority.md)).
+
 ### 1.4 Intelligence and Operations Plane (source F)
 
 Includes:

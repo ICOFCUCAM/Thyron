@@ -173,9 +173,15 @@ ORG_TYPES = ('government', 'ministry', 'agency_body', 'regulator', 'public_insti
 S['Tenant'] = obj({'id': RO(T('uuid')), 'national_environment_id': T('uuid'), 'tenant_type': E(*TENANT_TYPES), 'edition': E(*EDITIONS),
     'legal_name': T('text'), 'registration_country': NUL(T('iso2')), 'status': RO(E('onboarding', 'active', 'suspended', 'terminated')),
     'publishing_suspended': RO(T('bool')), 'vetting_level': RO(E('standard', 'enhanced')), 'vetted_by': RO(NUL(T('text'))), 'vetted_at': RO(NUL(T('ts'))), 'created_at': RO(T('ts'))}, ['id', 'national_environment_id', 'tenant_type', 'edition', 'legal_name', 'status'])
-S['AgencyCreate'] = obj({'national_environment_id': T('uuid'), 'legal_name': T('text'), 'edition': E('agency', 'enterprise'),
-    'registration_country': T('iso2')}, ['national_environment_id', 'legal_name'],
-    'F path `POST /agencies`. Creates a tenant of type `agency` and its own organisation (ADR-0003).')
+S['TenantOnboard'] = obj({'national_environment_id': T('uuid'), 'tenant_type': E(*TENANT_TYPES), 'edition': E(*EDITIONS), 'legal_name': T('text'),
+    'registration_country': T('iso2'), 'owner_email': T('text', format='email')}, ['national_environment_id', 'tenant_type', 'edition', 'legal_name', 'owner_email'],
+    'Replaces F\'s `POST /agencies` (ADR-0027): onboarding any customer, an agency included, is a THYRON staff action.')
+S['OwnerInvitation'] = obj({'id': T('uuid'), 'email': T('text'), 'token': T('text', description='One-time invitation token, returned once; only its SHA-256 is stored'),
+    'expires_at': T('ts')}, ['id', 'email', 'token', 'expires_at'])
+S['TenantOnboarded'] = obj({'tenant': ref('TenantAdminView'), 'organisation_id': T('uuid'), 'owner_invitation': ref('OwnerInvitation')}, ['tenant', 'organisation_id', 'owner_invitation'])
+S['TenantUpdate'] = obj({'legal_name': T('text'), 'status': E('active', 'suspended', 'terminated'), 'vetting_level': E('standard', 'enhanced'),
+    'vetted_by': T('text', description='Required with vetting_level'), 'reason': T('text', minLength=5, maxLength=500)}, ['reason'],
+    'onboarding to active (only in an active national environment), active and suspended either way, any to terminated. The national environment never changes.')
 S['Organisation'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'parent_organisation_id': NUL(T('uuid')),
     'organisation_type': E(*ORG_TYPES), 'legal_name': T('text'), 'is_agency_client': T('bool'), 'verified_identity': RO(T('bool')),
     'funding_disclosure': NUL(T('text')), 'status': RO(E('pending', 'active', 'suspended', 'closed')), 'created_at': RO(T('ts'))},
@@ -196,19 +202,35 @@ S['UnitLevel'] = obj({'id': RO(T('uuid')), 'organisation_id': T('uuid'), 'level_
 S['UnitLevelCreate'] = obj({'organisation_id': T('uuid'), 'level_order': T('int', minimum=1, maximum=20), 'label': T('text')}, ['organisation_id', 'level_order', 'label'])
 S['Unit'] = obj({'id': RO(T('uuid')), 'organisation_id': T('uuid'), 'parent_id': NUL(T('uuid')), 'level_id': T('uuid'), 'name': T('text'), 'created_at': RO(T('ts'))},
     ['id', 'organisation_id', 'level_id', 'name'])
+S['OrganisationHierarchy'] = obj({'organisation_id': T('uuid'), 'levels': {'type': 'array', 'items': ref('UnitLevel')}, 'units': {'type': 'array', 'items': ref('Unit')}},
+    ['organisation_id', 'levels', 'units'], 'Each organisation has its own hierarchy: level names top first, then its units (F-013).')
 S['UnitCreate'] = obj({'organisation_id': T('uuid'), 'parent_id': T('uuid'), 'level_id': T('uuid'), 'name': T('text')}, ['organisation_id', 'level_id', 'name'],
     'The unit level must sit below its parent\'s level within the same organisation.')
 S['Workspace'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'organisation_id': T('uuid'), 'unit_id': NUL(T('uuid')), 'name': T('text'),
     'purpose': NUL(T('text')), 'status': RO(E('active', 'suspended', 'archived')), 'created_at': RO(T('ts'))}, ['id', 'organisation_id', 'name', 'status'])
 S['WorkspaceCreate'] = obj({'organisation_id': T('uuid'), 'unit_id': T('uuid'), 'name': T('text'), 'purpose': T('text')}, ['organisation_id', 'name'])
+S['WorkspaceUpdate'] = obj({'name': T('text'), 'purpose': NUL(T('text')), 'status': E('active', 'suspended', 'archived'), 'reason': T('text', minLength=5, maxLength=500)}, ['reason'],
+    'A workspace never moves to another organisation; archiving is final.')
+CUSTOMER_ROLES = ('tenant_owner', 'tenant_operator', 'client_admin', 'editorial_manager', 'content_creator', 'publishing_operator', 'analyst',
+    'compliance_officer', 'auditor', 'case_investigator', 'evidence_custodian', 'incident_coordinator', 'authorisation_officer', 'contract_manager', 'licence_admin')
 ROLES = ('platform_super_admin', 'national_admin', 'tenant_owner', 'tenant_operator', 'client_admin', 'editorial_manager', 'content_creator',
          'publishing_operator', 'analyst', 'compliance_officer', 'auditor', 'case_investigator', 'evidence_custodian', 'incident_coordinator',
          'authorisation_officer', 'contract_manager', 'licence_admin')
 S['Membership'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'user_id': T('uuid'), 'workspace_id': NUL(T('uuid')), 'role_code': E(*ROLES),
-    'status': RO(E('invited', 'active', 'suspended', 'revoked')), 'granted_by': RO(NUL(T('uuid'))), 'granted_at': RO(T('ts')), 'expires_at': NUL(T('ts'))},
+    'status': RO(E('invited', 'active', 'suspended', 'revoked')), 'granted_by': RO(NUL(T('uuid'))), 'granted_at': RO(T('ts')), 'expires_at': NUL(T('ts')),
+    'revoked_by': RO(NUL(T('uuid'))), 'revoked_at': RO(NUL(T('ts')))},
     ['id', 'user_id', 'role_code', 'status'])
-S['MembershipInvite'] = obj({'email': T('text', format='email'), 'role_code': E(*ROLES), 'workspace_id': T('uuid'), 'expires_at': T('ts')}, ['email', 'role_code'],
-    'Workspace-scoped roles need `workspace_id`; tenant-scoped roles must not have one.')
+S['MembershipInvite'] = obj({'email': T('text', format='email'), 'role_code': E(*CUSTOMER_ROLES), 'workspace_id': T('uuid'), 'expires_at': T('ts', description='At most 30 days ahead; default 7 days')},
+    ['email', 'role_code'], 'Workspace-scoped roles need a workspace (`workspace_id`, or the X-Workspace-Id of the request); tenant-scoped roles must not have one. '
+    'A tenant owner grants any customer role; a client administrator grants workspace roles other than client administrator, in its own workspace. Nobody invites themselves (S-007).')
+S['Invitation'] = obj({'id': RO(T('uuid')), 'tenant_id': RO(T('uuid')), 'workspace_id': NUL(T('uuid')), 'email': T('text'), 'role_code': E(*CUSTOMER_ROLES),
+    'status': RO(E('pending', 'accepted', 'expired', 'revoked')), 'invited_by': RO(NUL(T('uuid'))), 'expires_at': T('ts'), 'created_at': RO(T('ts')),
+    'accepted_at': RO(NUL(T('ts'))), 'revoked_at': RO(NUL(T('ts')))}, ['id', 'email', 'role_code', 'status', 'expires_at'])
+S['InvitationCreated'] = {'allOf': [ref('Invitation'), obj({'token': T('text', description='One-time token for the invited person, returned once; only its SHA-256 is stored')}, ['token'])]}
+S['InvitationAccept'] = obj({'token': T('text', pattern='^[A-Za-z0-9_-]{43}$')}, ['token'],
+    'Accepted by the invited person, signed in with multi-factor authentication and an e-mail address the identity provider verified (`email_verified`), which must be the invited one.')
+S['MembershipStatusChange'] = obj({'status': E('suspended', 'active'), 'reason': T('text', minLength=5, maxLength=500)}, ['status', 'reason'],
+    'Nobody changes their own membership; the last active tenant owner cannot be suspended or revoked.')
 
 # ---------------------------------------------------------------- accounts
 ACC_TYPES = ('official_page', 'organisation_profile', 'channel', 'professional_account')
@@ -320,20 +342,40 @@ S['Report'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'report_type'
     ['id', 'workspace_id', 'report_type', 'title', 'status'])
 
 # ---------------------------------------------------------------- commercial
-S['Contract'] = obj({'id': T('uuid'), 'reference': T('text'), 'contract_type': E('master_services', 'programme', 'agency_partner', 'enterprise', 'pilot'),
+S['Contract'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'reference': T('text'), 'contract_type': E('master_services', 'programme', 'agency_partner', 'enterprise', 'pilot'),
     'status': E('draft', 'negotiation', 'signed', 'active', 'expired', 'terminated'),
     'approval_authority': E('commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security'),
-    'signed_at': NUL(T('ts')), 'term_start': NUL(T('date')), 'term_end': NUL(T('date')), 'currency': T('cur'),
-    'total_contract_value_minor': NUL(T('int', minimum=0, description='Minor currency units'))}, ['id', 'reference', 'contract_type', 'status', 'currency'])
-S['Licence'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'licence_model': E('subscription', 'perpetual'), 'edition': E(*EDITIONS),
+    'approved_by': NUL(T('text')), 'signed_at': NUL(T('ts')), 'term_start': NUL(T('date')), 'term_end': NUL(T('date')), 'currency': T('cur'),
+    'total_contract_value_minor': NUL(T('int', minimum=0, description='Minor currency units')), 'created_at': T('ts')}, ['id', 'tenant_id', 'reference', 'contract_type', 'status', 'currency'])
+S['ContractCreate'] = obj({'tenant_id': T('uuid'), 'reference': T('text'), 'contract_type': E('master_services', 'programme', 'agency_partner', 'enterprise', 'pilot'),
+    'approval_authority': E('commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security'),
+    'status': E('draft', 'negotiation'), 'term_start': T('date'), 'term_end': T('date'), 'currency': T('cur'), 'total_contract_value_minor': T('int', minimum=0)},
+    ['tenant_id', 'reference', 'contract_type', 'approval_authority'], 'A contract is recorded as a draft or in negotiation, then signed.')
+S['ContractUpdate'] = obj({'status': E('negotiation', 'signed', 'active', 'expired', 'terminated'), 'approved_by': T('text'), 'signed_at': T('ts', description='Default: now, when signing'),
+    'term_start': T('date'), 'term_end': T('date'), 'total_contract_value_minor': T('int', minimum=0), 'reason': T('text', minLength=5, maxLength=500)}, ['reason'],
+    'Signing needs approved_by. Once signed, the terms change only by amendment.')
+S['Licence'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'contract_id': T('uuid'), 'licence_model': E('subscription', 'perpetual'), 'edition': E(*EDITIONS),
     'licensed_entity': T('text'), 'licensed_version_scope': NUL(T('text')), 'term_months': NUL({'type': 'integer', 'enum': [12, 36, 60]}),
     'term_start': T('date'), 'term_end': NUL(T('date', description='Always null for a perpetual licence: it never expires')),
     'exclusive': T('bool'), 'transferable': T('bool'), 'status': E('pending', 'active', 'suspended', 'terminated')},
     ['id', 'contract_id', 'licence_model', 'edition', 'licensed_entity', 'term_start', 'status'])
-S['ModuleEntitlement'] = obj({'id': T('uuid'), 'licence_id': T('uuid'), 'module_code': T('text'), 'workspace_id': NUL(T('uuid', description='Null: tenant-wide')),
+S['LicenceCreate'] = obj({'contract_id': T('uuid'), 'licence_model': E('subscription', 'perpetual'), 'edition': E(*EDITIONS), 'licensed_entity': T('text'),
+    'licensed_version_scope': T('text', description='Required for a perpetual licence'), 'term_months': {'type': 'integer', 'enum': [12, 36, 60], 'description': 'Required for a subscription'},
+    'term_start': T('date'), 'exclusive': T('bool'), 'transferable': T('bool')}, ['contract_id', 'licence_model', 'edition', 'licensed_entity', 'term_start'],
+    'Issued only under a signed or active contract; the end date of a subscription is computed; the terms never change.')
+S['LicenceStatusChange'] = obj({'status': E('active', 'suspended', 'terminated'), 'reason': T('text', minLength=5, maxLength=500)}, ['status', 'reason'])
+S['ModuleActivation'] = obj({'licence_id': T('uuid'), 'module_code': T('text'), 'workspace_id': T('uuid', description='Omit for the whole customer'),
+    'limits': {'type': 'object', 'additionalProperties': {'type': 'number'}},
+    'charge': obj({'amount_minor': T('int', minimum=1), 'currency': T('cur'), 'period': E('monthly', 'annual', 'one_off')}, ['amount_minor', 'currency', 'period']),
+    'reason': T('text', minLength=5, maxLength=500)}, ['licence_id', 'module_code', 'reason'],
+    'Needs an active licence, a module that is not withdrawn and the national environment\'s availability (not unavailable). Add-on modules need `charge`.')
+S['ModuleSwitch'] = obj({'enabled': T('bool'), 'reason': T('text', minLength=5, maxLength=500)}, ['enabled', 'reason'], 'Takes effect at once (F-005).')
+S['ModuleEntitlement'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'licence_id': T('uuid'), 'module_code': T('text'), 'workspace_id': NUL(T('uuid', description='Null: tenant-wide')),
     'enabled': T('bool'), 'limits': T('json'), 'activated_at': T('ts'), 'deactivated_at': NUL(T('ts')),
     'charge_minor': NUL(T('int', minimum=1, description='Extra charge for an add-on module, in minor currency units; required when billing_class is add_on')),
-    'charge_currency': NUL(T('cur')), 'charge_period': NUL(E('monthly', 'annual', 'one_off'))}, ['id', 'licence_id', 'module_code', 'enabled'])
+    'charge_currency': NUL(T('cur')), 'charge_period': NUL(E('monthly', 'annual', 'one_off')),
+    'usable_here': T('bool', description='Customer reads only: whether the module can be used in the request\'s workspace now (licence, country and customer status included)')},
+    ['id', 'licence_id', 'module_code', 'enabled'])
 S['AddonApproval'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'module_code': T('text'), 'approved_by': RO(T('text')), 'reason': T('text'),
     'approved_at': RO(T('ts')), 'revoked_by': RO(NUL(T('text'))), 'revoked_at': RO(NUL(T('ts'))), 'revoke_reason': NUL(T('text'))},
     ['id', 'tenant_id', 'module_code', 'approved_by', 'reason', 'approved_at'], desc='The THYRON admin switch for a restricted add-on (D-14)')
@@ -387,7 +429,8 @@ S['DeploymentHealth'] = obj({'deployment_id': T('uuid'), 'code': T('text'), 'dep
 S['MonitoringOverview'] = obj({'summary': {'type': 'object', 'additionalProperties': {'type': 'integer'}, 'description': 'Number of deployments per health value'},
     'deployments': {'type': 'array', 'items': ref('DeploymentHealth')}}, ['summary', 'deployments'])
 S['TenantAdminView'] = obj({'id': T('uuid'), 'national_environment_id': T('uuid'), 'tenant_type': E(*TENANT_TYPES), 'edition': E(*EDITIONS), 'legal_name': T('text'),
-    'status': T('text'), 'vetting_level': E('standard', 'enhanced'), 'vetted_at': NUL(T('ts'))}, ['id', 'tenant_type', 'legal_name', 'status'],
+    'registration_country': NUL(T('iso2')), 'status': E('onboarding', 'active', 'suspended', 'terminated'), 'publishing_suspended': T('bool'),
+    'vetting_level': E('standard', 'enhanced'), 'vetted_by': NUL(T('text')), 'vetted_at': NUL(T('ts')), 'created_at': T('ts')}, ['id', 'tenant_type', 'legal_name', 'status'],
     'What staff see of a customer: its registration, never its content')
 S['UsageStatus'] = obj({'licence_id': T('uuid'), 'metric': T('text'), 'period': T('text'), 'contracted_limit': T('num'), 'alert_threshold_pct': T('num'),
     'hard_limit': T('bool'), 'used': T('num'), 'limit_reached': T('bool'), 'alert': T('bool')}, ['licence_id', 'metric', 'contracted_limit', 'used', 'limit_reached'])
@@ -599,8 +642,33 @@ op('post', '/global/deployments/{deploymentId}/heartbeats', 'reportDeploymentHea
    desc='Called by the deployment\'s own service account (client credentials). Operational signals only; a report with an unknown metric is `409 rule.violated`.')
 op('get', '/global/monitoring/deployments', 'getPlatformHealth', 'Global operational monitoring', 'Global', ['platform_super_admin', 'platform_operator'], resp='MonitoringOverview',
    ws=False, staff=True, source='editor (M2)', errors=('401', '403', '429'))
-op('get', '/global/tenants', 'listTenantsForAdmin', 'Admin section: list customers', 'Global', ['platform_super_admin'], lst=True, resp='TenantAdminView', ws=False,
-   staff=True, source='editor (M2)')
+M4 = 'editor (M4)'
+op('post', '/global/tenants', 'onboardTenant', 'Onboard a customer', 'Global', ['platform_super_admin'], body='TenantOnboard', resp='TenantOnboarded', status='201', ws=False,
+   staff=True, source=M4 + ', replaces F POST /agencies (ADR-0027)',
+   desc='Creates the tenant (status onboarding), its root organisation and the owner\'s invitation in one transaction (F-002). The response carries the one-time invitation token, once.')
+op('get', '/global/tenants', 'listTenantsForAdmin', 'Admin section: list customers', 'Global', ['platform_super_admin', 'platform_operator', 'commercial_admin'], lst=True,
+   resp='TenantAdminView', ws=False, staff=True, source='editor (M2, M4)',
+   query=[q('status', E('onboarding', 'active', 'suspended', 'terminated'), 'Only customers in this status')])
+op('patch', '/global/tenants/{tenantId}', 'updateTenant', 'Take a customer live, suspend or end it, or record vetting', 'Global', ['platform_super_admin'], body='TenantUpdate',
+   resp='TenantAdminView', ws=False, staff=True, source=M4, desc='A suspended customer\'s users cannot use the API and its modules stop at once.')
+CA = ['commercial_admin']
+TQ = [q('tenant_id', T('uuid'), 'Only this customer\'s records')]
+CA_NOTE = 'THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).'
+op('get', '/global/contracts', 'listContractsForAdmin', 'List contracts', 'Global', CA, lst=True, resp='Contract', ws=False, staff=True, source=M4, query=TQ, desc=CA_NOTE)
+op('post', '/global/contracts', 'createContract', 'Record a contract', 'Global', CA, body='ContractCreate', resp='Contract', status='201', ws=False, staff=True, source=M4, desc=CA_NOTE)
+op('patch', '/global/contracts/{contractId}', 'updateContract', 'Negotiate, sign, activate or end a contract', 'Global', CA, body='ContractUpdate', resp='Contract', ws=False,
+   staff=True, source=M4, desc=CA_NOTE)
+op('get', '/global/licences', 'listLicencesForAdmin', 'List licences', 'Global', CA, lst=True, resp='Licence', ws=False, staff=True, source=M4, query=TQ, desc=CA_NOTE)
+op('post', '/global/licences', 'issueLicence', 'Issue a licence under a signed contract', 'Global', CA, body='LicenceCreate', resp='Licence', status='201', ws=False,
+   staff=True, source=M4, desc=CA_NOTE)
+op('patch', '/global/licences/{licenceId}', 'updateLicenceStatus', 'Suspend, restore or terminate a licence', 'Global', CA, body='LicenceStatusChange', resp='Licence', ws=False,
+   staff=True, source=M4, desc=CA_NOTE)
+op('get', '/global/entitlements', 'listEntitlementsForAdmin', 'List module entitlements', 'Global', CA, lst=True, resp='ModuleEntitlement', ws=False, staff=True, source=M4,
+   query=TQ, desc=CA_NOTE)
+op('post', '/global/entitlements', 'activateModule', 'Activate a module for a customer or one of its workspaces', 'Global', CA, body='ModuleActivation', resp='ModuleEntitlement',
+   status='201', ws=False, staff=True, source=M4 + ' (F-004)', desc=CA_NOTE)
+op('post', '/global/entitlements/{entitlementId}/switch', 'switchModuleEntitlement', 'Deactivate or reactivate a module', 'Global', CA, body='ModuleSwitch',
+   resp='ModuleEntitlement', ws=False, staff=True, source=M4 + ' (F-005)', desc=CA_NOTE)
 op('get', '/global/language-packs', 'listLanguagePacks', 'List language packs', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'],
    lst=True, resp='LanguagePack', ws=False, errors=('400', '401', '429'), source='editor (M3)', desc='Customers see packs that are not withdrawn; staff see all.')
 op('get', '/global/agents', 'listAiAgents', 'List AI agents and their allowed tools', 'Global', ['any_authenticated'], lst=True, resp='AiAgent', ws=False,
@@ -666,20 +734,34 @@ op('post', '/national/environments/{environmentId}/rules/{profileId}/withdraw', 
    NAT_EDIT, body='ChangeReason', resp='JurisdictionProfile', ws=False, staff=True, source=M3,
    desc=NAT_NOTE + ' A national administrator may withdraw only drafts; approved rules are withdrawn by a THYRON super administrator.')
 # Organisation
-op('post', '/agencies', 'registerAgency', 'Register agency', 'Organisation', ['platform_super_admin', 'national_admin'], body='AgencyCreate', resp='Tenant', status='201', ws=False)
 op('post', '/clients', 'registerClient', 'Register client', 'Organisation', ['tenant_owner'], body='ClientCreate', resp='ClientCreated', status='201', ws=False)
 op('get', '/organisations', 'listOrganisations', 'List organisations in the tenant', 'Organisation', ['tenant_owner', 'tenant_operator'], lst=True, resp='Organisation', ws=False,
    source='editor (ADR-0003)')
 op('post', '/organisations', 'createOrganisation', 'Create organisation', 'Organisation', ['tenant_owner'], body='OrganisationCreate', resp='Organisation', status='201', ws=False,
    source='editor (ADR-0003)')
+op('get', '/organisations/{organisationId}/hierarchy', 'getOrganisationHierarchy', 'An organisation\'s hierarchy: levels and units', 'Organisation',
+   ['tenant_owner', 'tenant_operator'], resp='OrganisationHierarchy', ws=False, source=M4 + ' (F-013)')
 op('post', '/organisations/unit-levels', 'createUnitLevel', 'Define a hierarchy level', 'Organisation', ['tenant_owner'], body='UnitLevelCreate', resp='UnitLevel', status='201',
    ws=False, source='editor (F section 2.3)')
 op('post', '/organisations/units', 'createUnit', 'Create organisational unit', 'Organisation', ['tenant_owner'], body='UnitCreate', resp='Unit', status='201', ws=False)
 op('get', '/agency/engagements', 'listEngagements', 'List client engagements', 'Organisation', ['tenant_owner', 'tenant_operator'], lst=True, resp='ClientEngagement', ws=False,
    source='editor (E section 5.3)')
 op('post', '/workspaces', 'createWorkspace', 'Create workspace', 'Organisation', ['tenant_owner'], body='WorkspaceCreate', resp='Workspace', status='201', ws=False)
-op('get', '/workspaces', 'listWorkspaces', 'List workspaces visible to the caller', 'Organisation', ['any_authenticated'], lst=True, resp='Workspace', ws=False, source='editor')
-op('post', '/memberships', 'inviteMember', 'Invite authorised user', 'Organisation', ['tenant_owner', 'client_admin'], body='MembershipInvite', resp='Membership', status='201')
+op('get', '/workspaces', 'listWorkspaces', 'List workspaces visible to the caller', 'Organisation', ['any_authenticated'], lst=True, resp='Workspace', ws=False, source='editor',
+   desc='Tenant-level roles see every workspace; others see those they hold an active role in.')
+op('patch', '/workspaces/{workspaceId}', 'updateWorkspace', 'Rename, suspend or archive a workspace', 'Organisation', ['tenant_owner'], body='WorkspaceUpdate', resp='Workspace',
+   ws=False, source=M4)
+op('post', '/memberships', 'inviteMember', 'Invite authorised user', 'Organisation', ['tenant_owner', 'client_admin'], body='MembershipInvite', resp='InvitationCreated', status='201',
+   errors=('400', '401', '403', '409', '429'), desc='Creates an invitation, not a membership: the membership exists once the invited person accepts (ADR-0027).')
+op('get', '/invitations', 'listInvitations', 'List invitations', 'Organisation', ['tenant_owner', 'client_admin'], lst=True, resp='Invitation', source=M4,
+   query=[q('status', E('pending', 'accepted', 'expired', 'revoked'), 'Only invitations in this status')])
+op('post', '/invitations/{invitationId}/revoke', 'revokeInvitation', 'Revoke a pending invitation', 'Organisation', ['tenant_owner', 'client_admin'], body='RevokeRequest',
+   resp='Invitation', source=M4)
+op('post', '/invitations/accept', 'acceptInvitation', 'Accept an invitation', 'Organisation', ['signed_in'], body='InvitationAccept', resp='Membership', ws=False, source=M4,
+   errors=('400', '401', '403', '409', '429'),
+   desc='Any person signed in to the customer identity provider, before they hold any membership. Creates the user on first acceptance, and the membership.')
+op('patch', '/memberships/{membershipId}', 'updateMembershipStatus', 'Suspend or restore a membership', 'Organisation', ['tenant_owner', 'client_admin'],
+   body='MembershipStatusChange', resp='Membership', source=M4)
 op('get', '/identity/me', 'getMe', 'The signed-in caller and the request context', 'Organisation', ['any_authenticated'], resp='Me',
    errors=('400', '401', '403', '429'), source='editor (M1)')
 op('get', '/memberships', 'listMemberships', 'List memberships', 'Organisation', ['tenant_owner', 'client_admin', 'auditor'], lst=True, resp='Membership', source='editor',
@@ -871,7 +953,7 @@ doc['info'] = {
         '- Send `X-Request-Id` to correlate; the server echoes or assigns one.\n'
         '- Workspace-scoped operations need `X-Workspace-Id`; the server checks it against the caller\'s memberships and sets the database session context from it. Tenant identity always comes from the token, never from a parameter.\n'
         '- Operations that create jobs, tasks, reports, evidence or exports require `Idempotency-Key`; a retry with the same key returns the original result.\n'
-        '- `x-thyron-roles` lists the roles that may call an operation (`any_authenticated` means any signed-in member); `x-thyron-module` names the licensed module the tenant needs. Both are enforced by the server and, for modules, again by the database.\n'
+        '- `x-thyron-roles` lists the roles that may call an operation (`any_authenticated` means any signed-in member; `signed_in` means any person signed in to the customer identity provider, with no membership needed); `x-thyron-module` names the licensed module the tenant needs. Both are enforced by the server and, for modules, again by the database.\n'
         '- `x-thyron-source` records where an operation comes from: `F` (Global Architecture Specification 2.0 catalogue), `C` (Baseline 1.0 bodies) or `editor` (added to close a gap recorded in specification 07 section 5).\n'
         '- Rate limits are reported with `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a 429 carries `Retry-After`.\n'
         '- Deprecation: an operation is marked `deprecated: true` and announced with `Deprecation` and `Sunset` headers at least 12 months before removal.'

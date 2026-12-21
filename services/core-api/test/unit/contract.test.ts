@@ -8,7 +8,9 @@ import { GlobalAdminController } from '../../src/global/admin.controller';
 import { CatalogueController } from '../../src/global/catalogue.controller';
 import { IdentityController } from '../../src/identity/identity.controller';
 import { NationalController } from '../../src/national/national.controller';
-import { ALLOW_STAFF, ROLES, STAFF_ROLES } from '../../src/auth/decorators';
+import { TenantsController } from '../../src/global/tenants.controller';
+import { OrganisationController } from '../../src/organisation/organisation.controller';
+import { ALLOW_STAFF, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
 
 /**
  * Contract test: every /api/v1 route the service implements is an operation
@@ -16,9 +18,9 @@ import { ALLOW_STAFF, ROLES, STAFF_ROLES } from '../../src/auth/decorators';
  * contract's x-thyron-roles; staff routes use the staffBearer scheme.
  */
 const contract = parse(readFileSync(join(__dirname, '../../../../packages/contracts/openapi/thyron-api-v1.yaml'), 'utf8'));
-const controllers = [IdentityController, CatalogueController, GlobalAdminController, NationalController];
+const controllers = [IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController];
 
-interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean }
+interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean; signedIn: boolean }
 
 function routes(): Route[] {
   const out: Route[] = [];
@@ -32,7 +34,8 @@ function routes(): Route[] {
       if (path === undefined) continue;
       const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, fn) as number]!.toLowerCase();
       const full = `/${base}/${path}`.replace(/\/+/g, '/').replace(/^\/api\/v1/, '').replace(/:([A-Za-z]+)/g, '{$1}').replace(/(.)\/$/, '$1');
-      out.push({ method, path: full, roles: Reflect.getMetadata(ROLES, fn), staff: Reflect.getMetadata(STAFF_ROLES, fn), allowStaff: classAllow });
+      out.push({ method, path: full, roles: Reflect.getMetadata(ROLES, fn), staff: Reflect.getMetadata(STAFF_ROLES, fn), allowStaff: classAllow,
+        signedIn: Boolean(Reflect.getMetadata(SIGNED_IN, fn)) });
     }
   }
   return out;
@@ -55,6 +58,8 @@ describe('implementation matches the contract', () => {
     if (r.staff) {
       expect(declared).toEqual(r.staff.slice().sort());
       expect(op!.security).toEqual([{ staffBearer: [] }]);
+    } else if (r.signedIn) {
+      expect(declared).toEqual(['signed_in']);
     } else if (r.roles) {
       expect(declared).toEqual(r.roles.slice().sort());
     } else {

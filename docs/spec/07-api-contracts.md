@@ -71,6 +71,8 @@ Endpoint paths in section 2 are relative to `/api/v1`. Where source C and source
 | POST | /organisations/units | Create organisational unit |
 | POST | /memberships | Invite authorised user |
 
+**Implemented in M4 (editor).** These operations are served by `services/core-api`, with one change: F's `POST /agencies` is replaced by the staff operation `POST /global/tenants`, which onboards a customer of any category, an agency included, together with its first owner's invitation ([ADR-0027](adr/0027-tenant-management-and-membership-authority.md)). `POST /memberships` creates an invitation; the person becomes a member by accepting it (`POST /invitations/accept`). Also served: `GET /organisations/{id}/hierarchy`, `PATCH /workspaces/{id}`, `GET /invitations`, `POST /invitations/{id}/revoke`, `PATCH /memberships/{id}`, and for THYRON commercial administrators `/global/contracts`, `/global/licences` and `/global/entitlements`. The full definitions are in the [OpenAPI contract](../../packages/contracts/openapi/thyron-api-v1.yaml).
+
 ### 2.4 Account APIs
 
 | Method | Endpoint | Function |
@@ -345,7 +347,7 @@ Each operation states three things:
 
 Where source C's bodies differ from the database model, the contract follows the migrations, as follows:
 
-- **Agency and clients.** `POST /agencies` creates an agency tenant. `POST /clients` creates a client organisation and an engagement in the caller's tenant, so C's `agency_id` comes from the token and is not accepted in the body (ADR-0003).
+- **Agency and clients.** THYRON staff onboard an agency tenant with `POST /global/tenants` (in place of F's `POST /agencies`, ADR-0027). `POST /clients` creates a client organisation and an engagement in the caller's tenant, so C's `agency_id` comes from the token and is not accepted in the body (ADR-0003).
 - **Account registration.** `POST /accounts` takes `workspace_id` instead of C's `client_id`.
 - **Approvals.** An approval carries `version_id` and the `version_sha256` the reviewer read, instead of C's `version` number. The server refuses the approval if the text has changed.
 - **Publishing.** `POST /publishing/jobs` accepts several `account_ids` and creates one job per account, each with the idempotency key `<Idempotency-Key>:<account_id>`. It returns `job_ids`, not C's single `job_id`.

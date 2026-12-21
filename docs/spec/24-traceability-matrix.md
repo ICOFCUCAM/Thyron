@@ -35,7 +35,7 @@ Status values:
 | P1 | Global-by-design | [02](02-platform-architecture.md), [10](10-deployment-infrastructure.md) | `global.*`, `national.*` (0002) | F-001; NFR-SC-07 test plan | NFR-SC-07, NFR-LC-* | Specified |
 | P2 | Country-independent application logic | [02 §3–8](02-platform-architecture.md) | Jurisdiction profiles and the activation gate (0002) | `03_commercial_rules.sql` (activation gate) | NFR-LC-01; RSK-002 | Enforced (gate) / Specified |
 | P3 | Multi-tenant isolation | [06 §5](06-database-schema.md), [08](08-security.md) | Forced RLS and composite keys (0008) | `01_tenant_isolation.sql`; S-001 | NFR-SE-02, NFR-SE-03; THR-010–012; RSK-017 | Enforced |
-| P4 | Configurable organisational hierarchy | [02 §7](02-platform-architecture.md), [ADR R-09](adr/README.md) | `organisation.unit_levels`, `units` with a hierarchy trigger (0003) | F-013 (application test, M4) | — | Specified (DB rules built) |
+| P4 | Configurable organisational hierarchy | [02 §7](02-platform-architecture.md), [ADR R-09](adr/README.md), [ADR-0027](adr/0027-tenant-management-and-membership-authority.md) | `organisation.unit_levels`, `units` with a hierarchy trigger (0003); structure changed by the tenant owner only (0015); `GET /organisations/{id}/hierarchy` | `11_tenant_management.sql`; core-api `tenants.test.ts`; F-013 | — | Enforced |
 | P5 | Modular service activation | [02 §9.4, §11](02-platform-architecture.md) | `module_entitlements` and `security.module_enabled()` (0004), checked in the publishing and collection triggers | `02_publishing_controls.sql`, `03_commercial_rules.sql`, `04_intelligence_controls.sql`; C-004, C-005 | THR-060 | Enforced |
 | P6 | Independent service boundaries | [02 §10](02-platform-architecture.md), [05](05-technical-architecture.md) | One schema per domain (0001); events through the outbox (0007) | Contract tests (M1) | NFR-MT-03 | Specified |
 | P7 | Hybrid deployment | [10](10-deployment-infrastructure.md) | `deployment_registrations` with a model-to-mode check (0004) | C-009 | NFR-DR-04, NFR-DRS-*; THR-056 | Enforced (registration) / Specified |
@@ -68,6 +68,9 @@ Status values:
 | National environments configured independently; a national administrator reaches only its own country | F-001; F §1.2 | [ADR-0026](adr/0026-national-configuration-engine.md), [02 §1.2](02-platform-architecture.md) | Migration 0014 (`thyron_national_admin`, `own_environment` policies, column grants); `services/core-api` national API | `10_national_configuration.sql`; core-api `national.test.ts` | Enforced |
 | Every configuration change versioned with its reason, immutable, and the whole package recoverable | F §1.2 | [ADR-0026](adr/0026-national-configuration-engine.md) | Migration 0014 (`record_configuration_version`, `configuration_package`, `require_change_reason`) | `10_national_configuration.sql`; core-api `national.test.ts` | Enforced |
 | Jurisdiction rules approved by a second person naming qualified counsel; activation and legally restricted modules wait for approved rules | F §1.2; 09 §2 | [ADR-0026](adr/0026-national-configuration-engine.md), [09](09-governance-compliance.md) | Migration 0014 (`check_profile_change`, activation gate, `check_service_availability`) | `10_national_configuration.sql`; core-api `national.test.ts` | Enforced |
+| Memberships only from accepted invitations; grant authority checked from the caller's own memberships; no self-grant; the last owner stays | S-007; F §1.3 | [ADR-0027](adr/0027-tenant-management-and-membership-authority.md), [08](08-security.md) | Migration 0015 (`check_invitation`, `check_membership_change`, `actor_may_grant`, `accept_invitation`); token stored as SHA-256 only | `11_tenant_management.sql`; core-api `tenants.test.ts`, `invitation-token.test.ts`; S-007 | Enforced |
+| Customers onboarded only by THYRON super administrators; the country fixed; going live only in an active national environment | F-002; F §1.3 | [ADR-0027](adr/0027-tenant-management-and-membership-authority.md) | Migration 0015 (`onboard_tenant`, `check_tenant_lifecycle`) | `11_tenant_management.sql`; core-api `tenants.test.ts`; F-002 | Enforced |
+| Commercial records written only by THYRON commercial administration, which cannot read customer content or users; customers read their own | ADR-0025; E | [ADR-0027](adr/0027-tenant-management-and-membership-authority.md) | Migration 0015 (`thyron_commercial_admin`, revoked application writes) | `03_commercial_rules.sql`, `11_tenant_management.sql`; core-api `tenants.test.ts` | Enforced |
 | Tokens and secrets never written to logs | 08; 20 | [08](08-security.md) | `packages/observability` (two-layer redaction); core-api access log omits headers, query strings and bodies | S-006; observability tests; core-api integration test | Enforced |
 | Data subject requests within 30 days | Editor (22) | [22](22-data-governance.md) | CHECK on `compliance.data_subject_requests` (0007) | NFR-PR-03 | Enforced (deadline) / Specified |
 | Retention and legal hold | E | [22](22-data-governance.md) | `retention_policies`, `legal_holds`, `observations.retention_until` | I-013 | Specified |
@@ -82,6 +85,7 @@ Status values:
 | Board approval for exclusive, transferable or perpetual national licences | 16 | `commercial.check_licence_approval` | `03_commercial_rules.sql` | Enforced |
 | Milestone invoices need acceptance | 9.4 | `billing.check_milestone_acceptance` | C-007; `03_commercial_rules.sql` | Enforced |
 | Module use limited to the licence | 6 | `security.module_enabled` | C-004, C-005 | Enforced |
+| Modules activated per customer or workspace under an active licence and the country's availability; deactivation immediate | 6; F-004, F-005 | `check_module_entitlement`, `security.module_enabled` (0015); `POST /global/entitlements` | F-004, F-005; `11_tenant_management.sql`; core-api `tenants.test.ts` | Enforced |
 | Usage limits and alerts | 4.3 | `usage_limits`, `usage_records`, view `usage_status` | C-006 | Specified |
 | Deployment registration | 3, 17 | `deployment_registrations` | C-009; `03_commercial_rules.sql` | Enforced |
 | Data export on termination | 10.2 | `data_export_requests` | C-010; NFR-PO-03 | Specified |
@@ -92,9 +96,9 @@ Status values:
 
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
-| Architecture principles (section 2) | 12 | 4 | 8 | 0 |
-| Safeguards (section 3) | 22 | 19 | 3 | 0 |
-| Commercial (section 4) | 11 | 6 | 4 | 1 |
-| **Total** | **45** | **29** | **15** | **1** |
+| Architecture principles (section 2) | 12 | 5 | 7 | 0 |
+| Safeguards (section 3) | 25 | 22 | 3 | 0 |
+| Commercial (section 4) | 12 | 7 | 4 | 1 |
+| **Total** | **49** | **34** | **14** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

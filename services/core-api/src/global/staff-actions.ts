@@ -13,6 +13,8 @@ export interface StaffEvent { type: string; aggregateId: string; aggregateType?:
  */
 export async function auditStaff(c: PoolClient, req: Request, s: StaffPrincipal, a: {
   action: string; objectType: string; objectId: string | null; details?: Record<string, unknown>;
+  /** The staff member's stated reason, kept in the audit details. */
+  reason?: string;
   event?: StaffEvent;
   /** Further events of the same change, after `event`. */
   events?: StaffEvent[];
@@ -20,7 +22,7 @@ export async function auditStaff(c: PoolClient, req: Request, s: StaffPrincipal,
   const actorType = s.kind === 'service' ? 'service' : 'user';
   await recordAudit(c, {
     tenantId: null, actorType, actorId: s.operatorId, action: a.action, objectType: a.objectType,
-    objectId: a.objectId, outcome: 'success', requestId: req.requestId ?? null, details: a.details ?? {},
+    objectId: a.objectId, outcome: 'success', requestId: req.requestId ?? null, details: a.reason === undefined ? (a.details ?? {}) : { ...a.details, reason: a.reason },
   });
   for (const ev of [a.event, ...(a.events ?? [])]) {
     if (!ev) continue;

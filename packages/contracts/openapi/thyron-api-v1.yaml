@@ -16,7 +16,7 @@ info:
     - Send `X-Request-Id` to correlate; the server echoes or assigns one.
     - Workspace-scoped operations need `X-Workspace-Id`; the server checks it against the caller's memberships and sets the database session context from it. Tenant identity always comes from the token, never from a parameter.
     - Operations that create jobs, tasks, reports, evidence or exports require `Idempotency-Key`; a retry with the same key returns the original result.
-    - `x-thyron-roles` lists the roles that may call an operation (`any_authenticated` means any signed-in member); `x-thyron-module` names the licensed module the tenant needs. Both are enforced by the server and, for modules, again by the database.
+    - `x-thyron-roles` lists the roles that may call an operation (`any_authenticated` means any signed-in member; `signed_in` means any person signed in to the customer identity provider, with no membership needed); `x-thyron-module` names the licensed module the tenant needs. Both are enforced by the server and, for modules, again by the database.
     - `x-thyron-source` records where an operation comes from: `F` (Global Architecture Specification 2.0 catalogue), `C` (Baseline 1.0 bodies) or `editor` (added to close a gap recorded in specification 07 section 5).
     - Rate limits are reported with `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a 429 carries `Retry-After`.
     - Deprecation: an operation is marked `deprecated: true` and announced with `Deprecation` and `Sunset` headers at least 12 months before removal.
@@ -910,6 +910,60 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /global/tenants:
+    post:
+      operationId: onboardTenant
+      summary: Onboard a customer
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M4), replaces F POST /agencies (ADR-0027)
+      security:
+      - staffBearer: []
+      description: |-
+        Creates the tenant (status onboarding), its root organisation and the owner's invitation in one transaction (F-002). The response carries the one-time invitation token, once.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantOnboard'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantOnboardedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     get:
       operationId: listTenantsForAdmin
       summary: 'Admin section: list customers'
@@ -917,7 +971,9 @@ paths:
       - Global
       x-thyron-roles:
       - platform_super_admin
-      x-thyron-source: editor (M2)
+      - platform_operator
+      - commercial_admin
+      x-thyron-source: editor (M2, M4)
       security:
       - staffBearer: []
       description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
@@ -926,6 +982,17 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - onboarding
+          - active
+          - suspended
+          - terminated
+        description: Only customers in this status
       responses:
         '200':
           description: OK
@@ -950,6 +1017,554 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}:
+    patch:
+      operationId: updateTenant
+      summary: Take a customer live, suspend or end it, or record vetting
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M4)
+      security:
+      - staffBearer: []
+      description: |-
+        A suspended customer's users cannot use the API and its modules stop at once.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantAdminViewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts:
+    get:
+      operationId: listContractsForAdmin
+      summary: List contracts
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer's records
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createContract
+      summary: Record a contract
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}:
+    patch:
+      operationId: updateContract
+      summary: Negotiate, sign, activate or end a contract
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/licences:
+    get:
+      operationId: listLicencesForAdmin
+      summary: List licences
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer's records
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicenceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: issueLicence
+      summary: Issue a licence under a signed contract
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LicenceCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicenceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/licences/{licenceId}:
+    patch:
+      operationId: updateLicenceStatus
+      summary: Suspend, restore or terminate a licence
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LicenceStatusChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicenceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/entitlements:
+    get:
+      operationId: listEntitlementsForAdmin
+      summary: List module entitlements
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer's records
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleEntitlementListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: activateModule
+      summary: Activate a module for a customer or one of its workspaces
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4) (F-004)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleActivation'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleEntitlementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/entitlements/{entitlementId}/switch:
+    post:
+      operationId: switchModuleEntitlement
+      summary: Deactivate or reactivate a module
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M4) (F-005)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: entitlementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleSwitch'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleEntitlementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /global/language-packs:
@@ -2202,56 +2817,6 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /agencies:
-    post:
-      operationId: registerAgency
-      summary: Register agency
-      tags:
-      - Organisation
-      x-thyron-roles:
-      - platform_super_admin
-      - national_admin
-      x-thyron-source: F
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AgencyCreate'
-      responses:
-        '201':
-          description: Created
-          headers:
-            X-Request-Id:
-              $ref: '#/components/headers/X-Request-Id'
-            RateLimit-Limit:
-              $ref: '#/components/headers/RateLimit-Limit'
-            RateLimit-Remaining:
-              $ref: '#/components/headers/RateLimit-Remaining'
-            RateLimit-Reset:
-              $ref: '#/components/headers/RateLimit-Reset'
-            Location:
-              $ref: '#/components/headers/Location'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TenantEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /clients:
     post:
       operationId: registerClient
@@ -2387,6 +2952,50 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organisations/{organisationId}/hierarchy:
+    get:
+      operationId: getOrganisationHierarchy
+      summary: 'An organisation''s hierarchy: levels and units'
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - tenant_operator
+      x-thyron-source: editor (M4) (F-013)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: organisationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganisationHierarchyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /organisations/unit-levels:
@@ -2579,6 +3188,7 @@ paths:
     get:
       operationId: listWorkspaces
       summary: List workspaces visible to the caller
+      description: Tenant-level roles see every workspace; others see those they hold an active role in.
       tags:
       - Organisation
       x-thyron-roles:
@@ -2614,10 +3224,62 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /workspaces/{workspaceId}:
+    patch:
+      operationId: updateWorkspace
+      summary: Rename, suspend or archive a workspace
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: editor (M4)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /memberships:
     post:
       operationId: inviteMember
       summary: Invite authorised user
+      description: 'Creates an invitation, not a membership: the membership exists once the invited person accepts (ADR-0027).'
       tags:
       - Organisation
       x-thyron-roles:
@@ -2650,15 +3312,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MembershipEnvelope'
+                $ref: '#/components/schemas/InvitationCreatedEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -2722,6 +3382,213 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /invitations:
+    get:
+      operationId: listInvitations
+      summary: List invitations
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: editor (M4)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - accepted
+          - expired
+          - revoked
+        description: Only invitations in this status
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /invitations/{invitationId}/revoke:
+    post:
+      operationId: revokeInvitation
+      summary: Revoke a pending invitation
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: editor (M4)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /invitations/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept an invitation
+      description: Any person signed in to the customer identity provider, before they hold any membership. Creates the user on first acceptance,
+        and the membership.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - signed_in
+      x-thyron-source: editor (M4)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationAccept'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /memberships/{membershipId}:
+    patch:
+      operationId: updateMembershipStatus
+      summary: Suspend or restore a membership
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: editor (M4)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MembershipStatusChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /identity/me:
@@ -8233,26 +9100,109 @@ components:
       - legal_name
       - status
       additionalProperties: false
-    AgencyCreate:
+    TenantOnboard:
       type: object
       properties:
         national_environment_id:
           type: string
           format: uuid
-        legal_name:
+        tenant_type:
           type: string
+          enum:
+          - government
+          - public_institution
+          - regulator
+          - enterprise
+          - agency
+          - ngo
+          - international_organisation
+          - political_organisation
         edition:
           type: string
           enum:
-          - agency
+          - institutional
           - enterprise
+          - agency
+          - national
+          - sovereign
+        legal_name:
+          type: string
         registration_country:
           type: string
           pattern: ^[A-Z]{2}$
+        owner_email:
+          type: string
+          format: email
       required:
       - national_environment_id
+      - tenant_type
+      - edition
       - legal_name
-      description: F path `POST /agencies`. Creates a tenant of type `agency` and its own organisation (ADR-0003).
+      - owner_email
+      description: 'Replaces F''s `POST /agencies` (ADR-0027): onboarding any customer, an agency included, is a THYRON staff action.'
+      additionalProperties: false
+    OwnerInvitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        token:
+          type: string
+          description: One-time invitation token, returned once; only its SHA-256 is stored
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - token
+      - expires_at
+      additionalProperties: false
+    TenantOnboarded:
+      type: object
+      properties:
+        tenant:
+          $ref: '#/components/schemas/TenantAdminView'
+        organisation_id:
+          type: string
+          format: uuid
+        owner_invitation:
+          $ref: '#/components/schemas/OwnerInvitation'
+      required:
+      - tenant
+      - organisation_id
+      - owner_invitation
+      additionalProperties: false
+    TenantUpdate:
+      type: object
+      properties:
+        legal_name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - terminated
+        vetting_level:
+          type: string
+          enum:
+          - standard
+          - enhanced
+        vetted_by:
+          type: string
+          description: Required with vetting_level
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      description: onboarding to active (only in an active national environment), active and suspended either way, any to terminated. The national
+        environment never changes.
       additionalProperties: false
     Organisation:
       type: object
@@ -8538,6 +9488,26 @@ components:
       - level_id
       - name
       additionalProperties: false
+    OrganisationHierarchy:
+      type: object
+      properties:
+        organisation_id:
+          type: string
+          format: uuid
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitLevel'
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/Unit'
+      required:
+      - organisation_id
+      - levels
+      - units
+      description: 'Each organisation has its own hierarchy: level names top first, then its units (F-013).'
+      additionalProperties: false
     UnitCreate:
       type: object
       properties:
@@ -8617,6 +9587,29 @@ components:
       - organisation_id
       - name
       additionalProperties: false
+    WorkspaceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        purpose:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - archived
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      description: A workspace never moves to another organisation; archiving is final.
+      additionalProperties: false
     Membership:
       type: object
       properties:
@@ -8679,6 +9672,18 @@ components:
           - string
           - 'null'
           format: date-time
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
       required:
       - id
       - user_id
@@ -8694,8 +9699,6 @@ components:
         role_code:
           type: string
           enum:
-          - platform_super_admin
-          - national_admin
           - tenant_owner
           - tenant_operator
           - client_admin
@@ -8717,10 +9720,128 @@ components:
         expires_at:
           type: string
           format: date-time
+          description: At most 30 days ahead; default 7 days
       required:
       - email
       - role_code
-      description: Workspace-scoped roles need `workspace_id`; tenant-scoped roles must not have one.
+      description: Workspace-scoped roles need a workspace (`workspace_id`, or the X-Workspace-Id of the request); tenant-scoped roles must not
+        have one. A tenant owner grants any customer role; a client administrator grants workspace roles other than client administrator, in its
+        own workspace. Nobody invites themselves (S-007).
+      additionalProperties: false
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        email:
+          type: string
+        role_code:
+          type: string
+          enum:
+          - tenant_owner
+          - tenant_operator
+          - client_admin
+          - editorial_manager
+          - content_creator
+          - publishing_operator
+          - analyst
+          - compliance_officer
+          - auditor
+          - case_investigator
+          - evidence_custodian
+          - incident_coordinator
+          - authorisation_officer
+          - contract_manager
+          - licence_admin
+        status:
+          type: string
+          enum:
+          - pending
+          - accepted
+          - expired
+          - revoked
+          readOnly: true
+        invited_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        accepted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - email
+      - role_code
+      - status
+      - expires_at
+      additionalProperties: false
+    InvitationCreated:
+      allOf:
+      - $ref: '#/components/schemas/Invitation'
+      - type: object
+        properties:
+          token:
+            type: string
+            description: One-time token for the invited person, returned once; only its SHA-256 is stored
+        required:
+        - token
+        additionalProperties: false
+    InvitationAccept:
+      type: object
+      properties:
+        token:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+      required:
+      - token
+      description: Accepted by the invited person, signed in with multi-factor authentication and an e-mail address the identity provider verified
+        (`email_verified`), which must be the invited one.
+      additionalProperties: false
+    MembershipStatusChange:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - suspended
+          - active
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - status
+      - reason
+      description: Nobody changes their own membership; the last active tenant owner cannot be suspended or revoked.
       additionalProperties: false
     SocialAccount:
       type: object
@@ -9855,6 +10976,9 @@ components:
         id:
           type: string
           format: uuid
+        tenant_id:
+          type: string
+          format: uuid
         reference:
           type: string
         contract_type:
@@ -9883,6 +11007,10 @@ components:
           - board_or_delegated
           - board
           - executive_legal_security
+        approved_by:
+          type:
+          - string
+          - 'null'
         signed_at:
           type:
           - string
@@ -9907,17 +11035,107 @@ components:
           - 'null'
           minimum: 0
           description: Minor currency units
+        created_at:
+          type: string
+          format: date-time
       required:
       - id
+      - tenant_id
       - reference
       - contract_type
       - status
       - currency
       additionalProperties: false
+    ContractCreate:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        contract_type:
+          type: string
+          enum:
+          - master_services
+          - programme
+          - agency_partner
+          - enterprise
+          - pilot
+        approval_authority:
+          type: string
+          enum:
+          - commercial_management
+          - commercial_and_legal
+          - executive_and_legal
+          - board_or_delegated
+          - board
+          - executive_legal_security
+        status:
+          type: string
+          enum:
+          - draft
+          - negotiation
+        term_start:
+          type: string
+          format: date
+        term_end:
+          type: string
+          format: date
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        total_contract_value_minor:
+          type: integer
+          minimum: 0
+      required:
+      - tenant_id
+      - reference
+      - contract_type
+      - approval_authority
+      description: A contract is recorded as a draft or in negotiation, then signed.
+      additionalProperties: false
+    ContractUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - negotiation
+          - signed
+          - active
+          - expired
+          - terminated
+        approved_by:
+          type: string
+        signed_at:
+          type: string
+          format: date-time
+          description: 'Default: now, when signing'
+        term_start:
+          type: string
+          format: date
+        term_end:
+          type: string
+          format: date
+        total_contract_value_minor:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      description: Signing needs approved_by. Once signed, the terms change only by amendment.
+      additionalProperties: false
     Licence:
       type: object
       properties:
         id:
+          type: string
+          format: uuid
+        tenant_id:
           type: string
           format: uuid
         contract_id:
@@ -9980,10 +11198,137 @@ components:
       - term_start
       - status
       additionalProperties: false
+    LicenceCreate:
+      type: object
+      properties:
+        contract_id:
+          type: string
+          format: uuid
+        licence_model:
+          type: string
+          enum:
+          - subscription
+          - perpetual
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+        licensed_entity:
+          type: string
+        licensed_version_scope:
+          type: string
+          description: Required for a perpetual licence
+        term_months:
+          type: integer
+          enum:
+          - 12
+          - 36
+          - 60
+          description: Required for a subscription
+        term_start:
+          type: string
+          format: date
+        exclusive:
+          type: boolean
+        transferable:
+          type: boolean
+      required:
+      - contract_id
+      - licence_model
+      - edition
+      - licensed_entity
+      - term_start
+      description: Issued only under a signed or active contract; the end date of a subscription is computed; the terms never change.
+      additionalProperties: false
+    LicenceStatusChange:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - terminated
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - status
+      - reason
+      additionalProperties: false
+    ModuleActivation:
+      type: object
+      properties:
+        licence_id:
+          type: string
+          format: uuid
+        module_code:
+          type: string
+        workspace_id:
+          type: string
+          format: uuid
+          description: Omit for the whole customer
+        limits:
+          type: object
+          additionalProperties:
+            type: number
+        charge:
+          type: object
+          properties:
+            amount_minor:
+              type: integer
+              minimum: 1
+            currency:
+              type: string
+              pattern: ^[A-Z]{3}$
+            period:
+              type: string
+              enum:
+              - monthly
+              - annual
+              - one_off
+          required:
+          - amount_minor
+          - currency
+          - period
+          additionalProperties: false
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - licence_id
+      - module_code
+      - reason
+      description: Needs an active licence, a module that is not withdrawn and the national environment's availability (not unavailable). Add-on
+        modules need `charge`.
+      additionalProperties: false
+    ModuleSwitch:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - enabled
+      - reason
+      description: Takes effect at once (F-005).
+      additionalProperties: false
     ModuleEntitlement:
       type: object
       properties:
         id:
+          type: string
+          format: uuid
+        tenant_id:
           type: string
           format: uuid
         licence_id:
@@ -10030,6 +11375,10 @@ components:
           - annual
           - one_off
           - null
+        usable_here:
+          type: boolean
+          description: 'Customer reads only: whether the module can be used in the request''s workspace now (licence, country and customer status
+            included)'
       required:
       - id
       - licence_id
@@ -10593,17 +11942,36 @@ components:
           - sovereign
         legal_name:
           type: string
+        registration_country:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{2}$
         status:
           type: string
+          enum:
+          - onboarding
+          - active
+          - suspended
+          - terminated
+        publishing_suspended:
+          type: boolean
         vetting_level:
           type: string
           enum:
           - standard
           - enhanced
+        vetted_by:
+          type:
+          - string
+          - 'null'
         vetted_at:
           type:
           - string
           - 'null'
+          format: date-time
+        created_at:
+          type: string
           format: date-time
       required:
       - id
@@ -12223,6 +13591,17 @@ components:
       - data
       - meta
       additionalProperties: false
+    TenantOnboardedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TenantOnboarded'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     TenantAdminViewListEnvelope:
       type: object
       properties:
@@ -12230,6 +13609,89 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TenantAdminView'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantAdminViewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TenantAdminView'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contract'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Contract'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    LicenceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Licence'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    LicenceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Licence'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ModuleEntitlementListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleEntitlement'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ModuleEntitlementEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ModuleEntitlement'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
@@ -12404,17 +13866,6 @@ components:
       - data
       - meta
       additionalProperties: false
-    TenantEnvelope:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/Tenant'
-        meta:
-          $ref: '#/components/schemas/Meta'
-      required:
-      - data
-      - meta
-      additionalProperties: false
     ClientCreatedEnvelope:
       type: object
       properties:
@@ -12444,6 +13895,17 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/Organisation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    OrganisationHierarchyEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/OrganisationHierarchy'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
@@ -12503,6 +13965,41 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Workspace'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InvitationCreatedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/InvitationCreated'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InvitationListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InvitationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Invitation'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
@@ -12842,56 +14339,6 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/Report'
-        meta:
-          $ref: '#/components/schemas/Meta'
-      required:
-      - data
-      - meta
-      additionalProperties: false
-    ContractListEnvelope:
-      type: object
-      properties:
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/Contract'
-        meta:
-          $ref: '#/components/schemas/Meta'
-      required:
-      - data
-      - meta
-      additionalProperties: false
-    ContractEnvelope:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/Contract'
-        meta:
-          $ref: '#/components/schemas/Meta'
-      required:
-      - data
-      - meta
-      additionalProperties: false
-    LicenceListEnvelope:
-      type: object
-      properties:
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/Licence'
-        meta:
-          $ref: '#/components/schemas/Meta'
-      required:
-      - data
-      - meta
-      additionalProperties: false
-    ModuleEntitlementListEnvelope:
-      type: object
-      properties:
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/ModuleEntitlement'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

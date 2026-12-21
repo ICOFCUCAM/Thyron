@@ -257,18 +257,8 @@ export class GlobalAdminController {
     return envelope(req, { summary, deployments: rows });
   }
 
-  // ------------------------------------------------------------ customers and the add-on switch (D-14)
-  @Get('tenants')
-  @Staff('platform_super_admin')
-  async tenants(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Query() q: Record<string, unknown>) {
-    const { limit, after } = parsePage(q);
-    const rows = await this.db.tx(s, async (c) => (await c.query(
-      `SELECT id, national_environment_id, tenant_type, edition, legal_name, status, vetting_level, vetted_at
-         FROM organisation.tenants WHERE ($1::uuid IS NULL OR id > $1::uuid) ORDER BY id LIMIT $2`, [after, limit + 1])).rows);
-    const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
-    return envelope(req, page, { nextCursor });
-  }
-
+  // ------------------------------------------------------------ the add-on switch (D-14)
+  // The customer list is in TenantsController (GET /global/tenants, M4).
   @Get('tenants/:tenantId/addons')
   @Staff('platform_super_admin')
   async addons(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('tenantId') tenantId: string, @Query() q: Record<string, unknown>) {

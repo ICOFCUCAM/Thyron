@@ -15,6 +15,8 @@ import { ProblemFilter } from './http/problem.filter';
 import { IdentityController } from './identity/identity.controller';
 import { LOGGER } from './logger.provider';
 import { NationalController } from './national/national.controller';
+import { OrganisationController } from './organisation/organisation.controller';
+import { TenantsController } from './global/tenants.controller';
 
 export interface AppDeps {
   config: AppConfig;
@@ -36,7 +38,7 @@ export class AppModule {
   static register(deps: AppDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController],
+      controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },

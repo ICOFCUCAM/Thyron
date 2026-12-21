@@ -3,7 +3,7 @@ export interface StaffPrincipal {
   operatorId: string;
   displayName: string;
   kind: 'human' | 'service';
-  role: 'platform_super_admin' | 'platform_operator' | 'deployment_reporter' | 'national_admin';
+  role: 'platform_super_admin' | 'platform_operator' | 'deployment_reporter' | 'national_admin' | 'commercial_admin';
   /** national_admin only: the one national environment the account administers (migration 0014). */
   environmentId: string | null;
   subject: string;
