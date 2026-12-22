@@ -4,7 +4,7 @@
 |---|---|
 | Purpose | Factual briefing for qualified counsel assessing THYRON before launch in a jurisdiction |
 | Prepared by | THYRON engineering |
-| Status | Draft for counsel; first jurisdiction instance: United States ([jurisdictions/us/](jurisdictions/us/README.md)) |
+| Status | Draft for counsel; jurisdiction instances: United States ([jurisdictions/us/](jurisdictions/us/README.md)), Ghana as candidate second launch country ([jurisdictions/gh/](jurisdictions/gh/README.md)) |
 | Classification | Confidential — internal and counsel |
 | Facts as of | 2026-12-22 (repository state at the commit that adds this pack) |
 | Release gate served | "Legal compliance assessment completed" for each launch jurisdiction (see §5) |
@@ -38,6 +38,7 @@ The pack has a country-neutral part, which describes the platform once, and one 
 | [05 — Open decisions](05-open-decisions.md) | Decisions the owner must make with counsel, with options and consequences | All jurisdictions |
 | [jurisdictions/TEMPLATE/](jurisdictions/TEMPLATE/README.md) | The question set to complete for any country, and its sign-off record | One copy per jurisdiction |
 | [jurisdictions/us/](jurisdictions/us/README.md) | The United States: the first completed instance of the template | United States |
+| [jurisdictions/gh/](jurisdictions/gh/README.md) | Ghana: the candidate second launch country (M14) | Ghana |
 
 ## 3. How counsel should use the pack
 
@@ -81,6 +82,7 @@ The current text of [13 §9](../spec/13-acceptance-tests.md) reads "US legal com
 | Jurisdiction | Folder | National environment | Pack status | Sign-off |
 |---|---|---|---|---|
 | United States (federal, plus each state in which customers are onboarded) | [jurisdictions/us/](jurisdictions/us/README.md) | Not yet activated | Questions written; awaiting counsel | Open |
+| Ghana (national, plus each region and assembly in which customers are onboarded) — **candidate** second launch country (M14); launching needs the owner's decision | [jurisdictions/gh/](jurisdictions/gh/README.md) | Not yet created | Questions written; awaiting the owner's choice of launch countries, then counsel | Open |
 
 ### 5.2 Adding a jurisdiction
 
