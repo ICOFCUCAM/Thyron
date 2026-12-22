@@ -4,10 +4,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (implemented in M9 part 3; awaiting the owner's decision) |
+| Status | Accepted (owner decision D-22, 2026-12-22; implemented in M9 part 3) |
 | Date | 2026-12-22 |
 | Reconciliation item | — |
-| Deciders | THYRON engineering, for the THYRON owner's decision |
+| Deciders | THYRON owner (D-22), on THYRON engineering's proposal |
 
 ## Context
 
