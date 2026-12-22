@@ -144,7 +144,12 @@ Implemented in M9 part 1 ([ADR-0032](../../../docs/spec/adr/0032-monitoring-and-
 | `intelligence.case.opened` | Editor | intelligence | compliance | `case_id`, `case_type`, `classification`, `authorisation_id` |
 | `intelligence.finding.released` | Editor | intelligence | notifications, compliance | `finding_id`, `case_id`, `consequential`, `reviewed_by` |
 | `intelligence.evidence.registered` | Editor | intelligence | compliance | `evidence_id`, `case_id`, `sha256` |
-| `intelligence.evidence.integrity_failed` | Editor | intelligence | incident (declare SEV2), compliance, operations | `evidence_id`, `expected_sha256`, `observed_sha256` |
+| `intelligence.evidence.integrity_failed` | Editor | intelligence | incident (declare SEV2), compliance, operations | `evidence_id`, `case_id`, `expected_sha256`, `observed_sha256`, `incident_id` |
+| `intelligence.case.status_changed` | Proposed (M9 part 2) | intelligence | compliance | `case_id`, `from`, `to`, `reason` |
+| `intelligence.finding.withdrawn` | Proposed (M9 part 2) | intelligence | notifications, compliance | `finding_id`, `case_id`, `from` |
+| `intelligence.case.exported` | Proposed (M9 part 2) | intelligence | compliance | `export_id`, `case_id`, `item_count`, `manifest_sha256` |
+
+Implemented in M9 part 2 ([ADR-0033](../../../docs/spec/adr/0033-cases-evidence-and-court-export.md)): the case, finding, evidence and export events above. An integrity failure is announced after the refusal, in a transaction of its own, with the incident declared for it.
 | `incident.declared` | Editor | intelligence (incident) | notifications, operations | `incident_id`, `severity`, `category`, `commander_id` |
 | `incident.severity.changed` | Editor | intelligence (incident) | notifications | `incident_id`, `previous_severity`, `severity` |
 | `incident.closed` | Editor | intelligence (incident) | analytics, compliance | `incident_id`, `resolved_at`, `review_due` |

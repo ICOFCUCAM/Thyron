@@ -359,7 +359,7 @@ A finding's `confidence` (`low`, `moderate`, `high`) is the analyst's overall ju
 
 ### 11.1 API ◆
 
-Paths follow F's style ([07 §2](07-api-contracts.md)). **Implemented in M9 part 1** ([ADR-0032](adr/0032-monitoring-and-analytics.md)), in the OpenAPI file: legal authorisations (verification at `…/:id/verification`, and `…/:id/revocation`), sources (with `PATCH /intelligence/sources/:id`), collection tasks (activation at `…/:id/activation`) and alerts (triage as `PATCH /intelligence/alerts/:id`). Collection is created and activated by the case investigator. Cases, findings, evidence and incidents follow in parts 2 and 3.
+Paths follow F's style ([07 §2](07-api-contracts.md)). **Implemented in M9 part 1** ([ADR-0032](adr/0032-monitoring-and-analytics.md)), in the OpenAPI file: legal authorisations (verification at `…/:id/verification`, and `…/:id/revocation`), sources (with `PATCH /intelligence/sources/:id`), collection tasks (activation at `…/:id/activation`) and alerts (triage as `PATCH /intelligence/alerts/:id`). Collection is created and activated by the case investigator. **Implemented in M9 part 2** ([ADR-0033](adr/0033-cases-evidence-and-court-export.md)): cases (`PATCH` for the lifecycle), access grants and their revocation, findings (`PATCH /intelligence/findings/:id` for a draft, `…/:id/review` to submit, release or withdraw), evidence uploads (`application/octet-stream`, stored write-once) and registration, custody events and verification, and court exports (`POST /intelligence/cases/:id/exports`, `GET /intelligence/case-exports/:id/package`, checked by `packages/contracts/tools/verify_case_export.py`). Incidents follow in part 3.
 
 | Method and path | Purpose | Permission |
 |---|---|---|
@@ -375,7 +375,7 @@ Paths follow F's style ([07 §2](07-api-contracts.md)). **Implemented in M9 part
 
 ### 11.2 Events ◆
 
-Implemented in M9 part 1: `intelligence.authorisation.activated`, `.revoked` and `.expired`, `intelligence.collection.started`, `.stopped` and `.refused`, `intelligence.alert.raised`. Specified: `intelligence.authorisation.activated`, `intelligence.authorisation.expired`, `intelligence.collection.refused`, `intelligence.alert.raised`, `intelligence.case.opened`, `intelligence.finding.released`, `intelligence.evidence.registered`, `intelligence.custody.integrity_failed`, `incident.declared`, `incident.severity_changed`, `incident.closed`. They are written to `events.outbox` in the same transaction as the change ([05 §4](05-technical-architecture.md#4-event-architecture-source-f)).
+Implemented in M9 part 1: `intelligence.authorisation.activated`, `.revoked` and `.expired`, `intelligence.collection.started`, `.stopped` and `.refused`, `intelligence.alert.raised`. Implemented in M9 part 2: `intelligence.case.opened` and `.status_changed`, `intelligence.finding.released` and `.withdrawn`, `intelligence.evidence.registered` and `.integrity_failed`, `intelligence.case.exported`. Specified: `intelligence.authorisation.activated`, `intelligence.authorisation.expired`, `intelligence.collection.refused`, `intelligence.alert.raised`, `intelligence.case.opened`, `intelligence.finding.released`, `intelligence.evidence.registered`, `intelligence.evidence.integrity_failed`, `incident.declared`, `incident.severity_changed`, `incident.closed`. They are written to `events.outbox` in the same transaction as the change ([05 §4](05-technical-architecture.md#4-event-architecture-source-f)).
 
 ---
 
