@@ -231,8 +231,9 @@ API and migration images.
   existed needs one run with `MIGRATE_BASELINE=<last applied file>`.
 - **A second cloud provider and on-premises Kubernetes** (NFR-PO-05): only
   the contract module and the Kubernetes manifests are provider-neutral.
-- **Offline release bundles, signing and licence files** for private and
-  sovereign deployments (spec 10, section 6.4), image signing and scanning,
+- **Image signing and scanning** (offline release bundles, signing and
+  licence files are built in `packages/release-tools`; monitoring rules and
+  runbooks are in `infra/monitoring` and `docs/runbooks`),
   and the policy guardrails (service control policies) that keep data in
   the registered region (NFR-DRS-02).
 - **Disaster-recovery automation:** backups and replicas exist; failover

@@ -34,6 +34,7 @@ with a test suite that proves the security rules hold in the database itself
 | `0024_licence_grace_period.sql` | M10, owner's decision: modules keep running for 30 days after a subscription's term (`commercial.licence_standing`, `security.module_enabled`, `module_enabled_in`); nothing newly activated in grace |
 | `0025_national_package_access.sql` | M11 security finding: `national.configuration_package` runs with the caller's rights and is not executable by PUBLIC |
 | `0026_publishing_and_analytics_fixes.sql` | M11 load and reliability findings: indexes for analytics per account and per item; the receipt locks the item so concurrent completions keep the post's record; exponential backoff when no retry-after is given |
+| `0027_contract_currency_from_country.sql` | M12 (D-25, THYRON is global): no fixed default currency; a contract without one takes its customer's national environment's currency, and is refused if there is none |
 
 ## Rules the database enforces
 
