@@ -1,0 +1,117 @@
+name: release-gates
+
+# Evaluates the release gates of specification 13 §9 for a release candidate
+# and its launch jurisdictions, and uploads the release-readiness report.
+# On a version tag (v1.2.3, v1.2.3-rc.1) the jurisdictions and platforms come
+# from release-evidence/<version>/scope.json; on manual dispatch they are inputs.
+# The job fails while any gate lacks evidence: that is intended.
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release version, e.g. 1.0.0 or 1.0.0-rc.1'
+        required: true
+      jurisdictions:
+        description: 'Launch jurisdictions, comma-separated ISO codes (empty: use release-evidence/<release>/scope.json)'
+        required: false
+        default: ''
+      platforms:
+        description: 'Platforms offered in every launch jurisdiction, comma-separated (empty: use the scope file)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      THYRON_TEST_DB: thyron_test_release
+      THYRON_API_TEST_DB: thyron_api_test_release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PostgreSQL client, SoftHSM and OpenSC
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client softhsm2 opensc
+      - name: Install PyYAML (infrastructure policy checks)
+        run: python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+      - run: npm ci
+      - run: npm run build
+      - name: Release and scope
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_RELEASE: ${{ inputs.release }}
+          INPUT_JURISDICTIONS: ${{ inputs.jurisdictions }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "push" ]; then release="${REF_NAME#v}"; else release="$INPUT_RELEASE"; fi
+          if ! printf '%s' "$release" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$'; then
+            echo "::error::bad release version: $release"; exit 2
+          fi
+          args=(--release "$release")
+          if [ -n "${INPUT_JURISDICTIONS:-}" ]; then args+=(--jurisdictions "$INPUT_JURISDICTIONS"); fi
+          if [ -n "${INPUT_PLATFORMS:-}" ]; then args+=(--platforms "$INPUT_PLATFORMS"); fi
+          if [ -z "${INPUT_JURISDICTIONS:-}" ] || [ -z "${INPUT_PLATFORMS:-}" ]; then
+            scope="release-evidence/$release/scope.json"
+            if [ -f "$scope" ]; then args+=(--scope "$scope"); fi
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "${args[@]}" > "$RUNNER_TEMP/gate-args"
+      - name: Run the suites and evaluate the gates
+        run: |
+          set -uo pipefail
+          mapfile -t args < "$RUNNER_TEMP/gate-args"
+          python3 -I tools/release-gates/release_gates.py "${args[@]}" --run all
+      - name: Upload the release-readiness report and suite logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-readiness-${{ steps.scope.outputs.release }}
+          path: |
+            release-evidence/${{ steps.scope.outputs.release }}/report/
+            release-evidence/${{ steps.scope.outputs.release }}/suites/
+          if-no-files-found: warn
+          retention-days: 90
+
+  monitoring-tools:
+    # promtool and amtool from the official images, in addition to the
+    # structural checks the gate runner already ran.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: promtool check rules
+        run: |
+          docker run --rm --entrypoint /bin/sh -v "$PWD/infra/monitoring:/m:ro" prom/prometheus:v2.53.0 \
+            -c 'promtool check rules /m/rules/*.yaml'
+      - name: amtool check-config
+        run: |
+          docker run --rm --entrypoint /bin/amtool -v "$PWD/infra/monitoring:/m:ro" prom/alertmanager:v0.27.0 \
+            check-config /m/alertmanager/alertmanager.yaml

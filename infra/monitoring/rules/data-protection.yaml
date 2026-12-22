@@ -1,0 +1,117 @@
+# THYRON backups, restores, replication and data residency.
+# Specification 23 §3.2 (ALR-12, ALR-13) and §7; NFR-DR-01 to NFR-DR-05 (RPO),
+# NFR-RL-03, NFR-RL-07, S-009; NFR-DRS-01 to NFR-DRS-03 (residency).
+groups:
+  - name: thyron-data-protection-recording
+    interval: 1m
+    rules:
+      # The recovery point objective per deployment, in seconds; 3,600 (1 h,
+      # NFR-DR-01 shared cloud) when the deployment publishes none.
+      - record: deployment:rpo_target:seconds
+        expr: |
+          max by (deployment_id) (thyron_rpo_target_seconds)
+          or on (deployment_id)
+          (3600 * group by (deployment_id) (thyron_backup_last_success_timestamp_seconds))
+
+  - name: thyron-data-protection-alerts
+    rules:
+      - alert: ThyronDatabaseReplicationLagHigh
+        expr: |
+          max by (deployment_id, region) (pg_replication_lag_seconds) > 30
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: ALR-12
+        annotations:
+          summary: "Database replication lag {{ $value | humanizeDuration }} in {{ $labels.deployment_id }}"
+          description: "The standby is more than 30 seconds behind the primary for 5 minutes (specification 23 ALR-12). A failover now would lose recent transactions and NFR-RL-03 could not be met."
+          runbook_url: docs/runbooks/database-replication-lag-high.md
+
+      - alert: ThyronBackupFailed
+        expr: |
+          sum by (deployment_id, region, backup_kind) (increase(thyron_backup_runs_total{result="failed"}[1h])) > 0
+        for: 0m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: ALR-13
+        annotations:
+          summary: "{{ $labels.backup_kind }} backup failed in {{ $labels.deployment_id }}"
+          description: "A {{ $labels.backup_kind }} backup run failed (specification 23 ALR-13). Until a run succeeds, the recovery point grows older."
+          runbook_url: docs/runbooks/backup-failed.md
+
+      - alert: ThyronBackupTooOld
+        expr: |
+          (time() - max by (deployment_id, region) (thyron_backup_last_success_timestamp_seconds{backup_kind="wal_archive"}))
+            > on (deployment_id) group_left () (0.5 * deployment:rpo_target:seconds)
+          or
+          (time() - max by (deployment_id, region) (thyron_backup_last_success_timestamp_seconds{backup_kind="full"})) > 93600
+          or
+          (time() - max by (deployment_id, region) (thyron_backup_last_success_timestamp_seconds{backup_kind="vault_snapshot"})) > 7200
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: THY-MON-10
+        annotations:
+          summary: "The latest backup is too old for the recovery point objective in {{ $labels.deployment_id }}"
+          description: "The last archived WAL segment is older than half the deployment's RPO (1 h for the shared cloud, NFR-DR-01), or the daily full backup is more than 26 hours old, or the hourly vault snapshot more than 2 hours old (specification 23 §7). Acting at half the RPO leaves time to restore archiving before the objective is breached."
+          runbook_url: docs/runbooks/backup-too-old.md
+
+      - alert: ThyronRestoreCheckFailed
+        expr: |
+          min by (deployment_id, region, check) (thyron_restore_check_last_result) == 0
+          or
+          (time() - max by (deployment_id, region, check) (thyron_restore_check_last_success_timestamp_seconds{check="sample_restore"})) > 3024000
+        for: 0m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: THY-MON-11
+        annotations:
+          summary: "Restore check {{ $labels.check }} failed or is overdue in {{ $labels.deployment_id }}"
+          description: "The last restore verification failed, or no sample restore has passed for 35 days (specification 23 §7 monthly sample restore; NFR-RL-07; S-009). Backups that cannot be shown to restore are not a recovery point."
+          runbook_url: docs/runbooks/restore-check-failed.md
+
+      - alert: ThyronResidencyDataLocation
+        expr: |
+          group by (deployment_id, kind, location) (thyron_observed_resource_location_info)
+          unless on (deployment_id, kind, location)
+          group by (deployment_id, kind, location) (thyron_deployment_registered_location_info)
+        for: 15m
+        labels:
+          severity: sev2
+          page: "true"
+          team: compliance
+          alert_id: THY-MON-12
+          notify: security
+          scope: deployment
+        annotations:
+          summary: "Data of {{ $labels.deployment_id }} found in {{ $labels.location }}, which is not a registered {{ $labels.kind }} location"
+          description: "The cloud inventory shows a {{ $labels.kind }} resource of deployment {{ $labels.deployment_id }} in {{ $labels.location }}, outside the locations in its deployment registrations (commercial.deployment_registrations, C-009; NFR-DRS-02). Security on-call is informed."
+          runbook_url: docs/runbooks/residency-data-location.md
+
+      - alert: ThyronResidencyAiProcessing
+        expr: |
+          sum by (deployment_id, national_environment, provider_region) (rate(thyron_ai_gateway_requests_total{outcome="allowed"}[10m])) > 0
+          unless on (deployment_id, national_environment, provider_region)
+          label_replace(
+            group by (deployment_id, national_environment, location) (thyron_deployment_registered_location_info{kind="ai_processing"}),
+            "provider_region", "$1", "location", "(.*)"
+          )
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: compliance
+          alert_id: THY-MON-13
+          notify: security
+        annotations:
+          summary: "AI requests of {{ $labels.national_environment }} processed in {{ $labels.provider_region }}, outside the registered AI locations"
+          description: "The LLM provider gateway sent requests for national environment {{ $labels.national_environment }} of deployment {{ $labels.deployment_id }} to provider region {{ $labels.provider_region }}, which is not a registered AI processing location (NFR-DRS-03 requires such requests to be blocked). Security on-call is informed."
+          runbook_url: docs/runbooks/residency-ai-processing.md

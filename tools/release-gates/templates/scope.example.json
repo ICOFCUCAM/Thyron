@@ -1,0 +1,7 @@
+{
+  "jurisdictions": ["US", "GH"],
+  "platforms": {
+    "US": ["facebook", "instagram", "x", "linkedin", "youtube"],
+    "GH": ["facebook", "x", "youtube"]
+  }
+}

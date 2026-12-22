@@ -1,0 +1,15 @@
+{
+  "format": "thyron.release-evidence/1",
+  "evidence": "legal-compliance-assessment",
+  "release": "<release version, e.g. 1.0.0>",
+  "scope": { "jurisdiction": "<ISO 3166-1 code>" },
+  "outcome": "passed",
+  "date": "<YYYY-MM-DD, the day the approver signed>",
+  "reference": "<document or ticket number of the assessment>",
+  "approver": { "name": "<full name>", "role": "legal_counsel" },
+  "prepared_by": { "name": "<full name>", "role": "compliance_officer" },
+  "documents": [
+    { "path": "documents/<file>", "sha256": "<SHA-256 of the file>" }
+  ],
+  "notes": "<conditions, scope limits or findings accepted, if any>"
+}

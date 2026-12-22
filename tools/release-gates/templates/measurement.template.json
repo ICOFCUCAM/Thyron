@@ -1,0 +1,19 @@
+{
+  "format": "thyron.release-evidence/1",
+  "evidence": "dr-drill",
+  "release": "<release version>",
+  "scope": {},
+  "outcome": "passed",
+  "date": "<YYYY-MM-DD of the drill>",
+  "reference": "<DR test report number>",
+  "approver": { "name": "<full name>", "role": "engineering_lead" },
+  "prepared_by": { "name": "<full name of the person who ran the drill>", "role": "platform_on_call_lead" },
+  "measurements": {
+    "measured_rto_minutes": 0,
+    "measured_rpo_minutes": 0,
+    "restore_verified": false
+  },
+  "documents": [
+    { "path": "documents/<DR test report>", "sha256": "<SHA-256 of the file>" }
+  ]
+}

@@ -1,0 +1,110 @@
+# THYRON work queues, worker leases, dead letters and the outbox relay.
+# Specification 23 §3.2 (ALR-04) and §8 (scale triggers); NFR-PF-09, NFR-PF-10,
+# NFR-RL-01, NFR-RL-05. The queues are database tables (publishing.jobs,
+# ai task queue, data export requests); the event stream is NATS JetStream fed
+# by the outbox (migration 0007).
+groups:
+  - name: thyron-queue-recording
+    interval: 30s
+    rules:
+      # NFR-PF-09: interactive AI tasks from QUEUED to EXECUTING.
+      - record: slo:ai_tasks:queue_latency_p95_seconds
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, deployment_id, region, national_environment) (
+              rate(thyron_ai_task_queue_latency_seconds_bucket[5m])
+            )
+          )
+      # NFR-PF-10: outbox commit to consumer acknowledgement.
+      - record: slo:events:delivery_lag_p95_seconds
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, deployment_id, region) (
+              rate(thyron_event_delivery_lag_seconds_bucket[5m])
+            )
+          )
+      - record: slo:events:delivery_lag_p99_seconds
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le, deployment_id, region) (
+              rate(thyron_event_delivery_lag_seconds_bucket[5m])
+            )
+          )
+
+  - name: thyron-queue-alerts
+    rules:
+      - alert: ThyronQueueDepthHigh
+        expr: |
+          max by (deployment_id, region, queue) (thyron_queue_depth)
+            > on (deployment_id) group_left ()
+          (2 * sum by (deployment_id) (kube_deployment_status_replicas_available{namespace="thyron", deployment="worker"}))
+        for: 15m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-04
+        annotations:
+          summary: "{{ $labels.queue }} queue holds more than twice the worker count in {{ $labels.deployment_id }}"
+          description: "The {{ $labels.queue }} queue has held {{ $value }} due items for 15 minutes, more than twice the number of available worker replicas: the scale trigger of specification 23 §8. Add workers or find what slows them."
+          runbook_url: docs/runbooks/queue-depth-high.md
+
+      - alert: ThyronQueueOldestItemAgeHigh
+        expr: |
+          max by (deployment_id, region, national_environment, queue) (thyron_queue_oldest_age_seconds{queue="ai_tasks"}) > 60
+          or
+          max by (deployment_id, region, national_environment, queue) (thyron_queue_oldest_age_seconds{queue=~"takedowns|monitoring|data_exports"}) > 1800
+        for: 10m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-05
+        annotations:
+          summary: "Oldest due item in the {{ $labels.queue }} queue is {{ $value | humanizeDuration }} old in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
+          description: "A due item has waited longer than the queue allows (AI tasks 60 s, against NFR-PF-09 p95 10 s; takedowns, monitoring collection and data exports 30 minutes). The queue is stalled or its worker is not running. Publishing has its own alert (ThyronPublishingQueueDelayHigh)."
+          runbook_url: docs/runbooks/queue-oldest-item-age-high.md
+
+      - alert: ThyronDeadLetterMessages
+        expr: |
+          sum by (deployment_id, region, stream, consumer) (increase(thyron_dead_letter_messages_total[5m])) > 0
+        for: 0m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: ALR-04
+        annotations:
+          summary: "{{ $value }} events moved to the dead-letter stream for {{ $labels.consumer }} in {{ $labels.deployment_id }}"
+          description: "An event failed 5 deliveries to consumer {{ $labels.consumer }} on stream {{ $labels.stream }} and was moved to the dead-letter stream (specification 23 ALR-04; NFR-RL-05). Its side effects have not happened."
+          runbook_url: docs/runbooks/dead-letter-messages.md
+
+      - alert: ThyronWorkerLeaseExpired
+        expr: |
+          sum by (deployment_id, region, queue) (increase(thyron_worker_lease_expired_total[15m])) > 0
+          or
+          max by (deployment_id, region, queue) (thyron_worker_leases_overdue) > 0
+        for: 0m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-06
+        annotations:
+          summary: "A {{ $labels.queue }} worker stopped holding a job in {{ $labels.deployment_id }}"
+          description: "A job stayed started past its lease (publishing: 15 minutes, publishing.next_job in migration 0019) and was, or is about to be, taken back by another worker. For publishing, the attempt becomes ambiguous and is reconciled with the platform before any retry. Workers are crashing, being killed or hanging."
+          runbook_url: docs/runbooks/worker-lease-expired.md
+
+      - alert: ThyronOutboxRelayLagHigh
+        expr: |
+          max by (deployment_id, region) (thyron_outbox_oldest_unpublished_age_seconds) > 60
+        for: 10m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-07
+        annotations:
+          summary: "Outbox events wait {{ $value | humanizeDuration }} for the relay in {{ $labels.deployment_id }}"
+          description: "The oldest unpublished event in events.outbox is more than 60 seconds old for 10 minutes (NFR-PF-10: p99 10 s). Notifications, the audit pipeline and other consumers are behind. Events are kept and will be delivered when the relay catches up."
+          runbook_url: docs/runbooks/outbox-relay-lag-high.md
