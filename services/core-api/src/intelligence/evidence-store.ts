@@ -165,3 +165,16 @@ export async function readUpload(req: Request, max: number): Promise<Buffer> {
   if (size === 0) throw new ApiProblem(400, 'request.invalid', 'The evidence object is empty');
   return Buffer.concat(chunks, size);
 }
+
+/**
+ * Records a write to the store (compliance.stored_objects), in the tenant's
+ * context: its hash, size, version, retention and legal hold as the store
+ * reported them. The deletion after exit lists every recorded object. A
+ * second write of the same object (same name) records nothing new.
+ */
+export async function recordStoredObject(c: Queryable, tenantId: string, backend: 'fs' | 's3', purpose: StorePurpose, o: ObjectState): Promise<void> {
+  await c.query(`INSERT INTO compliance.stored_objects (tenant_id, ref, sha256, size_bytes, purpose, backend, version_id, retention_mode, retain_until, legal_hold)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (tenant_id, ref) DO NOTHING`,
+    [tenantId, o.ref, o.sha256, o.size, purpose, backend, o.versionId, o.retentionMode, o.retainUntil, o.legalHold]);
+}
+export interface Queryable { query(text: string, values?: unknown[]): Promise<unknown> }

@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from 'pg';
 import { WORKER_POOL } from '../ai/runner';
 import { setContext } from '../db/db.service';
 import { emitEvent } from '../events/outbox';
-import { EVIDENCE_STORE, sha256, type EvidenceStore } from '../intelligence/evidence-store';
+import { EVIDENCE_STORE, readObject, recordStoredObject, type EvidenceStore, type StoredObject } from '../intelligence/evidence-store';
 import { LOGGER } from '../logger.provider';
 import { buildManifest, entryOf, evidenceFile, jsonLines, manifestText, tableFile, type Exclusion, type FileEntry, type HoldEntry,
   type SkippedFile, type TableEntry } from './data-export';
@@ -143,12 +143,18 @@ export class DataExportRunner implements OnModuleDestroy {
     const tableList = (await c.query('SELECT table_name, excluded_columns FROM compliance.export_tables()')).rows as { table_name: string; excluded_columns: string[] }[];
     const exclusions = (await c.query('SELECT table_name AS "table", column_name AS "column", reason FROM compliance.export_exclusions')).rows as Exclusion[];
     const tables: TableEntry[] = [];
+    const written: { purpose: 'evidence' | 'export'; o: StoredObject }[] = [];
+    const put = async (bytes: Buffer, purpose: 'evidence' | 'export' = 'export') => {
+      const o = await this.store.put(tenant, bytes, { purpose });
+      written.push({ purpose, o });
+      return o;
+    };
     const parsed: Record<string, Record<string, any>[]> = {};
     for (const t of tableList) {
       const rows = await this.rows(c, job.export_id, t.table_name);
       if (['intelligence.evidence_items', 'intelligence.custody_events', 'compliance.legal_holds'].includes(t.table_name)) parsed[t.table_name] = rows.map((r) => JSON.parse(r));
       const bytes = jsonLines(rows);
-      const stored = await this.store.put(tenant, bytes);
+      const stored = await put(bytes);
       tables.push({ table: t.table_name, file: tableFile(t.table_name), rows: rows.length, ...entryOf(bytes, stored.ref), excluded_columns: t.excluded_columns });
     }
 
@@ -162,11 +168,12 @@ export class DataExportRunner implements OnModuleDestroy {
     const skipped: SkippedFile[] = [];
     for (const it of parsed['intelligence.evidence_items'] ?? []) {
       if (lastAction.get(it.id)?.action === 'disposed') { skipped.push({ evidence_id: it.id, reason: 'disposed under its retention rule; the record and its custody log are exported' }); continue; }
-      const bytes = await this.store.get(tenant, it.storage_ref);
-      if (!bytes || sha256(bytes) !== it.sha256) {
+      const { bytes, sha256: got } = await readObject(this.store, tenant, it.storage_ref, it.storage_version_id);
+      if (!bytes || got !== it.sha256) {
         throw new ExportFailure(`Evidence ${it.evidence_number} does not match its registered hash; nothing was delivered. Report it to the evidence custodian.`);
       }
-      const stored = await this.store.put(tenant, bytes);
+      // The export names the original itself: the same bytes are the same object, kept under the evidence retention.
+      const stored = await put(bytes, 'evidence');
       files.push({ kind: 'evidence', evidence_id: it.id, evidence_number: it.evidence_number, file: evidenceFile(it.id), ...entryOf(bytes, stored.ref) });
     }
     const holds: HoldEntry[] = (parsed['compliance.legal_holds'] ?? []).filter((h) => h.released_at === null)
@@ -176,10 +183,11 @@ export class DataExportRunner implements OnModuleDestroy {
       producedAt: new Date().toISOString(), terminationRelated: job.termination_related, exitCaseId: job.exit_case_id, tables, files, exclusions,
       skippedFiles: skipped, legalHolds: holds });
     const text = manifestText(manifest);
-    const stored = await this.store.put(tenant, Buffer.from(text, 'utf8'));
+    const stored = await put(Buffer.from(text, 'utf8'));
     const hash = (await c.query('SELECT compliance.deliver_data_export($1, $2, $3) AS h', [job.export_id, text, stored.ref])).rows[0].h as string;
 
     await setContext(c, { tenantId: tenant, workspaceId: null, actorId: '', scope: 'tenant' });
+    for (const w of written) await recordStoredObject(c, tenant, this.store.backend, w.purpose, w.o);
     const d = (await c.query('SELECT delivered_at, row_count::text AS row_count FROM commercial.data_export_requests WHERE id = $1', [job.export_id])).rows[0];
     const summary = { manifest_sha256: hash, table_count: manifest.totals.tables, file_count: manifest.totals.files, row_count: manifest.totals.rows, total_bytes: manifest.totals.bytes };
     await recordAudit(c, { tenantId: tenant, actorType: 'service', actorId: null, action: 'compliance.data_export.delivered', objectType: 'data_export',

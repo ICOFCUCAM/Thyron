@@ -12,7 +12,7 @@ import { ApiProblem, Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
 import { auditCustomer } from '../organisation/customer-actions';
 import { EXPORT_FORMAT, firstBrokenSeq, manifestHash, type CustodyRow } from './case-export';
-import { EVIDENCE_SETTINGS, EVIDENCE_STORE, parseRef, readUpload, sha256, type EvidenceSettings, type EvidenceStore } from './evidence-store';
+import { EVIDENCE_SETTINGS, EVIDENCE_STORE, parseRef, readObject, readUpload, recordStoredObject, type EvidenceSettings, type EvidenceStore } from './evidence-store';
 
 const CASE_TYPES = ['threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety', 'compliance', 'other'] as const;
 const CLASSIFICATIONS = ['internal', 'restricted', 'confidential', 'secret'] as const;
@@ -59,8 +59,8 @@ const CASE = `c.id, c.workspace_id, c.case_number, c.case_type, c.title, c.class
 const GRANT = 'g.id, g.case_id, g.user_id, g.access_level, g.reason, g.granted_by, g.granted_at, g.expires_at, g.revoked_at, g.revoked_by, g.revoke_reason';
 const FINDING = `f.id, f.case_id, f.statement, f.confidence, f.consequential, f.ai_assisted, f.ai_task_id, f.status, f.created_by, f.created_at, f.submitted_at,
   f.reviewed_by, f.reviewed_at, f.withdrawn_by, f.withdrawn_at, f.withdraw_reason, f.updated_at`;
-const EVIDENCE = `e.id, e.case_id, e.evidence_number, e.description, e.source_id, e.observation_id, e.storage_ref, e.sha256, e.size_bytes, e.acquired_at,
-  e.acquired_by, e.acquisition_method, e.registered_by, e.created_at`;
+const EVIDENCE = `e.id, e.case_id, e.evidence_number, e.description, e.source_id, e.observation_id, e.storage_ref, e.storage_version_id, e.sha256, e.size_bytes,
+  e.acquired_at, e.acquired_by, e.acquisition_method, e.registered_by, e.created_at`;
 const CUSTODY_COLS = `x.seq, x.evidence_id, x.action, x.actor_id, x.from_custodian, x.to_custodian, x.observed_sha256, x.reason,
   to_char(x.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS occurred_at, x.prev_hash, x.row_hash`;
 const EXPORT = 'x.id, x.case_id, x.purpose, x.manifest_sha256, x.item_count, x.exported_by, x.created_at';
@@ -285,21 +285,26 @@ export class CasesController {
    * Stores an evidence object write-once and returns its reference and hash,
    * for the registration that follows. The body is the object's bytes
    * (`application/octet-stream`). Only a custodian with contribute access to
-   * the case uploads.
+   * the case uploads. On object-locked storage the object is kept in
+   * compliance mode for the evidence retention period, and under an object
+   * legal hold when a legal hold in force covers the case; the response gives
+   * the object version and retention the store reported.
    */
   @Post('cases/:caseId/evidence-uploads')
   @Roles(...CUSTODIANS)
   async upload(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('caseId') caseId: string) {
     uuidParam('caseId', caseId);
-    await this.db.withContext(ctxOf(p), async (c) => {
+    const held = await this.db.withContext(ctxOf(p), async (c) => {
       await one(c, 'SELECT id FROM intelligence.cases WHERE id = $1', caseId);
       const ok = (await c.query(`SELECT security.case_access_at_least($1, 'contribute') AND identity.actor_has_permission($2, c.workspace_id, 'evidence.register') AS ok
         FROM intelligence.cases c WHERE c.id = $1`, [caseId, p.tenantId])).rows[0].ok;
       if (!ok) throw new ApiProblem(403, 'intelligence.not_permitted', 'Only an evidence custodian who contributes to the case uploads evidence');
+      return (await c.query('SELECT compliance.case_under_hold($1) AS held', [caseId])).rows[0].held as boolean;
     });
     const bytes = await readUpload(req, this.settings.maxBytes);
-    const o = await this.store.put(p.tenantId, bytes);
-    return envelope(req, { upload_ref: o.ref, sha256: o.sha256, size_bytes: o.size });
+    const o = await this.store.put(p.tenantId, bytes, { purpose: 'evidence', legalHold: held });
+    await this.db.withContext(ctxOf(p), (c) => recordStoredObject(c, p.tenantId, this.store.backend, 'evidence', o));
+    return envelope(req, { upload_ref: o.ref, sha256: o.sha256, size_bytes: o.size, version_id: o.versionId, retain_until: o.retainUntil, legal_hold: o.legalHold });
   }
 
   /**
@@ -315,10 +320,12 @@ export class CasesController {
     const b = parseBody(EvidenceCreate, body);
     const stored = parseRef(p.tenantId, b.upload_ref);
     if (!stored) throw Problems.validation([{ field: '/upload_ref', message: 'is not an evidence upload of this customer' }]);
-    const bytes = await this.store.get(p.tenantId, b.upload_ref);
-    if (!bytes) throw new ApiProblem(422, 'evidence.upload_missing', 'No uploaded object has this reference');
-    const actual = sha256(bytes);
-    if (actual !== b.sha256 || actual !== stored) throw new ApiProblem(422, 'evidence.hash_mismatch', 'The object does not match the hash you gave',
+    const state = await this.store.head(p.tenantId, b.upload_ref);
+    const read = state ? await readObject(this.store, p.tenantId, b.upload_ref, state.versionId) : { bytes: null, sha256: null };
+    if (!read.bytes && !read.sha256) throw new ApiProblem(422, 'evidence.upload_missing', 'No uploaded object has this reference');
+    const actual = read.sha256!;
+    const bytes = read.bytes ?? Buffer.alloc(0);
+    if (!read.bytes || actual !== b.sha256 || actual !== stored) throw new ApiProblem(422, 'evidence.hash_mismatch', 'The object does not match the hash you gave',
       `the stored object's SHA-256 is ${actual}`);
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
       const cs = await one(c, 'SELECT id, workspace_id FROM intelligence.cases WHERE id = $1', caseId);
@@ -328,12 +335,13 @@ export class CasesController {
         throw new ApiProblem(409, 'evidence.number_taken', 'Another item has this evidence number');
       }
       const id = (await c.query(`INSERT INTO intelligence.evidence_items (tenant_id, workspace_id, case_id, evidence_number, description, source_id, observation_id,
-          storage_ref, sha256, size_bytes, acquired_at, acquired_by, acquisition_method)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-        [p.tenantId, cs.workspace_id, caseId, b.evidence_number, b.description, b.source_id ?? null, b.observation_id ?? null, b.upload_ref, actual, bytes.length,
-         b.acquired_at, b.acquired_by ?? p.userId, b.acquisition_method])).rows[0].id;
+          storage_ref, storage_version_id, sha256, size_bytes, acquired_at, acquired_by, acquisition_method)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+        [p.tenantId, cs.workspace_id, caseId, b.evidence_number, b.description, b.source_id ?? null, b.observation_id ?? null, b.upload_ref, state!.versionId, actual,
+         bytes.length, b.acquired_at, b.acquired_by ?? p.userId, b.acquisition_method])).rows[0].id;
       await auditCustomer(c, req, p, { action: 'intelligence.evidence.registered', objectType: 'evidence_item', objectId: id, workspaceId: cs.workspace_id,
-        details: { case_id: caseId, evidence_number: b.evidence_number, sha256: actual, size_bytes: bytes.length, acquisition_method: b.acquisition_method },
+        details: { case_id: caseId, evidence_number: b.evidence_number, sha256: actual, size_bytes: bytes.length, acquisition_method: b.acquisition_method,
+          object_version_id: state!.versionId },
         event: { type: 'intelligence.evidence.registered', aggregateId: id, payload: { evidence_id: id, case_id: caseId, sha256: actual } } });
       return one(c, `SELECT ${EVIDENCE} FROM intelligence.evidence_items e WHERE e.id = $1`, id);
     }));
@@ -372,8 +380,7 @@ export class CasesController {
     uuidParam('evidenceId', id);
     const b = parseBody(CustodyCreate, body);
     const item = await this.db.withContext(ctxOf(p), (c) => one(c, `SELECT ${EVIDENCE}, e.workspace_id FROM intelligence.evidence_items e WHERE e.id = $1`, id));
-    const bytes = await this.store.get(p.tenantId, item.storage_ref);
-    const computed = bytes ? sha256(bytes) : null;
+    const computed = (await readObject(this.store, p.tenantId, item.storage_ref, item.storage_version_id)).sha256;
     const observed: string = computed !== item.sha256 ? (computed ?? '0'.repeat(64)) : (b.observed_sha256 ?? item.sha256);
     if (observed !== item.sha256) throw integrityFailure(await this.declareIntegrityFailure(req, p, item, observed));
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
@@ -410,8 +417,7 @@ export class CasesController {
         [id])).rows[0];
       return { item, broken: v.broken as number | null, events: v.events as number };
     });
-    const bytes = await this.store.get(p.tenantId, r.item.storage_ref);
-    const objectIntact = bytes !== null && sha256(bytes) === r.item.sha256;
+    const objectIntact = (await readObject(this.store, p.tenantId, r.item.storage_ref, r.item.storage_version_id)).sha256 === r.item.sha256;
     await this.db.withContext(ctxOf(p), (c) => auditCustomer(c, req, p, { action: 'intelligence.custody.verified', objectType: 'evidence_item', objectId: id,
       workspaceId: r.item.workspace_id, details: { intact: r.broken === null && objectIntact, first_broken_seq: r.broken, object_intact: objectIntact } }));
     return envelope(req, { intact: r.broken === null && objectIntact, first_broken_seq: r.broken, events: r.events, object_intact: objectIntact,
@@ -440,8 +446,7 @@ export class CasesController {
     for (const it of items) {
       total += Number(it.size_bytes);
       if (total > this.settings.exportMaxBytes) throw new ApiProblem(413, 'evidence.export_too_large', 'The case\'s evidence is too large for one package');
-      const bytes = await this.store.get(p.tenantId, it.storage_ref);
-      const got = bytes ? sha256(bytes) : '0'.repeat(64);
+      const got = (await readObject(this.store, p.tenantId, it.storage_ref, it.storage_version_id)).sha256 ?? '0'.repeat(64);
       if (got !== it.sha256) throw integrityFailure(await this.declareIntegrityFailure(req, p, it, got));
     }
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
@@ -497,10 +502,10 @@ export class CasesController {
     const files: Record<string, string> = {};
     for (const it of x.bundle.items as { evidence_id: string; sha256: string; file: string }[]) {
       const item = await this.db.withContext(ctxOf(p), (c) => one(c, `SELECT ${EVIDENCE}, e.workspace_id FROM intelligence.evidence_items e WHERE e.id = $1`, it.evidence_id));
-      const bytes = await this.store.get(p.tenantId, item.storage_ref);
-      const got = bytes ? sha256(bytes) : '0'.repeat(64);
-      if (got !== it.sha256) throw integrityFailure(await this.declareIntegrityFailure(req, p, item, got));
-      files[it.file] = bytes!.toString('base64');
+      const read = await readObject(this.store, p.tenantId, item.storage_ref, item.storage_version_id);
+      const got = read.sha256 ?? '0'.repeat(64);
+      if (got !== it.sha256 || !read.bytes) throw integrityFailure(await this.declareIntegrityFailure(req, p, item, got));
+      files[it.file] = read.bytes.toString('base64');
     }
     await this.db.withContext(ctxOf(p), (c) => auditCustomer(c, req, p, { action: 'intelligence.case_export.downloaded', objectType: 'case_export', objectId: id,
       workspaceId: x.workspace_id, details: { case_id: x.case_id, manifest_sha256: x.manifest_sha256 } }));

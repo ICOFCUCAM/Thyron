@@ -62,7 +62,22 @@ ALTER TABLE compliance.stored_objects FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON compliance.stored_objects FOR ALL TO thyron_app, thyron_worker, thyron_owner
   USING (tenant_id = security.current_tenant_id()) WITH CHECK (tenant_id = security.current_tenant_id());
 REVOKE ALL ON compliance.stored_objects FROM thyron_app, thyron_worker;
-GRANT INSERT ON compliance.stored_objects TO thyron_app, thyron_worker;
+GRANT SELECT, INSERT ON compliance.stored_objects TO thyron_app, thyron_worker;
+
+-- Whether a legal hold in force covers a case (by the case, its workspace or
+-- its evidence): its new evidence objects are then written under an object
+-- legal hold as well. In the caller's tenant, whoever may see the holds.
+CREATE OR REPLACE FUNCTION compliance.case_under_hold(p_case uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM compliance.legal_holds h JOIN intelligence.cases c ON c.tenant_id = h.tenant_id AND c.id = p_case
+     WHERE h.tenant_id = security.current_tenant_id() AND h.released_at IS NULL
+       AND (h.scope ->> 'case_id' = c.id::text OR h.scope ->> 'workspace_id' = c.workspace_id::text
+            OR EXISTS (SELECT 1 FROM intelligence.evidence_items e WHERE e.tenant_id = h.tenant_id AND e.case_id = c.id
+                         AND h.scope -> 'evidence_ids' ? e.id::text)))
+$$;
+REVOKE ALL ON FUNCTION compliance.case_under_hold(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION compliance.case_under_hold(uuid) TO thyron_app;
 
 -- Registration names the object version it was registered from (in the hashed custody chain).
 CREATE OR REPLACE FUNCTION intelligence.record_registration() RETURNS trigger
