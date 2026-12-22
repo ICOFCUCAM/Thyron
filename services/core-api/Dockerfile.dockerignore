@@ -1,0 +1,17 @@
+# BuildKit build-context exclusions for `docker build -f services/core-api/Dockerfile .`
+# (repository root as context). Only what the image needs is sent to the builder.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages/observability/
+!packages/audit-sdk/
+!services/core-api/
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.log
+services/core-api/test
+packages/*/test

@@ -1,0 +1,12 @@
+# Applies when services/core-api is the build context. The image is built
+# from the repository root (see Dockerfile); for that context BuildKit reads
+# Dockerfile.dockerignore beside the Dockerfile, which holds the same rules.
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.log
+**/.git
+**/.terraform
+test
