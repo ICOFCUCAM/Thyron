@@ -58,6 +58,14 @@ const schema = z.object({
   MONITORING_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
   MONITORING_RUN_ON_REQUEST: bool.default(true),
   MONITORING_MAINTENANCE_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
+  /**
+   * Evidence (M9 part 2, ADR-0033): where evidence objects are kept, write-once.
+   * 'filesystem' keeps each object read-only under EVIDENCE_STORE_DIR, named by
+   * tenant and SHA-256; production mounts object storage with object lock there.
+   */
+  EVIDENCE_STORE_DIR: z.string().min(1).optional(),
+  EVIDENCE_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(26214400),
+  EVIDENCE_EXPORT_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(209715200),
   // The AI worker's own database login, a member of thyron_worker only.
   WORKER_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
 }).superRefine((c, ctx) => {
@@ -88,6 +96,7 @@ const schema = z.object({
       if (!c[k].startsWith('https://')) ctx.addIssue({ code: 'custom', path: [k], message: 'must use https in production' });
     }
     if (!c.REQUIRE_MFA) ctx.addIssue({ code: 'custom', path: ['REQUIRE_MFA'], message: 'cannot be disabled in production' });
+    if (c.EVIDENCE_STORE_DIR === undefined) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE_DIR'], message: 'is required in production' });
   }
 });
 

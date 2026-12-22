@@ -172,6 +172,15 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   private async material(t: TaskRow, prior: PromptMaterial['prior']): Promise<PromptMaterial> {
     return this.tx(this.ctxOf(t), async (c) => {
       const m: PromptMaterial = { taskType: t.task_type, taskName: t.type_name, input: TaskInput.parse(t.input), prior };
+      if (t.task_type === 'observation_summary') {
+        // Topic-level collection only (the database refuses tasks about individuals); observations
+        // that hold personal data are left out unless anonymised. Their text is untrusted (THR-070).
+        m.observations = (await c.query(`SELECT to_char(o.observed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') AS observed_at, o.language, s.name AS source,
+            o.credibility, left(o.summary, 2000) AS text
+          FROM intelligence.observations o LEFT JOIN intelligence.sources s ON s.id = o.source_id
+          WHERE o.collection_task_id = $1 AND o.summary IS NOT NULL AND (NOT o.contains_personal_data OR o.anonymised_at IS NOT NULL)
+          ORDER BY o.observed_at, o.id LIMIT 200`, [m.input.collection_task_id])).rows;
+      }
       if (t.asset_id) {
         const v = (await c.query(`SELECT id, title, body, language, version_number FROM content.versions WHERE asset_id = $1 ORDER BY version_number DESC LIMIT 1`,
           [t.asset_id])).rows[0];

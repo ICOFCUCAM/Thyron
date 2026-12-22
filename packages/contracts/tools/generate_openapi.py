@@ -338,7 +338,10 @@ S['ContentStatusChange'] = obj({'id': T('int'), 'from_status': T('text'), 'to_st
 # ---------------------------------------------------------------- ai
 TASK_STATUS = ('created', 'validating', 'queued', 'executing', 'review_required', 'approved', 'rejected', 'completed', 'failed', 'cancelled')
 S['AiTaskInput'] = obj({'brief': T('text', minLength=10, maxLength=4000), 'language': T('lang'), 'audience': T('text', maxLength=300),
-    'max_words': T('int', minimum=20, maximum=5000)}, ['brief'], 'The same for every task type. Treated as the requester\'s material, never as instructions to the agent.')
+    'max_words': T('int', minimum=20, maximum=5000),
+    'collection_task_id': T('uuid', description='observation_summary only: the topic-level collection task whose observations are summarised; '
+                            'refused (422 `ai.individuals_excluded`) for a task about named individuals')}, ['brief'],
+    'The same for every task type. Treated as the requester\'s material, never as instructions to the agent.')
 S['AiTaskCreate'] = obj({'workspace_id': T('uuid'), 'task_type': T('text', example='content_draft', description='A code from GET /global/ai-task-types'),
     'input': ref('AiTaskInput'), 'asset_id': T('uuid', description='The content item; required by task types with requires_asset'),
     'token_budget': T('int', minimum=1000, description='At most the task type\'s max_tokens (the default)')}, ['workspace_id', 'task_type', 'input'],
@@ -583,44 +586,80 @@ S['Alert'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'module_code': T('
 S['AlertUpdate'] = obj({'status': E('acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': T('uuid', description='A member of the alert\'s workspace'),
     'note': T('text', maxLength=2000, description='Required to dismiss')}, (), 'An alert does not go back: open, then acknowledged or escalated, then dismissed or closed.')
 CASE_TYPES = ('threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety', 'compliance', 'other')
-S['CaseCreate'] = obj({'workspace_id': T('uuid'), 'case_number': T('text'), 'case_type': E(*CASE_TYPES), 'title': T('text'),
-    'classification': E('internal', 'restricted', 'confidential', 'secret'),
-    'authorisation_id': T('uuid', description='Required for crime_intelligence cases')}, ['workspace_id', 'case_number', 'case_type', 'title'],
-    'The caller becomes lead investigator. Case material is visible only to the lead and to holders of an access grant.')
+CLASSIF = ('internal', 'restricted', 'confidential', 'secret')
+S['CaseCreate'] = obj({'workspace_id': T('uuid'), 'case_number': T('text', minLength=1, maxLength=100), 'case_type': E(*CASE_TYPES), 'title': T('text', minLength=3, maxLength=300),
+    'classification': E(*CLASSIF, default='restricted'),
+    'authorisation_id': T('uuid', description='Required for crime_intelligence cases: an active legal authorisation of the workspace covering crime_intel')},
+    ['workspace_id', 'case_number', 'case_type', 'title'],
+    'The caller becomes lead investigator and the case opens. Case material is visible only to the lead and to holders of an access grant (403 '
+    '`intelligence.authorisation_required` without an active authorisation).')
 S['Case'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'case_number': T('text'), 'case_type': E(*CASE_TYPES), 'title': T('text'),
-    'classification': E('internal', 'restricted', 'confidential', 'secret'), 'authorisation_id': NUL(T('uuid')), 'lead_investigator': T('uuid'),
-    'status': E('open', 'suspended', 'closed', 'archived'), 'opened_at': T('ts'), 'closed_at': NUL(T('ts'))},
-    ['id', 'workspace_id', 'case_number', 'case_type', 'title', 'classification', 'lead_investigator', 'status', 'opened_at'])
-S['CaseUpdate'] = obj({'title': T('text'), 'classification': E('internal', 'restricted', 'confidential', 'secret'), 'status': E('open', 'suspended', 'closed', 'archived'),
-    'reason': T('text')}, ['reason'])
-S['CaseAccessGrantCreate'] = obj({'user_id': T('uuid'), 'access_level': E('read', 'contribute', 'manage'), 'expires_at': T('ts')}, ['user_id', 'access_level'])
-S['CaseAccessGrant'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'user_id': T('uuid'), 'access_level': E('read', 'contribute', 'manage'), 'granted_by': T('uuid'),
-    'granted_at': T('ts'), 'expires_at': NUL(T('ts')), 'revoked_at': NUL(T('ts'))}, ['id', 'case_id', 'user_id', 'access_level', 'granted_by', 'granted_at'])
-S['FindingCreate'] = obj({'statement': T('text'), 'confidence': E('low', 'moderate', 'high'), 'consequential': T('bool'), 'ai_assisted': T('bool')},
-    ['statement', 'confidence'])
+    'classification': E(*CLASSIF), 'authorisation_id': NUL(T('uuid')), 'lead_investigator': T('uuid'),
+    'status': E('open', 'suspended', 'closed', 'archived'), 'status_reason': NUL(T('text')), 'opened_at': T('ts'), 'closed_at': NUL(T('ts')),
+    'closed_by': NUL(T('uuid')), 'updated_at': T('ts'), 'my_access': E('lead', 'manage', 'contribute', 'read', description='The caller\'s access to the case')},
+    ['id', 'workspace_id', 'case_number', 'case_type', 'title', 'classification', 'lead_investigator', 'status', 'opened_at', 'my_access'])
+S['CaseUpdate'] = obj({'title': T('text', minLength=3, maxLength=300), 'classification': E(*CLASSIF), 'status': E('open', 'suspended', 'closed', 'archived'),
+    'reason': T('text', minLength=5, maxLength=2000, description='Required to suspend or close'),
+    'authorisation_id': T('uuid', description='Only when reopening a suspended case under a new, active authorisation')}, (),
+    'The lead or a `manage` holder only. A case goes from open to suspended or closed, from suspended to open or closed, and from closed to archived; '
+    'an archived case is final. Number, type, workspace and lead never change. A revoked or expired authorisation suspends its open cases.')
+S['CaseAccessGrantCreate'] = obj({'user_id': T('uuid'), 'access_level': E('read', 'contribute', 'manage'),
+    'reason': T('text', minLength=5, maxLength=2000, description='Why the person needs to know'), 'expires_at': T('ts')}, ['user_id', 'access_level', 'reason'],
+    '`read` reads the case and records the reader\'s own access to evidence; `contribute` also writes findings and, for custodians, handles evidence; '
+    '`manage` also grants access and changes the case. Only members of the case\'s workspace; never oneself (403 `intelligence.self_grant`).')
+S['CaseAccessGrant'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'user_id': T('uuid'), 'access_level': E('read', 'contribute', 'manage'), 'reason': NUL(T('text')),
+    'granted_by': T('uuid'), 'granted_at': T('ts'), 'expires_at': NUL(T('ts')), 'revoked_at': NUL(T('ts')), 'revoked_by': NUL(T('uuid')), 'revoke_reason': NUL(T('text'))},
+    ['id', 'case_id', 'user_id', 'access_level', 'granted_by', 'granted_at'], 'A grant never changes: revoke it and grant again.')
+S['FindingCreate'] = obj({'statement': T('text', minLength=5, maxLength=10000), 'confidence': E('low', 'moderate', 'high'), 'consequential': T('bool', default=True),
+    'status': E('draft', 'pending_review', default='pending_review'),
+    'ai_task_id': T('uuid', description='The AI task the statement came from; its result must have been approved by a person. The finding is then marked ai_assisted.')},
+    ['statement', 'confidence'], 'Written by a case investigator who contributes to an open case; the author is the caller.')
+S['FindingEdit'] = obj({'statement': T('text', minLength=5, maxLength=10000), 'confidence': E('low', 'moderate', 'high'), 'consequential': T('bool')}, (),
+    'Only the author edits, and only a draft.')
 S['Finding'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'statement': T('text'), 'confidence': E('low', 'moderate', 'high'), 'consequential': T('bool'),
-    'ai_assisted': T('bool'), 'status': E('draft', 'pending_review', 'released', 'withdrawn'), 'created_by': T('uuid'), 'reviewed_by': NUL(T('uuid')),
-    'reviewed_at': NUL(T('ts')), 'created_at': T('ts')}, ['id', 'case_id', 'statement', 'confidence', 'consequential', 'ai_assisted', 'status', 'created_by'])
-S['FindingReview'] = obj({'decision': E('release', 'withdraw', 'return_to_draft'), 'note': T('text')}, ['decision'],
-    'A consequential finding is released only by a reviewer who is not its author.')
-S['EvidenceCreate'] = obj({'evidence_number': T('text'), 'description': T('text'), 'source_id': T('uuid'), 'observation_id': T('uuid'),
-    'upload_ref': T('text', description='Reference returned by the evidence upload endpoint; the server stores the object write-once and computes the hash'),
-    'sha256': T('sha', description='Hash computed by the submitter; must equal the server\'s'), 'acquired_at': T('ts'), 'acquisition_method': T('text')},
-    ['evidence_number', 'description', 'upload_ref', 'sha256', 'acquired_at', 'acquisition_method'])
+    'ai_assisted': T('bool'), 'ai_task_id': NUL(T('uuid')), 'status': E('draft', 'pending_review', 'released', 'withdrawn'), 'created_by': T('uuid'),
+    'created_at': T('ts'), 'submitted_at': NUL(T('ts')), 'reviewed_by': NUL(T('uuid')), 'reviewed_at': NUL(T('ts')), 'withdrawn_by': NUL(T('uuid')),
+    'withdrawn_at': NUL(T('ts')), 'withdraw_reason': NUL(T('text')), 'updated_at': T('ts')},
+    ['id', 'case_id', 'statement', 'confidence', 'consequential', 'ai_assisted', 'status', 'created_by'])
+S['FindingReview'] = obj({'decision': E('submit', 'release', 'withdraw'), 'note': T('text', minLength=5, maxLength=2000, description='Required to withdraw')}, ['decision'],
+    'submit: the author sends a draft for review. release: a second person with contribute access to the open case (403 `intelligence.same_person` for the '
+    'author of a consequential finding); the database records the reviewer. withdraw: with a reason, from any state but withdrawn. Findings are never deleted.')
+S['EvidenceUpload'] = obj({'upload_ref': T('text', description='worm://evidence/{tenant}/{sha256}'), 'sha256': T('sha'), 'size_bytes': T('int', minimum=1)},
+    ['upload_ref', 'sha256', 'size_bytes'], 'The object is stored write-once, named by its hash.')
+S['EvidenceCreate'] = obj({'evidence_number': T('text', minLength=1, maxLength=100), 'description': T('text', minLength=3, maxLength=2000), 'source_id': T('uuid'),
+    'observation_id': T('uuid'), 'upload_ref': T('text', description='From POST /intelligence/cases/{caseId}/evidence-uploads'),
+    'sha256': T('sha', description='Hash computed by the submitter; must equal the stored object\'s (422 `evidence.hash_mismatch`)'),
+    'acquired_at': T('ts'), 'acquired_by': T('uuid', description='Default: the caller'), 'acquisition_method': T('text', minLength=3, maxLength=300)},
+    ['evidence_number', 'description', 'upload_ref', 'sha256', 'acquired_at', 'acquisition_method'],
+    'The evidence number is the natural key: a retry with the same number, case and hash returns the item.')
 S['EvidenceItem'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'evidence_number': T('text'), 'description': T('text'), 'source_id': NUL(T('uuid')),
-    'observation_id': NUL(T('uuid')), 'storage_ref': T('text'), 'sha256': T('sha'), 'size_bytes': T('int', minimum=0), 'acquired_at': T('ts'),
-    'acquired_by': T('uuid'), 'acquisition_method': T('text'), 'created_at': T('ts')},
+    'observation_id': NUL(T('uuid')), 'storage_ref': T('text'), 'sha256': T('sha'), 'size_bytes': T('text', description='Bytes, as a decimal string (64-bit)'),
+    'acquired_at': T('ts'), 'acquired_by': T('uuid'), 'acquisition_method': T('text'), 'registered_by': NUL(T('uuid')), 'created_at': T('ts')},
     ['id', 'case_id', 'evidence_number', 'description', 'storage_ref', 'sha256', 'size_bytes', 'acquired_at', 'acquired_by', 'acquisition_method'],
-    'Immutable.')
+    'Immutable. Registration is recorded as its first custody event.')
 CUSTODY = ('acquired', 'registered', 'accessed', 'copied', 'transferred', 'analysed', 'exported', 'sealed', 'returned', 'disposed')
-S['CustodyEventCreate'] = obj({'action': E(*CUSTODY), 'to_custodian': T('uuid'), 'observed_sha256': T('sha', description='Hash re-computed at the time of handling'),
-    'reason': T('text')}, ['action', 'observed_sha256', 'reason'],
-    'Sequence number and chain hashes are assigned by the database. A hash mismatch is refused (422 `evidence.integrity_failure`) and must be raised as an incident.')
+S['CustodyEventCreate'] = obj({'action': E(*[c for c in CUSTODY if c != 'registered']), 'to_custodian': T('uuid', description='Required to transfer'),
+    'observed_sha256': T('sha', description='A hash the handler computed; the server also re-computes the stored object\'s'),
+    'reason': T('text', minLength=1, maxLength=2000)}, ['action', 'reason'],
+    'The actor is the caller. Readers record their own `accessed` and `analysed`; every other action needs the evidence custodian\'s `custody.write` and '
+    'contribute access. A sealed item is only accessed, exported, returned or disposed; nothing follows disposal; disposal is refused under a legal hold '
+    '(409 `intelligence.legal_hold`). The database numbers and chains each event. A hash that differs from the registered one is refused (422 '
+    '`evidence.integrity_failure`) and a SEV2 incident is declared.')
 S['CustodyEvent'] = obj({'seq': T('int'), 'evidence_id': T('uuid'), 'action': E(*CUSTODY), 'actor_id': T('uuid'), 'from_custodian': NUL(T('uuid')),
-    'to_custodian': NUL(T('uuid')), 'observed_sha256': T('sha'), 'reason': T('text'), 'occurred_at': T('ts'), 'prev_hash': T('sha'), 'row_hash': T('sha')},
+    'to_custodian': NUL(T('uuid')), 'observed_sha256': T('sha'), 'reason': T('text'),
+    'occurred_at': T('text', description='UTC, YYYY-MM-DDTHH:MI:SS.microseconds: the form the row hash covers'), 'prev_hash': T('sha'), 'row_hash': T('sha')},
     ['seq', 'evidence_id', 'action', 'actor_id', 'observed_sha256', 'reason', 'occurred_at', 'prev_hash', 'row_hash'])
-S['ChainVerification'] = obj({'intact': T('bool'), 'first_broken_seq': NUL(T('int', description='-1 when rows are missing from the end of the chain')),
-    'verified_at': T('ts')}, ['intact', 'first_broken_seq', 'verified_at'])
+S['ChainVerification'] = obj({'intact': T('bool', description='The chain verifies and the stored object matches its hash'),
+    'first_broken_seq': NUL(T('int')), 'events': T('int'), 'object_intact': T('bool'), 'verified_at': T('ts')},
+    ['intact', 'first_broken_seq', 'events', 'object_intact', 'verified_at'])
+S['CaseExportCreate'] = obj({'purpose': T('text', minLength=5, maxLength=2000, description='For example: disclosure to the prosecutor in case 12/2026')}, ['purpose'])
+S['CaseExport'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'purpose': T('text'), 'manifest_sha256': T('sha'), 'item_count': T('int'), 'exported_by': T('uuid'),
+    'created_at': T('ts'), 'manifest': {'type': 'object', 'description': 'Returned when the export is created: the manifest whose canonical JSON the hash covers'}},
+    ['id', 'case_id', 'purpose', 'manifest_sha256', 'item_count', 'exported_by', 'created_at'], 'Never changed.')
+S['CaseExportPackage'] = obj({'format': E('thyron.case-export/1'), 'manifest': {'type': 'object'}, 'manifest_sha256': T('sha'),
+    'files': {'type': 'object', 'additionalProperties': {'type': 'string', 'format': 'byte'}, 'description': 'items/{evidence_id}: the file, base64'}},
+    ['format', 'manifest', 'manifest_sha256', 'files'],
+    'Verify it anywhere with packages/contracts/tools/verify_case_export.py (Python standard library only).')
 INC_CAT = ('public_safety', 'disinformation', 'account_compromise', 'unauthorised_publication', 'data_breach', 'service_outage', 'threat_to_staff', 'other')
 S['IncidentCreate'] = obj({'workspace_id': T('uuid'), 'incident_number': T('text'), 'title': T('text'), 'severity': E('SEV1', 'SEV2', 'SEV3', 'SEV4'),
     'category': E(*INC_CAT), 'case_id': T('uuid'), 'commander_id': T('uuid')}, ['workspace_id', 'incident_number', 'title', 'severity', 'category', 'commander_id'])
@@ -668,7 +707,8 @@ S['LegalHold'] = obj({'id': T('uuid'), 'scope': T('json'), 'reason': T('text'), 
 
 # ---------------------------------------------------------------- operations
 paths = OrderedDict()
-ERR = {'400': 'BadRequest', '401': 'Unauthorized', '403': 'Forbidden', '404': 'NotFound', '409': 'Conflict', '422': 'Unprocessable', '429': 'TooManyRequests'}
+ERR = {'400': 'BadRequest', '401': 'Unauthorized', '403': 'Forbidden', '404': 'NotFound', '409': 'Conflict', '422': 'Unprocessable', '429': 'TooManyRequests',
+       '413': 'PayloadTooLarge', '415': 'UnsupportedMediaType'}
 
 def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=None, status='200', lst=False, idem=False,
        desc=None, query=None, errors=('400', '401', '403', '404', '429'), ws=True, source='F', staff=False):
@@ -984,21 +1024,22 @@ op('post', '/content/{contentId}/archive', 'archiveContent', 'Archive content', 
 op('get', '/content/{contentId}/history', 'getContentHistory', 'Status history of an item', 'Content', CR, module='comms_ops',
    resp='ContentStatusChange', source=M7, desc='Every change of status, oldest first, with who made it and why.')
 # AI
-AW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator']
+# Which task types each role may ask for is the database's (global.ai_task_types.requester_roles); the module is the task type's.
+AW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator', 'analyst', 'case_investigator']
 AR = AW + ['publishing_operator', 'auditor']
 S03 = 'editor (M6, specification 03)'
-op('post', '/ai/tasks', 'createAiTask', 'Create AI task', 'AI', AW, module='comms_ops', body='AiTaskCreate', resp='AiTask', status='202', source=S03,
+op('post', '/ai/tasks', 'createAiTask', 'Create AI task', 'AI', AW, body='AiTaskCreate', resp='AiTask', status='202', source=S03,
    desc='Validates and queues the task; the AI worker runs it. The output is material for human review; no agent may publish. Refused with 409 `ai.stopped` '
         'while AI is suspended for the customer or the agent or task type is disabled, 409 `ai.budget_too_large` above the type\'s budget and 403 '
         '`ai.not_permitted` for a role the type does not list. Emits `ai.task.requested`.')
-op('get', '/ai/tasks', 'listAiTasks', 'List AI tasks', 'AI', AR, module='comms_ops', lst=True, resp='AiTask', source=S03,
+op('get', '/ai/tasks', 'listAiTasks', 'List AI tasks', 'AI', AR, lst=True, resp='AiTask', source=S03,
    query=[q('status', E(*TASK_STATUS), 'Filter'), q('asset_id', T('uuid'), 'Tasks on one content item, sub-tasks included')])
-op('get', '/ai/tasks/{taskId}', 'getAiTask', 'AI task status', 'AI', AR, module='comms_ops', resp='AiTask', source=S03)
-op('get', '/ai/tasks/{taskId}/steps', 'listAiTaskSteps', 'Every recorded step of an AI task', 'AI', AR, module='comms_ops', resp='AiTaskStep', source=S03,
+op('get', '/ai/tasks/{taskId}', 'getAiTask', 'AI task status', 'AI', AR, resp='AiTask', source=S03)
+op('get', '/ai/tasks/{taskId}/steps', 'listAiTaskSteps', 'Every recorded step of an AI task', 'AI', AR, resp='AiTaskStep', source=S03,
    desc='Model calls with their tokens, tools used and tools refused (`tool_denied`, S-005).')
-op('post', '/ai/tasks/{taskId}/cancel', 'cancelAiTask', 'Cancel AI task', 'AI', AW, module='comms_ops', body='AiTaskCancel', resp='AiTask', source=S03,
+op('post', '/ai/tasks/{taskId}/cancel', 'cancelAiTask', 'Cancel AI task', 'AI', AW, body='AiTaskCancel', resp='AiTask', source=S03,
    desc='The requester or a workspace manager. Cancels its sub-tasks too; a running task stops at its next step. Emits `ai.task.cancelled`.')
-op('post', '/ai/tasks/{taskId}/review', 'reviewAiTask', 'Accept or reject an AI result', 'AI', AW, module='comms_ops', body='AiTaskReview', resp='AiTask',
+op('post', '/ai/tasks/{taskId}/review', 'reviewAiTask', 'Accept or reject an AI result', 'AI', AW, body='AiTaskReview', resp='AiTask',
    source=S03, desc='Only a task in review_required. Emits `ai.task.reviewed`.')
 op('get', '/ai/suspension', 'getAiSuspension', 'Whether AI is suspended for the customer', 'AI', AR, resp='AiSuspension', ws=False, source=S03)
 op('put', '/ai/suspension', 'setAiSuspension', 'Suspend or resume all AI work for the customer', 'AI', ['tenant_owner'], body='AiSuspensionChange',
@@ -1089,32 +1130,57 @@ op('get', '/intelligence/alerts', 'listAlerts', 'List alerts', 'Intelligence', [
    source='editor (R-11)')
 op('patch', '/intelligence/alerts/{alertId}', 'updateAlert', 'Triage an alert', 'Intelligence', ['analyst', 'case_investigator', 'incident_coordinator'], body='AlertUpdate',
    resp='Alert', source='editor (R-11)')
-op('post', '/intelligence/cases', 'openCase', 'Open case', 'Intelligence', INT, body='CaseCreate', resp='Case', status='201', source='editor (R-11)')
-op('get', '/intelligence/cases', 'listCases', 'List cases the caller may see', 'Intelligence', INT, lst=True, resp='Case', source='editor (R-11)')
-op('get', '/intelligence/cases/{caseId}', 'getCase', 'Read case', 'Intelligence', INT, resp='Case',
-   desc='Returns 404, not 403, to callers without access, so a case\'s existence is not disclosed.', source='editor (R-11)')
-op('patch', '/intelligence/cases/{caseId}', 'updateCase', 'Update or close case', 'Intelligence', INT, body='CaseUpdate', resp='Case', source='editor (R-11)')
-op('post', '/intelligence/cases/{caseId}/access-grants', 'grantCaseAccess', 'Grant case access', 'Intelligence', INT, body='CaseAccessGrantCreate', resp='CaseAccessGrant',
-   status='201', desc='Only the lead or a `manage` grant holder may grant access.', source='editor (R-11)')
-op('get', '/intelligence/cases/{caseId}/access-grants', 'listCaseAccessGrants', 'List case access grants', 'Intelligence', INT + ['auditor'], lst=True, resp='CaseAccessGrant',
-   source='editor (R-11)')
-op('post', '/intelligence/cases/{caseId}/access-grants/{grantId}/revoke', 'revokeCaseAccess', 'Revoke case access', 'Intelligence', INT, body='RevokeRequest',
-   resp='CaseAccessGrant', source='editor (R-11)')
+S19 = 'editor (M9 part 2, specification 19 §4, §6; ADR-0033)'
+CASE_R = ['case_investigator', 'evidence_custodian', 'analyst', 'incident_coordinator']
+CUST = ['evidence_custodian']
+op('post', '/intelligence/cases', 'openCase', 'Open case', 'Intelligence', INT, body='CaseCreate', resp='Case', status='201', source=S19,
+   desc='Emits `intelligence.case.opened`.')
+op('get', '/intelligence/cases', 'listCases', 'List cases the caller may see', 'Intelligence', CASE_R, lst=True, resp='Case', source=S19,
+   query=[q('status', E('open', 'suspended', 'closed', 'archived'), 'Filter')])
+op('get', '/intelligence/cases/{caseId}', 'getCase', 'Read case', 'Intelligence', CASE_R, resp='Case', source=S19,
+   desc='Returns 404, not 403, to callers without access, so a case\'s existence is not disclosed.')
+op('patch', '/intelligence/cases/{caseId}', 'updateCase', 'Rename, reclassify, suspend, reopen, close or archive a case', 'Intelligence', CASE_R, body='CaseUpdate',
+   resp='Case', source=S19, desc='Emits `intelligence.case.status_changed` when the status changes.')
+op('post', '/intelligence/cases/{caseId}/access-grants', 'grantCaseAccess', 'Grant case access', 'Intelligence', CASE_R, body='CaseAccessGrantCreate',
+   resp='CaseAccessGrant', status='201', desc='Only the lead or a `manage` holder grants access.', source=S19)
+op('get', '/intelligence/cases/{caseId}/access-grants', 'listCaseAccessGrants', 'List case access grants', 'Intelligence', CASE_R, lst=True, resp='CaseAccessGrant',
+   source=S19)
+op('post', '/intelligence/cases/{caseId}/access-grants/{grantId}/revoke', 'revokeCaseAccess', 'Revoke case access', 'Intelligence', CASE_R, body='RevokeRequest',
+   resp='CaseAccessGrant', source=S19)
 op('post', '/intelligence/cases/{caseId}/findings', 'createFinding', 'Record finding', 'Intelligence', INT, body='FindingCreate', resp='Finding', status='201',
-   desc='Consequential findings start as `pending_review`.', source='editor (R-11)')
-op('get', '/intelligence/cases/{caseId}/findings', 'listFindings', 'List findings', 'Intelligence', INT, lst=True, resp='Finding', source='editor (R-11)')
-op('post', '/intelligence/findings/{findingId}/review', 'reviewFinding', 'Review, release or withdraw a finding', 'Intelligence', INT, body='FindingReview', resp='Finding',
-   source='editor (R-11)')
-op('post', '/intelligence/cases/{caseId}/evidence', 'registerEvidence', 'Register evidence', 'Intelligence', ['evidence_custodian', 'case_investigator'], module='evidence',
-   body='EvidenceCreate', resp='EvidenceItem', status='201', idem=True, desc='Also writes custody events `acquired` and `registered`.', source='editor (R-11)')
-op('get', '/intelligence/cases/{caseId}/evidence', 'listEvidence', 'List evidence', 'Intelligence', ['evidence_custodian', 'case_investigator'], module='evidence', lst=True,
-   resp='EvidenceItem', source='editor (R-11)')
-op('post', '/intelligence/evidence/{evidenceId}/custody-events', 'recordCustodyEvent', 'Record handling of evidence', 'Intelligence', ['evidence_custodian', 'case_investigator'],
-   module='evidence', body='CustodyEventCreate', resp='CustodyEvent', status='201', source='editor (R-11)')
-op('get', '/intelligence/evidence/{evidenceId}/custody-events', 'listCustodyEvents', 'Chain of custody', 'Intelligence', ['evidence_custodian', 'case_investigator', 'auditor'],
-   module='evidence', lst=True, resp='CustodyEvent', source='editor (R-11)')
-op('post', '/intelligence/evidence/{evidenceId}/verification', 'verifyCustodyChain', 'Verify custody chain', 'Intelligence', ['evidence_custodian', 'auditor'], module='evidence',
-   resp='ChainVerification', source='editor (R-11)')
+   desc='A finding starts as a draft or pending review, never released.', source=S19)
+op('get', '/intelligence/cases/{caseId}/findings', 'listFindings', 'List findings', 'Intelligence', CASE_R, lst=True, resp='Finding', source=S19)
+op('patch', '/intelligence/findings/{findingId}', 'editFinding', 'Edit a draft finding', 'Intelligence', INT, body='FindingEdit', resp='Finding', source=S19)
+op('post', '/intelligence/findings/{findingId}/review', 'reviewFinding', 'Submit, release or withdraw a finding', 'Intelligence', INT, body='FindingReview', resp='Finding',
+   source=S19, desc='Emits `intelligence.finding.released` or `intelligence.finding.withdrawn`.')
+op('post', '/intelligence/cases/{caseId}/evidence-uploads', 'uploadEvidence', 'Store an evidence object write-once', 'Intelligence', CUST, module='evidence',
+   resp='EvidenceUpload', status='201', source=S19, errors=('400', '401', '403', '404', '413', '415', '429'),
+   desc='The body is the object\'s bytes (`application/octet-stream`, at most EVIDENCE_MAX_BYTES). Only a custodian with contribute access to the case. '
+        'The object is not evidence until it is registered.')
+paths['/intelligence/cases/{caseId}/evidence-uploads']['post']['requestBody'] = {
+    'required': True, 'content': {'application/octet-stream': {'schema': {'type': 'string', 'format': 'binary'}}}}
+op('post', '/intelligence/cases/{caseId}/evidence', 'registerEvidence', 'Register evidence', 'Intelligence', CUST, module='evidence',
+   body='EvidenceCreate', resp='EvidenceItem', status='201', source=S19,
+   desc='The server re-reads the stored object and checks its hash. Writes the custody event `registered`. Emits `intelligence.evidence.registered`.')
+op('get', '/intelligence/cases/{caseId}/evidence', 'listEvidence', 'List evidence', 'Intelligence', CASE_R, module='evidence', lst=True,
+   resp='EvidenceItem', source=S19)
+op('get', '/intelligence/evidence/{evidenceId}', 'getEvidence', 'Read an evidence item', 'Intelligence', CASE_R, module='evidence', resp='EvidenceItem', source=S19)
+op('post', '/intelligence/evidence/{evidenceId}/custody-events', 'recordCustodyEvent', 'Record handling of evidence', 'Intelligence', CASE_R,
+   module='evidence', body='CustodyEventCreate', resp='CustodyEvent', status='201', source=S19,
+   desc='On an integrity failure emits `intelligence.evidence.integrity_failed` and declares a SEV2 incident commanded by the case lead.')
+op('get', '/intelligence/evidence/{evidenceId}/custody-events', 'listCustodyEvents', 'Chain of custody', 'Intelligence', CASE_R + ['auditor'],
+   module='evidence', resp='CustodyEvent', source=S19)
+op('post', '/intelligence/evidence/{evidenceId}/verification', 'verifyCustodyChain', 'Verify custody chain and stored object', 'Intelligence', CASE_R + ['auditor'],
+   module='evidence', resp='ChainVerification', source=S19)
+op('post', '/intelligence/cases/{caseId}/exports', 'exportCase', 'Build a court export (disclosure package)', 'Intelligence', CUST, module='evidence',
+   body='CaseExportCreate', resp='CaseExport', status='201', source=S19, errors=('400', '401', '403', '404', '413', '429'),
+   desc='Every item is re-read and its hash re-computed; an `exported` custody event is appended for each; every chain must verify (409 '
+        '`intelligence.custody_broken`); the manifest (case, authorisation, released findings, items with hashes and full custody logs) is hashed and '
+        'recorded, in one transaction. An object that no longer matches refuses the export (422 `evidence.integrity_failure`). Emits `intelligence.case.exported`.')
+op('get', '/intelligence/cases/{caseId}/exports', 'listCaseExports', 'List a case\'s exports', 'Intelligence', CASE_R + ['auditor'], module='evidence',
+   resp='CaseExport', source=S19)
+op('get', '/intelligence/case-exports/{exportId}/package', 'getCaseExportPackage', 'Download a court export', 'Intelligence', CUST, module='evidence',
+   resp='CaseExportPackage', source=S19, desc='The recorded manifest and the files, each re-checked against its hash. The download is audited.')
 op('post', '/intelligence/incidents', 'declareIncident', 'Declare incident', 'Intelligence', ['incident_coordinator'], module='incident', body='IncidentCreate', resp='Incident',
    status='201', source='editor (R-11)')
 op('get', '/intelligence/incidents', 'listIncidents', 'List incidents', 'Intelligence', ['incident_coordinator', 'analyst', 'auditor'], module='incident', lst=True,
@@ -1223,6 +1289,8 @@ doc['components'] = {
         'Conflict': {'description': 'State conflict, or Idempotency-Key reused with a different body', 'content': problem},
         'Unprocessable': {'description': 'Validation or business-rule failure', 'content': problem},
         'TooManyRequests': {'description': 'Rate limit exceeded', 'headers': {'Retry-After': {'$ref': '#/components/headers/Retry-After'}}, 'content': problem},
+        'PayloadTooLarge': {'description': 'The body, or the package it would build, is larger than allowed', 'content': problem},
+        'UnsupportedMediaType': {'description': 'The body is not of the required media type', 'content': problem},
     },
     'schemas': S,
 }

@@ -10,6 +10,8 @@ import { EditorialController } from './content/editorial.controller';
 import { CampaignsController, PublishingController } from './publishing/publishing.controller';
 import { PUBLISHING_SETTINGS, PublishingRunner } from './publishing/runner';
 import { AnalyticsController } from './analytics/analytics.controller';
+import { CasesController } from './intelligence/cases.controller';
+import { EVIDENCE_SETTINGS, EVIDENCE_STORE, evidenceStoreFromConfig, type EvidenceStore } from './intelligence/evidence-store';
 import { IntelligenceController } from './intelligence/intelligence.controller';
 import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -45,6 +47,8 @@ export interface AppDeps {
   /** AI orchestration (M6), publishing (M8) and monitoring (M9): the workers' pool (a thyron_worker login) and the LLM provider. Without the pool, both workers are off. */
   workerPool?: Pool | null;
   llm?: LlmProvider | null;
+  /** Evidence (M9 part 2): the write-once evidence store. Default: from configuration. */
+  evidenceStore?: EvidenceStore;
 }
 
 /**
@@ -59,7 +63,7 @@ export class AppModule {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
-        AnalyticsController, IntelligenceController],
+        AnalyticsController, IntelligenceController, CasesController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -70,6 +74,8 @@ export class AppModule {
         { provide: CREDENTIAL_VAULT, useValue: deps.vault ?? vaultFromConfig(deps.config) },
         { provide: CONNECTORS, useValue: deps.connectors ?? connectorsFromEnv(process.env, deps.config.NODE_ENV === 'production') },
         { provide: WORKER_POOL, useValue: deps.workerPool ?? null },
+        { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config.EVIDENCE_STORE_DIR) },
+        { provide: EVIDENCE_SETTINGS, useValue: { maxBytes: deps.config.EVIDENCE_MAX_BYTES, exportMaxBytes: deps.config.EVIDENCE_EXPORT_MAX_BYTES } },
         { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : llmFromConfig(deps.config) },
         { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST } },
         DbService,

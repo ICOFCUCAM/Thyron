@@ -4,7 +4,9 @@ interface PgError { code?: string; routine?: string; message?: string; constrain
 
 const PROBLEM_CODE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 /** Rule refusals about the request's own content (422), not the state of the record (409). */
-const UNPROCESSABLE = new Set(['intelligence.outside_authorisation', 'intelligence.query_invalid', 'intelligence.period_too_long', 'analytics.period_invalid']);
+const UNPROCESSABLE = new Set(['intelligence.outside_authorisation', 'intelligence.query_invalid', 'intelligence.period_too_long', 'analytics.period_invalid',
+  'intelligence.grant_invalid', 'intelligence.evidence_invalid', 'intelligence.custody_invalid', 'intelligence.export_incomplete',
+  'ai.input_invalid', 'ai.individuals_excluded']);
 
 /**
  * Maps database refusals to problems. The database is the last line of

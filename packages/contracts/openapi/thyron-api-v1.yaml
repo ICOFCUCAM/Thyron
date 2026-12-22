@@ -5772,7 +5772,8 @@ paths:
       - client_admin
       - editorial_manager
       - content_creator
-      x-thyron-module: comms_ops
+      - analyst
+      - case_investigator
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5823,9 +5824,10 @@ paths:
       - client_admin
       - editorial_manager
       - content_creator
+      - analyst
+      - case_investigator
       - publishing_operator
       - auditor
-      x-thyron-module: comms_ops
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5893,9 +5895,10 @@ paths:
       - client_admin
       - editorial_manager
       - content_creator
+      - analyst
+      - case_investigator
       - publishing_operator
       - auditor
-      x-thyron-module: comms_ops
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5944,9 +5947,10 @@ paths:
       - client_admin
       - editorial_manager
       - content_creator
+      - analyst
+      - case_investigator
       - publishing_operator
       - auditor
-      x-thyron-module: comms_ops
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5995,7 +5999,8 @@ paths:
       - client_admin
       - editorial_manager
       - content_creator
-      x-thyron-module: comms_ops
+      - analyst
+      - case_investigator
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -6054,7 +6059,8 @@ paths:
       - client_admin
       - editorial_manager
       - content_creator
-      x-thyron-module: comms_ops
+      - analyst
+      - case_investigator
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -6112,6 +6118,8 @@ paths:
       - client_admin
       - editorial_manager
       - content_creator
+      - analyst
+      - case_investigator
       - publishing_operator
       - auditor
       x-thyron-source: editor (M6, specification 03)
@@ -8091,11 +8099,12 @@ paths:
     post:
       operationId: openCase
       summary: Open case
+      description: Emits `intelligence.case.opened`.
       tags:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8144,12 +8153,26 @@ paths:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - suspended
+          - closed
+          - archived
+        description: Filter
       responses:
         '200':
           description: OK
@@ -8185,7 +8208,10 @@ paths:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8223,12 +8249,16 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     patch:
       operationId: updateCase
-      summary: Update or close case
+      summary: Rename, reclassify, suspend, reopen, close or archive a case
+      description: Emits `intelligence.case.status_changed` when the status changes.
       tags:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8276,12 +8306,15 @@ paths:
     post:
       operationId: grantCaseAccess
       summary: Grant case access
-      description: Only the lead or a `manage` grant holder may grant access.
+      description: Only the lead or a `manage` holder grants access.
       tags:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8336,8 +8369,10 @@ paths:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      - auditor
-      x-thyron-source: editor (R-11)
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8383,7 +8418,10 @@ paths:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8439,12 +8477,12 @@ paths:
     post:
       operationId: createFinding
       summary: Record finding
-      description: Consequential findings start as `pending_review`.
+      description: A finding starts as a draft or pending review, never released.
       tags:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8499,7 +8537,10 @@ paths:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8537,15 +8578,68 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /intelligence/findings/{findingId}/review:
-    post:
-      operationId: reviewFinding
-      summary: Review, release or withdraw a finding
+  /intelligence/findings/{findingId}:
+    patch:
+      operationId: editFinding
+      summary: Edit a draft finding
       tags:
       - Intelligence
       x-thyron-roles:
       - case_investigator
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: findingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FindingEdit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindingEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/findings/{findingId}/review:
+    post:
+      operationId: reviewFinding
+      summary: Submit, release or withdraw a finding
+      description: Emits `intelligence.finding.released` or `intelligence.finding.withdrawn`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8591,22 +8685,82 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /intelligence/cases/{caseId}/evidence:
+  /intelligence/cases/{caseId}/evidence-uploads:
     post:
-      operationId: registerEvidence
-      summary: Register evidence
-      description: Also writes custody events `acquired` and `registered`.
+      operationId: uploadEvidence
+      summary: Store an evidence object write-once
+      description: The body is the object's bytes (`application/octet-stream`, at most EVIDENCE_MAX_BYTES). Only a custodian with contribute access
+        to the case. The object is not evidence until it is registered.
       tags:
       - Intelligence
       x-thyron-roles:
       - evidence_custodian
-      - case_investigator
       x-thyron-module: evidence
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceUploadEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+  /intelligence/cases/{caseId}/evidence:
+    post:
+      operationId: registerEvidence
+      summary: Register evidence
+      description: The server re-reads the stored object and checks its hash. Writes the custody event `registered`. Emits `intelligence.evidence.registered`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - evidence_custodian
+      x-thyron-module: evidence
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
       - name: caseId
         in: path
         required: true
@@ -8657,10 +8811,12 @@ paths:
       tags:
       - Intelligence
       x-thyron-roles:
-      - evidence_custodian
       - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
       x-thyron-module: evidence
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8698,17 +8854,68 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /intelligence/evidence/{evidenceId}:
+    get:
+      operationId: getEvidence
+      summary: Read an evidence item
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-module: evidence
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: evidenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceItemEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /intelligence/evidence/{evidenceId}/custody-events:
     post:
       operationId: recordCustodyEvent
       summary: Record handling of evidence
+      description: On an integrity failure emits `intelligence.evidence.integrity_failed` and declares a SEV2 incident commanded by the case lead.
       tags:
       - Intelligence
       x-thyron-roles:
-      - evidence_custodian
       - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
       x-thyron-module: evidence
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8762,11 +8969,13 @@ paths:
       tags:
       - Intelligence
       x-thyron-roles:
-      - evidence_custodian
       - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
       - auditor
       x-thyron-module: evidence
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8776,8 +8985,6 @@ paths:
         schema:
           type: string
           format: uuid
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: OK
@@ -8793,7 +9000,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CustodyEventListEnvelope'
+                $ref: '#/components/schemas/CustodyEventEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -8807,14 +9014,17 @@ paths:
   /intelligence/evidence/{evidenceId}/verification:
     post:
       operationId: verifyCustodyChain
-      summary: Verify custody chain
+      summary: Verify custody chain and stored object
       tags:
       - Intelligence
       x-thyron-roles:
+      - case_investigator
       - evidence_custodian
+      - analyst
+      - incident_coordinator
       - auditor
       x-thyron-module: evidence
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8850,6 +9060,162 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/exports:
+    post:
+      operationId: exportCase
+      summary: Build a court export (disclosure package)
+      description: Every item is re-read and its hash re-computed; an `exported` custody event is appended for each; every chain must verify (409
+        `intelligence.custody_broken`); the manifest (case, authorisation, released findings, items with hashes and full custody logs) is hashed
+        and recorded, in one transaction. An object that no longer matches refuses the export (422 `evidence.integrity_failure`). Emits `intelligence.case.exported`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - evidence_custodian
+      x-thyron-module: evidence
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseExportCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseExportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listCaseExports
+      summary: List a case's exports
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-module: evidence
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseExportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-exports/{exportId}/package:
+    get:
+      operationId: getCaseExportPackage
+      summary: Download a court export
+      description: The recorded manifest and the files, each re-checked against its hash. The download is audited.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - evidence_custodian
+      x-thyron-module: evidence
+      x-thyron-source: editor (M9 part 2, specification 19 §4, §6; ADR-0033)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: exportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseExportPackageEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /intelligence/incidents:
@@ -9855,6 +10221,18 @@ components:
       headers:
         Retry-After:
           $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PayloadTooLarge:
+      description: The body, or the package it would build, is larger than allowed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: The body is not of the required media type
       content:
         application/problem+json:
           schema:
@@ -12841,6 +13219,11 @@ components:
           type: integer
           minimum: 20
           maximum: 5000
+        collection_task_id:
+          type: string
+          format: uuid
+          description: 'observation_summary only: the topic-level collection task whose observations are summarised; refused (422 `ai.individuals_excluded`)
+            for a task about named individuals'
       required:
       - brief
       description: The same for every task type. Treated as the requester's material, never as instructions to the agent.
@@ -15417,6 +15800,8 @@ components:
           format: uuid
         case_number:
           type: string
+          minLength: 1
+          maxLength: 100
         case_type:
           type: string
           enum:
@@ -15428,6 +15813,8 @@ components:
           - other
         title:
           type: string
+          minLength: 3
+          maxLength: 300
         classification:
           type: string
           enum:
@@ -15435,16 +15822,18 @@ components:
           - restricted
           - confidential
           - secret
+          default: restricted
         authorisation_id:
           type: string
           format: uuid
-          description: Required for crime_intelligence cases
+          description: 'Required for crime_intelligence cases: an active legal authorisation of the workspace covering crime_intel'
       required:
       - workspace_id
       - case_number
       - case_type
       - title
-      description: The caller becomes lead investigator. Case material is visible only to the lead and to holders of an access grant.
+      description: The caller becomes lead investigator and the case opens. Case material is visible only to the lead and to holders of an access
+        grant (403 `intelligence.authorisation_required` without an active authorisation).
       additionalProperties: false
     Case:
       type: object
@@ -15491,6 +15880,10 @@ components:
           - suspended
           - closed
           - archived
+        status_reason:
+          type:
+          - string
+          - 'null'
         opened_at:
           type: string
           format: date-time
@@ -15499,6 +15892,22 @@ components:
           - string
           - 'null'
           format: date-time
+        closed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+        my_access:
+          type: string
+          enum:
+          - lead
+          - manage
+          - contribute
+          - read
+          description: The caller's access to the case
       required:
       - id
       - workspace_id
@@ -15509,12 +15918,15 @@ components:
       - lead_investigator
       - status
       - opened_at
+      - my_access
       additionalProperties: false
     CaseUpdate:
       type: object
       properties:
         title:
           type: string
+          minLength: 3
+          maxLength: 300
         classification:
           type: string
           enum:
@@ -15531,8 +15943,16 @@ components:
           - archived
         reason:
           type: string
-      required:
-      - reason
+          minLength: 5
+          maxLength: 2000
+          description: Required to suspend or close
+        authorisation_id:
+          type: string
+          format: uuid
+          description: Only when reopening a suspended case under a new, active authorisation
+      description: The lead or a `manage` holder only. A case goes from open to suspended or closed, from suspended to open or closed, and from
+        closed to archived; an archived case is final. Number, type, workspace and lead never change. A revoked or expired authorisation suspends
+        its open cases.
       additionalProperties: false
     CaseAccessGrantCreate:
       type: object
@@ -15546,12 +15966,20 @@ components:
           - read
           - contribute
           - manage
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+          description: Why the person needs to know
         expires_at:
           type: string
           format: date-time
       required:
       - user_id
       - access_level
+      - reason
+      description: '`read` reads the case and records the reader''s own access to evidence; `contribute` also writes findings and, for custodians,
+        handles evidence; `manage` also grants access and changes the case. Only members of the case''s workspace; never oneself (403 `intelligence.self_grant`).'
       additionalProperties: false
     CaseAccessGrant:
       type: object
@@ -15571,6 +15999,10 @@ components:
           - read
           - contribute
           - manage
+        reason:
+          type:
+          - string
+          - 'null'
         granted_by:
           type: string
           format: uuid
@@ -15587,6 +16019,15 @@ components:
           - string
           - 'null'
           format: date-time
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoke_reason:
+          type:
+          - string
+          - 'null'
       required:
       - id
       - case_id
@@ -15594,12 +16035,15 @@ components:
       - access_level
       - granted_by
       - granted_at
+      description: 'A grant never changes: revoke it and grant again.'
       additionalProperties: false
     FindingCreate:
       type: object
       properties:
         statement:
           type: string
+          minLength: 5
+          maxLength: 10000
         confidence:
           type: string
           enum:
@@ -15608,11 +16052,38 @@ components:
           - high
         consequential:
           type: boolean
-        ai_assisted:
-          type: boolean
+          default: true
+        status:
+          type: string
+          enum:
+          - draft
+          - pending_review
+          default: pending_review
+        ai_task_id:
+          type: string
+          format: uuid
+          description: The AI task the statement came from; its result must have been approved by a person. The finding is then marked ai_assisted.
       required:
       - statement
       - confidence
+      description: Written by a case investigator who contributes to an open case; the author is the caller.
+      additionalProperties: false
+    FindingEdit:
+      type: object
+      properties:
+        statement:
+          type: string
+          minLength: 5
+          maxLength: 10000
+        confidence:
+          type: string
+          enum:
+          - low
+          - moderate
+          - high
+        consequential:
+          type: boolean
+      description: Only the author edits, and only a draft.
       additionalProperties: false
     Finding:
       type: object
@@ -15635,6 +16106,11 @@ components:
           type: boolean
         ai_assisted:
           type: boolean
+        ai_task_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         status:
           type: string
           enum:
@@ -15645,6 +16121,14 @@ components:
         created_by:
           type: string
           format: uuid
+        created_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         reviewed_by:
           type:
           - string
@@ -15655,7 +16139,21 @@ components:
           - string
           - 'null'
           format: date-time
-        created_at:
+        withdrawn_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        withdrawn_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        withdraw_reason:
+          type:
+          - string
+          - 'null'
+        updated_at:
           type: string
           format: date-time
       required:
@@ -15674,22 +16172,49 @@ components:
         decision:
           type: string
           enum:
+          - submit
           - release
           - withdraw
-          - return_to_draft
         note:
           type: string
+          minLength: 5
+          maxLength: 2000
+          description: Required to withdraw
       required:
       - decision
-      description: A consequential finding is released only by a reviewer who is not its author.
+      description: 'submit: the author sends a draft for review. release: a second person with contribute access to the open case (403 `intelligence.same_person`
+        for the author of a consequential finding); the database records the reviewer. withdraw: with a reason, from any state but withdrawn.
+        Findings are never deleted.'
+      additionalProperties: false
+    EvidenceUpload:
+      type: object
+      properties:
+        upload_ref:
+          type: string
+          description: worm://evidence/{tenant}/{sha256}
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        size_bytes:
+          type: integer
+          minimum: 1
+      required:
+      - upload_ref
+      - sha256
+      - size_bytes
+      description: The object is stored write-once, named by its hash.
       additionalProperties: false
     EvidenceCreate:
       type: object
       properties:
         evidence_number:
           type: string
+          minLength: 1
+          maxLength: 100
         description:
           type: string
+          minLength: 3
+          maxLength: 2000
         source_id:
           type: string
           format: uuid
@@ -15698,16 +16223,22 @@ components:
           format: uuid
         upload_ref:
           type: string
-          description: Reference returned by the evidence upload endpoint; the server stores the object write-once and computes the hash
+          description: From POST /intelligence/cases/{caseId}/evidence-uploads
         sha256:
           type: string
           pattern: ^[0-9a-f]{64}$
-          description: Hash computed by the submitter; must equal the server's
+          description: Hash computed by the submitter; must equal the stored object's (422 `evidence.hash_mismatch`)
         acquired_at:
           type: string
           format: date-time
+        acquired_by:
+          type: string
+          format: uuid
+          description: 'Default: the caller'
         acquisition_method:
           type: string
+          minLength: 3
+          maxLength: 300
       required:
       - evidence_number
       - description
@@ -15715,6 +16246,7 @@ components:
       - sha256
       - acquired_at
       - acquisition_method
+      description: 'The evidence number is the natural key: a retry with the same number, case and hash returns the item.'
       additionalProperties: false
     EvidenceItem:
       type: object
@@ -15745,8 +16277,8 @@ components:
           type: string
           pattern: ^[0-9a-f]{64}$
         size_bytes:
-          type: integer
-          minimum: 0
+          type: string
+          description: Bytes, as a decimal string (64-bit)
         acquired_at:
           type: string
           format: date-time
@@ -15755,6 +16287,11 @@ components:
           format: uuid
         acquisition_method:
           type: string
+        registered_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
         created_at:
           type: string
           format: date-time
@@ -15769,7 +16306,7 @@ components:
       - acquired_at
       - acquired_by
       - acquisition_method
-      description: Immutable.
+      description: Immutable. Registration is recorded as its first custody event.
       additionalProperties: false
     CustodyEventCreate:
       type: object
@@ -15778,7 +16315,6 @@ components:
           type: string
           enum:
           - acquired
-          - registered
           - accessed
           - copied
           - transferred
@@ -15790,18 +16326,22 @@ components:
         to_custodian:
           type: string
           format: uuid
+          description: Required to transfer
         observed_sha256:
           type: string
           pattern: ^[0-9a-f]{64}$
-          description: Hash re-computed at the time of handling
+          description: A hash the handler computed; the server also re-computes the stored object's
         reason:
           type: string
+          minLength: 1
+          maxLength: 2000
       required:
       - action
-      - observed_sha256
       - reason
-      description: Sequence number and chain hashes are assigned by the database. A hash mismatch is refused (422 `evidence.integrity_failure`)
-        and must be raised as an incident.
+      description: The actor is the caller. Readers record their own `accessed` and `analysed`; every other action needs the evidence custodian's
+        `custody.write` and contribute access. A sealed item is only accessed, exported, returned or disposed; nothing follows disposal; disposal
+        is refused under a legal hold (409 `intelligence.legal_hold`). The database numbers and chains each event. A hash that differs from the
+        registered one is refused (422 `evidence.integrity_failure`) and a SEV2 incident is declared.
       additionalProperties: false
     CustodyEvent:
       type: object
@@ -15844,7 +16384,7 @@ components:
           type: string
         occurred_at:
           type: string
-          format: date-time
+          description: 'UTC, YYYY-MM-DDTHH:MI:SS.microseconds: the form the row hash covers'
         prev_hash:
           type: string
           pattern: ^[0-9a-f]{64}$
@@ -15867,18 +16407,95 @@ components:
       properties:
         intact:
           type: boolean
+          description: The chain verifies and the stored object matches its hash
         first_broken_seq:
           type:
           - integer
           - 'null'
-          description: -1 when rows are missing from the end of the chain
+        events:
+          type: integer
+        object_intact:
+          type: boolean
         verified_at:
           type: string
           format: date-time
       required:
       - intact
       - first_broken_seq
+      - events
+      - object_intact
       - verified_at
+      additionalProperties: false
+    CaseExportCreate:
+      type: object
+      properties:
+        purpose:
+          type: string
+          minLength: 5
+          maxLength: 2000
+          description: 'For example: disclosure to the prosecutor in case 12/2026'
+      required:
+      - purpose
+      additionalProperties: false
+    CaseExport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        manifest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        item_count:
+          type: integer
+        exported_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        manifest:
+          type: object
+          description: 'Returned when the export is created: the manifest whose canonical JSON the hash covers'
+      required:
+      - id
+      - case_id
+      - purpose
+      - manifest_sha256
+      - item_count
+      - exported_by
+      - created_at
+      description: Never changed.
+      additionalProperties: false
+    CaseExportPackage:
+      type: object
+      properties:
+        format:
+          type: string
+          enum:
+          - thyron.case-export/1
+        manifest:
+          type: object
+        manifest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        files:
+          type: object
+          additionalProperties:
+            type: string
+            format: byte
+          description: 'items/{evidence_id}: the file, base64'
+      required:
+      - format
+      - manifest
+      - manifest_sha256
+      - files
+      description: Verify it anywhere with packages/contracts/tools/verify_case_export.py (Python standard library only).
       additionalProperties: false
     IncidentCreate:
       type: object
@@ -17749,6 +18366,17 @@ components:
       - data
       - meta
       additionalProperties: false
+    EvidenceUploadEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EvidenceUpload'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     EvidenceItemEnvelope:
       type: object
       properties:
@@ -17784,24 +18412,33 @@ components:
       - data
       - meta
       additionalProperties: false
-    CustodyEventListEnvelope:
+    ChainVerificationEnvelope:
       type: object
       properties:
         data:
-          type: array
-          items:
-            $ref: '#/components/schemas/CustodyEvent'
+          $ref: '#/components/schemas/ChainVerification'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
       - data
       - meta
       additionalProperties: false
-    ChainVerificationEnvelope:
+    CaseExportEnvelope:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/ChainVerification'
+          $ref: '#/components/schemas/CaseExport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseExportPackageEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CaseExportPackage'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

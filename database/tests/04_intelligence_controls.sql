@@ -64,11 +64,13 @@ VALUES ('a0000000-0000-0000-0000-0000000f1001', 'a0000000-0000-0000-0000-0000000
         '11111111-0000-0000-0000-000000000003');
 SELECT test.ok((SELECT status FROM intelligence.findings WHERE id = 'a0000000-0000-0000-0000-0000000f1001') = 'pending_review',
                'a new finding starts pending review');
-SELECT test.fails($$UPDATE intelligence.findings SET status = 'released', reviewed_by = created_by, reviewed_at = now()
-  WHERE id = 'a0000000-0000-0000-0000-0000000f1001'$$,
-  '23514', 'the author of a consequential finding cannot release it');
 SELECT test.fails($$UPDATE intelligence.findings SET status = 'released' WHERE id = 'a0000000-0000-0000-0000-0000000f1001'$$,
-  '23514', 'a consequential finding cannot be released unreviewed');
+  '42501', 'the author of a consequential finding cannot release it');
+SELECT test.fails($$UPDATE intelligence.findings SET reviewed_by = '11111111-0000-0000-0000-000000000004' WHERE id = 'a0000000-0000-0000-0000-0000000f1001'$$,
+  '42501', 'the application cannot write a reviewer; the database records the person who releases');
+RESET ROLE;
+SELECT test.fails($$UPDATE intelligence.findings SET status = 'released' WHERE id = 'a0000000-0000-0000-0000-0000000f1001'$$,
+  '23514', 'a consequential finding cannot be released unreviewed, even by the owner role');
 
 -- Evidence and custody.
 INSERT INTO intelligence.evidence_items (id, tenant_id, workspace_id, case_id, evidence_number, description, storage_ref,
@@ -78,9 +80,9 @@ VALUES ('a0000000-0000-0000-0000-0000000e1001', 'a0000000-0000-0000-0000-0000000
         encode(digest('evidence bytes', 'sha256'), 'hex'), 14, now(), '11111111-0000-0000-0000-000000000003', 'platform export');
 INSERT INTO intelligence.custody_events (tenant_id, workspace_id, evidence_id, action, actor_id, observed_sha256, reason, seq, prev_hash, row_hash)
 SELECT tenant_id, workspace_id, id, a, '11111111-0000-0000-0000-000000000003', sha256, 'case work', 0, '', ''
-  FROM intelligence.evidence_items, unnest(ARRAY['acquired', 'registered', 'analysed']) AS a
+  FROM intelligence.evidence_items, unnest(ARRAY['acquired', 'analysed']) AS a
  WHERE id = 'a0000000-0000-0000-0000-0000000e1001';
-SELECT test.ok((SELECT max(seq) FROM intelligence.custody_events) = 3, 'custody events are numbered by the database');
+SELECT test.ok((SELECT max(seq) FROM intelligence.custody_events) = 3, 'custody events are numbered by the database, registration first');
 SELECT test.ok(intelligence.verify_custody_chain('a0000000-0000-0000-0000-0000000e1001') IS NULL, 'the custody chain verifies');
 SELECT test.fails($$INSERT INTO intelligence.custody_events (tenant_id, workspace_id, evidence_id, action, actor_id, observed_sha256, reason, seq, prev_hash, row_hash)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'a0000000-0000-0000-0000-0000000e1001',
@@ -103,9 +105,11 @@ VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000
 SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002',
                      '11111111-0000-0000-0000-000000000004');
 SELECT test.ok((SELECT count(*) FROM intelligence.cases) = 1, 'a granted colleague sees the case');
-SELECT test.succeeds($$UPDATE intelligence.findings SET status = 'released', reviewed_by = '11111111-0000-0000-0000-000000000004',
-  reviewed_at = now() WHERE id = 'a0000000-0000-0000-0000-0000000f1001'$$,
+SELECT test.ok((SELECT count(*) FROM intelligence.custody_events) = 3, 'and its custody log');
+SELECT test.succeeds($$UPDATE intelligence.findings SET status = 'released' WHERE id = 'a0000000-0000-0000-0000-0000000f1001'$$,
   'a second, granted person reviews and releases the finding');
+SELECT test.ok((SELECT reviewed_by FROM intelligence.findings WHERE id = 'a0000000-0000-0000-0000-0000000f1001') = '11111111-0000-0000-0000-000000000004',
+               'the database records the reviewer');
 RESET ROLE;
 
 -- Tampering is detected even when someone with superuser rights edits a row.

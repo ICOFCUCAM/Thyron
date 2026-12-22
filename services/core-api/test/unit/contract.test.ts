@@ -15,6 +15,7 @@ import { AiController } from '../../src/ai/ai.controller';
 import { ContentController } from '../../src/content/content.controller';
 import { CampaignsController, PublishingController } from '../../src/publishing/publishing.controller';
 import { AnalyticsController } from '../../src/analytics/analytics.controller';
+import { CasesController } from '../../src/intelligence/cases.controller';
 import { IntelligenceController } from '../../src/intelligence/intelligence.controller';
 import { EditorialController } from '../../src/content/editorial.controller';
 import { ALLOW_STAFF, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
@@ -27,7 +28,7 @@ import { ALLOW_STAFF, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decor
 const contract = parse(readFileSync(join(__dirname, '../../../../packages/contracts/openapi/thyron-api-v1.yaml'), 'utf8'));
 const controllers = [IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController, AccountsController,
   AiController, ContentController, EditorialController, PublishingController, CampaignsController,
-  AnalyticsController, IntelligenceController];
+  AnalyticsController, IntelligenceController, CasesController];
 
 interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean; signedIn: boolean }
 

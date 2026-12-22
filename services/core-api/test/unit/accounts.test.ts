@@ -77,7 +77,8 @@ describe('connector configuration', () => {
 });
 
 describe('vault configuration', () => {
-  const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://h/db', OIDC_ISSUER: 'https://idp.test/', OIDC_AUDIENCE: 'a', OIDC_JWKS_URI: 'https://idp.test/jwks' };
+  const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://h/db', OIDC_ISSUER: 'https://idp.test/', OIDC_AUDIENCE: 'a', OIDC_JWKS_URI: 'https://idp.test/jwks',
+    EVIDENCE_STORE_DIR: '/var/lib/thyron/evidence' };
   it('production needs the KV vault over https', () => {
     expect(() => loadConfig(env)).toThrow('CREDENTIAL_VAULT: must be kv in production');
     expect(() => loadConfig({ ...env, CREDENTIAL_VAULT: 'kv' })).toThrow('VAULT_ADDR');
