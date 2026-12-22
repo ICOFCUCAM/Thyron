@@ -1,0 +1,49 @@
+{
+  "format": "thyron.site-description/1",
+  "site": "Example ministry, primary data centre",
+  "jurisdiction": "KE",
+  "deployment_model": "customer_operated",
+  "technical_mode": "private",
+  "registration": {
+    "data_storage_locations": ["nbo-dc1"],
+    "processing_locations": ["nbo-dc1"],
+    "backup_locations": ["msa-dc2"],
+    "access_locations": ["KE"],
+    "ai_processing_locations": ["nbo-dc1"],
+    "customer_managed_keys": true
+  },
+  "location_jurisdictions": { "nbo-dc1": "KE", "msa-dc2": "KE" },
+  "observed": {
+    "endpoints": [
+      { "name": "database", "role": "data_storage", "host": "db.thyron.internal", "resolves_to": ["10.10.0.5"], "location": "nbo-dc1" },
+      { "name": "workers", "role": "processing", "host": "k8s.thyron.internal", "resolves_to": ["10.10.1.0"], "location": "nbo-dc1" },
+      { "name": "backup vault", "role": "backup", "host": "backup.thyron.internal", "resolves_to": ["10.20.0.9"], "location": "msa-dc2" },
+      { "name": "web", "role": "access", "host": "thyron.example.go.ke", "resolves_to": ["196.200.10.10"], "location": "KE" },
+      { "name": "model server", "role": "ai_processing", "host": "llm.thyron.internal", "resolves_to": ["10.10.2.2"], "location": "nbo-dc1" },
+      { "name": "log store", "role": "logs", "host": "logs.thyron.internal", "resolves_to": ["10.10.3.3"], "location": "nbo-dc1" }
+    ],
+    "key_custody": [
+      { "purpose": "database", "custodian": "customer", "kms": "customer HSM", "location": "nbo-dc1", "hsm": true },
+      { "purpose": "object_storage", "custodian": "customer", "kms": "customer HSM", "location": "nbo-dc1", "hsm": true },
+      { "purpose": "vault", "custodian": "customer", "kms": "customer HSM", "location": "nbo-dc1", "hsm": true },
+      { "purpose": "backups", "custodian": "customer", "kms": "customer HSM", "location": "msa-dc2", "hsm": true }
+    ],
+    "vendor_access_grants": [
+      { "grantee": "THYRON support", "standing": false, "approved_by": "head of ICT", "granted_at": "2026-12-01T08:00:00Z", "expires_at": "2026-12-01T10:00:00Z", "logged_in_audit": true, "location": "KE" }
+    ],
+    "operators": [
+      { "organisation": "Ministry ICT directorate", "role": "platform operations", "location": "KE", "cleared": true, "clearance_confirmed_by": "security officer" }
+    ],
+    "outbound_connections": [],
+    "ai_providers": [ { "name": "self-hosted open-weight model", "location": "nbo-dc1", "self_hosted": true } ],
+    "disconnected_operation_test": { "passed": true, "at": "2026-12-10T09:00:00Z" },
+    "audit_chain_verification": { "passed": true, "at": "2026-12-10T09:30:00Z" }
+  },
+  "legal": {
+    "operator_entity": "Ministry ICT directorate",
+    "operator_incorporated_in": "KE",
+    "foreign_parent_jurisdictions": [],
+    "foreign_law_exposure": "None declared: a government department with no foreign parent.",
+    "review": { "reviewed_by": "office of the attorney general", "reviewed_at": "2026-12-12T00:00:00Z", "reference": "opinion 2026/41" }
+  }
+}

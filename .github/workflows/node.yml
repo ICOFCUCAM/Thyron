@@ -2,10 +2,10 @@ name: node
 
 on:
   push:
-    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'services/**', 'database/**',
+    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**',
             'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
   pull_request:
-    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'services/**', 'database/**',
+    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**',
             'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
 
 permissions:
