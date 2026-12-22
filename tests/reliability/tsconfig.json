@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "jest"],
+    "baseUrl": ".",
+    "noEmit": true,
+    "paths": {
+      "@thyron/observability": ["../../packages/observability/src"],
+      "@thyron/audit-sdk": ["../../packages/audit-sdk/src"]
+    }
+  },
+  "include": ["*.ts", "../../services/core-api/src/types.d.ts"]
+}
