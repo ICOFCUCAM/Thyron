@@ -37,6 +37,22 @@ const schema = z.object({
   OAUTH_REDIRECT_URIS: z.string().default('')
     .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
     .pipe(z.array(z.string().url().refine((u) => u.startsWith('https://'), 'must use https')).max(20)),
+  // AI orchestration (M6, ADR-0029). 'none' turns the AI worker off; tasks then wait in the queue.
+  // The provider's API key is read from its own variable (ANTHROPIC_API_KEY) by the provider's SDK,
+  // server-side only, and is never part of this configuration.
+  AI_PROVIDER: z.enum(['none', 'anthropic']).default('none'),
+  AI_MODEL: z.string().regex(/^[a-z0-9][a-z0-9._-]{1,100}$/).optional(),
+  // Where the provider processes requests, in the national environments' region vocabulary (ai_processing_regions).
+  AI_PROVIDER_REGION: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/).optional(),
+  AI_INFERENCE_GEO: z.string().regex(/^[a-z]{2,10}$/).optional(),
+  AI_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  AI_FALLBACKS: bool.default(true),
+  AI_DISCLOSURE_LABEL: z.string().trim().min(5).max(200).default('Prepared with AI assistance and reviewed by people'),
+  AI_RUNNER_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
+  // Start the worker as soon as a task is asked for, rather than at its next interval.
+  AI_RUN_ON_REQUEST: bool.default(true),
+  // The AI worker's own database login, a member of thyron_worker only.
+  WORKER_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
 }).superRefine((c, ctx) => {
   const platform = ['PLATFORM_OIDC_ISSUER', 'PLATFORM_OIDC_AUDIENCE', 'PLATFORM_OIDC_JWKS_URI', 'PLATFORM_DATABASE_URL'] as const;
   const set = platform.filter((k) => c[k] !== undefined);
@@ -48,6 +64,11 @@ const schema = z.object({
   }
   if (c.CREDENTIAL_VAULT === 'kv') {
     for (const k of ['VAULT_ADDR', 'VAULT_TOKEN'] as const) if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the kv credential vault' });
+  }
+  if (c.AI_PROVIDER !== 'none') {
+    for (const k of ['AI_MODEL', 'AI_PROVIDER_REGION', 'WORKER_DATABASE_URL'] as const) {
+      if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required when an AI provider is configured' });
+    }
   }
   if (c.NODE_ENV === 'production') {
     if (c.CREDENTIAL_VAULT !== 'kv') ctx.addIssue({ code: 'custom', path: ['CREDENTIAL_VAULT'], message: 'must be kv in production' });
@@ -72,11 +93,16 @@ export function platformEnabled(c: AppConfig): boolean {
 /** Validates the environment at start-up. Error text names fields, never values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const r = schema.safeParse(env);
-  if (!r.success) {
-    const fields = r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+  const issues = r.success ? [] : [...r.error.issues];
+  // Checked for presence only: the key itself never enters the configuration.
+  if (r.success && r.data.AI_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
+    issues.push({ code: 'custom', path: ['ANTHROPIC_API_KEY'], message: 'required when AI_PROVIDER is anthropic', input: undefined } as never);
+  }
+  if (!r.success || issues.length > 0) {
+    const fields = issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new Error(`invalid configuration: ${fields}`);
   }
-  return r.data;
+  return r.data!;
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');

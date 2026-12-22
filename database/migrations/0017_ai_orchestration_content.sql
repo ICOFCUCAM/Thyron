@@ -230,7 +230,7 @@ BEGIN
   allowed := CASE OLD.status
     WHEN 'created'         THEN ARRAY['validating', 'cancelled']
     WHEN 'validating'      THEN ARRAY['queued', 'failed', 'cancelled']
-    WHEN 'queued'          THEN ARRAY['executing', 'cancelled']
+    WHEN 'queued'          THEN ARRAY['executing', 'failed', 'cancelled']
     WHEN 'executing'       THEN ARRAY['review_required', 'completed', 'failed', 'cancelled']
     WHEN 'review_required' THEN ARRAY['approved', 'rejected', 'cancelled']
     WHEN 'approved'        THEN ARRAY['completed']
@@ -356,6 +356,9 @@ BEGIN
   IF t.id IS NULL OR t.status <> 'executing' THEN
     RAISE EXCEPTION 'steps are recorded only for an executing task' USING ERRCODE = 'check_violation', HINT = 'ai.not_executing';
   END IF;
+  IF ai.stopped_reason(t.tenant_id, t.agent_code, t.task_type) IS NOT NULL THEN
+    RAISE EXCEPTION 'AI cannot run: %', ai.stopped_reason(t.tenant_id, t.agent_code, t.task_type) USING ERRCODE = 'check_violation', HINT = 'ai.stopped';
+  END IF;
   IF p_outcome = 'ok' AND p_tool IS NOT NULL AND NOT ai.tool_permitted(p_task, p_tool) THEN
     RAISE EXCEPTION 'the % agent does not hold the tool %', t.agent_code, p_tool USING ERRCODE = 'insufficient_privilege', HINT = 'ai.tool_not_permitted';
   END IF;
@@ -385,6 +388,28 @@ $$;
 REVOKE ALL ON FUNCTION ai.tool_permitted(uuid, text), ai.record_step(uuid, text, text, text, integer, integer, text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION ai.tool_permitted(uuid, text), ai.record_step(uuid, text, text, text, integer, integer, text, jsonb) TO thyron_worker;
 GRANT EXECUTE ON FUNCTION ai.tool_permitted(uuid, text) TO thyron_app;
+
+-- The worker's queue: the oldest queued top-level task of any customer,
+-- locked so that two workers never take the same one. The worker then sets
+-- that task's context and moves it to executing in the same transaction.
+-- Sub-tasks are run by their supervisor, not taken from the queue.
+-- RLS is forced for the owner too: this policy lets the queue function (owned
+-- by thyron_owner) see and lock queued top-level tasks, only while no tenant
+-- context is set, and never change them.
+CREATE POLICY queue_read ON ai.tasks FOR SELECT TO thyron_owner
+  USING (status = 'queued' AND parent_task_id IS NULL AND COALESCE(current_setting('app.tenant_id', true), '') = '');
+CREATE POLICY queue_lock ON ai.tasks FOR UPDATE TO thyron_owner
+  USING (status = 'queued' AND parent_task_id IS NULL AND COALESCE(current_setting('app.tenant_id', true), '') = '')
+  WITH CHECK (false);
+CREATE OR REPLACE FUNCTION ai.next_queued_task() RETURNS TABLE (task_id uuid, tenant_id uuid, workspace_id uuid, requested_by uuid)
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT t.id, t.tenant_id, t.workspace_id, t.requested_by FROM ai.tasks t
+   WHERE t.status = 'queued' AND t.parent_task_id IS NULL
+   ORDER BY t.created_at, t.id
+   LIMIT 1 FOR UPDATE SKIP LOCKED
+$$;
+REVOKE ALL ON FUNCTION ai.next_queued_task() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ai.next_queued_task() TO thyron_worker;
 
 -- ---------------------------------------------------------------- content
 CREATE OR REPLACE FUNCTION content.check_asset() RETURNS trigger

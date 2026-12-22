@@ -29,6 +29,7 @@ const Heartbeat = z.strictObject({ product_version: semver, status: z.enum(['hea
 const AddonSwitch = z.strictObject({ enabled: z.boolean(), reason });
 const RateLimitCreate = z.strictObject({ scope: z.enum(['per_account', 'per_application', 'per_user']), operation: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
   window_seconds: z.number().int().min(1).max(2678400), max_requests: z.number().int().min(1), source: z.string().trim().min(5).max(500) });
+const AiSwitch = z.strictObject({ status: z.enum(['active', 'disabled']), reason });
 const RateLimitUpdate = z.strictObject({ window_seconds: z.number().int().min(1).max(2678400).optional(), max_requests: z.number().int().min(1).optional(),
   source: z.string().trim().min(5).max(500).optional(), reason });
 
@@ -97,6 +98,32 @@ export class GlobalAdminController {
       return r;
     });
     return envelope(req, row);
+  }
+
+  // ------------------------------------------------------------ AI kill switches (M6)
+  /** Disables (or re-enables) an agent for every customer; running tasks stop at their next step. Its tools are never changed here. */
+  @Patch('ai-agents/:code')
+  @Staff('platform_super_admin')
+  async switchAgent(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('code') code: string, @Body() body: unknown) {
+    return envelope(req, await this.aiSwitch(req, s, 'global.ai_agents', 'ai_agent', code, parseBody(AiSwitch, body)));
+  }
+
+  @Patch('ai-task-types/:code')
+  @Staff('platform_super_admin')
+  async switchTaskType(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('code') code: string, @Body() body: unknown) {
+    return envelope(req, await this.aiSwitch(req, s, 'global.ai_task_types', 'ai_task_type', code, parseBody(AiSwitch, body)));
+  }
+
+  private async aiSwitch(req: Request, s: StaffPrincipal, table: string, kind: string, code: string, b: z.infer<typeof AiSwitch>) {
+    if (!/^[a-z][a-z_]{1,40}$/.test(code)) throw Problems.validation([{ field: 'code', message: 'is not a code' }]);
+    return this.db.tx(s, async (c) => {
+      const before = (await c.query(`SELECT status FROM ${table} WHERE code = $1`, [code])).rows[0];
+      if (!before) throw Problems.notFound();
+      const r = (await c.query(`UPDATE ${table} SET status = $2 WHERE code = $1 RETURNING code, name, status`, [code, b.status])).rows[0];
+      await auditStaff(c, req, s, { action: `global.${kind}.${b.status === 'active' ? 'enabled' : 'disabled'}`, objectType: kind, objectId: null,
+        details: { code, reason: b.reason, from: before.status, to: b.status } });
+      return r;
+    });
   }
 
   // ------------------------------------------------------------ modules

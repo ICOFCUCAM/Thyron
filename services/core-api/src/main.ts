@@ -1,5 +1,6 @@
 import { createLogger, startTracing } from '@thyron/observability';
 import { Pool } from 'pg';
+import { AiRunner } from './ai/runner';
 import { createApp } from './app';
 import { staffVerifierConfig, TokenVerifier } from './auth/token-verifier';
 import { loadConfig, platformEnabled } from './config/config';
@@ -14,12 +15,18 @@ async function main() {
   const staff = platformEnabled(config);
   const staffPool = staff ? new Pool({ connectionString: config.PLATFORM_DATABASE_URL, max: 5, application_name: 'thyron-global-admin' }) : null;
   staffPool?.on('error', (err) => logger.error({ err }, 'idle staff database client error'));
+  // The AI worker runs where an AI provider and its worker login are configured (M6).
+  const workerPool = config.AI_PROVIDER !== 'none' && config.WORKER_DATABASE_URL
+    ? new Pool({ connectionString: config.WORKER_DATABASE_URL, max: 3, application_name: 'thyron-ai-worker' }) : null;
+  workerPool?.on('error', (err) => logger.error({ err }, 'idle worker database client error'));
   const app = await createApp({
     config, logger, pool, verifier: new TokenVerifier(config),
-    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null,
+    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool,
   });
   await app.listen(config.PORT, '0.0.0.0');
-  logger.info({ port: config.PORT, global_control_plane: staff }, 'core-api listening');
+  const runner = app.get(AiRunner);
+  runner.start(config.AI_RUNNER_INTERVAL_MS);
+  logger.info({ port: config.PORT, global_control_plane: staff, ai_worker: runner.enabled }, 'core-api listening');
   const stop = async () => { await app.close(); await tracing?.shutdown(); process.exit(0); };
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);

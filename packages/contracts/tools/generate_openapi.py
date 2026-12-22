@@ -289,7 +289,7 @@ S['ContentAsset'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'conten
     'status': RO(E('draft', 'in_review', 'approved', 'published', 'withdrawn', 'archived')), 'created_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts')),
     'current_version': RO(ref('ContentVersion'))}, ['id', 'workspace_id', 'content_type', 'responsible_organisation_id', 'status'])
 S['ContentCreate'] = obj({'workspace_id': T('uuid'), 'content_type': E(*CTYPES), 'responsible_organisation_id': T('uuid'), 'language': T('lang'),
-    'title': T('text'), 'body': T('text'), 'source_ids': {'type': 'array', 'items': T('uuid')}, 'ai_generated': T('bool'), 'ai_task_id': T('uuid'),
+    'title': T('text', maxLength=500), 'body': T('text', maxLength=200000), 'ai_generated': T('bool'), 'ai_task_id': T('uuid'),
     'disclosure_label': T('text', description='Required when ai_generated is true')},
     ['workspace_id', 'content_type', 'responsible_organisation_id', 'language'],
     'Creates the asset and version 1. Response `requires_review` is always true: nothing publishes without approval.')
@@ -299,11 +299,14 @@ S['ContentVersion'] = obj({'id': RO(T('uuid')), 'asset_id': T('uuid'), 'version_
     'language': T('lang'), 'ai_generated': T('bool'), 'ai_task_id': NUL(T('uuid')), 'disclosure_label': NUL(T('text')), 'created_by': NUL(T('uuid')),
     'content_sha256': RO(T('sha', description='SHA-256 of title, U+001F, body. Approvals bind to this value')), 'created_at': RO(T('ts'))},
     ['id', 'asset_id', 'version_number', 'language', 'ai_generated', 'content_sha256'], 'Immutable once written; a change is a new version.')
-S['ContentVersionCreate'] = obj({'title': T('text'), 'body': T('text'), 'language': T('lang'), 'ai_generated': T('bool'), 'ai_task_id': T('uuid'),
-    'disclosure_label': T('text')}, ['language'])
+S['ContentVersionCreate'] = obj({'title': T('text', maxLength=500), 'body': T('text', maxLength=200000), 'language': T('lang'), 'ai_generated': T('bool'),
+    'ai_task_id': T('uuid', description='An AI task of this item that has finished, when a person edits its draft'),
+    'disclosure_label': T('text', description='Required when ai_generated is true or ai_task_id is given')}, ['language'],
+    'The database numbers the version (one after the last) and records the author.')
 S['ContentSource'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'source_url': NUL(T('text', format='uri')), 'source_title': NUL(T('text')),
     'publisher': NUL(T('text')), 'retrieved_at': NUL(T('ts')), 'verification_status': RO(E('pending', 'verified', 'disputed', 'rejected')),
-    'verified_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts'))}, ['id', 'version_id', 'verification_status'])
+    'verified_by': RO(NUL(T('uuid'))), 'verified_at': RO(NUL(T('ts'))), 'verification_note': NUL(T('text')), 'ai_task_id': RO(NUL(T('uuid'))),
+    'added_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts'))}, ['id', 'version_id', 'verification_status'])
 S['ContentSourceCreate'] = obj({'version_id': T('uuid'), 'source_url': T('text', format='uri'), 'source_title': T('text'), 'publisher': T('text'),
     'retrieved_at': T('ts')}, ['version_id'], 'At least one of source_url and source_title is required.')
 S['ReviewRequestCreate'] = obj({'version_id': T('uuid'), 'note': T('text')}, ['version_id'])
@@ -318,12 +321,36 @@ S['Approval'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'version_sha2
 
 # ---------------------------------------------------------------- ai
 TASK_STATUS = ('created', 'validating', 'queued', 'executing', 'review_required', 'approved', 'rejected', 'completed', 'failed', 'cancelled')
-S['AiTaskCreate'] = obj({'workspace_id': T('uuid'), 'task_type': T('text', example='draft_public_information'), 'agent_code': T('text', example='content'),
-    'input': T('json'), 'token_budget': T('int', minimum=1)}, ['workspace_id', 'task_type', 'agent_code', 'input'])
+S['AiTaskInput'] = obj({'brief': T('text', minLength=10, maxLength=4000), 'language': T('lang'), 'audience': T('text', maxLength=300),
+    'max_words': T('int', minimum=20, maximum=5000)}, ['brief'], 'The same for every task type. Treated as the requester\'s material, never as instructions to the agent.')
+S['AiTaskCreate'] = obj({'workspace_id': T('uuid'), 'task_type': T('text', example='content_draft', description='A code from GET /global/ai-task-types'),
+    'input': ref('AiTaskInput'), 'asset_id': T('uuid', description='The content item; required by task types with requires_asset'),
+    'token_budget': T('int', minimum=1000, description='At most the task type\'s max_tokens (the default)')}, ['workspace_id', 'task_type', 'input'],
+    'The database chooses the agent, records the requester and checks the role, the module, the budget and the kill switches (migration 0017).')
 S['AiTask'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'task_type': T('text'), 'agent_code': T('text'), 'status': RO(E(*TASK_STATUS)),
-    'requested_by': T('uuid'), 'model_provider': NUL(T('text')), 'model_name': NUL(T('text')), 'output_ref': NUL(T('text')),
-    'token_budget': NUL(T('int')), 'usage': T('json'), 'created_at': T('ts'), 'updated_at': T('ts')},
-    ['id', 'workspace_id', 'task_type', 'agent_code', 'status', 'requested_by'])
+    'requested_by': T('uuid'), 'parent_task_id': NUL(T('uuid')), 'asset_id': NUL(T('uuid')), 'input': ref('AiTaskInput'), 'output': NUL(T('json')),
+    'error': NUL(T('text')), 'requires_review': T('bool'), 'model_provider': NUL(T('text')), 'model_name': NUL(T('text')),
+    'model_region': NUL(T('text', description='Where the model ran; one of the country\'s AI processing regions')),
+    'token_budget': T('int'), 'usage': T('json', description='input_tokens, output_tokens, steps'), 'reviewed_by': NUL(T('uuid')), 'reviewed_at': NUL(T('ts')),
+    'review_note': NUL(T('text')), 'cancelled_by': NUL(T('uuid')), 'started_at': NUL(T('ts')), 'finished_at': NUL(T('ts')), 'created_at': T('ts'), 'updated_at': T('ts')},
+    ['id', 'workspace_id', 'task_type', 'agent_code', 'status', 'requested_by', 'requires_review', 'token_budget', 'usage'])
+S['AiTaskReview'] = obj({'decision': E('approved', 'rejected'), 'note': T('text', maxLength=2000)}, ['decision'],
+    'Accepts or rejects the AI\'s result. Publishing still needs editorial approval (M7).')
+S['AiTaskCancel'] = obj({'reason': T('text', minLength=5, maxLength=500)}, [])
+S['AiTaskStep'] = obj({'id': T('text'), 'step': T('text', example='model.generate'), 'tool': NUL(T('text')), 'model': NUL(T('text')),
+    'input_tokens': NUL(T('int')), 'output_tokens': NUL(T('int')), 'outcome': E('ok', 'blocked_by_policy', 'tool_denied', 'error'), 'detail': T('json'),
+    'created_at': T('ts')}, ['id', 'step', 'outcome', 'created_at'], 'Append-only; written only through ai.record_step.')
+S['AiTaskType'] = obj({'code': T('text'), 'name': T('text'), 'agent_code': T('text'), 'module_code': T('text'),
+    'output_kind': E('draft', 'verification', 'review', 'research', 'plan'), 'requester_roles': T('texts'), 'requires_asset': T('bool'),
+    'requires_review': T('bool'), 'max_tokens': T('int'), 'status': E('active', 'disabled')},
+    ['code', 'name', 'agent_code', 'module_code', 'output_kind', 'requester_roles', 'requires_asset', 'requires_review', 'max_tokens', 'status'])
+S['AiSuspension'] = obj({'suspended': T('bool'), 'reason': NUL(T('text'))}, ['suspended'])
+S['AiSuspensionChange'] = obj({'suspended': T('bool'), 'reason': T('text', minLength=5, maxLength=500)}, ['suspended', 'reason'])
+S['AiSwitch'] = obj({'status': E('active', 'disabled'), 'reason': T('text', minLength=5, maxLength=500)}, ['status', 'reason'],
+    'Only the status changes: an agent\'s tools are fixed by migration and never edited through the API.')
+S['AiSwitchResult'] = obj({'code': T('text'), 'name': T('text'), 'status': E('active', 'disabled')}, ['code', 'name', 'status'])
+S['ContentSourceDecision'] = obj({'verification_status': E('pending', 'verified', 'disputed', 'rejected'), 'note': T('text', maxLength=2000)},
+    ['verification_status'], 'A person\'s decision; AI never verifies a source.')
 
 # ---------------------------------------------------------------- publishing
 S['CampaignCreate'] = obj({'workspace_id': T('uuid'), 'name': T('text'), 'objective': T('text'), 'attribution_statement': T('text'),
@@ -588,7 +615,8 @@ def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=No
     for seg in path.split('/'):
         if seg.startswith('{'):
             n = seg[1:-1]
-            params.append({'name': n, 'in': 'path', 'required': True, 'schema': T('uuid')})
+            params.append({'name': n, 'in': 'path', 'required': True,
+                           'schema': {'type': 'string', 'pattern': '^[a-z][a-z_]{1,40}$'} if n.endswith('Code') else T('uuid')})
     if lst:
         params += [{'$ref': '#/components/parameters/Cursor'}, {'$ref': '#/components/parameters/Limit'}]
     for q in (query or []):
@@ -705,6 +733,12 @@ op('get', '/global/language-packs', 'listLanguagePacks', 'List language packs', 
    lst=True, resp='LanguagePack', ws=False, errors=('400', '401', '429'), source='editor (M3)', desc='Customers see packs that are not withdrawn; staff see all.')
 op('get', '/global/agents', 'listAiAgents', 'List AI agents and their allowed tools', 'Global', ['any_authenticated'], lst=True, resp='AiAgent', ws=False,
    errors=('401', '429'), source='editor (specification 03)')
+op('get', '/global/ai-task-types', 'listAiTaskTypes', 'What customers may ask AI for', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'],
+   lst=True, resp='AiTaskType', ws=False, errors=('401', '429'), source='editor (M6)')
+op('patch', '/global/ai-agents/{agentCode}', 'switchAiAgent', 'Disable or re-enable an AI agent for every customer', 'Global', ['platform_super_admin'],
+   body='AiSwitch', resp='AiSwitchResult', ws=False, staff=True, source='editor (M6)')
+op('patch', '/global/ai-task-types/{taskTypeCode}', 'switchAiTaskType', 'Disable or re-enable an AI task type for every customer', 'Global', ['platform_super_admin'],
+   body='AiSwitch', resp='AiSwitchResult', ws=False, staff=True, source='editor (M6)')
 # National
 op('get', '/global/tenants/{tenantId}/addons', 'listTenantAddons', 'Admin section: list restricted add-on switches for a customer', 'Global',
    ['platform_super_admin'], lst=True, resp='AddonApproval', ws=False, source='editor', staff=True)
@@ -836,27 +870,49 @@ op('post', '/accounts/{accountId}/publishing-suspension', 'setAccountPublishingS
    ACC_ADMIN, module='comms_ops', body='SuspendPublishing', resp='SocialAccount',
    desc='Kill switch (specification 23). Queued jobs are held, not deleted. Emits `account.suspended`.', source='editor (M5)')
 # Content
-op('post', '/content', 'createContent', 'Create content', 'Content', ['content_creator'], module='comms_ops', body='ContentCreate', resp='ContentCreated', status='201')
-op('get', '/content', 'listContent', 'Retrieve content', 'Content', ['content_creator', 'editorial_manager', 'publishing_operator'], module='comms_ops', lst=True,
-   resp='ContentAsset', query=[q('status', E('draft', 'in_review', 'approved', 'published', 'withdrawn', 'archived'), 'Filter'), q('content_type', E(*CTYPES), 'Filter')])
-op('get', '/content/{contentId}', 'getContent', 'Read one content asset', 'Content', ['content_creator', 'editorial_manager', 'publishing_operator'], module='comms_ops',
-   resp='ContentAsset', source='editor')
-op('post', '/content/{contentId}/versions', 'createContentVersion', 'Create revision', 'Content', ['content_creator'], module='comms_ops', body='ContentVersionCreate',
-   resp='ContentVersion', status='201')
-op('get', '/content/{contentId}/versions', 'listContentVersions', 'Version history', 'Content', ['content_creator', 'editorial_manager'], module='comms_ops', lst=True,
-   resp='ContentVersion', source='editor')
-op('post', '/content/{contentId}/sources', 'addContentSource', 'Add source', 'Content', ['content_creator', 'editorial_manager'], module='comms_ops',
-   body='ContentSourceCreate', resp='ContentSource', status='201')
+CW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator']
+CR = CW + ['publishing_operator', 'auditor']
+M6C = 'editor (M6; F names content_creator only, workspace managers added)'
+op('post', '/content', 'createContent', 'Create content', 'Content', CW, module='comms_ops', body='ContentCreate', resp='ContentCreated', status='201',
+   source=M6C, desc='Creates the item as a draft with version 1. Emits `content.created`.')
+op('get', '/content', 'listContent', 'Retrieve content', 'Content', CR, module='comms_ops', lst=True,
+   resp='ContentAsset', query=[q('status', E('draft', 'in_review', 'approved', 'published', 'withdrawn', 'archived'), 'Filter'), q('content_type', E(*CTYPES), 'Filter')],
+   source='editor (M6)')
+op('get', '/content/{contentId}', 'getContent', 'Read one content asset', 'Content', CR, module='comms_ops', resp='ContentAsset', source='editor (M6)')
+op('post', '/content/{contentId}/versions', 'createContentVersion', 'Create revision', 'Content', CW, module='comms_ops', body='ContentVersionCreate',
+   resp='ContentVersion', status='201', source=M6C, desc='Refused with 409 `content.not_draft` once the item has left draft. Emits `content.version.created`.')
+op('get', '/content/{contentId}/versions', 'listContentVersions', 'Version history', 'Content', CR, module='comms_ops',
+   resp='ContentVersion', source='editor (M6)', desc='Every version, oldest first.')
+op('get', '/content/{contentId}/sources', 'listContentSources', 'Sources of every version', 'Content', CR, module='comms_ops', resp='ContentSource', source='editor (M6)')
+op('post', '/content/{contentId}/sources', 'addContentSource', 'Add source', 'Content', CW, module='comms_ops',
+   body='ContentSourceCreate', resp='ContentSource', status='201', source=M6C, desc='A source starts pending, whoever adds it.')
+op('patch', '/content/{contentId}/sources/{sourceId}', 'decideContentSource', 'Verify, dispute or reject a source', 'Content', CW, module='comms_ops',
+   body='ContentSourceDecision', resp='ContentSource', source='editor (M6)', desc='A person\'s decision, recorded with who and when. Emits `content.source.decided`.')
 op('post', '/content/{contentId}/review-requests', 'requestReview', 'Request approval', 'Content', ['content_creator'], module='comms_ops', body='ReviewRequestCreate',
    resp='ReviewRequest', status='201', desc='Separates "request review" from "decide" (R-18).', source='editor (R-18)')
 op('post', '/content/{contentId}/approvals', 'decideApproval', 'Record an editorial decision', 'Content', ['editorial_manager'], module='comms_ops',
    body='ApprovalCreate', resp='Approval', status='201',
    desc='F lists this path as "Request approval"; under R-18 it records the reviewer\'s decision (C section 3.5). Refused with 403 `editorial.two_person_rule` if the reviewer wrote the version, and with 422 `editorial.version_mismatch` if the hash differs.')
 # AI
-op('post', '/ai/tasks', 'createAiTask', 'Create AI task', 'AI', ['content_creator', 'analyst', 'case_investigator'], body='AiTaskCreate', resp='AiTask', status='202', idem=True,
-   desc='Asynchronous. Output is a draft for human review; no agent may publish.', source='editor (specification 03)')
-op('get', '/ai/tasks/{taskId}', 'getAiTask', 'AI task status', 'AI', ['content_creator', 'analyst', 'case_investigator'], resp='AiTask', source='editor (specification 03)')
-op('post', '/ai/tasks/{taskId}/cancel', 'cancelAiTask', 'Cancel AI task', 'AI', ['content_creator', 'analyst', 'case_investigator'], resp='AiTask', source='editor (specification 03)')
+AW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator']
+AR = AW + ['publishing_operator', 'auditor']
+S03 = 'editor (M6, specification 03)'
+op('post', '/ai/tasks', 'createAiTask', 'Create AI task', 'AI', AW, module='comms_ops', body='AiTaskCreate', resp='AiTask', status='202', source=S03,
+   desc='Validates and queues the task; the AI worker runs it. The output is material for human review; no agent may publish. Refused with 409 `ai.stopped` '
+        'while AI is suspended for the customer or the agent or task type is disabled, 409 `ai.budget_too_large` above the type\'s budget and 403 '
+        '`ai.not_permitted` for a role the type does not list. Emits `ai.task.requested`.')
+op('get', '/ai/tasks', 'listAiTasks', 'List AI tasks', 'AI', AR, module='comms_ops', lst=True, resp='AiTask', source=S03,
+   query=[q('status', E(*TASK_STATUS), 'Filter'), q('asset_id', T('uuid'), 'Tasks on one content item, sub-tasks included')])
+op('get', '/ai/tasks/{taskId}', 'getAiTask', 'AI task status', 'AI', AR, module='comms_ops', resp='AiTask', source=S03)
+op('get', '/ai/tasks/{taskId}/steps', 'listAiTaskSteps', 'Every recorded step of an AI task', 'AI', AR, module='comms_ops', resp='AiTaskStep', source=S03,
+   desc='Model calls with their tokens, tools used and tools refused (`tool_denied`, S-005).')
+op('post', '/ai/tasks/{taskId}/cancel', 'cancelAiTask', 'Cancel AI task', 'AI', AW, module='comms_ops', body='AiTaskCancel', resp='AiTask', source=S03,
+   desc='The requester or a workspace manager. Cancels its sub-tasks too; a running task stops at its next step. Emits `ai.task.cancelled`.')
+op('post', '/ai/tasks/{taskId}/review', 'reviewAiTask', 'Accept or reject an AI result', 'AI', AW, module='comms_ops', body='AiTaskReview', resp='AiTask',
+   source=S03, desc='Only a task in review_required. Emits `ai.task.reviewed`.')
+op('get', '/ai/suspension', 'getAiSuspension', 'Whether AI is suspended for the customer', 'AI', AR, resp='AiSuspension', ws=False, source=S03)
+op('put', '/ai/suspension', 'setAiSuspension', 'Suspend or resume all AI work for the customer', 'AI', ['tenant_owner'], body='AiSuspensionChange',
+   resp='AiSuspension', ws=False, source=S03, desc='The customer\'s kill switch: no task can be asked for or run while it is on. Emits `ai.suspension.changed`.')
 # Publishing
 op('post', '/publishing/campaigns', 'createCampaign', 'Create campaign', 'Publishing', ['publishing_operator', 'editorial_manager'], module='comms_ops',
    body='CampaignCreate', resp='Campaign', status='201', source='editor (migration 0005)')

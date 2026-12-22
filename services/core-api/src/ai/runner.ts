@@ -1,0 +1,272 @@
+import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
+import type { Logger } from '@thyron/observability';
+import type { Pool, PoolClient } from 'pg';
+import { setContext, type DbContext } from '../db/db.service';
+import { LOGGER } from '../logger.provider';
+import { AGENT_INSTRUCTIONS, OUTPUT_SCHEMAS, taskMessage, TaskInput, type OutputKind, type PromptMaterial } from './agents';
+import { LLM_PROVIDER, type GenerateResult, type LlmProvider } from './gateway';
+
+export const WORKER_POOL = Symbol('WORKER_POOL');
+export const AI_SETTINGS = Symbol('AI_SETTINGS');
+export interface AiSettings { disclosureLabel: string; runOnRequest: boolean }
+
+interface TaskRow {
+  id: string; tenant_id: string; workspace_id: string; requested_by: string; parent_task_id: string | null; task_type: string; agent_code: string;
+  asset_id: string | null; input: TaskInput; token_budget: number; status: string;
+  type_name: string; output_kind: OutputKind; primary_tool: string | null; allowed_tools: string[];
+}
+
+/** The supervisor's workflow for a content package: each step a sub-task of its own agent. */
+const PACKAGE_STEPS = ['claim_verification', 'content_draft', 'editorial_check', 'compliance_check'] as const;
+
+class TaskFailed extends Error {}
+
+/**
+ * The AI worker (specification 03; ADR-0029). It takes queued tasks, runs
+ * them through the LLM gateway and records every step through the database's
+ * ai.record_step, which refuses a tool the agent does not hold and any work
+ * beyond the budgets or after a kill switch. It connects as thyron_worker:
+ * it can write drafts for the task it is executing and nothing else, and no
+ * agent can publish. Results go to a person for review.
+ */
+@Injectable()
+export class AiRunner implements OnModuleDestroy {
+  private timer: NodeJS.Timeout | null = null;
+  /** Runs are serialised: a drain asked for while one runs starts after it. */
+  private chain: Promise<number> = Promise.resolve(0);
+
+  constructor(@Optional() @Inject(WORKER_POOL) private readonly pool: Pool | null,
+              @Optional() @Inject(LLM_PROVIDER) private readonly llm: LlmProvider | null,
+              @Inject(AI_SETTINGS) private readonly settings: AiSettings,
+              @Inject(LOGGER) private readonly logger: Logger) {}
+
+  get enabled(): boolean { return this.pool != null && this.llm != null; }
+
+  /** Called when a task is queued. */
+  nudge() {
+    if (this.enabled && this.settings.runOnRequest) setImmediate(() => { void this.drain().catch((err) => this.logger.error({ err }, 'ai worker failed')); });
+  }
+
+  start(intervalMs: number) {
+    if (!this.enabled || this.timer) return;
+    this.timer = setInterval(() => { void this.drain().catch((err) => this.logger.error({ err }, 'ai worker failed')); }, intervalMs);
+    this.timer.unref();
+  }
+
+  async onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    await this.chain.catch(() => undefined);
+    await this.pool?.end();
+  }
+
+  /** Runs queued tasks until none is left (or `max`). Returns how many ran. */
+  drain(max = 25): Promise<number> {
+    if (!this.enabled) return Promise.resolve(0);
+    this.chain = this.chain.catch(() => 0).then(async () => {
+      let n = 0;
+      while (n < max && (await this.runNext())) n++;
+      return n;
+    });
+    return this.chain;
+  }
+
+  /** Takes the next queued task and runs it. False when the queue is empty. */
+  async runNext(): Promise<boolean> {
+    const task = await this.claim();
+    if (task === undefined) return false;
+    if (task !== null) await this.execute(task, []);
+    return true;
+  }
+
+  // ------------------------------------------------------------ transactions
+  private async tx<T>(ctx: DbContext | null, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    const c = await this.pool!.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SET LOCAL ROLE thyron_worker');
+      if (ctx) await setContext(c, ctx);
+      const out = await fn(c);
+      await c.query('COMMIT');
+      return out;
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+
+  private ctxOf(t: { tenant_id: string; workspace_id: string; requested_by: string }): DbContext {
+    return { tenantId: t.tenant_id, workspaceId: t.workspace_id, actorId: t.requested_by, scope: 'workspace' };
+  }
+
+  /** Undefined: queue empty. Null: a task was taken but could not start (it is now failed). */
+  private async claim(): Promise<TaskRow | null | undefined> {
+    return this.tx(null, async (c) => {
+      const q = (await c.query('SELECT * FROM ai.next_queued_task()')).rows[0];
+      if (!q) return undefined;
+      await setContext(c, this.ctxOf(q));
+      return this.start_(c, q.task_id);
+    });
+  }
+
+  /** Moves a queued task to executing, in the current transaction; on refusal fails it instead. */
+  private async start_(c: PoolClient, id: string): Promise<TaskRow | null> {
+    await c.query('SAVEPOINT start');
+    try {
+      await c.query(`UPDATE ai.tasks SET status = 'executing', model_provider = $2, model_name = $3, model_region = $4 WHERE id = $1`,
+        [id, this.llm!.name, this.llm!.model, this.llm!.region]);
+    } catch (e) {
+      await c.query('ROLLBACK TO SAVEPOINT start');
+      await c.query(`UPDATE ai.tasks SET status = 'failed', error = $2 WHERE id = $1`, [id, reasonOf(e)]);
+      return null;
+    }
+    return (await c.query(
+      `SELECT t.id, t.tenant_id, t.workspace_id, t.requested_by, t.parent_task_id, t.task_type, t.agent_code, t.asset_id, t.input, t.token_budget, t.status,
+              y.name AS type_name, y.output_kind, y.primary_tool, g.allowed_tools
+         FROM ai.tasks t JOIN global.ai_task_types y ON y.code = t.task_type JOIN global.ai_agents g ON g.code = t.agent_code WHERE t.id = $1`, [id])).rows[0];
+  }
+
+  private step(c: PoolClient, t: TaskRow, step: string, tool: string | null, model: string | null, inTok: number, outTok: number,
+               outcome: 'ok' | 'blocked_by_policy' | 'tool_denied' | 'error', detail: Record<string, unknown>) {
+    return c.query('SELECT ai.record_step($1, $2, $3, $4, $5, $6, $7, $8) AS left', [t.id, step, tool, model, inTok, outTok, outcome, JSON.stringify(detail)]);
+  }
+
+  // ------------------------------------------------------------ execution
+  /** Runs an executing task to its end. Returns its output, or null if it failed or was stopped. */
+  private async execute(t: TaskRow, prior: { task_type: string; output: unknown }[]): Promise<Record<string, unknown> | null> {
+    try {
+      const output = t.output_kind === 'plan' ? await this.supervise(t) : await this.runAgent(t, prior);
+      await this.tx(this.ctxOf(t), (c) => c.query(`UPDATE ai.tasks SET status = 'review_required', output = $2 WHERE id = $1 AND status = 'executing'`,
+        [t.id, JSON.stringify(output)]));
+      return output;
+    } catch (e) {
+      const why = reasonOf(e);
+      this.logger.warn({ task_id: t.id, tenant_id: t.tenant_id, reason: why }, 'ai task failed');
+      await this.tx(this.ctxOf(t), (c) => c.query(`UPDATE ai.tasks SET status = 'failed', error = $2 WHERE id = $1 AND status = 'executing'`, [t.id, why]))
+        .catch((err) => this.logger.error({ err, task_id: t.id }, 'could not record an ai task failure'));
+      return null;
+    }
+  }
+
+  private async material(t: TaskRow, prior: PromptMaterial['prior']): Promise<PromptMaterial> {
+    return this.tx(this.ctxOf(t), async (c) => {
+      const m: PromptMaterial = { taskType: t.task_type, taskName: t.type_name, input: TaskInput.parse(t.input), prior };
+      if (t.asset_id) {
+        const v = (await c.query(`SELECT id, title, body, language, version_number FROM content.versions WHERE asset_id = $1 ORDER BY version_number DESC LIMIT 1`,
+          [t.asset_id])).rows[0];
+        if (v) {
+          m.item = { title: v.title, body: v.body, language: v.language, version: v.version_number };
+          m.sources = (await c.query(`SELECT source_title AS title, source_url AS url, publisher, verification_status AS status FROM content.sources
+            WHERE version_id = $1 ORDER BY created_at, id LIMIT 50`, [v.id])).rows;
+        }
+      }
+      return m;
+    });
+  }
+
+  private async runAgent(t: TaskRow, prior: PromptMaterial['prior']): Promise<Record<string, unknown>> {
+    const kind = t.output_kind as keyof typeof OUTPUT_SCHEMAS;
+    const schema = OUTPUT_SCHEMAS[kind];
+    const system = AGENT_INSTRUCTIONS[t.agent_code];
+    if (!system) throw new TaskFailed(`no instructions for the ${t.agent_code} agent`);
+    const user = taskMessage(await this.material(t, prior));
+    let res: GenerateResult<Record<string, unknown>> | null = null;
+    // A reply that does not match the schema is discarded and asked for once more.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const left = await this.tx(this.ctxOf(t), async (c) => Number((await this.step(c, t, 'budget.check', null, null, 0, 0, 'ok', {})).rows[0].left));
+      if (left <= 0) throw new TaskFailed('the task\'s token budget is spent');
+      res = await this.llm!.generate({ system, user, schema, maxTokens: Math.min(16000, left) }) as GenerateResult<Record<string, unknown>>;
+      const r = res;
+      const outcome = r.ok ? 'ok' : r.reason === 'refused' ? 'blocked_by_policy' : 'error';
+      await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'model.generate', null, r.model, r.inputTokens, r.outputTokens, outcome,
+        r.ok ? { attempt } : { attempt, reason: r.reason, detail: r.detail }));
+      if (r.ok || r.reason !== 'invalid_output') break;
+    }
+    if (!res || !res.ok) {
+      const r = res!;
+      throw new TaskFailed(!r || r.ok ? 'the model gave no answer' : {
+        refused: 'the model declined the request', truncated: 'output_truncated: the answer reached the token limit',
+        invalid_output: 'the model\'s answer did not match the required form', unavailable: r.detail,
+      }[r.reason]);
+    }
+    const out = res.output;
+    // Tools the model asked for: refused and recorded unless the agent holds them; none is run on the model's word (S-005, S-010).
+    const asked = Array.isArray(out.requested_tools) ? (out.requested_tools as string[]) : [];
+    await this.tx(this.ctxOf(t), async (c) => {
+      for (const tool of [...new Set(asked)]) {
+        const held = t.allowed_tools.includes(tool);
+        await this.step(c, t, held ? 'tool.requested' : 'tool.denied', tool, null, 0, 0, held ? 'ok' : 'tool_denied',
+          held ? { note: 'recorded; the worker runs only the task type\'s own tool' } : { reason: 'the agent does not hold this tool', requested_by: 'model' });
+      }
+    });
+    if (kind === 'draft') return this.writeDraft(t, out as z_Draft);
+    if (t.primary_tool) await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'tool.apply', t.primary_tool, null, 0, 0, 'ok', { kind }));
+    return out;
+  }
+
+  /** draft.write: the draft becomes the content item's next version, disclosed as AI-generated (F-008). */
+  private async writeDraft(t: TaskRow, d: z_Draft): Promise<Record<string, unknown>> {
+    return this.tx(this.ctxOf(t), async (c) => {
+      await this.step(c, t, 'tool.apply', 'draft.write', null, 0, 0, 'ok', { kind: 'draft' });
+      const lang = TaskInput.parse(t.input).language ?? (await c.query(`SELECT language FROM content.versions WHERE asset_id = $1 ORDER BY version_number DESC LIMIT 1`,
+        [t.asset_id])).rows[0]?.language ?? 'en';
+      const v = (await c.query(`INSERT INTO content.versions (tenant_id, workspace_id, asset_id, version_number, title, body, language, ai_generated, ai_task_id, disclosure_label)
+        VALUES ($1, $2, $3, 1, $4, $5, $6, true, $7, $8) RETURNING id, version_number, content_sha256`,
+        [t.tenant_id, t.workspace_id, t.asset_id, d.title, d.body, lang, t.id, this.settings.disclosureLabel])).rows[0];
+      for (const s of d.cited_sources) {
+        await c.query(`INSERT INTO content.sources (tenant_id, workspace_id, version_id, source_url, source_title, publisher, ai_task_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [t.tenant_id, t.workspace_id, v.id, safeUrl(s.url), s.title, s.publisher, t.id]);
+      }
+      return { ...d, version_id: v.id, version_number: v.version_number, content_sha256: v.content_sha256 };
+    });
+  }
+
+  /** The executive supervisor: a fixed workflow of sub-tasks, each run by its own agent with its own tools. */
+  private async supervise(t: TaskRow): Promise<Record<string, unknown>> {
+    const steps: { task_id: string; task_type: string; status: string }[] = [];
+    const prior: { task_type: string; output: unknown }[] = [];
+    let spent = 0;
+    for (const type of PACKAGE_STEPS) {
+      const child = await this.tx(this.ctxOf(t), async (c) => {
+        await this.step(c, t, 'tool.apply', 'task.create', null, 0, 0, 'ok', { task_type: type });
+        const max = Number((await c.query('SELECT max_tokens FROM global.ai_task_types WHERE code = $1', [type])).rows[0].max_tokens);
+        const budget = Math.min(max, t.token_budget - spent);
+        if (budget < 1000) throw new TaskFailed('the package\'s token budget is spent');
+        const id = (await c.query(`INSERT INTO ai.tasks (tenant_id, workspace_id, task_type, parent_task_id, input, asset_id, token_budget, requested_by)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+          [t.tenant_id, t.workspace_id, type, t.id, JSON.stringify(t.input), t.asset_id, budget, t.requested_by])).rows[0].id;
+        return this.start_(c, id);
+      });
+      if (!child) throw new TaskFailed(`the ${type} step could not start`);
+      const out = await this.execute(child, prior);
+      const row = await this.tx(this.ctxOf(t), async (c) => (await c.query(`SELECT status, usage FROM ai.tasks WHERE id = $1`, [child.id])).rows[0]);
+      spent += Number(row.usage?.input_tokens ?? 0) + Number(row.usage?.output_tokens ?? 0);
+      steps.push({ task_id: child.id, task_type: type, status: row.status });
+      if (out === null) throw new TaskFailed(`the ${type} step did not complete`);
+      prior.push({ task_type: type, output: out });
+    }
+    return { steps, tokens_used_by_steps: spent };
+  }
+}
+
+type z_Draft = { title: string; body: string; cited_sources: { title: string; publisher: string | null; url: string | null }[] } & Record<string, unknown>;
+
+function safeUrl(u: string | null): string | null {
+  if (!u) return null;
+  try {
+    const p = new URL(u);
+    return p.protocol === 'https:' || p.protocol === 'http:' ? p.toString().slice(0, 2000) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A short reason for the task record: the database's message for a refused change, never a stack or a secret. */
+function reasonOf(e: unknown): string {
+  if (e instanceof TaskFailed) return e.message;
+  const pg = e as { code?: string; hint?: string; message?: string };
+  if (pg && typeof pg.code === 'string' && pg.code.length === 5) return `${pg.hint ?? pg.code}: ${pg.message ?? ''}`.slice(0, 500);
+  return 'internal error in the AI worker';
+}

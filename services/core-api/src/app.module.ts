@@ -2,6 +2,10 @@ import { AccountsController } from './accounts/accounts.controller';
 import { CONNECTORS, connectorsFromEnv, type ConnectorRegistry } from './accounts/connectors';
 import { CREDENTIAL_VAULT, KvVault, MemoryVault, type CredentialVault } from './accounts/vault';
 import { DynamicModule, Module } from '@nestjs/common';
+import { AiController } from './ai/ai.controller';
+import { AnthropicProvider, LLM_PROVIDER, type LlmProvider } from './ai/gateway';
+import { AI_SETTINGS, AiRunner, WORKER_POOL } from './ai/runner';
+import { ContentController } from './content/content.controller';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Logger } from '@thyron/observability';
 import type { Pool } from 'pg';
@@ -32,6 +36,9 @@ export interface AppDeps {
   /** Account control plane (M5): the credential vault and the platform connectors. Defaults: from configuration. */
   vault?: CredentialVault;
   connectors?: ConnectorRegistry;
+  /** AI orchestration (M6): the worker's pool (a thyron_worker login) and the LLM provider. Both, or neither (the worker is off). */
+  workerPool?: Pool | null;
+  llm?: LlmProvider | null;
 }
 
 /**
@@ -45,7 +52,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
-        AccountsController],
+        AccountsController, AiController, ContentController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -55,8 +62,12 @@ export class AppModule {
         { provide: STAFF_VERIFIER, useValue: deps.staffVerifier },
         { provide: CREDENTIAL_VAULT, useValue: deps.vault ?? vaultFromConfig(deps.config) },
         { provide: CONNECTORS, useValue: deps.connectors ?? connectorsFromEnv(process.env, deps.config.NODE_ENV === 'production') },
+        { provide: WORKER_POOL, useValue: deps.workerPool ?? null },
+        { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : llmFromConfig(deps.config) },
+        { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST } },
         DbService,
         StaffDbService,
+        AiRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },
@@ -68,4 +79,11 @@ export class AppModule {
 function vaultFromConfig(c: AppConfig): CredentialVault {
   if (c.CREDENTIAL_VAULT === 'kv') return new KvVault(c.VAULT_ADDR!, c.VAULT_TOKEN!, c.VAULT_KV_MOUNT);
   return new MemoryVault();
+}
+
+function llmFromConfig(c: AppConfig): LlmProvider | null {
+  if (c.AI_PROVIDER === 'anthropic') {
+    return new AnthropicProvider(c.AI_MODEL!, c.AI_PROVIDER_REGION!, { effort: c.AI_EFFORT, fallbacks: c.AI_FALLBACKS, inferenceGeo: c.AI_INFERENCE_GEO });
+  }
+  return null;
 }

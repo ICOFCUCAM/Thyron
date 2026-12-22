@@ -11,6 +11,8 @@ import { NationalController } from '../../src/national/national.controller';
 import { TenantsController } from '../../src/global/tenants.controller';
 import { OrganisationController } from '../../src/organisation/organisation.controller';
 import { AccountsController } from '../../src/accounts/accounts.controller';
+import { AiController } from '../../src/ai/ai.controller';
+import { ContentController } from '../../src/content/content.controller';
 import { ALLOW_STAFF, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
 
 /**
@@ -19,7 +21,8 @@ import { ALLOW_STAFF, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decor
  * contract's x-thyron-roles; staff routes use the staffBearer scheme.
  */
 const contract = parse(readFileSync(join(__dirname, '../../../../packages/contracts/openapi/thyron-api-v1.yaml'), 'utf8'));
-const controllers = [IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController, AccountsController];
+const controllers = [IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController, AccountsController,
+  AiController, ContentController];
 
 interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean; signedIn: boolean }
 

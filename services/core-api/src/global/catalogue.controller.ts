@@ -98,6 +98,17 @@ export class CatalogueController {
     return envelope(req, page, { nextCursor });
   }
 
+  /** What customers may ask AI for, which agent does it and its largest budget (M6). */
+  @Get('ai-task-types')
+  async aiTaskTypes(@Req() req: Request, @Query() q: Record<string, unknown>) {
+    const { limit, after } = parsePage(q, 'code');
+    const rows = await this.read<{ code: string }>(req,
+      `SELECT code, name, agent_code, module_code, output_kind, requester_roles, requires_asset, requires_review, max_tokens, status FROM global.ai_task_types
+        WHERE ($1::text IS NULL OR code > $1::text) ORDER BY code LIMIT $2`, [after, limit + 1]);
+    const { page, nextCursor } = pageOf(rows, limit, (r) => r.code);
+    return envelope(req, page, { nextCursor });
+  }
+
   /** Language packs (specification 02 section 1.2): customers see those not withdrawn. */
   @Get('language-packs')
   async languagePacks(@Req() req: Request, @Query() q: Record<string, unknown>) {

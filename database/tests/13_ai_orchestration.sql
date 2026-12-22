@@ -175,6 +175,11 @@ SELECT test.fails(format($$UPDATE ai.tasks SET status = 'executing', model_provi
 RESET ROLE;
 UPDATE global.ai_agents SET status = 'active' WHERE code = 'research';
 
+SELECT test.as_actor('thyron_worker', NULL, NULL, NULL);
+SELECT test.ok((SELECT count(*) = 1 FROM ai.next_queued_task()), 'the worker takes one queued task, of any customer');
+SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', '11111111-0000-0000-0000-000000000001');
+SELECT test.fails($$SELECT * FROM ai.next_queued_task()$$, '42501', 'the application cannot read the queue');
+
 -- ---------------------------------------------------------------- isolation
 SELECT test.as_actor('thyron_app', 'b0000000-0000-0000-0000-000000000000', 'b0000000-0000-0000-0000-00000000b001', '22222222-0000-0000-0000-000000000001');
 SELECT test.ok((SELECT count(*) FROM ai.tasks) = 0 AND (SELECT count(*) FROM ai.execution_logs) = 0, 'tenant B sees none of tenant A''s AI work');
