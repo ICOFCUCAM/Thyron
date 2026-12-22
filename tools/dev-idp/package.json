@@ -1,0 +1,13 @@
+{
+  "name": "@thyron/dev-idp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "THYRON development sign-in provider (OIDC, PKCE): local development and tests only",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "src/idp.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test"
+  }
+}
