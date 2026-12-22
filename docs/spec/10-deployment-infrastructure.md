@@ -254,8 +254,8 @@ A **sovereign cloud** is cloud infrastructure in which a nation, or an instituti
 
 ### 6.4 What still has to be built (M10)
 
-- An offline packaging and signing pipeline for release bundles and licence files.
+- ~~An offline packaging and signing pipeline for release bundles and licence files.~~ Built in M10 ([ADR-0035](adr/0035-hybrid-infrastructure-and-sovereign-delivery.md)): signed bundles, offline licence files with a 30-day grace period, signed cancellation lists and an optional renew-by date, and signing inside hardware security modules (`packages/release-tools`). The choice of HSM product and signing hosts remains.
 - A self-hosted model pack: approved open-weight models, sized and tested for in-country inference.
 - A certified-partner programme and in-country support arrangements.
-- An installation and verification kit that lets the customer confirm the four sovereignty dimensions on site.
+- An installation and verification kit that lets the customer confirm the four sovereignty dimensions on site. The verification part is built in M10 (`thyron-release verify-site`); installation remains.
 - Mapping to each target country's certification scheme. Which schemes apply is a legal question for each jurisdiction profile (09).

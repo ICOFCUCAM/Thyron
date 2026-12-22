@@ -152,6 +152,8 @@ The subscription includes only the capabilities, capacity, users, environments a
 
 Annual and multi-year agreements should be preferred for institutional customers.
 
+After a subscription's term ends, a 30-day grace period follows (owner's decision D-23, [ADR-0035](adr/0035-hybrid-infrastructure-and-sovereign-delivery.md)): the licensed modules keep running, with a warning to renew, and stop on day 31; no module is newly activated and no deployment goes live during the grace period. A contract may also set a renew-by date for the licence file of a deployment that runs disconnected, and a suspended or terminated licence is refused, without grace, through THYRON's signed cancellation list.
+
 ## 4.2 Perpetual licensing
 
 Perpetual licensing provides continuing rights to use a defined software version or licensed product scope, subject to the licence agreement.

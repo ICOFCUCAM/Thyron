@@ -38,7 +38,7 @@ Status values:
 | P4 | Configurable organisational hierarchy | [02 §7](02-platform-architecture.md), [ADR R-09](adr/README.md), [ADR-0027](adr/0027-tenant-management-and-membership-authority.md) | `organisation.unit_levels`, `units` with a hierarchy trigger (0003); structure changed by the tenant owner only (0015); `GET /organisations/{id}/hierarchy` | `11_tenant_management.sql`; core-api `tenants.test.ts`; F-013 | — | Enforced |
 | P5 | Modular service activation | [02 §9.4, §11](02-platform-architecture.md) | `module_entitlements` and `security.module_enabled()` (0004), checked in the publishing and collection triggers | `02_publishing_controls.sql`, `03_commercial_rules.sql`, `04_intelligence_controls.sql`; C-004, C-005 | THR-060 | Enforced |
 | P6 | Independent service boundaries | [02 §10](02-platform-architecture.md), [05](05-technical-architecture.md) | One schema per domain (0001); events through the outbox (0007) | Contract tests (M1) | NFR-MT-03 | Specified |
-| P7 | Hybrid deployment | [10](10-deployment-infrastructure.md) | `deployment_registrations` with a model-to-mode check (0004) | C-009 | NFR-DR-04, NFR-DRS-*; THR-056 | Enforced (registration) / Specified |
+| P7 | Hybrid deployment | [10](10-deployment-infrastructure.md), [ADR-0035](adr/0035-hybrid-infrastructure-and-sovereign-delivery.md) | `deployment_registrations` with a model-to-mode check (0004) and the registration rules (0023); Terraform stacks for the four modes, outputting their registrations (`infra/`) | C-009; `19_deployments_portability.sql`; `infra/tools/check_policies.py` | NFR-DR-04, NFR-DRS-*; THR-056 | Enforced |
 | P8 | Provider-independent AI orchestration | [03](03-ai-agent-system.md), [05 §1.1](05-technical-architecture.md), [ADR-0029](adr/0029-ai-orchestration-and-content-studio.md) | `ai.tasks.model_provider`, `model_name`, `model_region` (0005, 0017); `LlmProvider` gateway with a provider adapter, model from configuration (`services/core-api/src/ai`) | `13_ai_orchestration.sql`; core-api `ai.test.ts` (unit and integration) | NFR-PO-06; RSK-005 | Enforced |
 | P9 | API-first integration | [07](07-api-contracts.md) | [OpenAPI contract](../../packages/contracts/openapi/thyron-api-v1.yaml) | Contract validation in CI | NFR-MT-03 | Specified |
 | P10 | Transparent account ownership and communications governance | [04](04-accounts-connectors-publishing.md), [09](09-governance-compliance.md) | Ownership verification, vault-only tokens, campaign attribution and sponsor disclosure (0005) | `02_publishing_controls.sql`; F-006, F-007 | THR-020–023; RSK-008 | Enforced |
@@ -106,8 +106,9 @@ Status values:
 | Module use limited to the licence | 6 | `security.module_enabled` | C-004, C-005 | Enforced |
 | Modules activated per customer or workspace under an active licence and the country's availability; deactivation immediate | 6; F-004, F-005 | `check_module_entitlement`, `security.module_enabled` (0015); `POST /global/entitlements` | F-004, F-005; `11_tenant_management.sql`; core-api `tenants.test.ts` | Enforced |
 | Usage limits and alerts | 4.3 | `usage_limits`, `usage_records`, view `usage_status` | C-006 | Specified |
-| Deployment registration | 3, 17 | `deployment_registrations` | C-009; `03_commercial_rules.sql` | Enforced |
-| Data export on termination | 10.2 | `data_export_requests` | C-010; NFR-PO-03 | Specified |
+| Deployment registration | 3, 17 | `deployment_registrations`, `deployment_registration_changes` (0023) | C-009; `03_commercial_rules.sql`, `19_deployments_portability.sql`; `deployments-portability.test.ts` | Enforced |
+| Data export on termination | 10.2 | `data_export_requests`, the export worker and manifest (0023) | C-010; NFR-PO-03; `19_deployments_portability.sql`; `deployments-portability.test.ts` | Enforced (export, receipt, deletion clock) / Specified (verified deletion) |
+| Offline licence files, a 30-day grace period, cancellation lists and a renew-by date | 4.1, 4.2, 17 | `packages/release-tools`; `licence_standing`, `module_enabled` (0024) | `21_licence_grace.sql`; release-tools tests | Enforced |
 | Renewal alerts | 4.1 | `renewal_alerts` | C-011 | Specified |
 | Pricing catalogue | 5 | — | — | Open (R-03, R-12) |
 
@@ -115,9 +116,9 @@ Status values:
 
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
-| Architecture principles (section 2) | 12 | 6 | 6 | 0 |
+| Architecture principles (section 2) | 12 | 7 | 5 | 0 |
 | Safeguards (section 3) | 44 | 43 | 1 | 0 |
-| Commercial (section 4) | 12 | 7 | 4 | 1 |
-| **Total** | **68** | **56** | **11** | **1** |
+| Commercial (section 4) | 13 | 9 | 3 | 1 |
+| **Total** | **69** | **59** | **9** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.
