@@ -1,3 +1,4 @@
+import type { Signer } from './signer';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto';
 import { canonicalJson, isObject, isTimestamp, sha256Hex } from './canonical';
 
@@ -11,8 +12,8 @@ import { canonicalJson, isObject, isTimestamp, sha256Hex } from './canonical';
  * the window in which its signatures are accepted, which is how keys rotate.
  */
 
-export type Purpose = 'release' | 'licence';
-export const PURPOSES: readonly Purpose[] = ['release', 'licence'];
+export type Purpose = 'release' | 'licence' | 'revocation';
+export const PURPOSES: readonly Purpose[] = ['release', 'licence', 'revocation'];
 
 export const TRUSTED_KEYS_FORMAT = 'thyron.trusted-keys/1';
 export const SIGNATURE_FORMAT = 'thyron.signature/1';
@@ -123,6 +124,12 @@ export function signPayload(payloadSha256: string, purpose: Purpose, privateKey:
   const keyId = keyIdOf(createPublicKey(privateKey));
   const body = { format: SIGNATURE_FORMAT as typeof SIGNATURE_FORMAT, algorithm: 'ed25519' as const, purpose, key_id: keyId, signed_at: signedAt.toISOString(), payload_sha256: payloadSha256 };
   return { ...body, signature: sign(null, signedFields(body), privateKey).toString('base64') };
+}
+
+/** Signs with a Signer (an HSM, a key service, or a key file in development). */
+export async function signPayloadWith(payloadSha256: string, purpose: Purpose, signer: Signer, signedAt: Date = new Date()): Promise<SignatureEnvelope> {
+  const body = { format: SIGNATURE_FORMAT as typeof SIGNATURE_FORMAT, algorithm: 'ed25519' as const, purpose, key_id: keyIdOf(signer.publicKey), signed_at: signedAt.toISOString(), payload_sha256: payloadSha256 };
+  return { ...body, signature: (await signer.sign(signedFields(body))).toString('base64') };
 }
 
 export interface SignatureCheck {

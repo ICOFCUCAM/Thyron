@@ -2,7 +2,8 @@ import { createHash, type KeyObject } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { canonicalHash, canonicalJson, isObject, isTimestamp, parseCanonical, tryParseJson } from './canonical';
-import { signPayload, verifySignature, type SignatureEnvelope, type TrustedKeys } from './keys';
+import { fileSigner, type Signer } from './signer';
+import { signPayloadWith, verifySignature, type SignatureEnvelope, type TrustedKeys } from './keys';
 import { isValidVersion } from './semver';
 
 /**
@@ -86,7 +87,9 @@ export interface BuildOptions {
   version: string;
   components?: BundleComponent[];
   createdAt?: Date;
-  signingKey: KeyObject;
+  /** A Signer (HSM or key service); or, in development, a private key. */
+  signer?: Signer;
+  signingKey?: KeyObject;
   signedAt?: Date;
 }
 
@@ -109,7 +112,9 @@ export async function buildBundle(dir: string, opts: BuildOptions): Promise<{ ma
   };
   const problems = checkManifestShape(manifest);
   if (problems.length) throw new Error(problems.join('; '));
-  const signature = signPayload(canonicalHash(manifest), 'release', opts.signingKey, opts.signedAt);
+  const signer = opts.signer ?? (opts.signingKey ? fileSigner(opts.signingKey) : undefined);
+  if (!signer) throw new Error('a bundle needs a signer');
+  const signature = await signPayloadWith(canonicalHash(manifest), 'release', signer, opts.signedAt);
   await fs.writeFile(path.join(dir, MANIFEST_FILE), canonicalJson(manifest) + '\n');
   await fs.writeFile(path.join(dir, SIGNATURE_FILE), JSON.stringify(signature, null, 2) + '\n');
   return { manifest, signature };

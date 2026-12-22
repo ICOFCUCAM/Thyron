@@ -4,7 +4,9 @@ import * as path from 'node:path';
 import { buildBundle, verifyBundle, type BundleComponent } from './bundle';
 import { tryParseJson } from './canonical';
 import { generateSigningKey, keyIdOf, loadPrivateKey, parseTrustedKeys, PURPOSES, TRUSTED_KEYS_FORMAT, type Purpose, type TrustedKey, type TrustedKeys } from './keys';
-import { issueLicence, LICENCE_GRACE_DAYS, verifyLicence, type Licence } from './licence';
+import { issueLicenceWith, LICENCE_GRACE_DAYS, verifyLicence, type Licence } from './licence';
+import { issueRevocationList, REVOCATION_FILE, verifyRevocationList, type RevocationList } from './revocation';
+import { commandSigner, fileSigner, pkcs11Signer, SignerError, type Signer } from './signer';
 import { formatSiteReport, verifySite, type KitChecks } from './site';
 import { createPublicKey } from 'node:crypto';
 
@@ -21,13 +23,30 @@ const USAGE = `thyron-release <command> [options]
                                               add a public key to a trusted-keys file (created if absent)
   retire --keys FILE --key-id ID [--at TS]    end a key's validity window (rotation): later signatures are refused
   revoke --keys FILE --key-id ID              refuse every signature by a key (compromise)
-  bundle build --dir DIR --version V --key FILE [--components FILE] [--created-at TS]
+  bundle build --dir DIR --version V SIGNER [--components FILE] [--created-at TS]
                                               write thyron-release.json and thyron-release.sig.json into DIR
+                                              (put the current thyron-revocations.json in DIR first, so it ships signed)
   bundle verify --dir DIR --trusted-keys FILE verify a bundle: signature, and no added, missing or altered file
-  licence issue --in FILE --key FILE --out FILE
-  licence verify --licence FILE --trusted-keys FILE [--running-version V] [--at TS] [--entity NAME] [--module CODE]
-  verify-site --site FILE [--bundle DIR] [--licence FILE] [--trusted-keys FILE] [--running-version V] [--at TS]
-                                              check the four sovereignty dimensions on site
+  licence issue --in FILE SIGNER --out FILE
+  licence verify --licence FILE --trusted-keys FILE [--revocations FILE [--state FILE]] [--running-version V] [--at TS]
+                 [--entity NAME] [--module CODE]
+  revocations issue --in FILE SIGNER --out FILE
+                                              sign a complete, numbered cancellation list
+  revocations verify --list FILE --trusted-keys FILE [--state FILE]
+                                              verify a cancellation list; with --state, refuse a list older than the
+                                              newest accepted here, and record a newer one
+  verify-site --site FILE [--bundle DIR] [--licence FILE] [--revocations FILE] [--state FILE] [--trusted-keys FILE]
+              [--running-version V] [--at TS]
+                                              check the four sovereignty dimensions on site (a bundle's own
+                                              thyron-revocations.json is used when --revocations is not given)
+
+  SIGNER, where the private key is held (production keys never leave an HSM or key service; KEY-CEREMONY.md):
+    --pkcs11-module LIB --pkcs11-token LABEL --pkcs11-key-id HEX --pkcs11-pin-env VAR --public FILE
+                                              sign inside a PKCS#11 HSM (OpenSC pkcs11-tool); the PIN is read from VAR
+    --sign-command '["prog","arg",...]' --public FILE
+                                              sign with a key-service or HSM client: data on stdin, signature on stdout
+    --key FILE                                a private key file: development and tests only
+    --require-hardware                        refuse --key (use on the production signing host)
 
   Add --json for machine-readable output.`;
 
@@ -78,6 +97,55 @@ const timeOpt = (opt: Record<string, string | true>, k: string): Date | undefine
   if (Number.isNaN(d.getTime())) throw new UsageError(`--${k} must be a date or timestamp`);
   return d;
 };
+
+async function signerFrom(opt: Record<string, string | true>, warn: (s: string) => void): Promise<Signer> {
+  const publicPem = async () => fs.readFile(need(opt, 'public'), 'utf8').catch(() => { throw new UsageError('cannot read the public key (--public)'); });
+  try {
+    if (typeof opt['pkcs11-module'] === 'string')
+      return pkcs11Signer({ module: opt['pkcs11-module'], tokenLabel: need(opt, 'pkcs11-token'), keyId: need(opt, 'pkcs11-key-id'),
+        pinEnv: need(opt, 'pkcs11-pin-env'), publicKeyPem: await publicPem() });
+    if (typeof opt['sign-command'] === 'string') {
+      const command = tryParseJson(opt['sign-command']);
+      if (!Array.isArray(command) || !command.every((c) => typeof c === 'string')) throw new UsageError('--sign-command must be a JSON list of strings');
+      return commandSigner({ command, publicKeyPem: await publicPem() });
+    }
+    if (typeof opt.key === 'string') {
+      if (opt['require-hardware'] === true) throw new UsageError('--require-hardware refuses a key file: sign with --pkcs11-module or --sign-command');
+      const key = loadPrivateKey(await fs.readFile(opt.key, 'utf8').catch(() => { throw new UsageError('cannot read the signing key'); }));
+      warn('warning: signing with a key file; production keys are held in an HSM or key service (KEY-CEREMONY.md)');
+      return fileSigner(key);
+    }
+  } catch (e) {
+    if (e instanceof SignerError) throw new UsageError(e.message);
+    throw e;
+  }
+  throw new UsageError('a signer is required: --pkcs11-module ..., --sign-command ... or --key FILE');
+}
+
+/** The highest cancellation list sequence accepted on this site, kept in a small state file. */
+async function readState(file: string | undefined): Promise<number | undefined> {
+  if (file === undefined) return undefined;
+  const t = await fs.readFile(file, 'utf8').catch(() => undefined);
+  if (t === undefined) return undefined;
+  const v = tryParseJson(t) as { highest_revocation_sequence?: unknown } | undefined;
+  if (typeof v?.highest_revocation_sequence !== 'number') throw new UsageError(`the state file ${file} is not valid`);
+  return v.highest_revocation_sequence;
+}
+
+async function loadRevocations(opt: Record<string, string | true>, file: string, trusted: TrustedKeys): Promise<RevocationList> {
+  const state = typeof opt.state === 'string' ? opt.state : undefined;
+  const min = await readState(state);
+  const text = await fs.readFile(file, 'utf8').catch(() => { throw new UsageError(`cannot read the cancellation list ${file}`); });
+  const r = verifyRevocationList(text, trusted, { minSequence: min });
+  if (!r.valid) throw new RevocationRefused(r.problems);
+  if (state !== undefined && (min === undefined || r.list!.sequence > min))
+    await fs.writeFile(state, JSON.stringify({ highest_revocation_sequence: r.list!.sequence }, null, 2) + '\n');
+  return r.list!;
+}
+
+class RevocationRefused extends Error {
+  constructor(readonly problems: string[]) { super(problems.join('; ')); }
+}
 
 type Out = (s: string) => void;
 
@@ -139,10 +207,10 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
       case 'bundle': {
         const dir = path.resolve(need(opt, 'dir'));
         if (sub === 'build') {
-          const key = loadPrivateKey(await fs.readFile(need(opt, 'key'), 'utf8').catch(() => { throw new UsageError('cannot read the signing key'); }));
+          const signer = await signerFrom(opt, err);
           const components = typeof opt.components === 'string' ? (await readJson(opt.components, 'components file')) as BundleComponent[] : [];
           if (!Array.isArray(components)) throw new UsageError('the components file must hold a JSON list');
-          const r = await buildBundle(dir, { version: need(opt, 'version'), components, createdAt: timeOpt(opt, 'created-at'), signingKey: key });
+          const r = await buildBundle(dir, { version: need(opt, 'version'), components, createdAt: timeOpt(opt, 'created-at'), signer });
           emit({ manifest: r.manifest, signature: r.signature }, `bundle ${r.manifest.version}: ${r.manifest.files.length} files, ${r.manifest.components.length} components, signed by ${r.signature.key_id}`);
           return 0;
         }
@@ -155,9 +223,9 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
       }
       case 'licence': {
         if (sub === 'issue') {
-          const key = loadPrivateKey(await fs.readFile(need(opt, 'key'), 'utf8').catch(() => { throw new UsageError('cannot read the signing key'); }));
+          const signer = await signerFrom(opt, err);
           let file;
-          try { file = issueLicence((await readJson(need(opt, 'in'), 'licence')) as Licence, key); } catch (e) { if (e instanceof UsageError) throw e; throw new UsageError((e as Error).message); }
+          try { file = await issueLicenceWith((await readJson(need(opt, 'in'), 'licence')) as Licence, signer); } catch (e) { if (e instanceof UsageError) throw e; throw new UsageError((e as Error).message); }
           await fs.writeFile(need(opt, 'out'), JSON.stringify(file, null, 2) + '\n');
           emit(file, `issued licence ${file.licence.licence_id} for ${file.licence.licensed_entity}, signed by ${file.signature.key_id}`);
           return 0;
@@ -165,8 +233,9 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
         if (sub === 'verify') {
           const trusted = await loadTrusted(need(opt, 'trusted-keys'));
           const text = await fs.readFile(need(opt, 'licence'), 'utf8').catch(() => { throw new UsageError('cannot read the licence file'); });
+          const revocations = typeof opt.revocations === 'string' ? await loadRevocations(opt, opt.revocations, trusted) : undefined;
           const r = verifyLicence(text, {
-            trustedKeys: trusted, at: timeOpt(opt, 'at'),
+            trustedKeys: trusted, at: timeOpt(opt, 'at'), revocations,
             runningVersion: typeof opt['running-version'] === 'string' ? opt['running-version'] : undefined,
             licensedEntity: typeof opt.entity === 'string' ? opt.entity : undefined,
             module: typeof opt.module === 'string' ? opt.module : undefined,
@@ -178,6 +247,22 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
         }
         throw new UsageError('licence issue | licence verify');
       }
+      case 'revocations': {
+        if (sub === 'issue') {
+          const signer = await signerFrom(opt, err);
+          let file;
+          try { file = await issueRevocationList((await readJson(need(opt, 'in'), 'cancellation list')) as RevocationList, signer); } catch (e) { if (e instanceof UsageError) throw e; throw new UsageError((e as Error).message); }
+          await fs.writeFile(need(opt, 'out'), JSON.stringify(file, null, 2) + '\n');
+          emit(file, `issued cancellation list ${file.list.sequence}: ${file.list.entries.length} licences, signed by ${file.signature.key_id}`);
+          return 0;
+        }
+        if (sub === 'verify') {
+          const list = await loadRevocations(opt, need(opt, 'list'), await loadTrusted(need(opt, 'trusted-keys')));
+          emit(list, `VALID cancellation list ${list.sequence} of ${list.issued_at}: ${list.entries.length} licences`);
+          return 0;
+        }
+        throw new UsageError('revocations issue | revocations verify');
+      }
       case 'verify-site': {
         const site = await readJson(need(opt, 'site'), 'site description');
         const at = timeOpt(opt, 'at') ?? new Date();
@@ -187,7 +272,10 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
           if (typeof opt.bundle === 'string') kit.bundle = await verifyBundle(path.resolve(opt.bundle), trusted);
           if (typeof opt.licence === 'string') {
             const text = await fs.readFile(opt.licence, 'utf8').catch(() => { throw new UsageError('cannot read the licence file'); });
-            const r = verifyLicence(text, { trustedKeys: trusted, at, runningVersion: typeof opt['running-version'] === 'string' ? opt['running-version'] : kit.bundle?.version });
+            const listFile = typeof opt.revocations === 'string' ? opt.revocations
+              : typeof opt.bundle === 'string' && kit.bundle?.valid ? await fs.access(path.join(path.resolve(opt.bundle), REVOCATION_FILE)).then(() => path.join(path.resolve(opt.bundle as string), REVOCATION_FILE), () => undefined) : undefined;
+            const revocations = listFile ? await loadRevocations(opt, listFile, trusted) : undefined;
+            const r = verifyLicence(text, { trustedKeys: trusted, at, revocations, runningVersion: typeof opt['running-version'] === 'string' ? opt['running-version'] : kit.bundle?.version });
             kit.licence = { valid: r.valid, reasons: r.reasons, warnings: r.warnings, deploymentModel: r.licence?.deployment_model, jurisdictions: r.licence?.jurisdictions };
           }
         }
@@ -199,6 +287,10 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
         throw new UsageError(cmd ? `unknown command ${cmd}` : 'no command given');
     }
   } catch (e) {
+    if (e instanceof RevocationRefused) {
+      err(`INVALID cancellation list:\n  - ${e.problems.join('\n  - ')}`);
+      return 1;
+    }
     if (e instanceof UsageError) {
       err(`${e.message}\n\n${USAGE}`);
       return 2;

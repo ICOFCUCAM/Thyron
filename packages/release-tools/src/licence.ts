@@ -1,6 +1,8 @@
 import type { KeyObject } from 'node:crypto';
 import { canonicalHash, isDate, isObject, isTimestamp, tryParseJson } from './canonical';
-import { signPayload, verifySignature, type SignatureEnvelope, type TrustedKeys } from './keys';
+import type { RevocationList } from './revocation';
+import type { Signer } from './signer';
+import { signPayload, signPayloadWith, verifySignature, type SignatureEnvelope, type TrustedKeys } from './keys';
 import { isValidRange, isValidVersion, satisfies } from './semver';
 
 /**
@@ -42,6 +44,13 @@ export interface Licence {
   term_start: string;
   /** Subscriptions only: term_start + term_months (exclusive). */
   term_end?: string;
+  /**
+   * Subscriptions only, optional, set by contract: the date by which a fresh
+   * licence file must be issued. From that day the licence runs in grace, and
+   * 30 days later it stops, so a site that is cut off from THYRON cannot run
+   * on a suspended or terminated contract for longer than that.
+   */
+  refresh_by?: string;
   deployment_model: (typeof DEPLOYMENT_MODELS)[number];
   jurisdictions: string[];
   environments: number;
@@ -107,7 +116,20 @@ export function checkLicenceShape(l: unknown): string[] {
     else if (isDate(l.term_start) && SUBSCRIPTION_TERMS.includes(l.term_months as never) && l.term_end !== addMonths(l.term_start, l.term_months as number))
       p.push(`term_end must be term_start plus ${String(l.term_months)} months (${addMonths(l.term_start, l.term_months as number)})`);
   }
+  if (l.refresh_by !== undefined) {
+    if (l.licence_model !== 'subscription') p.push('only a subscription can have refresh_by: perpetual licences must keep running');
+    else if (!isDate(l.refresh_by)) p.push('refresh_by must be a date (YYYY-MM-DD)');
+    else if (isDate(l.term_start) && isDate(l.term_end) && !(l.refresh_by > l.term_start && l.refresh_by <= l.term_end))
+      p.push('refresh_by must fall after term_start and no later than term_end');
+  }
   return p;
+}
+
+/** Signs a licence with a Signer (an HSM or key service). Throws when the licence breaks the rules. */
+export async function issueLicenceWith(licence: Licence, signer: Signer, signedAt: Date = new Date()): Promise<LicenceFile> {
+  const problems = checkLicenceShape(licence);
+  if (problems.length) throw new Error(`the licence cannot be issued: ${problems.join('; ')}`);
+  return { format: LICENCE_FILE_FORMAT, licence, signature: await signPayloadWith(canonicalHash(licence), 'licence', signer, signedAt) };
 }
 
 /** Signs a licence. Throws when the licence breaks the rules (issuing is the vendor's step). */
@@ -127,6 +149,8 @@ export interface LicenceCheckOptions {
   licensedEntity?: string;
   /** When set, the licence must include this module. */
   module?: string;
+  /** A verified cancellation list (verifyRevocationList): a licence it lists is refused from the entry's effective date. */
+  revocations?: RevocationList;
 }
 
 /** Days a subscription stays valid after term_end, by the owner's decision (ADR-0035). */
@@ -195,7 +219,20 @@ function check(f: unknown, opts: LicenceCheckOptions): LicenceCheck {
       inGrace = true;
       warnings.push(`the subscription ended on ${l.term_end}; it runs in its ${LICENCE_GRACE_DAYS}-day grace period until ${graceUntil} (exclusive): renew it`);
     }
+    if (l.refresh_by !== undefined && l.refresh_by < l.term_end!) {
+      const refreshGrace = addDays(l.refresh_by, LICENCE_GRACE_DAYS);
+      if (refreshGrace < graceUntil) { validUntil = l.refresh_by; graceUntil = refreshGrace; }
+      if (today >= refreshGrace) reasons.push(`the licence file was due to be refreshed by ${l.refresh_by} and its ${LICENCE_GRACE_DAYS}-day grace period ended on ${refreshGrace}`);
+      else if (today >= l.refresh_by) {
+        inGrace = true;
+        warnings.push(`the licence file was due to be refreshed by ${l.refresh_by}; it runs in its ${LICENCE_GRACE_DAYS}-day grace period until ${refreshGrace} (exclusive): obtain a fresh licence file`);
+      }
+    }
   }
+  const revoked = opts.revocations?.entries.find((e) => e.licence_id === l.licence_id);
+  if (revoked && Date.parse(revoked.effective_at) <= at.getTime())
+    reasons.push(`the licence was ${revoked.status} on ${revoked.effective_at} (cancellation list ${opts.revocations!.sequence}): ${revoked.reason}`);
+  else if (revoked) warnings.push(`the licence will be ${revoked.status} on ${revoked.effective_at}: ${revoked.reason}`);
   if (l.licensed_version_scope !== undefined) {
     if (opts.runningVersion === undefined) reasons.push('the running version is needed to check licensed_version_scope');
     else if (!isValidVersion(opts.runningVersion)) reasons.push(`the running version ${opts.runningVersion} is not a semantic version`);

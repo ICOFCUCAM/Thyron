@@ -77,7 +77,53 @@ file is `{ "format": "thyron.licence-file/1", "licence": {...}, "signature": {..
 - A perpetual licence never expires; it is valid from `term_start` for running
   versions inside `licensed_version_scope` (for example `>=2.0.0 <3.0.0` or
   `^2.0.0`; a pre-release such as `3.0.0-rc.1` is outside `<3.0.0`).
-- Verification returns `{ valid, reasons }` and never throws on bad input.
+- A subscription may carry `refresh_by` (set per contract): the date by which
+  a fresh licence file must be issued. From that day it runs in grace, and 30
+  days later it stops, so a site cut off from THYRON cannot run on a suspended
+  or terminated contract for longer. Perpetual licences cannot carry it.
+- Verification returns `{ valid, reasons, warnings }` and never throws on bad input.
+
+## Cancellation lists
+
+`revocations issue --in list.json SIGNER --out thyron-revocations.json`;
+`revocations verify --list FILE --trusted-keys FILE [--state FILE]`;
+`licence verify ... --revocations FILE [--state FILE]`.
+
+THYRON signs a complete, numbered list (`thyron.licence-revocations/1`:
+`sequence`, `issued_at`, `entries[{licence_id, status suspended|terminated,
+effective_at, reason}]`) with a key trusted for the purpose `revocation`, and
+ships it as `thyron-revocations.json` inside every release bundle (so the
+bundle signature covers it too) and update; a hybrid site also receives it over
+its link. A listed licence is refused from `effective_at`, with no grace
+period. With `--state`, a site records the highest list number it has accepted
+and refuses an older list, so a cancellation cannot be undone by restoring an
+earlier file; a licence is reinstated by a later list that no longer names it.
+`verify-site --bundle DIR` uses the bundle's own list. The draft list is
+produced from the platform's licence records by
+`database/scripts/revocation-draft.sql`, then signed at the signing ceremony.
+
+A fully disconnected site that never takes an update cannot learn of a
+cancellation: there, `refresh_by` bounds how long it runs, and the contract is
+the remedy.
+
+## Where signing keys are held
+
+Every signing command takes a SIGNER:
+
+- `--pkcs11-module LIB --pkcs11-token LABEL --pkcs11-key-id HEX --pkcs11-pin-env VAR --public FILE`:
+  signs inside a PKCS#11 hardware security module with OpenSC's `pkcs11-tool`
+  (mechanism EDDSA). The PIN is read from the named variable, never passed as
+  an argument.
+- `--sign-command '["prog", "arg", ...]' --public FILE`: any HSM or key-service
+  client that reads the data on standard input (or from the file named by an
+  argument `{input}`) and writes the 64-byte signature or its base64 on
+  standard output (or to `{output}`).
+- `--key FILE`: a key file, for development and tests only. `--require-hardware`
+  refuses it; use it on the production signing host.
+
+Each signer checks every signature against its public key before it is used.
+The tests sign inside SoftHSM where it is installed (CI installs it). The
+production procedure is in [KEY-CEREMONY.md](KEY-CEREMONY.md).
 
 ## Sovereignty verification kit
 
