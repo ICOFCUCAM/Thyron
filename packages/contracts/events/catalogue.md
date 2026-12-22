@@ -148,11 +148,13 @@ Implemented in M9 part 1 ([ADR-0032](../../../docs/spec/adr/0032-monitoring-and-
 | `intelligence.case.status_changed` | Proposed (M9 part 2) | intelligence | compliance | `case_id`, `from`, `to`, `reason` |
 | `intelligence.finding.withdrawn` | Proposed (M9 part 2) | intelligence | notifications, compliance | `finding_id`, `case_id`, `from` |
 | `intelligence.case.exported` | Proposed (M9 part 2) | intelligence | compliance | `export_id`, `case_id`, `item_count`, `manifest_sha256` |
-
-Implemented in M9 part 2 ([ADR-0033](../../../docs/spec/adr/0033-cases-evidence-and-court-export.md)): the case, finding, evidence and export events above. An integrity failure is announced after the refusal, in a transaction of its own, with the incident declared for it.
 | `incident.declared` | Editor | intelligence (incident) | notifications, operations | `incident_id`, `severity`, `category`, `commander_id` |
 | `incident.severity.changed` | Editor | intelligence (incident) | notifications | `incident_id`, `previous_severity`, `severity` |
 | `incident.closed` | Editor | intelligence (incident) | analytics, compliance | `incident_id`, `resolved_at`, `review_due` |
+
+Implemented in M9 part 2 ([ADR-0033](../../../docs/spec/adr/0033-cases-evidence-and-court-export.md)): the case, finding, evidence and export events above. An integrity failure is announced after the refusal, in a transaction of its own, with the incident declared for it.
+
+Implemented in M9 part 3 ([ADR-0034](../../../docs/spec/adr/0034-incidents-and-compliance-operations.md)): the three incident events above, and `compliance.case.opened` and `.closed`, `compliance.dsr.received`, `compliance.legal_hold.placed` and `.released`, and `compliance.audit_chain.broken`. `incident.declared` is announced for incidents people declare; an integrity incident is announced by `intelligence.evidence.integrity_failed`, which names it.
 
 ## Versioning rules
 
