@@ -248,14 +248,15 @@ BEGIN
 END $$;
 
 -- Tables without tenant_id: either under forced RLS, or a platform catalogue
--- (schema global, the role catalogue) or the relay's de-duplication record.
+-- (schema global, the role catalogue, the export exclusions of 0023) or the
+-- relay's de-duplication record.
 SELECT test.ok(NOT EXISTS (
   SELECT 1 FROM pg_class k JOIN pg_namespace n ON n.oid = k.relnamespace
    WHERE k.relkind IN ('r', 'p') AND pg_get_userbyid(n.nspowner) = 'thyron_owner'
      AND NOT EXISTS (SELECT 1 FROM iso_tables t WHERE t.tbl = k.oid)
      AND NOT (k.relrowsecurity AND k.relforcerowsecurity)
      AND n.nspname <> 'global'
-     AND (n.nspname || '.' || k.relname) NOT IN ('identity.roles', 'events.processed_events')),
+     AND (n.nspname || '.' || k.relname) NOT IN ('identity.roles', 'events.processed_events', 'compliance.export_exclusions')),
   'every table without tenant_id is under forced RLS or is a listed platform catalogue');
 SELECT test.ok(NOT has_table_privilege('thyron_app', 'events.processed_events', 'SELECT'),
                'the relay''s de-duplication record is not readable by the application');
@@ -496,22 +497,17 @@ SELECT test.ok(NOT EXISTS (SELECT 1 FROM iso_definers WHERE search_path IS NULL
                format('every SECURITY DEFINER function fixes its search_path to pg_catalog, pg_temp%s',
                       COALESCE(' -- not: ' || (SELECT string_agg(name, ', ') FROM iso_definers
                                                 WHERE search_path IS NULL OR search_path ~ '(public|\$user)' OR search_path !~ 'pg_temp'), '')));
-SELECT test.ok(NOT EXISTS (SELECT 1 FROM iso_definers WHERE public_exec AND NOT is_trigger
-                              AND name <> 'national.configuration_package(uuid)'),
+SELECT test.ok(NOT EXISTS (SELECT 1 FROM iso_definers WHERE public_exec AND NOT is_trigger),
                format('no SECURITY DEFINER function is executable by PUBLIC (trigger functions exempt)%s',
                       COALESCE(' -- executable: ' || (SELECT string_agg(name, ', ') FROM iso_definers
-                                                       WHERE public_exec AND NOT is_trigger AND name <> 'national.configuration_package(uuid)'), '')));
+                                                       WHERE public_exec AND NOT is_trigger), '')));
 SELECT test.iso_tally('definer', 3 + (SELECT count(*) FROM iso_definers));
 
--- SECURITY DEFECT (reported in M11; needs a migration, not made here):
--- national.configuration_package(uuid) is SECURITY DEFINER, executable by
--- PUBLIC, and does not check app.environment_id, so a national administrator
--- (or any role) reads another country's whole configuration package past the
--- RLS that ADR-0026 §1 says keeps them in their own environment. The API
--- checks the environment first (GET /national/environments/{id}/package),
--- so this is a database-level gap in defence in depth. The check below runs
--- and reports SKIP while the defect stands; once a migration revokes PUBLIC
--- and filters by the caller's environment, it passes as "ok".
+-- Security finding of M11, fixed by migration 0025: national.configuration_package
+-- ran with its owner's rights and could be called by PUBLIC, so a national
+-- administrator read another country's whole package past the RLS that
+-- ADR-0026 §1 says keeps them in their own environment. It now runs with the
+-- caller's rights and only the roles that need it may call it.
 INSERT INTO global.countries (id, iso_code, name, status)
 VALUES ('c0000000-0000-0000-0000-000000000002', 'ZY', 'Otherland', 'supported');
 INSERT INTO national.environments (id, country_id, name, default_language, default_currency, status, ai_processing_regions)
@@ -523,15 +519,16 @@ BEGIN
   SET LOCAL ROLE thyron_national_admin;
   SELECT EXISTS (SELECT 1 FROM national.environments WHERE id = 'e0000000-0000-0000-0000-000000000002') INTO seen;
   pkg := national.configuration_package('e0000000-0000-0000-0000-000000000002');
+  PERFORM test.ok(national.configuration_package('e0000000-0000-0000-0000-000000000001') ->> 'environment_id' = 'e0000000-0000-0000-0000-000000000001',
+                  'a national administrator still reads their own country''s package');
   RESET ROLE;
   PERFORM set_config('app.environment_id', '', true);
   PERFORM test.ok(NOT seen, 'a national administrator does not see another country''s environment row (RLS)');
-  IF pkg IS NULL AND NOT (SELECT public_exec FROM iso_definers WHERE name = 'national.configuration_package(uuid)') THEN
-    RAISE NOTICE 'ok   national.configuration_package refuses another country''s package';
-  ELSE
-    RAISE NOTICE 'skip SECURITY DEFECT: national.configuration_package(uuid) returns another country''s package to a national administrator (% keys) and is executable by PUBLIC',
-                 (SELECT count(*) FROM jsonb_object_keys(COALESCE(pkg, '{}'::jsonb)));
-  END IF;
+  PERFORM test.ok(pkg IS NULL, 'national.configuration_package does not return another country''s package to a national administrator');
+  PERFORM test.ok(NOT has_function_privilege('public', 'national.configuration_package(uuid)', 'EXECUTE'),
+                  'national.configuration_package is not executable by PUBLIC');
+  PERFORM test.ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid = 'national.configuration_package(uuid)'::regprocedure),
+                  'national.configuration_package runs with the caller''s rights');
 END $$;
 
 -- ------------------------------------------------------------- summary
