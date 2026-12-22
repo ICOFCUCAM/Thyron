@@ -1,0 +1,151 @@
+{
+  "format": "thyron.national-configuration/1",
+  "revision": "us-2026-12-22.1",
+  "change_reason": "First market national configuration for the United States (M12 pilot), applied from tools/pilot/countries/us.json",
+  "country": { "iso_code": "US", "name": "United States", "status": "supported" },
+  "environment": {
+    "name": "United States national",
+    "default_language": "en-US",
+    "additional_languages": ["en", "es"],
+    "time_zones": ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"],
+    "default_currency": "USD",
+    "data_region": "us-east-1",
+    "processing_regions": ["us-east-1", "us-west-2"],
+    "ai_processing_regions": ["us-east-1", "us-west-2"],
+    "cross_border_transfers": "prohibited",
+    "security_requirements": {
+      "session_timeout_minutes": 60,
+      "phishing_resistant_mfa": true,
+      "customer_managed_keys": false,
+      "ip_allowlist_required": false
+    },
+    "configuration": {
+      "legal_review": {
+        "status": "pending_counsel_review",
+        "notice": "The rules in this environment are placeholders. They are not legal advice and do not state that any requirement is met. Qualified US counsel must review and approve them before the environment is activated (specification 09 section 3)."
+      },
+      "residency": {
+        "primary_data_region": "us-east-1",
+        "backup_region": "us-west-2",
+        "note": "US regions only. Multi-factor sign-in is always required by the platform. Customer-managed keys are required by the edition (sovereign) rather than country-wide; a country-wide requirement would rule out the shared cloud."
+      },
+      "requirement_areas": ["election", "political_advertising", "campaign_finance", "privacy", "data_protection", "platform_rules", "accessibility", "records", "intelligence_law", "evidence"]
+    },
+    "activate_when_approved": true
+  },
+  "platform_deployments": [
+    { "code": "us-shared-1", "deployment_mode": "shared_cloud", "region": "us-east-1" }
+  ],
+  "jurisdictions": [
+    { "code": "US", "name": "United States (federal)", "level": "national" },
+    { "code": "US-CA", "name": "California", "level": "state", "parent": "US" },
+    { "code": "US-NY", "name": "New York", "level": "state", "parent": "US" },
+    { "code": "US-TX", "name": "Texas", "level": "state", "parent": "US" },
+    { "code": "US-FL", "name": "Florida", "level": "state", "parent": "US" },
+    { "code": "US-VA", "name": "Virginia", "level": "state", "parent": "US" },
+    { "code": "US-WA", "name": "Washington", "level": "state", "parent": "US" },
+    { "code": "US-DC", "name": "District of Columbia", "level": "district", "parent": "US" }
+  ],
+  "jurisdiction_profiles": [
+    { "jurisdiction": "US", "profile_type": "data_protection", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Data protection: collection, access, retention and deletion of personal data held for customers",
+      "scope": "Federal level; state privacy laws are drafted per state",
+      "questions_for_counsel": ["Which federal requirements apply to each customer category (government, enterprise, agency, NGO, political organisation)?", "Which retention and deletion periods should the platform default to?", "Which contractual terms (data processing agreement) are needed with the customer?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Privacy: applicable federal privacy requirements",
+      "questions_for_counsel": ["Which federal privacy requirements apply to public-source monitoring for each customer category?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Public records retention for government customers, and evidence retention and audit procedures",
+      "questions_for_counsel": ["Which records-retention obligations apply to communications a government customer publishes or receives through the platform?", "Does the customer or THYRON hold the record of reference, and for how long?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "accessibility", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Accessibility of published content and of the interface",
+      "questions_for_counsel": ["Which accessibility requirements apply to federal, state and local government customers, and which conformance target should the platform check against?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "election", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Federal election rules and election-period communications",
+      "questions_for_counsel": ["What limits apply to government communications during election periods?", "Which activities by political organisation customers need additional controls?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "political_advertising", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Political advertising: sponsor, funding and disclosure records",
+      "questions_for_counsel": ["Which sponsor and disclosure records must be kept, and for how long?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "campaign_finance", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Campaign finance: client classification and reporting controls",
+      "questions_for_counsel": ["Does a paid add-on for political organisations (own-mention monitoring, D-14) raise any reporting question?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "platform_rules", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Platform rules: provider-specific political content and automation policies",
+      "questions_for_counsel": ["Which provider policies on political content and automation apply to each customer category in the US?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "intelligence_law", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Legal basis for public-source intelligence and for crime-intelligence support",
+      "questions_for_counsel": ["What legal authorisation does a customer need before the crime-intelligence module may be made available?", "Which limits apply to public-source collection by government customers?"],
+      "checks": [] } },
+    { "jurisdiction": "US", "profile_type": "evidence", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Digital evidence: custody, integrity and court export",
+      "questions_for_counsel": ["Which custody and integrity records are expected for evidence exported for proceedings?"],
+      "checks": [] } },
+    { "jurisdiction": "US-CA", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "State privacy laws (California)", "questions_for_counsel": ["Which state privacy obligations apply to each customer category?"], "checks": [] } },
+    { "jurisdiction": "US-NY", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "State privacy laws (New York)", "questions_for_counsel": ["Which state privacy obligations apply to each customer category?"], "checks": [] } },
+    { "jurisdiction": "US-TX", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "State privacy laws (Texas)", "questions_for_counsel": ["Which state privacy obligations apply to each customer category?"], "checks": [] } },
+    { "jurisdiction": "US-FL", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "State privacy laws (Florida)", "questions_for_counsel": ["Which state privacy obligations apply to each customer category?"], "checks": [] } },
+    { "jurisdiction": "US-VA", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "State privacy laws (Virginia)", "questions_for_counsel": ["Which state privacy obligations apply to each customer category?"], "checks": [] } },
+    { "jurisdiction": "US-WA", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "State privacy laws (Washington)", "questions_for_counsel": ["Which state privacy obligations apply to each customer category?"], "checks": [] } },
+    { "jurisdiction": "US-CA", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "State public records retention (California)", "questions_for_counsel": ["Which retention schedules apply to a state or local government customer?"], "checks": [] } },
+    { "jurisdiction": "US-NY", "profile_type": "election", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "State election rules and election-period communications (New York)", "questions_for_counsel": ["Which state rules apply to communications during election periods?"], "checks": [] } },
+    { "jurisdiction": "US-DC", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Public records retention (District of Columbia)", "questions_for_counsel": ["Which retention schedules apply to a District government customer?"], "checks": [] } }
+  ],
+  "platform_availability": [
+    { "platform": "facebook",  "status": "unverified", "note": "To verify for the US: developer app review, Pages permissions, political and issue advertising policy" },
+    { "platform": "instagram", "status": "unverified", "note": "To verify for the US: professional account permissions and content publishing limits" },
+    { "platform": "x",         "status": "unverified", "note": "To verify for the US: API access tier, posting limits and automation rules" },
+    { "platform": "linkedin",  "status": "unverified", "note": "To verify for the US: organisation page permissions (Community Management API)" },
+    { "platform": "tiktok",    "status": "unverified", "note": "To verify for the US: content posting API approval and political content policy" },
+    { "platform": "youtube",   "status": "unverified", "note": "To verify for the US: Data API quota and channel management permissions" }
+  ],
+  "service_availability": [
+    { "module": "platform_admin",   "status": "available" },
+    { "module": "comms_ops",        "status": "available" },
+    { "module": "analytics",        "status": "available" },
+    { "module": "governance",       "status": "available" },
+    { "module": "incident",         "status": "available" },
+    { "module": "integration",      "status": "available" },
+    { "module": "media_monitoring", "status": "restricted", "restriction_note": "Public sources only, under the customer's documented lawful basis; the privacy profiles await counsel review" },
+    { "module": "psi",              "status": "restricted", "restriction_note": "Public sources only, under the customer's documented lawful basis; the privacy and intelligence-law profiles await counsel review" },
+    { "module": "threat_detection", "status": "restricted", "restriction_note": "Public sources only; the intelligence-law profile awaits counsel review" },
+    { "module": "evidence",         "status": "restricted", "restriction_note": "Custody and court-export rules await counsel review (evidence profile)" },
+    { "module": "crime_intel",      "status": "unavailable", "restriction_note": "Needs an approved intelligence-law profile (migration 0014); not offered until US counsel has approved one" },
+    { "module": "own_mention_monitoring", "status": "restricted", "restriction_note": "Paid add-on for political organisations only, switched on per customer by THYRON platform administration (D-14); price open (O-16)" }
+  ]
+}

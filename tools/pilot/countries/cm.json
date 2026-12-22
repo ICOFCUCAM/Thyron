@@ -1,0 +1,118 @@
+{
+  "format": "thyron.national-configuration/1",
+  "revision": "cm-2026-12-22.1",
+  "change_reason": "Worked example of a second national configuration (Cameroon), applied from tools/pilot/countries/cm.json",
+  "country": { "iso_code": "CM", "name": "Cameroon", "status": "supported" },
+  "environment": {
+    "name": "Cameroon national",
+    "default_language": "fr-CM",
+    "additional_languages": ["en"],
+    "time_zones": ["Africa/Douala"],
+    "default_currency": "XAF",
+    "data_region": "af-south-1",
+    "processing_regions": ["af-south-1"],
+    "ai_processing_regions": ["af-south-1"],
+    "cross_border_transfers": "with_safeguards",
+    "security_requirements": {
+      "session_timeout_minutes": 30,
+      "phishing_resistant_mfa": false,
+      "customer_managed_keys": false,
+      "ip_allowlist_required": true
+    },
+    "configuration": {
+      "legal_review": {
+        "status": "pending_counsel_review",
+        "notice": "The rules in this environment are placeholders. They are not legal advice and do not state that any requirement is met. Qualified counsel for Cameroon must review and approve them before the environment is activated."
+      },
+      "residency": {
+        "primary_data_region": "af-south-1",
+        "backup_region": null,
+        "note": "Hosting in an African region. Whether data may be held outside Cameroon, and with which safeguards, is for counsel to confirm. A second backup location (specification 23 section 7) is an open infrastructure decision; any location outside the regions above needs a documented transfer mechanism on the deployment registration."
+      },
+      "requirement_areas": ["election", "political_advertising", "privacy", "data_protection", "platform_rules", "accessibility", "records", "intelligence_law", "evidence"]
+    },
+    "activate_when_approved": true
+  },
+  "platform_deployments": [
+    { "code": "af-shared-1", "deployment_mode": "shared_cloud", "region": "af-south-1" }
+  ],
+  "jurisdictions": [
+    { "code": "CM", "name": "Cameroon (national)", "level": "national" },
+    { "code": "CM-CE", "name": "Centre", "level": "region", "parent": "CM" },
+    { "code": "CM-LT", "name": "Littoral", "level": "region", "parent": "CM" },
+    { "code": "CM-NW", "name": "North-West", "level": "region", "parent": "CM" },
+    { "code": "CM-SW", "name": "South-West", "level": "region", "parent": "CM" }
+  ],
+  "jurisdiction_profiles": [
+    { "jurisdiction": "CM", "profile_type": "data_protection", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Data protection: collection, access, retention, deletion and transfer of personal data",
+      "questions_for_counsel": ["Which national data protection requirements apply, and to which customer categories?", "May personal data be stored or backed up outside Cameroon, and which safeguards would be needed?", "Is registration with or notification to an authority required?"],
+      "checks": [] } },
+    { "jurisdiction": "CM", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Privacy of communications and public-source monitoring",
+      "questions_for_counsel": ["Which limits apply to monitoring public sources for each customer category?"],
+      "checks": [] } },
+    { "jurisdiction": "CM", "profile_type": "election", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Election rules and election-period communications",
+      "questions_for_counsel": ["What limits apply to government and political communications during election periods?"],
+      "checks": [] } },
+    { "jurisdiction": "CM", "profile_type": "political_advertising", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Political advertising: sponsor, funding and disclosure records",
+      "questions_for_counsel": ["Which sponsor and disclosure records must be kept?"],
+      "checks": [] } },
+    { "jurisdiction": "CM", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Public records retention and archives for government customers",
+      "questions_for_counsel": ["Which retention obligations apply to a government customer's published communications?"],
+      "checks": [] } },
+    { "jurisdiction": "CM", "profile_type": "accessibility", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Accessibility of published content, in both official languages",
+      "questions_for_counsel": ["Which accessibility and bilingual publication requirements apply to government customers?"],
+      "checks": [] } },
+    { "jurisdiction": "CM", "profile_type": "platform_rules", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Platform rules: provider-specific political content and automation policies",
+      "questions_for_counsel": ["Which provider policies apply to each customer category in Cameroon?"],
+      "checks": [] } },
+    { "jurisdiction": "CM", "profile_type": "intelligence_law", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Legal basis for public-source intelligence and crime-intelligence support",
+      "questions_for_counsel": ["What legal authorisation would a customer need for the intelligence modules?"],
+      "checks": [] } },
+    { "jurisdiction": "CM", "profile_type": "evidence", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Digital evidence: custody, integrity and court export",
+      "questions_for_counsel": ["Which custody records are expected for evidence exported for proceedings?"],
+      "checks": [] } },
+    { "jurisdiction": "CM-LT", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Regional records retention (Littoral)", "questions_for_counsel": ["Do regional or council customers have their own retention obligations?"], "checks": [] } }
+  ],
+  "platform_availability": [
+    { "platform": "facebook",  "status": "unverified", "note": "To verify for Cameroon: developer app review, Pages permissions and political content policy" },
+    { "platform": "instagram", "status": "unverified", "note": "To verify for Cameroon: professional account permissions" },
+    { "platform": "x",         "status": "unverified", "note": "To verify for Cameroon: API access tier and automation rules" },
+    { "platform": "linkedin",  "status": "unverified", "note": "To verify for Cameroon: organisation page permissions" },
+    { "platform": "tiktok",    "status": "unavailable", "note": "Not offered at launch in this example; to verify before offering" },
+    { "platform": "youtube",   "status": "unverified", "note": "To verify for Cameroon: Data API quota and channel permissions" }
+  ],
+  "service_availability": [
+    { "module": "platform_admin",   "status": "available" },
+    { "module": "comms_ops",        "status": "available" },
+    { "module": "analytics",        "status": "available" },
+    { "module": "governance",       "status": "available" },
+    { "module": "incident",         "status": "available" },
+    { "module": "integration",      "status": "restricted", "restriction_note": "API access only for integrations reviewed by THYRON" },
+    { "module": "media_monitoring", "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the privacy and intelligence-law profiles" },
+    { "module": "psi",              "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the privacy and intelligence-law profiles" },
+    { "module": "threat_detection", "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the intelligence-law profile" },
+    { "module": "evidence",         "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the evidence profile" },
+    { "module": "crime_intel",      "status": "unavailable", "restriction_note": "Needs an approved intelligence-law profile (migration 0014)" },
+    { "module": "own_mention_monitoring", "status": "unavailable", "restriction_note": "Political organisation add-on not offered in this example" }
+  ]
+}

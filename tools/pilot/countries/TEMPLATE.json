@@ -1,0 +1,68 @@
+{
+  "_help": "Template for a country's national configuration. Copy it to countries/<iso>.json (lower case), replace every XX value, delete the _help keys if you like (the tool ignores them), and check it with `node tools/pilot/provision.ts --national-config FILE --pilot FILE --dry-run`. Nothing in this file is a legal assessment: every rule is a draft for qualified counsel of that country, and the environment cannot be activated until a THYRON super administrator who did not write the rules approves the data-protection profile, naming the counsel who reviewed it.",
+  "format": "thyron.national-configuration/1",
+  "revision": "xx-YYYY-MM-DD.1",
+  "change_reason": "Why this configuration is applied (at least 5 characters). Kept with every configuration version the platform records.",
+  "country": {
+    "_help": "iso_code: ISO 3166-1 alpha-2 in capitals. status: supported lets customers be onboarded; leave pending until THYRON has decided to offer the country.",
+    "iso_code": "XX",
+    "name": "Country name",
+    "status": "pending"
+  },
+  "environment": {
+    "_help": {
+      "name": "Unique per country; the tool finds the environment by country and name.",
+      "default_language": "BCP 47 tag with an available language pack (GET /api/v1/global/language-packs). Fixed once the environment has been active.",
+      "additional_languages": "Tags with a language pack (available or beta).",
+      "time_zones": "IANA names, at least one.",
+      "default_currency": "ISO 4217. Contracts for customers in this country are recorded in it; the tool never relies on the API's default.",
+      "data_region": "THYRON hosting location code where customer data is stored. Fixed once the environment has been active.",
+      "processing_regions": "Where processing may happen. Storage, processing and backup locations of a deployment registration must be the data region or one of these unless transfers are allowed.",
+      "ai_processing_regions": "Where AI models may run for this country. Empty means no restriction recorded: prefer naming them.",
+      "cross_border_transfers": "prohibited (any location outside the regions is refused), with_safeguards (allowed only with a documented transfer mechanism on the registration) or permitted. A matter for counsel.",
+      "security_requirements": "Only session_timeout_minutes (5-720), customer_managed_keys, ip_allowlist_required, phishing_resistant_mfa. Multi-factor sign-in is always required and is not a setting. customer_managed_keys true makes every deployment in the country use them, which rules out the shared cloud.",
+      "configuration": "Free-form regulatory configuration (at most 64 KB), exported in the national package. Say that the legal review is pending.",
+      "activate_when_approved": "true: the tool activates the environment as soon as an approved data-protection profile is in force. It never approves rules itself."
+    },
+    "name": "Country name national",
+    "default_language": "en",
+    "additional_languages": [],
+    "time_zones": ["UTC"],
+    "default_currency": "XXX",
+    "data_region": "xx-region-1",
+    "processing_regions": ["xx-region-1"],
+    "ai_processing_regions": ["xx-region-1"],
+    "cross_border_transfers": "prohibited",
+    "security_requirements": { "session_timeout_minutes": 60 },
+    "configuration": {
+      "legal_review": { "status": "pending_counsel_review", "notice": "The rules in this environment are placeholders. They are not legal advice and do not state that any requirement is met." },
+      "requirement_areas": ["data_protection"]
+    },
+    "activate_when_approved": true
+  },
+  "platform_deployments": [
+    { "_help": "The platform deployment (global.deployments) pilot registrations run on. Registered as planned; it goes active through operations, not this tool. Its region must be one of a registration's processing locations.",
+      "code": "xx-shared-1", "deployment_mode": "shared_cloud", "region": "xx-region-1" }
+  ],
+  "jurisdictions": [
+    { "_help": "The national jurisdiction first, then any representative sub-national ones (states, provinces, regions...). level: supranational, national, state, province, region, district or municipality. parent: the code of another jurisdiction in this file. A representative set, not an exhaustive legal list. Jurisdictions cannot be changed through the API once created.",
+      "code": "XX", "name": "Country name (national)", "level": "national" }
+  ],
+  "jurisdiction_profiles": [
+    { "_help": "One draft per jurisdiction and requirement area. profile_type: election, political_advertising, campaign_finance, privacy, data_protection, platform_rules, accessibility, records, intelligence_law or evidence. rules must carry counsel_review_required: true; write the requirement area and the questions for counsel, never a conclusion. A data_protection profile for the national jurisdiction is needed for activation; an intelligence_law profile before a module needing legal authorisation (crime_intel) can be available. Drafts are updated from the file; once submitted, a change needs a new version.",
+      "jurisdiction": "XX", "profile_type": "data_protection", "rules": {
+        "counsel_review_required": true, "review_status": "pending_counsel_review",
+        "requirement_area": "Data protection: collection, access, retention, deletion and transfer of personal data",
+        "questions_for_counsel": ["Which requirements apply to each customer category?"],
+        "checks": [] } }
+  ],
+  "platform_availability": [
+    { "_help": "One entry per platform code of GET /api/v1/global/platforms. status: unverified, verified_available (records who verified it and when: only after a real check of the platform's terms in the country), restricted or unavailable. note: what is to be verified.",
+      "platform": "facebook", "status": "unverified", "note": "What to verify for this country" }
+  ],
+  "service_availability": [
+    { "_help": "One entry per module code of GET /api/v1/global/modules. status: available, restricted (offered with the restriction_note) or unavailable. Customers are entitled only to modules that are not unavailable here. Category bars (political organisations, D-13) and the own-mention add-on (D-14) are platform rules and apply in every country on top of this.",
+      "module": "comms_ops", "status": "available" },
+    { "module": "crime_intel", "status": "unavailable", "restriction_note": "Needs an approved intelligence-law profile" }
+  ]
+}
