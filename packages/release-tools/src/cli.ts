@@ -8,6 +8,7 @@ import { issueLicenceWith, LICENCE_GRACE_DAYS, verifyLicence, type Licence } fro
 import { issueRevocationList, REVOCATION_FILE, verifyRevocationList, type RevocationList } from './revocation';
 import { commandSigner, fileSigner, pkcs11Signer, SignerError, type Signer } from './signer';
 import { formatSiteReport, verifySite, type KitChecks } from './site';
+import { describeWeights, signModelPack, verifyModelPack, type ModelPack } from './model-pack';
 import { createPublicKey } from 'node:crypto';
 
 /**
@@ -35,6 +36,11 @@ const USAGE = `thyron-release <command> [options]
   revocations verify --list FILE --trusted-keys FILE [--state FILE]
                                               verify a cancellation list; with --state, refuse a list older than the
                                               newest accepted here, and record a newer one
+  model-pack sign --in FILE SIGNER --out FILE [--weights DIR]
+                                              sign a model pack manifest (thyron.model-pack/1); with --weights, the
+                                              weights files and digest are taken from DIR
+  model-pack verify --pack FILE --trusted-keys FILE [--weights DIR] [--model NAME] [--at TS]
+                                              verify a signed model pack, the weights on disk and the configured model
   verify-site --site FILE [--bundle DIR] [--licence FILE] [--revocations FILE] [--state FILE] [--trusted-keys FILE]
               [--running-version V] [--at TS]
                                               check the four sovereignty dimensions on site (a bundle's own
@@ -262,6 +268,33 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
           return 0;
         }
         throw new UsageError('revocations issue | revocations verify');
+      }
+      case 'model-pack': {
+        if (sub === 'sign') {
+          const signer = await signerFrom(opt, err);
+          const pack = (await readJson(need(opt, 'in'), 'model pack')) as ModelPack;
+          if (typeof opt.weights === 'string') {
+            if (typeof pack !== 'object' || pack === null || Array.isArray(pack)) throw new UsageError('the model pack must be a JSON object');
+            try { pack.weights = await describeWeights(path.resolve(opt.weights)); } catch (e) { throw new UsageError(`cannot describe the weights: ${(e as Error).message}`); }
+          }
+          let file;
+          try { file = await signModelPack(pack, signer); } catch (e) { throw new UsageError((e as Error).message); }
+          await fs.writeFile(need(opt, 'out'), JSON.stringify(file, null, 2) + '\n');
+          emit(file, `signed model pack for ${file.pack.model.name} ${file.pack.model.version}: ${file.pack.weights.files.length} weights files, ${file.pack.weights.digest}, signed by ${file.signature.key_id}`);
+          return 0;
+        }
+        if (sub === 'verify') {
+          const trusted = await loadTrusted(need(opt, 'trusted-keys'));
+          const text = await fs.readFile(need(opt, 'pack'), 'utf8').catch(() => { throw new UsageError('cannot read the model pack file'); });
+          const r = await verifyModelPack(text, { trustedKeys: trusted, at: timeOpt(opt, 'at'),
+            weightsDir: typeof opt.weights === 'string' ? path.resolve(opt.weights) : undefined,
+            configuredModel: typeof opt.model === 'string' ? opt.model : undefined });
+          emit(r, r.valid
+            ? `VALID model pack for ${r.pack!.model.name} ${r.pack!.model.version}: ${r.pack!.weights.digest}${r.weightsChecked ? `, all ${r.pack!.weights.files.length} weights files match` : ' (weights not checked: pass --weights)'}; approved by ${r.pack!.approved_by.map((a) => `${a.name} (${a.role})`).join(', ')}; signed by ${r.keyId}`
+            : `INVALID model pack:\n  - ${r.problems.join('\n  - ')}`);
+          return r.valid ? 0 : 1;
+        }
+        throw new UsageError('model-pack sign | model-pack verify');
       }
       case 'verify-site': {
         const site = await readJson(need(opt, 'site'), 'site description');
