@@ -21,6 +21,8 @@ RUN /opt/keycloak/bin/kc.sh build
 FROM keycloak/keycloak:26.4.5
 COPY --from=build /opt/keycloak/ /opt/keycloak/
 COPY --chown=1000:0 infra/test-site/id/realms/ /opt/keycloak/data/import/
+# The volume's mount point, owned by Keycloak's user so a new volume is too.
+RUN mkdir -p /opt/keycloak/data/h2
 ENV KC_DB=dev-file \
     KC_HEALTH_ENABLED=true \
     KC_HTTP_ENABLED=true \
