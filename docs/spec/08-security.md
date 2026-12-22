@@ -186,6 +186,6 @@ Record:
 - Whether publication succeeded.
 - Whether publication was subsequently withdrawn.
 
-Audit records must be tamper-evident, access-controlled and retained according to applicable policies. F's initial `compliance.audit_events` table carries actor, action, resource, correlation ID and event data; tamper evidence (for example hash chaining) is still to be added before deployment, as F's own note requires "complete audit controls".
+Audit records must be tamper-evident, access-controlled and retained according to applicable policies. F's initial `compliance.audit_events` table carries actor, action, resource, correlation ID and event data; tamper evidence is implemented: each tenant's audit records form a hash chain (migration 0007), verified by the database tests and by the restore check ([ADR-0035](adr/0035-hybrid-infrastructure-and-sovereign-delivery.md)), meeting F's note that "complete audit controls" are needed before deployment.
 
 Administrative access to customer data must be controlled, logged and restricted to authorised purposes (source E, §10.4).

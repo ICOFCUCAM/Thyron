@@ -229,7 +229,7 @@ All mandatory release gates — status: **not yet validated**.
 - [ ] Security assessment passed
 - [ ] Platform integration permissions verified
 - [ ] Editorial and approval controls passed
-- [ ] US legal compliance assessment completed
+- [ ] Legal compliance assessment completed for each launch jurisdiction (D-25; the US is the first). Evidence: the jurisdiction's signed sign-off record in [`docs/legal-review/`](../legal-review/README.md); its national environment is not activated until the record is signed, its conditions are met or accepted by the owner in writing, and the profiles it covers are approved in the platform with counsel named
 - [ ] 1,000-account load test completed
 - [ ] Disaster recovery test passed
 - [ ] Customer data export verified
