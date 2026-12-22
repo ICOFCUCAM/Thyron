@@ -7,7 +7,7 @@ Applies a country's national configuration and provisions one pilot customer end
 | `provision.ts` | The tool (plain TypeScript with erasable syntax and no imports; Node 22.18 or later runs it directly, the repository's `ts-jest` tests it) |
 | `countries/TEMPLATE.json` | How to write a country's file, field by field |
 | `countries/us.json` | The first market (United States) |
-| `countries/cm.json` | A second, different worked example (Cameroon) |
+| `countries/gh.json` | A second, different worked example (Ghana) |
 | `pilots/*.json` | Example pilot definitions, one per example country |
 
 TypeScript was chosen over Python because the repository's API and tests are TypeScript: the integration test imports the same functions and runs them against the real application, and the unit tests cover the planning functions without a server.

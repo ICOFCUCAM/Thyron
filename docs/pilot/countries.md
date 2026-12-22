@@ -6,12 +6,12 @@ Each country has its own national configuration file in [`tools/pilot/countries/
 
 ## The two examples side by side
 
-| Setting | United States (first market) | Cameroon (second worked example) |
+| Setting | United States (first market) | Ghana (second worked example) |
 |---|---|---|
-| File | [`us.json`](../../tools/pilot/countries/us.json) | [`cm.json`](../../tools/pilot/countries/cm.json) |
-| Languages | `en-US` default; `en`, `es` | `fr-CM` default; `en` |
-| Time zones | Seven, Eastern to Hawaii | `Africa/Douala` |
-| Currency (contracts are recorded in it) | USD | XAF |
+| File | [`us.json`](../../tools/pilot/countries/us.json) | [`gh.json`](../../tools/pilot/countries/gh.json) |
+| Languages | `en-US` default; `en`, `es` | `en` default |
+| Time zones | Seven, Eastern to Hawaii | `Africa/Accra` |
+| Currency (contracts are recorded in it) | USD | GHS |
 | Data region | `us-east-1` | `af-south-1` |
 | Processing and AI regions | `us-east-1`, `us-west-2` | `af-south-1` |
 | Backups | `us-west-2` (second US region) | `af-south-1`; a second backup location is an open decision |
@@ -35,9 +35,9 @@ The integration test `services/core-api/test/integration/us-pilot.test.ts` provi
 - Open for counsel: every draft profile; whether the restricted modules can be offered to each customer category; election-period controls.
 - Open for the owner: R-03 (whether any self-service plan survives; institutional pricing of 11 §5 governs a pilot); O-15 (module permissions per customer category other than political organisations); O-16 (price of the own-mention add-on); O-10 (the first pilot customer).
 
-## Cameroon: the second worked example
+## Ghana: the second worked example
 
-- Shows that nothing in the tool or the platform is US-specific: a bilingual French and English country, another currency, one time zone, hosting in an African region and transfers allowed only with safeguards.
-- Open for counsel: every draft profile; whether hosting outside Cameroon and any backup elsewhere are allowed, and with which safeguards; which modules may ever be offered.
+- Shows that nothing in the tool or the platform is US-specific: an English-speaking country whose language is configured on its own, another currency, one time zone, hosting in an African region and transfers allowed only with safeguards.
+- Open for counsel: every draft profile; whether hosting outside Ghana and any backup elsewhere are allowed, and with which safeguards; which modules may ever be offered.
 - Open for infrastructure: a second backup location (23 §7), which would need a documented transfer mechanism.
 - This is an example to prove the configuration is generic. It is not a market decision.

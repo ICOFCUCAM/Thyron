@@ -10,27 +10,27 @@ import {
 const ROOT = join(__dirname, '../../../../tools/pilot');
 const read = <T>(f: string): T => JSON.parse(readFileSync(join(ROOT, f), 'utf8')) as T;
 const us = () => read<NationalConfig>('countries/us.json');
-const cm = () => read<NationalConfig>('countries/cm.json');
+const gh = () => read<NationalConfig>('countries/gh.json');
 const usPilot = () => read<PilotDefinition>('pilots/us-example.json');
-const cmPilot = () => read<PilotDefinition>('pilots/cm-example.json');
+const ghPilot = () => read<PilotDefinition>('pilots/gh-example.json');
 
 describe('the files', () => {
   it('the example countries, the template and the example pilots are valid', () => {
     expect(validateNationalConfig(us())).toEqual([]);
-    expect(validateNationalConfig(cm())).toEqual([]);
+    expect(validateNationalConfig(gh())).toEqual([]);
     expect(validateNationalConfig(read('countries/TEMPLATE.json'))).toEqual([]);
     expect(validatePilot(usPilot(), us())).toEqual([]);
-    expect(validatePilot(cmPilot(), cm())).toEqual([]);
+    expect(validatePilot(ghPilot(), gh())).toEqual([]);
   });
 
   it('the two example countries really differ', () => {
-    const a = us().environment, b = cm().environment;
+    const a = us().environment, b = gh().environment;
     for (const k of ['default_language', 'default_currency', 'data_region', 'cross_border_transfers'] as const) expect(a[k]).not.toEqual(b[k]);
     expect(a.time_zones.some((z) => b.time_zones.includes(z))).toBe(false);
   });
 
   it('every rule is a draft for counsel, never a conclusion', () => {
-    for (const c of [us(), cm()]) {
+    for (const c of [us(), gh()]) {
       for (const p of c.jurisdiction_profiles) expect(p.rules).toMatchObject({ counsel_review_required: true, review_status: 'pending_counsel_review' });
     }
     const bad = us();
@@ -39,7 +39,7 @@ describe('the files', () => {
   });
 
   it('a pilot must match its country, never names a currency and lists known jurisdictions and workspaces', () => {
-    expect(validatePilot(usPilot(), cm())).toEqual(expect.arrayContaining([expect.stringMatching(/the pilot is for US, the national configuration for CM/),
+    expect(validatePilot(usPilot(), gh())).toEqual(expect.arrayContaining([expect.stringMatching(/the pilot is for US, the national configuration for GH/),
       expect.stringMatching(/US is not a jurisdiction/), expect.stringMatching(/us-shared-1 is not a platform deployment/)]));
     const p = usPilot() as PilotDefinition & { contract: { currency?: string } };
     p.contract.currency = 'EUR';
@@ -61,7 +61,7 @@ describe('the files', () => {
 
   it('the tool holds no country: no country, currency, region, language or time zone in its code', () => {
     const src = readFileSync(join(ROOT, 'provision.ts'), 'utf8');
-    for (const literal of ['US', 'CM', 'USD', 'XAF', 'EUR', 'en-US', 'fr-CM', 'us-east-1', 'us-west-2', 'af-south-1', 'America/', 'Africa/']) {
+    for (const literal of ['US', 'GH', 'USD', 'GHS', 'EUR', 'en-US', 'en-GB', 'us-east-1', 'us-west-2', 'af-south-1', 'America/', 'Africa/']) {
       expect(src).not.toMatch(new RegExp(`['"\`]${literal.replace('/', '\\/')}`));
     }
   });
@@ -132,11 +132,11 @@ describe('planning', () => {
     expect(residencyProblem(us().environment, d)).toBeNull();
     expect(residencyProblem(us().environment, { ...d, backup_locations: ['eu-west-1'] })).toEqual({ code: 'commercial.residency_violation', outside: ['eu-west-1'] });
     expect(residencyProblem(us().environment, { ...d, ai_processing_locations: ['af-south-1'] })).toEqual({ code: 'commercial.residency_violation', outside: ['af-south-1'] });
-    const c = cmPilot().deployment;
-    expect(residencyProblem(cm().environment, c)).toBeNull();
-    expect(residencyProblem(cm().environment, { ...c, backup_locations: ['us-east-1'] })).toEqual({ code: 'commercial.transfer_mechanism_required', outside: ['us-east-1'] });
-    expect(residencyProblem(cm().environment, { ...c, backup_locations: ['us-east-1'], transfer_mechanism: 'Documented safeguards' })).toBeNull();
-    expect(residencyProblem({ ...cm().environment, cross_border_transfers: 'permitted' }, { ...c, backup_locations: ['us-east-1'] })).toBeNull();
+    const c = ghPilot().deployment;
+    expect(residencyProblem(gh().environment, c)).toBeNull();
+    expect(residencyProblem(gh().environment, { ...c, backup_locations: ['us-east-1'] })).toEqual({ code: 'commercial.transfer_mechanism_required', outside: ['us-east-1'] });
+    expect(residencyProblem(gh().environment, { ...c, backup_locations: ['us-east-1'], transfer_mechanism: 'Documented safeguards' })).toBeNull();
+    expect(residencyProblem({ ...gh().environment, cross_border_transfers: 'permitted' }, { ...c, backup_locations: ['us-east-1'] })).toBeNull();
   });
 
   it('invitations are sent once, again only after expiry or revocation', () => {

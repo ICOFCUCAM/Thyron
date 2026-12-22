@@ -2,11 +2,11 @@
 -- customer's national environment's currency; there is no fixed default.
 BEGIN;
 SET LOCAL session_replication_role = replica;
-UPDATE national.environments SET default_currency = 'XAF' WHERE id = 'e0000000-0000-0000-0000-000000000001';
+UPDATE national.environments SET default_currency = 'GHS' WHERE id = 'e0000000-0000-0000-0000-000000000001';
 SET LOCAL session_replication_role = origin;
 INSERT INTO commercial.contracts (id, tenant_id, reference, contract_type, status, approval_authority)
 VALUES ('a0000000-0000-0000-0000-0000000c0f01', 'a0000000-0000-0000-0000-000000000000', 'A-CUR-001', 'master_services', 'draft', 'commercial_management');
-SELECT test.ok((SELECT currency FROM commercial.contracts WHERE id = 'a0000000-0000-0000-0000-0000000c0f01') = 'XAF',
+SELECT test.ok((SELECT currency FROM commercial.contracts WHERE id = 'a0000000-0000-0000-0000-0000000c0f01') = 'GHS',
                'a contract without a currency takes the national environment''s currency');
 INSERT INTO commercial.contracts (id, tenant_id, reference, contract_type, status, approval_authority, currency)
 VALUES ('a0000000-0000-0000-0000-0000000c0f02', 'a0000000-0000-0000-0000-000000000000', 'A-CUR-002', 'master_services', 'draft', 'commercial_management', 'EUR');

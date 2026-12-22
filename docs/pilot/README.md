@@ -2,14 +2,14 @@
 
 A pilot in any country (milestone M12; specification [11 §14.4](../spec/11-commercial-architecture.md#144-institutional-pilots)).
 THYRON is a global platform: a pilot runs in the customer's own national environment and follows that country's configuration.
-The United States is the first market named in the roadmap ([12](../spec/12-roadmap.md), M12); its particulars, and those of a second worked example (Cameroon), are in the [country annex](countries.md).
+The United States is the first market named in the roadmap ([12](../spec/12-roadmap.md), M12); its particulars, and those of a second worked example (Ghana), are in the [country annex](countries.md).
 
 | Document | Purpose |
 |---|---|
 | This plan | Objectives, scope, duration, success criteria, exit or conversion, support, data handling, go/no-go |
 | [Onboarding checklist](onboarding-checklist.md) | The steps from a country's configuration to a pilot customer using the platform, with who does each |
 | [Pilot agreement checklist](agreement-checklist.md) | Commercial points of the pilot agreement. **Every point needs counsel review**; nothing there is legal advice |
-| [Country annex](countries.md) | The first market (United States) and the second worked example (Cameroon), and what remains open in each |
+| [Country annex](countries.md) | The first market (United States) and the second worked example (Ghana), and what remains open in each |
 | [`tools/pilot/`](../../tools/pilot/README.md) | The provisioning tool, the country files and example pilot definitions |
 
 > Legal content in these documents is limited to naming requirement areas and questions. None of it states that a requirement applies or is met. A country's rules become usable only after qualified counsel for that country has reviewed them and a second THYRON super administrator has approved them, naming that counsel (migration 0014; [09 §3](../spec/09-governance-compliance.md#3-us-regulatory-configuration-source-c)).

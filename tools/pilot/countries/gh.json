@@ -1,14 +1,14 @@
 {
   "format": "thyron.national-configuration/1",
-  "revision": "cm-2026-12-22.1",
-  "change_reason": "Worked example of a second national configuration (Cameroon), applied from tools/pilot/countries/cm.json",
-  "country": { "iso_code": "CM", "name": "Cameroon", "status": "supported" },
+  "revision": "gh-2026-12-22.1",
+  "change_reason": "Worked example of a second national configuration (Ghana), applied from tools/pilot/countries/gh.json",
+  "country": { "iso_code": "GH", "name": "Ghana", "status": "supported" },
   "environment": {
-    "name": "Cameroon national",
-    "default_language": "fr-CM",
-    "additional_languages": ["en"],
-    "time_zones": ["Africa/Douala"],
-    "default_currency": "XAF",
+    "name": "Ghana national",
+    "default_language": "en",
+    "additional_languages": [],
+    "time_zones": ["Africa/Accra"],
+    "default_currency": "GHS",
     "data_region": "af-south-1",
     "processing_regions": ["af-south-1"],
     "ai_processing_regions": ["af-south-1"],
@@ -22,12 +22,12 @@
     "configuration": {
       "legal_review": {
         "status": "pending_counsel_review",
-        "notice": "The rules in this environment are placeholders. They are not legal advice and do not state that any requirement is met. Qualified counsel for Cameroon must review and approve them before the environment is activated."
+        "notice": "The rules in this environment are placeholders. They are not legal advice and do not state that any requirement is met. Qualified counsel for Ghana must review and approve them before the environment is activated."
       },
       "residency": {
         "primary_data_region": "af-south-1",
         "backup_region": null,
-        "note": "Hosting in an African region. Whether data may be held outside Cameroon, and with which safeguards, is for counsel to confirm. A second backup location (specification 23 section 7) is an open infrastructure decision; any location outside the regions above needs a documented transfer mechanism on the deployment registration."
+        "note": "Hosting in an African region. Whether data may be held outside Ghana, and with which safeguards, is for counsel to confirm. A second backup location (specification 23 section 7) is an open infrastructure decision; any location outside the regions above needs a documented transfer mechanism on the deployment registration."
       },
       "requirement_areas": ["election", "political_advertising", "privacy", "data_protection", "platform_rules", "accessibility", "records", "intelligence_law", "evidence"]
     },
@@ -37,69 +37,69 @@
     { "code": "af-shared-1", "deployment_mode": "shared_cloud", "region": "af-south-1" }
   ],
   "jurisdictions": [
-    { "code": "CM", "name": "Cameroon (national)", "level": "national" },
-    { "code": "CM-CE", "name": "Centre", "level": "region", "parent": "CM" },
-    { "code": "CM-LT", "name": "Littoral", "level": "region", "parent": "CM" },
-    { "code": "CM-NW", "name": "North-West", "level": "region", "parent": "CM" },
-    { "code": "CM-SW", "name": "South-West", "level": "region", "parent": "CM" }
+    { "code": "GH", "name": "Ghana (national)", "level": "national" },
+    { "code": "GH-AA", "name": "Greater Accra", "level": "region", "parent": "GH" },
+    { "code": "GH-AH", "name": "Ashanti", "level": "region", "parent": "GH" },
+    { "code": "GH-NP", "name": "Northern", "level": "region", "parent": "GH" },
+    { "code": "GH-WP", "name": "Western", "level": "region", "parent": "GH" }
   ],
   "jurisdiction_profiles": [
-    { "jurisdiction": "CM", "profile_type": "data_protection", "rules": {
+    { "jurisdiction": "GH", "profile_type": "data_protection", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
       "requirement_area": "Data protection: collection, access, retention, deletion and transfer of personal data",
-      "questions_for_counsel": ["Which national data protection requirements apply, and to which customer categories?", "May personal data be stored or backed up outside Cameroon, and which safeguards would be needed?", "Is registration with or notification to an authority required?"],
+      "questions_for_counsel": ["Which national data protection requirements apply, and to which customer categories?", "May personal data be stored or backed up outside Ghana, and which safeguards would be needed?", "Is registration with or notification to an authority required?"],
       "checks": [] } },
-    { "jurisdiction": "CM", "profile_type": "privacy", "rules": {
+    { "jurisdiction": "GH", "profile_type": "privacy", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
       "requirement_area": "Privacy of communications and public-source monitoring",
       "questions_for_counsel": ["Which limits apply to monitoring public sources for each customer category?"],
       "checks": [] } },
-    { "jurisdiction": "CM", "profile_type": "election", "rules": {
+    { "jurisdiction": "GH", "profile_type": "election", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
       "requirement_area": "Election rules and election-period communications",
       "questions_for_counsel": ["What limits apply to government and political communications during election periods?"],
       "checks": [] } },
-    { "jurisdiction": "CM", "profile_type": "political_advertising", "rules": {
+    { "jurisdiction": "GH", "profile_type": "political_advertising", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
       "requirement_area": "Political advertising: sponsor, funding and disclosure records",
       "questions_for_counsel": ["Which sponsor and disclosure records must be kept?"],
       "checks": [] } },
-    { "jurisdiction": "CM", "profile_type": "records", "rules": {
+    { "jurisdiction": "GH", "profile_type": "records", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
       "requirement_area": "Public records retention and archives for government customers",
       "questions_for_counsel": ["Which retention obligations apply to a government customer's published communications?"],
       "checks": [] } },
-    { "jurisdiction": "CM", "profile_type": "accessibility", "rules": {
+    { "jurisdiction": "GH", "profile_type": "accessibility", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
-      "requirement_area": "Accessibility of published content, in both official languages",
-      "questions_for_counsel": ["Which accessibility and bilingual publication requirements apply to government customers?"],
+      "requirement_area": "Accessibility of published content",
+      "questions_for_counsel": ["Which accessibility and language-of-publication requirements apply to government customers?"],
       "checks": [] } },
-    { "jurisdiction": "CM", "profile_type": "platform_rules", "rules": {
+    { "jurisdiction": "GH", "profile_type": "platform_rules", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
       "requirement_area": "Platform rules: provider-specific political content and automation policies",
-      "questions_for_counsel": ["Which provider policies apply to each customer category in Cameroon?"],
+      "questions_for_counsel": ["Which provider policies apply to each customer category in Ghana?"],
       "checks": [] } },
-    { "jurisdiction": "CM", "profile_type": "intelligence_law", "rules": {
+    { "jurisdiction": "GH", "profile_type": "intelligence_law", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
       "requirement_area": "Legal basis for public-source intelligence and crime-intelligence support",
       "questions_for_counsel": ["What legal authorisation would a customer need for the intelligence modules?"],
       "checks": [] } },
-    { "jurisdiction": "CM", "profile_type": "evidence", "rules": {
+    { "jurisdiction": "GH", "profile_type": "evidence", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
       "requirement_area": "Digital evidence: custody, integrity and court export",
       "questions_for_counsel": ["Which custody records are expected for evidence exported for proceedings?"],
       "checks": [] } },
-    { "jurisdiction": "CM-LT", "profile_type": "records", "rules": {
+    { "jurisdiction": "GH-AA", "profile_type": "records", "rules": {
       "counsel_review_required": true, "review_status": "pending_counsel_review",
-      "requirement_area": "Regional records retention (Littoral)", "questions_for_counsel": ["Do regional or council customers have their own retention obligations?"], "checks": [] } }
+      "requirement_area": "Regional records retention (Greater Accra)", "questions_for_counsel": ["Do regional or metropolitan, municipal and district assembly customers have their own retention obligations?"], "checks": [] } }
   ],
   "platform_availability": [
-    { "platform": "facebook",  "status": "unverified", "note": "To verify for Cameroon: developer app review, Pages permissions and political content policy" },
-    { "platform": "instagram", "status": "unverified", "note": "To verify for Cameroon: professional account permissions" },
-    { "platform": "x",         "status": "unverified", "note": "To verify for Cameroon: API access tier and automation rules" },
-    { "platform": "linkedin",  "status": "unverified", "note": "To verify for Cameroon: organisation page permissions" },
+    { "platform": "facebook",  "status": "unverified", "note": "To verify for Ghana: developer app review, Pages permissions and political content policy" },
+    { "platform": "instagram", "status": "unverified", "note": "To verify for Ghana: professional account permissions" },
+    { "platform": "x",         "status": "unverified", "note": "To verify for Ghana: API access tier and automation rules" },
+    { "platform": "linkedin",  "status": "unverified", "note": "To verify for Ghana: organisation page permissions" },
     { "platform": "tiktok",    "status": "unavailable", "note": "Not offered at launch in this example; to verify before offering" },
-    { "platform": "youtube",   "status": "unverified", "note": "To verify for Cameroon: Data API quota and channel permissions" }
+    { "platform": "youtube",   "status": "unverified", "note": "To verify for Ghana: Data API quota and channel permissions" }
   ],
   "service_availability": [
     { "module": "platform_admin",   "status": "available" },

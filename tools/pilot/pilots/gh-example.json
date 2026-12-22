@@ -1,15 +1,15 @@
 {
   "format": "thyron.pilot/1",
-  "country": "CM",
+  "country": "GH",
   "customer": {
     "legal_name": "Example Ministry of Communication",
     "tenant_type": "government",
     "edition": "institutional",
-    "registration_country": "CM",
-    "owner_email": "pilot-owner@cm-pilot.example"
+    "registration_country": "GH",
+    "owner_email": "pilot-owner@gh-pilot.example"
   },
   "contract": {
-    "reference": "PILOT-CM-0001",
+    "reference": "PILOT-GH-0001",
     "approval_authority": "executive_and_legal",
     "term_start": "2027-01-04",
     "term_end": "2027-07-04",
@@ -22,7 +22,7 @@
     "term_months": 12,
     "term_start": "2027-01-04",
     "terms": {
-      "jurisdictions": ["CM"],
+      "jurisdictions": ["GH"],
       "environments": 1,
       "institutional_users": 25,
       "connected_accounts": 5,
@@ -51,9 +51,9 @@
     { "name": "Incident coordination", "purpose": "Pilot use case 2: coordinating communications during an incident exercise" }
   ],
   "administrators": [
-    { "email": "pilot-operator@cm-pilot.example", "role_code": "tenant_operator" },
-    { "email": "pilot-compliance@cm-pilot.example", "role_code": "compliance_officer" },
-    { "email": "pilot-evaluator@cm-pilot.example", "role_code": "auditor" },
-    { "email": "pilot-comms-lead@cm-pilot.example", "role_code": "client_admin", "workspace": "Public information" }
+    { "email": "pilot-operator@gh-pilot.example", "role_code": "tenant_operator" },
+    { "email": "pilot-compliance@gh-pilot.example", "role_code": "compliance_officer" },
+    { "email": "pilot-evaluator@gh-pilot.example", "role_code": "auditor" },
+    { "email": "pilot-comms-lead@gh-pilot.example", "role_code": "client_admin", "workspace": "Public information" }
   ]
 }
