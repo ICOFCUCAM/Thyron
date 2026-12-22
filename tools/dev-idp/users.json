@@ -1,7 +1,7 @@
 {
   "_comment": "Test users for the development sign-in provider. Their subjects match database/tests/fixtures/seed.sql. Synthetic people only; no passwords.",
   "users": [
-    { "sub": "idp|author", "name": "Author A", "email": "author@a.test", "amr": ["pwd", "otp"], "locale": "fr-CM", "zoneinfo": "Africa/Douala", "description": "Tenant A, content creator" },
+    { "sub": "idp|author", "name": "Author A", "email": "author@a.test", "amr": ["pwd", "otp"], "locale": "en-GH", "zoneinfo": "Africa/Accra", "description": "Tenant A, content creator" },
     { "sub": "idp|reviewer", "name": "Reviewer A", "email": "reviewer@a.test", "amr": ["pwd", "hwk"], "locale": "en-GB", "zoneinfo": "Europe/London", "description": "Tenant A, editorial manager" },
     { "sub": "idp|investigator", "name": "Investigator A", "email": "investigator@a.test", "amr": ["pwd", "otp"], "locale": "es-MX", "zoneinfo": "America/Mexico_City", "description": "Tenant A, case investigator" },
     { "sub": "idp|custodian", "name": "Custodian A", "email": "custodian@a.test", "amr": ["pwd", "otp"], "locale": "ar-EG", "zoneinfo": "Africa/Cairo", "description": "Tenant A, evidence custodian" },

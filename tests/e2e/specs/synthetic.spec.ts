@@ -12,7 +12,7 @@ function run(env: Record<string, string>) {
 
 test('the synthetic check signs in, loads the dashboard and reports timings', async ({ stack }) => {
   test.setTimeout(60_000);
-  const { status, result } = run({ THYRON_SYNTHETIC_APP_URL: stack.appUrl, THYRON_SYNTHETIC_TIMEZONE: 'Africa/Douala', THYRON_SYNTHETIC_LOCALE: 'fr-CM' });
+  const { status, result } = run({ THYRON_SYNTHETIC_APP_URL: stack.appUrl, THYRON_SYNTHETIC_TIMEZONE: 'Africa/Accra', THYRON_SYNTHETIC_LOCALE: 'en-GH' });
   expect(result).toMatchObject({ ok: true, app: stack.appUrl });
   expect(status).toBe(0);
   for (const k of ['app_shell', 'sign_in_page', 'signed_in', 'dashboard_ready']) expect(result.timings_ms[k]).toBeGreaterThanOrEqual(0);

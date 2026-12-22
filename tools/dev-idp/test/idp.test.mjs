@@ -6,7 +6,7 @@ import { assertAllowed, DevIdpRefused, s256, startDevIdp, validateSetup } from '
 const REDIRECT = 'http://127.0.0.1:4173/auth/callback';
 const CLIENT = 'thyron-web-test';
 const users = [
-  { sub: 'idp|author', name: 'Author A', email: 'author@a.test', amr: ['pwd', 'otp'], tenant_id: 'a0000000-0000-0000-0000-000000000000', locale: 'fr-CM' },
+  { sub: 'idp|author', name: 'Author A', email: 'author@a.test', amr: ['pwd', 'otp'], tenant_id: 'a0000000-0000-0000-0000-000000000000', locale: 'en-GH' },
   { sub: 'idp|plain', name: 'Plain', amr: ['pwd'] },
 ];
 const clients = [{ client_id: CLIENT, redirect_uris: [REDIRECT], post_logout_redirect_uris: ['http://127.0.0.1:4173/'] }];
@@ -108,7 +108,7 @@ describe('authorisation code with PKCE', () => {
     assert.deepEqual(at.payload.amr, ['pwd', 'otp']);
     assert.equal(at.payload.tenant_id, 'a0000000-0000-0000-0000-000000000000');
     assert.equal(at.payload.email_verified, true);
-    assert.equal(at.payload.locale, 'fr-CM');
+    assert.equal(at.payload.locale, 'en-GH');
     assert.equal(at.payload.exp - at.payload.iat, 300);
     const id = decode(t.id_token);
     assert.equal(id.payload.aud, CLIENT);
