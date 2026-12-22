@@ -53,7 +53,9 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `contract.amended` | Proposed | billing | compliance, notifications | `contract_id`, `amendment_no`, `effective_at` |
 | `maintenance.period.started` | Proposed | billing | notifications | `maintenance_period_id`, `licence_id`, `starts_on`, `ends_on` |
 | `maintenance.period.expiring` | Proposed | billing (scheduler) | notifications | `maintenance_period_id`, `licence_id`, `ends_on`, `days_remaining` |
-| `deployment.registered` | Proposed | global-control | billing, compliance | `deployment_registration_id`, `commercial_model`, `technical_mode`, `region` |
+| `deployment.registered` | Implemented (M10) | core-api (staff, commercial) | billing, compliance | `deployment_registration_id`, `tenant_id`, `licence_id`, `commercial_model`, `technical_mode`, `region`, `status`, `global_deployment_id`, the five location lists, `customer_managed_keys`, `vendor_access` |
+| `deployment.status_changed` | Editor (M10) | core-api (staff, commercial) | billing, compliance, operations | `deployment_registration_id`, `tenant_id`, `from`, `to`, `changed_fields`, `reason` |
+| `deployment.changed` | Editor (M10) | core-api (staff, commercial) | compliance, operations | `deployment_registration_id`, `tenant_id`, `status`, `changed_fields`, `previous`, `reason` |
 | `milestone.accepted` | Proposed | billing | billing (invoicing), notifications | `milestone_id`, `contract_id`, `sequence`, `accepted_by`, `accepted_at` |
 | `usage.limit.reached` | Proposed | billing (metering) | notifications, ai-orchestrator, publishing | `licence_id`, `metric`, `period`, `contracted_limit`, `used`, `hard_limit` |
 
@@ -126,7 +128,10 @@ Implemented in M8 ([ADR-0031](../../../docs/spec/adr/0031-publishing-engine.md))
 | `compliance.dsr.received` | Editor | compliance | notifications | `data_subject_request_id`, `request_type`, `due_at` |
 | `compliance.legal_hold.placed` | Editor | compliance | all services holding data (suspend retention deletion) | `legal_hold_id`, `scope` |
 | `compliance.legal_hold.released` | Editor | compliance | all services holding data | `legal_hold_id` |
-| `compliance.data_export.delivered` | Editor | compliance | notifications, billing (exit) | `export_id`, `manifest_sha256`, `delivered_at` |
+| `compliance.data_export.requested` | Editor (M10) | compliance (core-api) | notifications, operations | `export_id`, `termination_related`, `exit_case_id`, `format`, `requested_at`, `due_at` |
+| `compliance.data_export.delivered` | Implemented (M10) | compliance (export worker) | notifications, billing (exit) | `export_id`, `manifest_sha256`, `delivered_at`, `table_count`, `file_count`, `row_count`, `total_bytes`, `termination_related`, `exit_case_id` |
+| `compliance.data_export.failed` | Editor (M10) | compliance (export worker) | notifications, operations | `export_id`, `reason`, `termination_related` |
+| `compliance.data_export.confirmed` | Editor (M10) | compliance (core-api) | notifications, billing (exit), operations (deletion after exit) | `export_id`, `manifest_sha256`, `confirmed_at`, `termination_related`, `deletion_due_at` |
 
 ## Intelligence and operations
 
