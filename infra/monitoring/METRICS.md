@@ -1,0 +1,118 @@
+# Metrics used by the THYRON alert rules and SLOs
+
+Every metric named in `rules/*.yaml` and `slos/slos.yaml` is listed here, with
+its type, its labels and whether it exists. `check_monitoring.py` refuses a
+rule that names a metric missing from this file.
+
+## What exists today
+
+**No THYRON component emits Prometheus or OpenTelemetry metrics yet.** The
+alert rules are written against the names below so that the code, the
+exporters and the rules can be built to one contract; until a metric is
+emitted, the alerts that use it stay silent. Gate G-10 ("Production
+monitoring operational") cannot be signed off until the metrics its alerts
+need are emitted in the deployment (release-evidence/README.md).
+
+What does exist:
+
+| Signal | Where | Use for the metrics below |
+|---|---|---|
+| OpenTelemetry traces: HTTP server spans and PostgreSQL client spans, service name per process, exported over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set | `packages/observability/src/tracing.ts` | No metric exporter is configured. Adding an OTLP metric exporter (or a collector span-metrics connector) gives `http_server_request_duration_seconds` |
+| Structured JSON logs with two layers of secret redaction | `packages/observability/src/logger.ts` | Log-derived counters (`thyron_log_*`) |
+| Health probes `/health/live` and `/health/ready` (database ping) | `services/core-api/src/health/health.controller.ts` | Kubernetes probes; a blackbox probe of the public API gives `probe_success` |
+| Deployment heartbeats with numbers under fixed names: `availability_pct`, `p95_latency_ms`, `error_rate_pct`, `queue_depth`, `publishing_backlog`, `outbox_lag_seconds`, `cpu_pct`, `memory_pct`, `disk_pct`, `active_tenants`, `open_incidents` | `global.deployment_heartbeats`, `global.deployment_health` (migration 0013) | `thyron_deployment_heartbeat_timestamp_seconds`; these numbers are a summary for the global control plane, not a substitute for the series below |
+| Queue and job state in the database | `publishing.jobs` (status, `next_attempt_at`, `updated_at`; lease 15 minutes in `publishing.next_job`, migration 0019), `events.outbox` (`occurred_at`, `published_at`, migration 0007), `commercial.data_export_requests` (`status`, `due_at`, migration 0023) | Gauges read by a SQL exporter, or emitted by the workers |
+| Integrity checks | `compliance.verify_audit_chain`, `compliance.verify_tenant_audit_chain` (on demand, through the compliance API), `intelligence.verify_custody_chain`; events `compliance.audit_chain.broken` and `intelligence.evidence.integrity_failed` in `events.outbox` | `thyron_audit_chain_*`, `thyron_custody_verifications_total`, `thyron_events_emitted_total` |
+| Licence standing | `commercial.licence_standing(term_start, term_end)`: `in_term`, `in_grace`, `ended`, `not_started` (migration 0024) | `thyron_licence_*` |
+| Registered locations | `commercial.deployment_registrations` (`data_storage_locations`, `processing_locations`, `backup_locations`, `access_locations`, `ai_processing_locations`, migration 0023) | `thyron_deployment_registered_location_info` |
+| Backup restoration check | `database/scripts/verify-restore.sh`, run in CI by `database/tests/restore_check.sh` | `thyron_restore_check_*` once it runs on a schedule in each deployment |
+
+Not built, so their metrics have no source yet: the outbox relay to NATS
+JetStream (nothing sets `events.outbox.published_at`), the dead-letter
+stream, a scheduled daily audit-chain verification job (NFR-SE-07), the
+LLM provider gateway's residency routing metrics, the cloud inventory of
+resource locations, the log scanner for secret patterns, the backup monitor,
+and the THYRON notification service that receives customer notices.
+
+## Labels for many countries
+
+One control plane watches deployments in many countries, so every THYRON
+series carries labels that say where it comes from. They are added once, at
+the source, never computed in a rule:
+
+| Label | Meaning | Set by |
+|---|---|---|
+| `deployment_id` | `global.deployments.code` of the deployment (stable and unique; not the UUID) | The deployment's collector: Prometheus `external_labels` or the OpenTelemetry resource attribute `thyron.deployment_id` |
+| `region` | `global.deployments.region`, the cloud region code of the deployment's primary region | Collector, as above |
+| `deployment_mode` | `shared_cloud`, `dedicated_cloud`, `private` or `hybrid` | Collector, as above |
+| `national_environment` | ISO 3166-1 code of the national environment's country (`global.countries.iso_code` of `national.environments.country_id`), e.g. `US`, `CM` | The application, from the request's or job's tenant context. A shared-cloud deployment serving several countries emits one series per country. Never derived from a client header |
+| `tenant_id` | `organisation.tenants.id`, only on the few series that must name a customer (volume anomaly, AI budget, licences, exports). Never a customer name | The application or exporter |
+| `licence_id` | `commercial.licences.id` | Commercial exporter |
+
+Series about shared infrastructure (database, backups, certificates, the
+outbox relay, log scanning) carry `deployment_id` and `region` but not
+`national_environment`, because they serve every country of the deployment.
+`check_monitoring.py` enforces both rules: every aggregation in a rule keeps
+`deployment_id`, and keeps `national_environment` whenever a metric it reads
+has that label. Label cardinality stays bounded: at most 50 national
+environments per control plane (NFR-SC-07).
+
+Times in alerts, runbooks and timestamps are UTC.
+
+## Catalogue
+
+Status: **to be emitted** (named here, not emitted by any component yet) or
+**third-party** (emitted by a standard exporter that the deployment must
+install; the name is that exporter's).
+
+| Metric | Type | Labels | Status | Source and notes |
+|---|---|---|---|---|
+| `http_server_request_duration_seconds` | histogram | `service`, `http_request_method`, `http_route`, `http_response_status_code`, `api_class`, `deployment_id`, `region`, `deployment_mode`, `national_environment` | to be emitted | OpenTelemetry stable HTTP semantic convention `http.server.request.duration`, from `@opentelemetry/instrumentation-http` once `packages/observability` configures a metric reader. `api_class` (`interactive_read`, `interactive_write`, `search`, `analytics`, `async_submission`, `authentication`) is a THYRON attribute set per route. Buckets must include 0.08, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.5, 2, 3 s |
+| `probe_success` | gauge | `job`, `instance`, `probe_location`, `deployment_id`, `region` | third-party | Prometheus blackbox exporter, HTTP probe of `/health/ready` through the public endpoint every 60 s from 3 locations (NFR-AV-01) |
+| `probe_ssl_earliest_cert_expiry` | gauge | `job`, `instance`, `deployment_id`, `region` | third-party | Blackbox exporter, same probes |
+| `certmanager_certificate_expiration_timestamp_seconds` | gauge | `name`, `namespace`, `deployment_id`, `region` | third-party | cert-manager, where it manages the deployment's certificates |
+| `kube_deployment_status_replicas_available` | gauge | `namespace`, `deployment`, `deployment_id`, `region` | third-party | kube-state-metrics |
+| `up` | gauge | `job`, `instance`, `deployment_id`, `region` | third-party | Prometheus scrape status |
+| `pg_replication_lag_seconds` | gauge | `instance`, `deployment_id`, `region` | third-party | postgres_exporter (name of recent versions; on a managed database use the provider's replica-lag metric relabelled to this name) |
+| `thyron_slo_objective` | gauge | `slo`, `deployment_id`, `region` | to be emitted | Configuration exporter: the contracted objective per deployment (0.999, 0.9995, 0.9999) |
+| `thyron_rpo_target_seconds` | gauge | `deployment_id`, `region` | to be emitted | Configuration exporter: contracted RPO (3,600 shared cloud, 900 dedicated) |
+| `thyron_publishing_start_delay_seconds` | histogram | `platform`, `deployment_id`, `region`, `national_environment` | to be emitted | Publishing worker, at each first attempt: now minus `COALESCE(scheduled_at, created_at)`. Buckets 5, 15, 30, 60, 120, 180, 300, 600, 1800 s |
+| `thyron_publishing_job_outcomes_total` | counter | `outcome` (`completed`, `failed`, `ambiguous`, `cancelled`), `platform`, `error_code`, `deployment_id`, `region`, `national_environment` | to be emitted | Publishing worker, when `finish_attempt` or `reconcile` records a result |
+| `thyron_publishing_duplicate_publications_total` | counter | `platform`, `deployment_id`, `region`, `national_environment` | to be emitted | Publishing worker or receipt check: more than one external post for one job or idempotency key |
+| `thyron_publishing_jobs` | gauge | `status` (`queued`, `started`, `ambiguous`), `deployment_id`, `region`, `national_environment` | to be emitted | SQL exporter over `publishing.jobs` (as the worker role) or the worker |
+| `thyron_publishing_operations_total` | counter | `tenant_id`, `platform`, `deployment_id`, `region`, `national_environment` | to be emitted | Publishing worker, per account-level publishing operation (ALR-08) |
+| `thyron_connector_requests_total` | counter | `platform`, `operation`, `outcome` (`success`, `error`, `rate_limited`), `deployment_id`, `region`, `national_environment` | to be emitted | Connector layer (`services/core-api/src/accounts/connectors.ts`) |
+| `thyron_account_tokens_expiring` | gauge | `within` (`7d`), `platform`, `deployment_id`, `region`, `national_environment` | to be emitted | SQL exporter: active accounts whose authorisation expires within 7 days (ALR-11) |
+| `thyron_queue_depth` | gauge | `queue` (`publishing`, `ai_tasks`, `takedowns`, `monitoring`, `data_exports`), `deployment_id`, `region` | to be emitted | Workers or SQL exporter: due items waiting |
+| `thyron_queue_oldest_age_seconds` | gauge | `queue`, `deployment_id`, `region`, `national_environment` | to be emitted | Workers or SQL exporter: age of the oldest due item since it fell due |
+| `thyron_ai_task_queue_latency_seconds` | histogram | `task_type`, `deployment_id`, `region`, `national_environment` | to be emitted | AI worker, QUEUED to EXECUTING (NFR-PF-09). Buckets 1, 2, 5, 10, 20, 30, 60 s |
+| `thyron_worker_lease_expired_total` | counter | `queue`, `deployment_id`, `region` | to be emitted | Publishing worker, when `publishing.next_job` returns a job still `started` (taken back after the 15-minute lease) |
+| `thyron_worker_leases_overdue` | gauge | `queue`, `deployment_id`, `region` | to be emitted | SQL exporter: started jobs whose lease has passed and that no worker has taken back yet |
+| `thyron_dead_letter_messages_total` | counter | `stream`, `consumer`, `deployment_id`, `region` | to be emitted | Event consumers or the JetStream advisory for max deliveries (not built) |
+| `thyron_outbox_oldest_unpublished_age_seconds` | gauge | `deployment_id`, `region` | to be emitted | Outbox relay or SQL exporter: `now() - min(occurred_at)` over `events.outbox` where `published_at IS NULL` |
+| `thyron_event_delivery_lag_seconds` | histogram | `event_type`, `consumer`, `deployment_id`, `region` | to be emitted | Event consumers, outbox commit to acknowledgement (NFR-PF-10). Buckets 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60 s |
+| `thyron_events_emitted_total` | counter | `event_type`, `deployment_id`, `region`, `national_environment` | to be emitted | Outbox relay, per event published (or SQL exporter counting `events.outbox` rows by `event_type`) |
+| `thyron_audit_chain_verifications_total` | counter | `result` (`intact`, `broken`), `deployment_id`, `region`, `national_environment` | to be emitted | Daily audit-chain verification job (not built) and the compliance API's verification |
+| `thyron_audit_chain_last_verified_timestamp_seconds` | gauge | `deployment_id`, `region` | to be emitted | Daily verification job, at each complete run |
+| `thyron_custody_verifications_total` | counter | `result` (`intact`, `broken`), `deployment_id`, `region`, `national_environment` | to be emitted | Calls of `intelligence.verify_custody_chain` |
+| `thyron_log_rls_errors_total` | counter | `service`, `deployment_id`, `region` | to be emitted | Log pipeline metric filter: error log lines with SQLSTATE 42501 or "row-level security" (ALR-06) |
+| `thyron_log_secret_pattern_matches_total` | counter | `service`, `pattern`, `deployment_id`, `region` | to be emitted | Log scanner (NFR-SE-04, ALR-07); `pattern` is the rule name, never the match |
+| `thyron_intelligence_authorisation_threshold_exceeded_total` | counter | `module`, `deployment_id`, `region`, `national_environment` | to be emitted | Monitoring worker, when the maintenance round raises ALR-09 (migration 0020) |
+| `thyron_backup_runs_total` | counter | `backup_kind` (`wal_archive`, `full`, `vault_snapshot`), `result` (`succeeded`, `failed`), `deployment_id`, `region` | to be emitted | Backup monitor (provider events or the backup job) |
+| `thyron_backup_last_success_timestamp_seconds` | gauge | `backup_kind`, `deployment_id`, `region` | to be emitted | Backup monitor; for WAL archiving, the time of the newest archived segment (or the database's latest restorable time) |
+| `thyron_restore_check_last_result` | gauge | `check` (`sample_restore`, `verify_restore`), `deployment_id`, `region` | to be emitted | Scheduled restore verification (`verify-restore.sh`): 1 passed, 0 failed |
+| `thyron_restore_check_last_success_timestamp_seconds` | gauge | `check`, `deployment_id`, `region` | to be emitted | As above |
+| `thyron_deployment_registered_location_info` | gauge | `kind` (`data_storage`, `processing`, `backup`, `access`, `ai_processing`), `location`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter over active `commercial.deployment_registrations`, value 1 |
+| `thyron_observed_resource_location_info` | gauge | `kind`, `location`, `resource_type`, `deployment_id` | to be emitted | Cloud inventory exporter (not built): where the deployment's storage, compute and backups actually are, value 1 |
+| `thyron_ai_gateway_requests_total` | counter | `provider`, `provider_region`, `outcome` (`allowed`, `blocked_residency`, `error`), `deployment_id`, `region`, `national_environment` | to be emitted | LLM provider gateway (`services/core-api/src/ai/gateway.ts`) |
+| `thyron_ai_spend_budget_ratio` | gauge | `tenant_id`, `deployment_id`, `region`, `national_environment` | to be emitted | AI worker or SQL exporter: spend in the budget period divided by the budget (ALR-15) |
+| `thyron_deployment_heartbeat_timestamp_seconds` | gauge | `deployment_status`, `deployment_id`, `region` | to be emitted | Global control plane exporter over `global.deployment_health` (`reported_at`) |
+| `thyron_licence_standing` | gauge | `standing` (`in_term`, `in_grace`, `ended`, `not_started`), `licence_model`, `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `commercial.licence_standing(term_start, term_end)` per active licence, value 1 for its standing |
+| `thyron_licence_term_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `term_end` (subscriptions only; perpetual licences have none) |
+| `thyron_licence_grace_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `term_end + commercial.licence_grace_days()` |
+| `thyron_data_export_overdue_requests` | gauge | `tenant_id`, `deployment_id`, `region`, `national_environment` | to be emitted | Commercial exporter: requests in `requested` or `in_progress` with `due_at < now()` |
+
+The commercial exporter must run as THYRON commercial administration
+(`thyron_commercial_admin`), the only role that reads licences and
+registrations; platform staff cannot read them (migration 0013,
+`09_global_control_plane.sql`). It exports identifiers and dates only.

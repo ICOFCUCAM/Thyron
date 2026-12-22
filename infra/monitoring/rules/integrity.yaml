@@ -1,0 +1,100 @@
+# THYRON integrity, security and misuse signals.
+# Specification 23 §3.2 (ALR-05, ALR-06, ALR-07, ALR-09); NFR-SE-04, NFR-SE-07;
+# events compliance.audit_chain.broken and intelligence.evidence.integrity_failed
+# (packages/contracts/events/catalogue.md); I-010, I-011, S-008.
+groups:
+  - name: thyron-integrity-alerts
+    rules:
+      - alert: ThyronAuditChainBroken
+        expr: |
+          sum by (deployment_id, region, national_environment) (increase(thyron_events_emitted_total{event_type="compliance.audit_chain.broken"}[15m])) > 0
+          or
+          sum by (deployment_id, region, national_environment) (increase(thyron_audit_chain_verifications_total{result="broken"}[15m])) > 0
+        for: 0m
+        labels:
+          severity: sev2
+          page: "true"
+          team: security-on-call
+          alert_id: ALR-05
+        annotations:
+          summary: "Audit hash-chain verification failed in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
+          description: "A verification of the audit hash chain (compliance.verify_audit_chain or compliance.verify_tenant_audit_chain) found a break, and compliance.audit_chain.broken was announced (specification 23 ALR-05; NFR-SE-07 requires SEV2 within 15 minutes). Audit records may have been altered or lost. Preserve evidence before any clean-up."
+          runbook_url: docs/runbooks/audit-chain-broken.md
+
+      - alert: ThyronAuditChainVerificationOverdue
+        expr: |
+          (time() - max by (deployment_id, region) (thyron_audit_chain_last_verified_timestamp_seconds)) > 93600
+          or
+          (group by (deployment_id, region) (up{job="core-api"}) unless on (deployment_id) group by (deployment_id) (thyron_audit_chain_last_verified_timestamp_seconds))
+        for: 30m
+        labels:
+          severity: sev3
+          page: "false"
+          team: security-on-call
+          alert_id: THY-MON-08
+        annotations:
+          summary: "The daily audit-chain verification has not run for 26 hours in {{ $labels.deployment_id }}"
+          description: "NFR-SE-07 requires a daily chain verification job. Without it a break would go unnoticed, so ALR-05 cannot be relied on for this deployment."
+          runbook_url: docs/runbooks/audit-chain-verification-overdue.md
+
+      - alert: ThyronCustodyIntegrityFailure
+        expr: |
+          sum by (deployment_id, region, national_environment) (increase(thyron_events_emitted_total{event_type="intelligence.evidence.integrity_failed"}[15m])) > 0
+          or
+          sum by (deployment_id, region, national_environment) (increase(thyron_custody_verifications_total{result="broken"}[15m])) > 0
+        for: 0m
+        labels:
+          severity: sev2
+          page: "true"
+          team: security-on-call
+          alert_id: THY-MON-09
+          notify: compliance
+        annotations:
+          summary: "Evidence custody integrity failure in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
+          description: "An evidence item's hash did not match its custody record, or intelligence.verify_custody_chain found a broken custody log (I-010, I-011). The database has raised an integrity incident. Evidence may no longer be usable in court; the compliance officer joins."
+          runbook_url: docs/runbooks/custody-integrity-failure.md
+
+      - alert: ThyronRlsDenialsAboveBaseline
+        expr: |
+          sum by (deployment_id, region) (rate(thyron_log_rls_errors_total[15m]))
+            > 3 * sum by (deployment_id, region) (rate(thyron_log_rls_errors_total[7d] offset 15m))
+          and
+          sum by (deployment_id, region) (increase(thyron_log_rls_errors_total[15m])) >= 5
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: security-on-call
+          alert_id: ALR-06
+        annotations:
+          summary: "Row-level security errors above baseline in {{ $labels.deployment_id }}"
+          description: "Production logs show row-level security errors at more than three times the 7-day rate (specification 23 ALR-06). Someone or something may be probing for another tenant's data, or a release broke the request context."
+          runbook_url: docs/runbooks/rls-denials-above-baseline.md
+
+      - alert: ThyronSecretInLogs
+        expr: |
+          sum by (deployment_id, region, service) (increase(thyron_log_secret_pattern_matches_total[10m])) > 0
+        for: 0m
+        labels:
+          severity: sev2
+          page: "true"
+          team: security-on-call
+          alert_id: ALR-07
+        annotations:
+          summary: "A secret pattern was found in {{ $labels.service }} logs in {{ $labels.deployment_id }}"
+          description: "The log scanner matched a credential pattern in log lines (specification 23 ALR-07; NFR-SE-04, S-006). Treat the credential as exposed."
+          runbook_url: docs/runbooks/secret-in-logs.md
+
+      - alert: ThyronCollectionAboveAuthorisation
+        expr: |
+          sum by (deployment_id, region, national_environment) (increase(thyron_intelligence_authorisation_threshold_exceeded_total[1h])) > 0
+        for: 0m
+        labels:
+          severity: sev2
+          page: "true"
+          team: compliance
+          alert_id: ALR-09
+        annotations:
+          summary: "Intelligence collection above an authorisation's volume threshold in {{ $labels.national_environment }}"
+          description: "Person-level collection under a legal authorisation passed its volume threshold today (specification 23 ALR-09; I-015; migration 0020). The in-product alert goes to the tenant's authorisation officer; THYRON compliance duty is informed."
+          runbook_url: docs/runbooks/collection-above-authorisation.md

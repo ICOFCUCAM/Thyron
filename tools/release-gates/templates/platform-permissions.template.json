@@ -1,0 +1,11 @@
+{
+  "format": "thyron.release-evidence/1",
+  "evidence": "platform-permissions",
+  "release": "<release version>",
+  "scope": { "platform": "<global.platforms code, e.g. facebook>", "jurisdictions": ["<ISO code>", "<ISO code>"] },
+  "outcome": "passed",
+  "date": "<YYYY-MM-DD>",
+  "reference": "<platform app review or partner approval reference>",
+  "approver": { "name": "<full name>", "role": "integration_lead" },
+  "notes": "<scopes granted, terms version accepted, limits per country>"
+}

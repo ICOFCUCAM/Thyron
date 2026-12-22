@@ -1,0 +1,116 @@
+# THYRON Alertmanager routing (specification 23 §3.2 and §4).
+#
+# Routes by the team label every THYRON alert carries; pages for SEV1 and
+# SEV2 (page="true"), tickets for the rest. Alerts are grouped per deployment
+# and national environment, so an incident in one country does not hide
+# another. Times are UTC throughout; on-call rotas are 24/7, so no route is
+# muted by time of day.
+#
+# No credentials are stored here: every receiver reads its key or URL from a
+# file mounted from the deployment's secret store (*_file settings).
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: platform-on-call-ticket
+  group_by: [alertname, deployment_id, national_environment]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # Alerts that also inform another team (label notify), before the owner's route.
+    - matchers: ['notify=~".*compliance.*"']
+      receiver: compliance-duty-ticket
+      continue: true
+    - matchers: ['notify=~".*security.*"']
+      receiver: security-on-call-ticket
+      continue: true
+    - matchers: ['notify=~".*commercial.*"']
+      receiver: commercial-team
+      continue: true
+    - matchers: ['team="platform-on-call"', 'page="true"']
+      receiver: platform-on-call-pager
+      repeat_interval: 1h
+    - matchers: ['team="platform-on-call"']
+      receiver: platform-on-call-ticket
+    - matchers: ['team="security-on-call"', 'page="true"']
+      receiver: security-on-call-pager
+      repeat_interval: 1h
+    - matchers: ['team="security-on-call"']
+      receiver: security-on-call-ticket
+    - matchers: ['team="compliance"', 'page="true"']
+      receiver: compliance-duty-pager
+      repeat_interval: 1h
+    - matchers: ['team="compliance"']
+      receiver: compliance-duty-ticket
+    - matchers: ['team="integration"']
+      receiver: integration-team
+    - matchers: ['team="platform-team"']
+      receiver: platform-team
+    - matchers: ['team="commercial"']
+      receiver: commercial-team
+      group_by: [alertname, licence_id, tenant_id]
+      repeat_interval: 24h
+    - matchers: ['team="customer-notice"']
+      receiver: customer-notifications
+      repeat_interval: 24h
+
+inhibit_rules:
+  # When the API is down from the outside, its error-rate and latency alerts add nothing.
+  - source_matchers: ['alertname="ThyronApiProbeFailing"']
+    target_matchers: ['alertname=~"ThyronApiErrorBudgetFastBurn|ThyronApiErrorBudgetSlowBurn|ThyronApiAvailabilityBelowTarget|ThyronApiLatencyHigh"']
+    equal: [deployment_id]
+  - source_matchers: ['alertname="ThyronApiAvailabilityCritical"']
+    target_matchers: ['alertname=~"ThyronApiErrorBudgetFastBurn|ThyronApiErrorBudgetSlowBurn|ThyronApiAvailabilityBelowTarget"']
+    equal: [deployment_id, national_environment]
+  # A deployment that does not report cannot be judged on its other signals.
+  - source_matchers: ['alertname="ThyronDeploymentHeartbeatStale"']
+    target_matchers: ['alertname="ThyronAuditChainVerificationOverdue"']
+    equal: [deployment_id]
+
+receivers:
+  - name: platform-on-call-pager
+    pagerduty_configs:
+      - routing_key_file: /etc/alertmanager/secrets/platform-on-call-routing-key
+        severity: critical
+        send_resolved: true
+  - name: platform-on-call-ticket
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/platform-ticket-webhook-url
+        send_resolved: true
+  - name: security-on-call-pager
+    pagerduty_configs:
+      - routing_key_file: /etc/alertmanager/secrets/security-on-call-routing-key
+        severity: critical
+        send_resolved: true
+  - name: security-on-call-ticket
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/security-ticket-webhook-url
+        send_resolved: true
+  - name: compliance-duty-pager
+    pagerduty_configs:
+      - routing_key_file: /etc/alertmanager/secrets/compliance-duty-routing-key
+        severity: critical
+        send_resolved: true
+  - name: compliance-duty-ticket
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/compliance-ticket-webhook-url
+        send_resolved: true
+  - name: integration-team
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/integration-ticket-webhook-url
+        send_resolved: true
+  - name: platform-team
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/platform-team-ticket-webhook-url
+        send_resolved: true
+  - name: commercial-team
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/commercial-ticket-webhook-url
+        send_resolved: true
+  # THYRON's notification service, which tells the customer's administrator in
+  # the product and by e-mail (not built yet; see METRICS.md and README.md).
+  - name: customer-notifications
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/customer-notifications-webhook-url
+        send_resolved: false

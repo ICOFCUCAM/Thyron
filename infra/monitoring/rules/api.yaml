@@ -1,0 +1,204 @@
+# THYRON API availability and latency: SLO recording rules and alerts.
+# Specification 23 §3.2 (ALR-01, ALR-02); NFR-AV-01 to NFR-AV-03, NFR-PF-01 to NFR-PF-06.
+#
+# Every series keeps deployment_id, region and national_environment, so one
+# global rule set watches every deployment in every country. The objective
+# comes per deployment from thyron_slo_objective (the contract: 99.9% shared
+# cloud, 99.95% dedicated and vendor-operated national or sovereign, 99.99%
+# where contracted); without it the shared-cloud objective 99.9% applies.
+groups:
+  - name: thyron-api-slo-recording
+    interval: 30s
+    rules:
+      - record: slo:api_requests:rate5m
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (
+            rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[5m])
+          )
+      - record: slo:api_requests:rate1h
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (
+            rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[1h])
+          )
+      - record: slo:api_requests:error_ratio_rate5m
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code=~"5.."}[5m]))
+          /
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[5m]))
+      - record: slo:api_requests:error_ratio_rate30m
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code=~"5.."}[30m]))
+          /
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[30m]))
+      - record: slo:api_requests:error_ratio_rate1h
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code=~"5.."}[1h]))
+          /
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[1h]))
+      - record: slo:api_requests:error_ratio_rate2h
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code=~"5.."}[2h]))
+          /
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[2h]))
+      - record: slo:api_requests:error_ratio_rate6h
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code=~"5.."}[6h]))
+          /
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[6h]))
+      - record: slo:api_requests:error_ratio_rate1d
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code=~"5.."}[1d]))
+          /
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[1d]))
+      - record: slo:api_requests:error_ratio_rate3d
+        expr: |
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code=~"5.."}[3d]))
+          /
+          sum by (deployment_id, region, national_environment, deployment_mode) (rate(http_server_request_duration_seconds_count{service="core-api", http_response_status_code!~"4.."}[3d]))
+      # The error budget (1 - objective) per deployment; 0.001 (99.9%) when the
+      # deployment publishes no objective.
+      - record: slo:api_availability:error_budget
+        expr: |
+          (1 - max by (deployment_id) (thyron_slo_objective{slo="api-availability"}))
+          or on (deployment_id)
+          (0.001 * group by (deployment_id) (slo:api_requests:error_ratio_rate1h))
+      # Latency per API class (NFR-PF-01 to NFR-PF-06).
+      - record: slo:api_latency:p95_seconds
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, api_class, deployment_id, region, national_environment) (
+              rate(http_server_request_duration_seconds_bucket{service="core-api", api_class!=""}[5m])
+            )
+          )
+      - record: slo:api_latency:p99_seconds
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le, api_class, deployment_id, region, national_environment) (
+              rate(http_server_request_duration_seconds_bucket{service="core-api", api_class!=""}[5m])
+            )
+          )
+      # p95 targets from NFR-PF-01 to NFR-PF-06, in seconds.
+      - record: slo:api_latency:p95_target_seconds
+        expr: label_replace(vector(0.25), "api_class", "interactive_read", "", "")
+      - record: slo:api_latency:p95_target_seconds
+        expr: label_replace(vector(0.4), "api_class", "interactive_write", "", "")
+      - record: slo:api_latency:p95_target_seconds
+        expr: label_replace(vector(0.8), "api_class", "search", "", "")
+      - record: slo:api_latency:p95_target_seconds
+        expr: label_replace(vector(1.5), "api_class", "analytics", "", "")
+      - record: slo:api_latency:p95_target_seconds
+        expr: label_replace(vector(0.4), "api_class", "async_submission", "", "")
+      - record: slo:api_latency:p95_target_seconds
+        expr: label_replace(vector(0.5), "api_class", "authentication", "", "")
+
+  - name: thyron-api-alerts
+    rules:
+      - alert: ThyronApiErrorBudgetFastBurn
+        expr: |
+          (
+            slo:api_requests:error_ratio_rate1h > on (deployment_id) group_left () (14.4 * slo:api_availability:error_budget)
+            and
+            slo:api_requests:error_ratio_rate5m > on (deployment_id) group_left () (14.4 * slo:api_availability:error_budget)
+          )
+          or
+          (
+            slo:api_requests:error_ratio_rate6h > on (deployment_id) group_left () (6 * slo:api_availability:error_budget)
+            and
+            slo:api_requests:error_ratio_rate30m > on (deployment_id) group_left () (6 * slo:api_availability:error_budget)
+          )
+        for: 2m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: ALR-01
+        annotations:
+          summary: "API error budget burning fast in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
+          description: "The API in deployment {{ $labels.deployment_id }} (region {{ $labels.region }}, national environment {{ $labels.national_environment }}) is spending its monthly error budget at least 6 times faster than sustainable (multi-window burn rate, 1 h and 6 h windows). At this rate the monthly availability objective will be missed."
+          runbook_url: docs/runbooks/api-error-budget-fast-burn.md
+
+      - alert: ThyronApiErrorBudgetSlowBurn
+        expr: |
+          (
+            slo:api_requests:error_ratio_rate1d > on (deployment_id) group_left () (3 * slo:api_availability:error_budget)
+            and
+            slo:api_requests:error_ratio_rate2h > on (deployment_id) group_left () (3 * slo:api_availability:error_budget)
+          )
+          or
+          (
+            slo:api_requests:error_ratio_rate3d > on (deployment_id) group_left () (1 * slo:api_availability:error_budget)
+            and
+            slo:api_requests:error_ratio_rate6h > on (deployment_id) group_left () (1 * slo:api_availability:error_budget)
+          )
+        for: 15m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: ALR-01
+        annotations:
+          summary: "API error budget burning steadily in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
+          description: "Over one to three days the API in deployment {{ $labels.deployment_id }} (national environment {{ $labels.national_environment }}) has spent its error budget at or above the sustainable rate. Investigate during working hours (UTC) before it becomes a breach."
+          runbook_url: docs/runbooks/api-error-budget-slow-burn.md
+
+      - alert: ThyronApiAvailabilityBelowTarget
+        expr: |
+          (1 - slo:api_requests:error_ratio_rate1h) < on (deployment_id) group_left () (1 - slo:api_availability:error_budget)
+          and on (deployment_id, region, national_environment, deployment_mode)
+          slo:api_requests:rate1h > 0.1
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: ALR-01
+        annotations:
+          summary: "API availability below objective over the last hour in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
+          description: "Availability of the API over the rolling hour is {{ $value | humanizePercentage }}, below the deployment's objective (specification 23 ALR-01). Applies only with at least 0.1 valid requests a second, so a quiet deployment does not page on single errors."
+          runbook_url: docs/runbooks/api-availability-below-target.md
+
+      - alert: ThyronApiAvailabilityCritical
+        expr: |
+          (1 - slo:api_requests:error_ratio_rate1h) < 0.95
+          and
+          (1 - slo:api_requests:error_ratio_rate5m) < 0.95
+        for: 2m
+        labels:
+          severity: sev1
+          page: "true"
+          team: platform-on-call
+          alert_id: ALR-01
+        annotations:
+          summary: "API availability below 95% in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
+          description: "More than 5% of valid API requests are failing in deployment {{ $labels.deployment_id }} (region {{ $labels.region }}, national environment {{ $labels.national_environment }}), over both the last hour and the last 5 minutes. This is SEV1 under specification 23 ALR-01."
+          runbook_url: docs/runbooks/api-availability-critical.md
+
+      - alert: ThyronApiProbeFailing
+        expr: |
+          count by (deployment_id, region) (
+            avg_over_time(probe_success{job="thyron-api-probe"}[5m]) < 0.5
+          ) >= 2
+        for: 3m
+        labels:
+          severity: sev1
+          page: "true"
+          team: platform-on-call
+          alert_id: ALR-01
+        annotations:
+          summary: "API unreachable from {{ $value }} probe locations for {{ $labels.deployment_id }}"
+          description: "Synthetic probes (NFR-AV-01: every 60 s from 3 locations) fail from at least two locations for deployment {{ $labels.deployment_id }} in region {{ $labels.region }}. Customers in every national environment served by this deployment are likely affected."
+          runbook_url: docs/runbooks/api-probe-failing.md
+
+      - alert: ThyronApiLatencyHigh
+        expr: |
+          slo:api_latency:p95_seconds > on (api_class) group_left () (2 * slo:api_latency:p95_target_seconds)
+        for: 10m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: ALR-02
+        annotations:
+          summary: "p95 latency of {{ $labels.api_class }} requests above twice the target in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
+          description: "The 95th percentile server-side latency of the {{ $labels.api_class }} API class is {{ $value | humanizeDuration }}, more than twice its NFR-PF target, for 10 minutes (specification 23 ALR-02)."
+          runbook_url: docs/runbooks/api-latency-high.md

@@ -1,0 +1,175 @@
+# THYRON service level objectives (NFR-OB-03: every NFR with a numeric
+# target has an SLO dashboard or report).
+#
+# Each SLO is evaluated per deployment and, where the signal has it, per
+# national environment: the labels list says which. The recording rules and
+# alerts named here are in ../rules; infra/monitoring/check_monitoring.py
+# checks that they exist. Windows are calendar-independent rolling windows.
+slos:
+  - id: api-availability
+    nfr: [NFR-AV-01, NFR-AV-02, NFR-AV-03]
+    description: "Successful API requests divided by valid requests (5xx responses are failures; 4xx responses, including throttling, are not valid requests)."
+    objective: 0.999
+    objective_source: "thyron_slo_objective{slo=\"api-availability\"} per deployment (99.9% shared cloud; 99.95% dedicated and vendor-operated national or sovereign; 99.99% where contracted)"
+    window: 30d
+    labels: [deployment_id, region, national_environment, deployment_mode]
+    sli:
+      kind: error_ratio
+      records: [slo:api_requests:error_ratio_rate5m, slo:api_requests:error_ratio_rate30m, slo:api_requests:error_ratio_rate1h, slo:api_requests:error_ratio_rate2h, slo:api_requests:error_ratio_rate6h, slo:api_requests:error_ratio_rate1d, slo:api_requests:error_ratio_rate3d]
+    burn_rate_alerts:
+      - alert: ThyronApiErrorBudgetFastBurn
+        windows: ["1h and 5m at 14.4x", "6h and 30m at 6x"]
+        action: page
+      - alert: ThyronApiErrorBudgetSlowBurn
+        windows: ["1d and 2h at 3x", "3d and 6h at 1x"]
+        action: ticket
+    alerts: [ThyronApiErrorBudgetFastBurn, ThyronApiErrorBudgetSlowBurn, ThyronApiAvailabilityBelowTarget, ThyronApiAvailabilityCritical, ThyronApiProbeFailing]
+
+  - id: api-latency-interactive-read
+    nfr: [NFR-PF-01]
+    description: "Server-side latency of interactive reads (GET /content, GET /accounts, GET /publishing/jobs/:id)."
+    objective: 0.95
+    threshold_seconds: 0.25
+    window: 30d
+    labels: [deployment_id, region, national_environment, api_class]
+    sli:
+      kind: quantile
+      api_class: interactive_read
+      records: [slo:api_latency:p95_seconds, slo:api_latency:p99_seconds, slo:api_latency:p95_target_seconds]
+    alerts: [ThyronApiLatencyHigh]
+
+  - id: api-latency-interactive-write
+    nfr: [NFR-PF-02]
+    description: "Server-side latency of interactive writes (POST /content, POST /content/:id/versions, POST /memberships)."
+    objective: 0.95
+    threshold_seconds: 0.4
+    window: 30d
+    labels: [deployment_id, region, national_environment, api_class]
+    sli:
+      kind: quantile
+      api_class: interactive_write
+      records: [slo:api_latency:p95_seconds, slo:api_latency:p99_seconds, slo:api_latency:p95_target_seconds]
+    alerts: [ThyronApiLatencyHigh]
+
+  - id: api-latency-search
+    nfr: [NFR-PF-03]
+    description: "Server-side latency of full-text search over content and monitoring events."
+    objective: 0.95
+    threshold_seconds: 0.8
+    window: 30d
+    labels: [deployment_id, region, national_environment, api_class]
+    sli:
+      kind: quantile
+      api_class: search
+      records: [slo:api_latency:p95_seconds, slo:api_latency:p99_seconds, slo:api_latency:p95_target_seconds]
+    alerts: [ThyronApiLatencyHigh]
+
+  - id: api-latency-analytics
+    nfr: [NFR-PF-04]
+    description: "Server-side latency of analytics reads over a 30-day range."
+    objective: 0.95
+    threshold_seconds: 1.5
+    window: 30d
+    labels: [deployment_id, region, national_environment, api_class]
+    sli:
+      kind: quantile
+      api_class: analytics
+      records: [slo:api_latency:p95_seconds, slo:api_latency:p99_seconds, slo:api_latency:p95_target_seconds]
+    alerts: [ThyronApiLatencyHigh]
+
+  - id: api-latency-async-submission
+    nfr: [NFR-PF-05]
+    description: "Time to acknowledge asynchronous submissions (POST /publishing/jobs, POST /analytics/reports, AI task creation)."
+    objective: 0.95
+    threshold_seconds: 0.4
+    window: 30d
+    labels: [deployment_id, region, national_environment, api_class]
+    sli:
+      kind: quantile
+      api_class: async_submission
+      records: [slo:api_latency:p95_seconds, slo:api_latency:p99_seconds, slo:api_latency:p95_target_seconds]
+    alerts: [ThyronApiLatencyHigh]
+
+  - id: api-latency-authentication
+    nfr: [NFR-PF-06]
+    description: "OIDC token exchange and session refresh."
+    objective: 0.95
+    threshold_seconds: 0.5
+    window: 30d
+    labels: [deployment_id, region, national_environment, api_class]
+    sli:
+      kind: quantile
+      api_class: authentication
+      records: [slo:api_latency:p95_seconds, slo:api_latency:p99_seconds, slo:api_latency:p95_target_seconds]
+    alerts: [ThyronApiLatencyHigh]
+
+  - id: publishing-start-delay
+    nfr: [NFR-PF-07]
+    description: "Delay between a job falling due (scheduled_at, or queueing) and its first platform API call, unless a platform rate limit applies."
+    objective: 0.95
+    threshold_seconds: 60
+    window: 30d
+    labels: [deployment_id, region, national_environment]
+    sli:
+      kind: quantile
+      records: [slo:publishing:start_delay_p95_seconds, slo:publishing:start_delay_p99_seconds]
+    alerts: [ThyronPublishingQueueDelayHigh]
+
+  - id: ai-task-queue-latency
+    nfr: [NFR-PF-09]
+    description: "Time from QUEUED to EXECUTING for interactive AI tasks."
+    objective: 0.95
+    threshold_seconds: 10
+    window: 30d
+    labels: [deployment_id, region, national_environment]
+    sli:
+      kind: quantile
+      records: [slo:ai_tasks:queue_latency_p95_seconds]
+    alerts: [ThyronQueueOldestItemAgeHigh]
+
+  - id: event-delivery
+    nfr: [NFR-PF-10]
+    description: "Time from outbox commit to consumer acknowledgement."
+    objective: 0.95
+    threshold_seconds: 2
+    window: 30d
+    labels: [deployment_id, region]
+    sli:
+      kind: quantile
+      records: [slo:events:delivery_lag_p95_seconds, slo:events:delivery_lag_p99_seconds]
+    alerts: [ThyronOutboxRelayLagHigh, ThyronDeadLetterMessages]
+
+  - id: recovery-point
+    nfr: [NFR-DR-01, NFR-DR-02, NFR-DR-03, NFR-DR-04, NFR-DR-05]
+    description: "Age of the newest restorable point (archived WAL) against the deployment's RPO (1 h shared cloud; 15 min dedicated; per contract otherwise)."
+    objective: 1.0
+    threshold_seconds: 3600
+    objective_source: "thyron_rpo_target_seconds per deployment"
+    window: 30d
+    labels: [deployment_id, region]
+    sli:
+      kind: freshness
+      records: [deployment:rpo_target:seconds]
+    alerts: [ThyronBackupTooOld, ThyronBackupFailed, ThyronRestoreCheckFailed]
+
+  - id: audit-chain-integrity
+    nfr: [NFR-SE-07]
+    description: "Hash-chain verification failures; any break raises SEV2 within 15 minutes."
+    objective: 1.0
+    window: 30d
+    labels: [deployment_id, region, national_environment]
+    sli:
+      kind: event_count
+      records: []
+    alerts: [ThyronAuditChainBroken, ThyronAuditChainVerificationOverdue]
+
+  - id: data-export-timeliness
+    nfr: [NFR-PO-03]
+    description: "Customer data exports delivered within 30 days of the request."
+    objective: 1.0
+    window: 30d
+    labels: [deployment_id, national_environment]
+    sli:
+      kind: event_count
+      records: []
+    alerts: [ThyronDataExportOverdue]

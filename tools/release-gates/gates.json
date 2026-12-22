@@ -1,0 +1,306 @@
+{
+  "format": "thyron.release-gates/1",
+  "description": "Release gates of specification 13 section 9, each mapped to the evidence that decides it. Read by tools/release-gates/release_gates.py. A gate passes only when every piece of evidence it requires is present, valid, fresh and passing.",
+  "defaults": {
+    "max_age_days": 30,
+    "must_postdate_commit": true
+  },
+  "roles": {
+    "product_owner": "THYRON product owner",
+    "engineering_lead": "Engineering lead",
+    "architect": "Lead architect",
+    "security_lead": "Security lead",
+    "independent_assessor": "Independent security assessor (penetration test provider)",
+    "compliance_officer": "Compliance officer",
+    "legal_counsel": "Legal counsel qualified in the jurisdiction",
+    "integration_lead": "Platform integration lead",
+    "platform_on_call_lead": "Platform on-call lead",
+    "qa_lead": "Quality assurance lead"
+  },
+  "suites": {
+    "database": {
+      "title": "Database migrations and security tests (database/tests/run.sh)",
+      "steps": [["database/tests/run.sh"]],
+      "env_defaults": {"THYRON_TEST_DB": "thyron_test_release"},
+      "count": {"ok_line": "^ok   ", "fail_line": "^(FAIL|FAILED) "},
+      "success_marker": "^all database tests passed$",
+      "min_ok": 1300,
+      "required_output": ["^ok   isolation suite: "],
+      "timeout_seconds": 3600
+    },
+    "restore-check": {
+      "title": "Backup restoration check, S-009 (database/tests/restore_check.sh)",
+      "after": ["database"],
+      "steps": [["database/tests/restore_check.sh"]],
+      "env_defaults": {"THYRON_TEST_DB": "thyron_test_release"},
+      "count": {"ok_line": "^ok   ", "fail_line": "^FAIL "},
+      "success_marker": "^restore check passed$",
+      "min_ok": 10,
+      "timeout_seconds": 3600
+    },
+    "core-api-unit": {
+      "title": "Core API unit tests",
+      "steps": [["npm", "run", "test", "-w", "@thyron/core-api"]],
+      "count": {"ok_capture": "^Tests:.*?(\\d+) passed", "fail_capture": "^Tests:.*?(\\d+) failed"},
+      "success_marker": "^Tests:.*\\d+ passed, \\d+ total",
+      "min_ok": 1,
+      "timeout_seconds": 1800
+    },
+    "core-api-integration": {
+      "title": "Core API integration tests against PostgreSQL (includes the isolation and security acceptance suites)",
+      "steps": [["npm", "run", "test:integration", "-w", "@thyron/core-api"]],
+      "env_defaults": {"THYRON_API_TEST_DB": "thyron_api_test_release"},
+      "count": {"ok_capture": "^Tests:.*?(\\d+) passed", "fail_capture": "^Tests:.*?(\\d+) failed"},
+      "success_marker": "^Tests:.*\\d+ passed, \\d+ total",
+      "min_ok": 1,
+      "timeout_seconds": 3600
+    },
+    "packages": {
+      "title": "Platform package tests (observability, audit SDK, release tools)",
+      "steps": [["npm", "run", "test", "-w", "@thyron/observability", "-w", "@thyron/audit-sdk", "-w", "@thyron/release-tools"]],
+      "count": {"ok_capture": "^Tests:.*?(\\d+) passed", "fail_capture": "^Tests:.*?(\\d+) failed"},
+      "success_marker": "^Tests:.*\\d+ passed, \\d+ total",
+      "min_ok": 1,
+      "timeout_seconds": 1800
+    },
+    "infra-policies": {
+      "title": "Infrastructure policy checks and their tests (infra/tools)",
+      "steps": [["python3", "-I", "infra/tools/check_policies.py"], ["python3", "-I", "infra/tools/test_check_policies.py"]],
+      "count": {"ok_capture": "^Ran (\\d+) tests?", "fail_capture": "^FAILED \\((?:failures|errors)=(\\d+)"},
+      "success_marker": "^policy checks passed: ",
+      "required_output": ["^OK$"],
+      "min_ok": 1,
+      "timeout_seconds": 900
+    },
+    "monitoring-config": {
+      "title": "Alert rules, SLO definitions and runbooks (infra/monitoring/check_monitoring.py)",
+      "steps": [["python3", "-I", "infra/monitoring/check_monitoring.py"], ["python3", "-I", "infra/monitoring/test_check_monitoring.py"]],
+      "count": {"ok_capture": "^Ran (\\d+) tests?", "fail_capture": "^FAILED \\((?:failures|errors)=(\\d+)"},
+      "success_marker": "^monitoring checks passed: ",
+      "required_output": ["^OK$"],
+      "min_ok": 1,
+      "timeout_seconds": 600
+    },
+    "release-gates-tests": {
+      "title": "Tests of this release-gate runner",
+      "steps": [["python3", "-I", "tools/release-gates/test_release_gates.py"]],
+      "count": {"ok_capture": "^Ran (\\d+) tests?", "fail_capture": "^FAILED \\((?:failures|errors)=(\\d+)"},
+      "success_marker": "^OK$",
+      "min_ok": 1,
+      "timeout_seconds": 600
+    }
+  },
+  "evidence": {
+    "architecture-review": {
+      "title": "Architecture and database review of the release candidate",
+      "kind": "signoff",
+      "per": "release",
+      "approver_roles": ["architect", "engineering_lead"],
+      "separate_preparer": true,
+      "must_postdate_commit": true,
+      "max_age_days": 30
+    },
+    "security-assessment": {
+      "title": "Independent security assessment (penetration test, NFR-SE-06) with no unresolved critical finding",
+      "kind": "signoff",
+      "per": "release",
+      "approver_roles": ["security_lead"],
+      "separate_preparer": true,
+      "min_documents": 1,
+      "measurements": [
+        {"name": "unresolved_critical_findings", "op": "==", "value": 0},
+        {"name": "unresolved_high_findings_past_due", "op": "==", "value": 0}
+      ],
+      "must_postdate_commit": false,
+      "max_age_days": 90
+    },
+    "platform-permissions": {
+      "title": "Platform integration permissions verified (app review, scopes and terms) for each platform in each launch jurisdiction where it is offered",
+      "kind": "signoff",
+      "per": "platform_jurisdiction",
+      "approver_roles": ["integration_lead", "compliance_officer"],
+      "separate_preparer": false,
+      "must_postdate_commit": false,
+      "max_age_days": 30
+    },
+    "legal-compliance-assessment": {
+      "title": "Legal compliance assessment completed for the launch jurisdiction",
+      "kind": "signoff",
+      "per": "jurisdiction",
+      "approver_roles": ["legal_counsel"],
+      "separate_preparer": false,
+      "min_documents": 1,
+      "must_postdate_commit": false,
+      "max_age_days": 90
+    },
+    "load-test": {
+      "title": "1,000-account load test of the release candidate (13 sections 2 and 5; NFR-PF, NFR-SC-01)",
+      "kind": "measurement",
+      "per": "release",
+      "approver_roles": ["engineering_lead", "qa_lead"],
+      "separate_preparer": false,
+      "min_documents": 1,
+      "measurements": [
+        {"name": "registered_accounts", "op": ">=", "value": 1000},
+        {"name": "active_connections", "op": ">=", "value": 1000},
+        {"name": "concurrent_dashboard_users", "op": ">=", "value": 100},
+        {"name": "concurrent_queued_worker_tasks", "op": ">=", "value": 500},
+        {"name": "concurrent_publishing_workers", "op": ">=", "value": 100},
+        {"name": "duplicate_publications", "op": "==", "value": 0},
+        {"name": "lost_acknowledged_jobs", "op": "==", "value": 0},
+        {"name": "cross_tenant_rows_returned", "op": "==", "value": 0},
+        {"name": "error_rate_pct", "op": "<=", "value": 0.1},
+        {"name": "p95_interactive_read_ms", "op": "<=", "value": 250},
+        {"name": "p95_interactive_write_ms", "op": "<=", "value": 400},
+        {"name": "p95_async_submission_ms", "op": "<=", "value": 400},
+        {"name": "p95_ai_queue_latency_s", "op": "<=", "value": 10}
+      ],
+      "must_postdate_commit": true,
+      "max_age_days": 30
+    },
+    "dr-drill": {
+      "title": "Disaster recovery drill with measured RTO and RPO (NFR-DR-01: 4 h and 1 h)",
+      "kind": "measurement",
+      "per": "release",
+      "approver_roles": ["engineering_lead"],
+      "separate_preparer": true,
+      "min_documents": 1,
+      "measurements": [
+        {"name": "measured_rto_minutes", "op": "<=", "value": 240},
+        {"name": "measured_rpo_minutes", "op": "<=", "value": 60},
+        {"name": "restore_verified", "op": "==", "value": true}
+      ],
+      "must_postdate_commit": false,
+      "max_age_days": 183
+    },
+    "monitoring-operational": {
+      "title": "Production monitoring operational for the deployments serving the launch jurisdiction (alerts loaded, routed and a test page received)",
+      "kind": "signoff",
+      "per": "jurisdiction",
+      "approver_roles": ["platform_on_call_lead", "engineering_lead"],
+      "separate_preparer": false,
+      "measurements": [
+        {"name": "alert_rules_loaded", "op": "==", "value": true},
+        {"name": "test_page_acknowledged", "op": "==", "value": true},
+        {"name": "dashboards_cover_slos", "op": "==", "value": true}
+      ],
+      "must_postdate_commit": false,
+      "max_age_days": 30
+    }
+  },
+  "gates": [
+    {
+      "id": "G-01",
+      "title": "Architecture and database review passed",
+      "spec": "13 §9",
+      "requires": [
+        {"evidence": "architecture-review"},
+        {"suite": "database"}
+      ]
+    },
+    {
+      "id": "G-02",
+      "title": "Tenant isolation tests passed",
+      "spec": "13 §9; 13 §5 (100% of isolation cases); S-001, S-007",
+      "requires": [
+        {"suite": "database", "require_output": ["^test     01_tenant_isolation\\.sql$", "^test     20_isolation_suite\\.sql$", "^ok   isolation suite: "]},
+        {"suite": "core-api-integration", "require_output": ["PASS .*isolation\\.test\\.ts"]}
+      ]
+    },
+    {
+      "id": "G-03",
+      "title": "Security assessment passed",
+      "spec": "13 §9; 13 §4 (S-001 to S-010); NFR-SE-06",
+      "requires": [
+        {"evidence": "security-assessment"},
+        {"suite": "database", "require_output": ["^test     05_audit_and_outbox\\.sql$"]},
+        {"suite": "core-api-unit"},
+        {"suite": "core-api-integration", "require_output": ["PASS .*security-acceptance\\.test\\.ts"]},
+        {"suite": "infra-policies"}
+      ]
+    },
+    {
+      "id": "G-04",
+      "title": "Platform integration permissions verified",
+      "spec": "13 §9",
+      "requires": [
+        {"evidence": "platform-permissions"}
+      ]
+    },
+    {
+      "id": "G-05",
+      "title": "Editorial and approval controls passed",
+      "spec": "13 §9; F-009, F-010, S-004",
+      "requires": [
+        {"suite": "database", "require_output": ["^test     02_publishing_controls\\.sql$", "^test     14_editorial_governance\\.sql$", "^test     15_publishing_engine\\.sql$"]},
+        {"suite": "core-api-integration", "require_output": ["PASS .*editorial\\.test\\.ts", "PASS .*publishing\\.test\\.ts"]}
+      ]
+    },
+    {
+      "id": "G-06",
+      "title": "Legal compliance assessment completed for each launch jurisdiction",
+      "spec": "13 §9 (written there for the first launch market)",
+      "requires": [
+        {"evidence": "legal-compliance-assessment"}
+      ]
+    },
+    {
+      "id": "G-07",
+      "title": "1,000-account load test completed",
+      "spec": "13 §9; 13 §2 and §5; NFR-SC-01",
+      "requires": [
+        {"evidence": "load-test"}
+      ]
+    },
+    {
+      "id": "G-08",
+      "title": "Disaster recovery test passed",
+      "spec": "13 §9; 13 §6; NFR-DR-01; S-009",
+      "requires": [
+        {"evidence": "dr-drill"},
+        {"suite": "restore-check"}
+      ]
+    },
+    {
+      "id": "G-09",
+      "title": "Customer data export verified",
+      "spec": "13 §9; C-010; NFR-PO-01 to NFR-PO-03",
+      "requires": [
+        {"suite": "database", "require_output": ["^test     19_deployments_portability\\.sql$"]},
+        {"suite": "core-api-integration", "require_output": ["PASS .*deployments-portability\\.test\\.ts"]}
+      ]
+    },
+    {
+      "id": "G-10",
+      "title": "Production monitoring operational",
+      "spec": "13 §9; 23 §3; NFR-OB-03",
+      "requires": [
+        {"suite": "monitoring-config"},
+        {"evidence": "monitoring-operational"}
+      ]
+    },
+    {
+      "id": "G-11",
+      "title": "Commercial-system tests C-001 to C-011 passed",
+      "spec": "13 §9 (editor's addition); 13 §7",
+      "requires": [
+        {"suite": "database", "require_output": ["^test     03_commercial_rules\\.sql$", "^test     19_deployments_portability\\.sql$", "^test     21_licence_grace\\.sql$"]},
+        {"suite": "core-api-integration", "require_output": ["PASS .*deployments-portability\\.test\\.ts"]},
+        {"suite": "packages"}
+      ]
+    },
+    {
+      "id": "G-12",
+      "title": "Documented passing evidence for security, tenant isolation, compliance, platform permissions, disaster recovery and performance",
+      "spec": "13 §9 (source F launch requirement)",
+      "requires": [
+        {"gate": "G-02"},
+        {"gate": "G-03"},
+        {"gate": "G-04"},
+        {"gate": "G-06"},
+        {"gate": "G-07"},
+        {"gate": "G-08"}
+      ]
+    }
+  ]
+}
