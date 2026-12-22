@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { signDeletionCertificate, verifyDeletionCertificate } from './deletion-certificate';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { buildBundle, verifyBundle, type BundleComponent } from './bundle';
@@ -41,6 +42,11 @@ const USAGE = `thyron-release <command> [options]
                                               weights files and digest are taken from DIR
   model-pack verify --pack FILE --trusted-keys FILE [--weights DIR] [--model NAME] [--at TS]
                                               verify a signed model pack, the weights on disk and the configured model
+  certificate sign --in FILE SIGNER --out FILE
+                                              sign a customer's deletion certificate (the API's certificate answer, saved
+                                              to FILE); its hash must match the one the platform recorded
+  certificate verify --certificate FILE --trusted-keys FILE
+                                              verify a signed deletion certificate (key trusted for "deletion")
   verify-site --site FILE [--bundle DIR] [--licence FILE] [--revocations FILE] [--state FILE] [--trusted-keys FILE]
               [--running-version V] [--at TS]
                                               check the four sovereignty dimensions on site (a bundle's own
@@ -295,6 +301,28 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
           return r.valid ? 0 : 1;
         }
         throw new UsageError('model-pack sign | model-pack verify');
+      }
+      case 'certificate': {
+        if (sub === 'sign') {
+          const signer = await signerFrom(opt, err);
+          let file;
+          try { file = await signDeletionCertificate(await readJson(need(opt, 'in'), 'deletion certificate'), signer); } catch (e) { if (e instanceof UsageError) throw e; throw new UsageError((e as Error).message); }
+          await fs.writeFile(need(opt, 'out'), JSON.stringify(file, null, 2) + '\n', { flag: 'wx' }).catch((e: NodeJS.ErrnoException) => {
+            throw new UsageError(e.code === 'EEXIST' ? `${String(opt.out)} exists; refusing to overwrite a signed certificate` : `cannot write ${String(opt.out)}`);
+          });
+          emit(file, `signed deletion certificate ${String(file.certificate.deletion_id)} (sha256 ${file.certificate_sha256}), signed by ${file.signature.key_id}`);
+          return 0;
+        }
+        if (sub === 'verify') {
+          const trusted = await loadTrusted(need(opt, 'trusted-keys'));
+          const text = await fs.readFile(need(opt, 'certificate'), 'utf8').catch(() => { throw new UsageError('cannot read the certificate file'); });
+          const r = verifyDeletionCertificate(text, trusted);
+          const c = r.certificate;
+          emit(r, r.valid ? `VALID deletion certificate ${String(c!.deletion_id)} for customer ${String(c!.tenant_id)}, issued ${String(c!.issued_at)}, signed by ${r.keyId}`
+            : `INVALID deletion certificate:\n  - ${r.problems.join('\n  - ')}`);
+          return r.valid ? 0 : 1;
+        }
+        throw new UsageError('certificate sign | certificate verify');
       }
       case 'verify-site': {
         const site = await readJson(need(opt, 'site'), 'site description');

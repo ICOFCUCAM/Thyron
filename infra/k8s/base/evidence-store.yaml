@@ -1,7 +1,8 @@
-# Evidence store (EVIDENCE_STORE_DIR, ADR-0033). The API keeps each evidence
-# object read-only under this path. The storage class must provide write-once
-# storage shared by all API replicas; overlays name it. See infra/README.md
-# ("Not built yet") for the open question on object lock.
+# Evidence store volume (EVIDENCE_STORE=fs, EVIDENCE_STORE_DIR, ADR-0033):
+# used only by the file store, for development. Production keeps evidence on
+# object-locked storage (EVIDENCE_STORE=s3, config.yaml), so this volume is
+# no longer read there; it stays until the overlays that name its storage
+# class are changed with it (infra/README.md, "Not built yet").
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

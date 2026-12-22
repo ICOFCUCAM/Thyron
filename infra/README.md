@@ -248,13 +248,21 @@ its headers and `/config.json` checked).
 
 ## Not built yet
 
-- **Evidence store on object lock.** The API's evidence store
-  (`EVIDENCE_STORE_DIR`) writes files and sets them read-only. The manifests
-  mount a shared volume (`ReadWriteMany`, storage class per overlay), and
-  Terraform creates an object-locked bucket, but nothing connects the two: a
-  file-system mount of S3 may not support the store's `chmod`. The API needs
-  an object-storage evidence backend that writes to the evidence bucket with
-  object lock, or a storage class with write-once semantics.
+- **Evidence store on object lock: the remaining wiring.** The API now has an
+  object-storage evidence backend (`EVIDENCE_STORE=s3`, required in
+  production): it writes each object once to the versioned, object-locked
+  evidence bucket in compliance mode, with an object legal hold when a legal
+  hold covers the case, encrypted with the deployment key, and never deletes
+  or overwrites. Still to do: each overlay sets the bucket, region, key and
+  the two retention periods (Terraform's `evidence_store_settings` output
+  gives the first three; the base ConfigMap holds placeholders the API
+  refuses), and grants the API's and worker's service accounts S3 access to
+  the evidence bucket (PutObject, GetObject, GetObjectVersion,
+  GetObjectRetention, GetObjectLegalHold, no delete) and KMS use of the key;
+  the evidence bucket needs a lifecycle rule that expires versions whose
+  retention has ended (deletion after exit lists those objects as awaiting
+  it); the shared `evidence-store` volume, used only by the development file
+  store, can then be removed with the overlay patches that name it.
 - **Separate API and worker roles in the code.** The API process also starts
   the publishing and monitoring runners; the manifests turn off only the AI
   runner in the API (`AI_PROVIDER=none`). A setting that chooses which

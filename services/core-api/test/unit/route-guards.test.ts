@@ -39,6 +39,13 @@ const ANY_MEMBER: Record<string, string> = {
   'GET /workspaces': 'the caller\'s own workspaces (RLS-filtered)',
   'GET /identity/me': 'the caller\'s own identity and memberships',
 };
+/**
+ * Routes for a person signed in to the customer identity provider with no
+ * membership: accepting an invitation, and a former owner reading the
+ * deletion certificate of a customer that no longer exists (the database
+ * matches the hash of their sign-in subject, migration 0028).
+ */
+const SIGNED_IN_ROUTES = new Set(['POST /invitations/accept', 'GET /compliance/deletion-certificates']);
 /** Controllers whose every route is unauthenticated: probes outside /api/v1 with no tenant data. */
 const PUBLIC_CONTROLLERS = new Set(['HealthController']);
 
@@ -116,7 +123,7 @@ describe('route guards (S-001, S-007)', () => {
       return;
     }
     expect(['staff', 'roles', 'signed_in']).toContain(r.marker);
-    if (r.marker === 'signed_in') expect(key).toBe('POST /invitations/accept');
+    if (r.marker === 'signed_in') expect(SIGNED_IN_ROUTES.has(key)).toBe(true);
   });
 
   it('every listed any-member route still exists and has no marker (the list stays truthful)', () => {

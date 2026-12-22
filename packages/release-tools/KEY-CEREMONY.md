@@ -1,8 +1,9 @@
 # THYRON signing keys: custody and ceremony
 
-THYRON signs three kinds of document that customers verify offline: release
-bundles (`release`), licence files (`licence`) and cancellation lists
-(`revocation`). Whoever holds a signing key can make software or licences that
+THYRON signs four kinds of document that customers verify offline: release
+bundles (`release`), licence files (`licence`), cancellation lists
+(`revocation`) and deletion certificates after a customer's exit
+(`deletion`). Whoever holds a signing key can make software or licences that
 every THYRON site trusts, so production keys are held in a hardware security
 module (HSM) or a cloud key service, never in a file, and are used only at a
 recorded ceremony (ADR-0035).
@@ -14,6 +15,7 @@ recorded ceremony (ADR-0035).
 | Release key | `release` | HSM, signing host A | 2 years, then rotated |
 | Licence key | `licence`, `revocation` | HSM, signing host A | 2 years, then rotated |
 | Model pack key (M14) | `model_pack` | HSM of whoever approves models for the site (THYRON AI governance or the customer) | 2 years, then rotated |
+| Deletion key | `deletion` | HSM, signing host A | 2 years, then rotated |
 | Standby keys (one per purpose) | as above | a second HSM, held apart | trusted from issue; used when a primary key is retired or compromised |
 
 - Keys are generated inside the HSM as Ed25519 keys and marked non-exportable.

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -8,6 +8,7 @@ import { AiRunner } from '../../src/ai/runner';
 import { verifyPackage, type ExportPackage } from '../../src/intelligence/case-export';
 import { sha256 } from '../../src/intelligence/evidence-store';
 import { MonitoringRunner } from '../../src/intelligence/monitoring.runner';
+import { startEvidenceBackend, type EvidenceBackend } from '../support/evidence-backend';
 import { startHarness, type Harness } from './harness';
 
 // Milestone M9 part 2: cases, need-to-know grants, findings, evidence,
@@ -22,7 +23,7 @@ const SECOND = '11111111-0000-0000-0000-0000000020a5';
 const ANALYST = '11111111-0000-0000-0000-0000000020a6';
 const AUTH_OK = 'a0000000-0000-0000-0000-0000000f2001';
 const AUTH_PENDING = 'a0000000-0000-0000-0000-0000000f2002';
-const store = mkdtempSync(join(tmpdir(), 'thyron-evidence-it-'));
+let backend: EvidenceBackend;
 const llm = new ScriptedProvider('test-region');
 const http = () => request(h.app.getHttpServer());
 const as = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Workspace-Id': W_A2 });
@@ -34,7 +35,8 @@ const events = async (type: string) => (await h.admin.query('SELECT aggregate_id
 const audits = async (action: string) => (await h.admin.query('SELECT object_id, actor_id, details FROM compliance.audit_events WHERE action = $1 ORDER BY occurred_at', [action])).rows;
 
 beforeAll(async () => {
-  h = await startHarness({ llm, env: { AI_RUN_ON_REQUEST: 'false', MONITORING_RUN_ON_REQUEST: 'false', EVIDENCE_STORE_DIR: store, EVIDENCE_MAX_BYTES: '4096' } });
+  backend = await startEvidenceBackend();
+  h = await startHarness({ llm, env: { AI_RUN_ON_REQUEST: 'false', MONITORING_RUN_ON_REQUEST: 'false', ...backend.env, EVIDENCE_MAX_BYTES: '4096' } });
   await h.admin.query(`
     INSERT INTO identity.users (id, external_identity_id, email) VALUES
       ('${SECOND}', 'idp|investigator-2', 'inv2@a.test'), ('${ANALYST}', 'idp|analyst-c', 'anc@a.test');
@@ -51,8 +53,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await h.close();
-  execFileSync('chmod', ['-R', 'u+w', store]);
-  rmSync(store, { recursive: true, force: true });
+  await backend.close();
 });
 
 let caseId = '';
@@ -133,7 +134,16 @@ describe('evidence and custody (I-010, I-011)', () => {
     expect((await http().post(url).set(as(await custodian())).set('Content-Type', 'application/octet-stream').send(Buffer.alloc(5000, 1))).status).toBe(413);
     expect((await http().post(url).set(as(await custodian())).send({ content: 'x' })).status).toBe(415);
     const up = await http().post(url).set(as(await custodian())).set('Content-Type', 'application/octet-stream').send(bytes).expect(201);
-    expect(up.body.data).toEqual({ upload_ref: `worm://evidence/${TENANT}/${sha256(bytes)}`, sha256: sha256(bytes), size_bytes: bytes.length });
+    expect(up.body.data).toEqual({ upload_ref: `worm://evidence/${TENANT}/${sha256(bytes)}`, sha256: sha256(bytes), size_bytes: bytes.length,
+      version_id: backend.kind === 's3' ? expect.any(String) : null, retain_until: backend.kind === 's3' ? expect.any(String) : null, legal_hold: false });
+    // The write is recorded with what the store reported, for the deletion after exit.
+    expect((await h.admin.query('SELECT purpose, backend, version_id, retention_mode FROM compliance.stored_objects WHERE ref = $1', [up.body.data.upload_ref])).rows)
+      .toEqual([{ purpose: 'evidence', backend: backend.kind, version_id: up.body.data.version_id, retention_mode: backend.kind === 's3' ? 'COMPLIANCE' : null }]);
+    if (backend.kind === 's3') {
+      const put = backend.fake!.requests.find((q) => q.method === 'PUT' && q.key === `${TENANT}/${sha256(bytes)}`)!;
+      expect(put.headers['x-amz-object-lock-mode']).toBe('COMPLIANCE');
+      expect(put.headers['x-amz-object-lock-legal-hold']).toBeUndefined();
+    }
     const body = { evidence_number: 'EV-IT-1', description: 'Screenshot of the threat', upload_ref: up.body.data.upload_ref, sha256: sha256(bytes),
       acquired_at: new Date(Date.now() - 3600000).toISOString(), acquisition_method: 'platform export' };
     const wrong = await http().post(`/api/v1/intelligence/cases/${caseId}/evidence`).set(as(await custodian())).send({ ...body, sha256: 'a'.repeat(64) });
@@ -198,9 +208,7 @@ describe('court export (I-016)', () => {
   });
 
   it('refuses custody and export when the stored object no longer matches, and declares an incident (I-010)', async () => {
-    const file = join(store, TENANT, sha256(bytes));
-    chmodSync(file, 0o600);
-    writeFileSync(file, Buffer.from('Altered bytes'));
+    backend.tamper(TENANT, sha256(bytes), Buffer.from('Altered bytes'));
     const r = await http().post(`/api/v1/intelligence/evidence/${evidenceId}/custody-events`).set(as(await custodian())).send({ action: 'accessed', reason: 'Checking' });
     expect(r.status).toBe(422);
     expect(r.body.code).toBe('evidence.integrity_failure');
@@ -255,5 +263,27 @@ describe('AI summary of observations (I-014)', () => {
     expect(steps.filter((s) => s.step === 'tool.apply')).toEqual([]);
     const after = (await h.admin.query('SELECT (SELECT count(*) FROM publishing.jobs) AS jobs, (SELECT count(*) FROM intelligence.observations) AS obs')).rows[0];
     expect(after).toEqual(before);
+  });
+});
+
+describe('evidence under a legal hold (ADR-0035)', () => {
+  it('writes a new object of a held case under an object legal hold', async () => {
+    const hold = (await h.admin.query(`INSERT INTO compliance.legal_holds (tenant_id, scope, reason, placed_by) VALUES ($1, $2, 'Litigation hold on the case', $3) RETURNING id`,
+      [TENANT, JSON.stringify({ case_id: caseId }), LEAD])).rows[0].id;
+    try {
+      const held = Buffer.from('A recording made while the case is held');
+      const up = await http().post(`/api/v1/intelligence/cases/${caseId}/evidence-uploads`).set(as(await custodian()))
+        .set('Content-Type', 'application/octet-stream').send(held).expect(201);
+      if (backend.kind === 's3') {
+        expect(up.body.data.legal_hold).toBe(true);
+        expect(backend.fake!.current(`${TENANT}/${sha256(held)}`)!.legalHold).toBe(true);
+        expect((await h.admin.query('SELECT legal_hold FROM compliance.stored_objects WHERE ref = $1', [up.body.data.upload_ref])).rows[0].legal_hold).toBe(true);
+      } else {
+        // The file store has no object lock; production requires object-locked storage.
+        expect(up.body.data.legal_hold).toBe(false);
+      }
+    } finally {
+      await h.admin.query(`UPDATE compliance.legal_holds SET released_at = now(), released_by = $2, release_reason = 'Test finished' WHERE id = $1`, [hold, LEAD]);
+    }
   });
 });

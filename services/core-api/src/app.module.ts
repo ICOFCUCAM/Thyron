@@ -14,12 +14,15 @@ import { AnalyticsController } from './analytics/analytics.controller';
 import { CasesController } from './intelligence/cases.controller';
 import { IncidentsController } from './intelligence/incidents.controller';
 import { ComplianceController } from './compliance/compliance.controller';
-import { EVIDENCE_SETTINGS, EVIDENCE_STORE, evidenceStoreFromConfig, type EvidenceStore } from './intelligence/evidence-store';
+import { EVIDENCE_SETTINGS, EVIDENCE_STORE, type EvidenceStore } from './intelligence/evidence-store';
+import { evidenceStoreFromConfig } from './intelligence/evidence-backends';
 import { IntelligenceController } from './intelligence/intelligence.controller';
 import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
+import { TENANT_DELETION_SETTINGS, TenantDeletionRunner } from './portability/deletion.runner';
 import { DATA_EXPORT_SETTINGS, DataExportRunner } from './portability/export.runner';
 import { PortabilityController } from './portability/portability.controller';
 import { DeploymentRegistrationsController } from './portability/registrations.controller';
+import { TenantDeletionsController } from './portability/tenant-deletions.controller';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Logger } from '@thyron/observability';
 import type { Pool } from 'pg';
@@ -69,7 +72,8 @@ export class AppModule {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
-        AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController],
+        AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
+        TenantDeletionsController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -80,7 +84,7 @@ export class AppModule {
         { provide: CREDENTIAL_VAULT, useValue: deps.vault ?? vaultFromConfig(deps.config) },
         { provide: CONNECTORS, useValue: deps.connectors ?? connectorsFromEnv(process.env, deps.config.NODE_ENV === 'production') },
         { provide: WORKER_POOL, useValue: deps.workerPool ?? null },
-        { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config.EVIDENCE_STORE_DIR) },
+        { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config) },
         { provide: EVIDENCE_SETTINGS, useValue: { maxBytes: deps.config.EVIDENCE_MAX_BYTES, exportMaxBytes: deps.config.EVIDENCE_EXPORT_MAX_BYTES } },
         { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : llmFromConfig(deps.config, deps.logger) },
         { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST } },
@@ -93,6 +97,8 @@ export class AppModule {
         MonitoringRunner,
         { provide: DATA_EXPORT_SETTINGS, useValue: { runOnRequest: deps.config.DATA_EXPORT_RUN_ON_REQUEST, pageSize: deps.config.DATA_EXPORT_PAGE_SIZE } },
         DataExportRunner,
+        { provide: TENANT_DELETION_SETTINGS, useValue: { batchSize: deps.config.TENANT_DELETION_BATCH_SIZE } },
+        TenantDeletionRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },

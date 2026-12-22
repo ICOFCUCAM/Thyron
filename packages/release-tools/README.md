@@ -141,6 +141,23 @@ or added.
 The signed file is `{ "format": "thyron.model-pack-file/1", "pack": {...}, "signature": {...} }`.
 Who holds the `model_pack` key is the deployment's decision: THYRON's AI
 governance, the customer's, or both (two packs, two trusted keys).
+## Deletion certificates
+
+`certificate sign --in FILE SIGNER --out FILE`;
+`certificate verify --certificate FILE --trusted-keys FILE`.
+
+After a customer's exit, the platform deletes its live data and issues a
+deletion certificate (`thyron.deletion-certificate/1`: the tables with their
+rule and row counts before and after, the stored objects with their state,
+such as retained under object lock until a date, the legal holds, the key
+step and who issued it) as canonical JSON with its SHA-256
+(`GET /global/tenant-deletions/{id}/certificate`, NFR-PO-04). Save that answer
+to a file and sign it at the ceremony with a key trusted for the purpose
+`deletion`: the command refuses a certificate whose hash differs from the one
+the platform recorded, or whose key step is missing. The signed file
+(`thyron.deletion-certificate-file/1`) is given to the customer, who can check
+it offline against THYRON's trusted keys. Signing is not an API: the key never
+sits with the platform.
 
 ## Where signing keys are held
 

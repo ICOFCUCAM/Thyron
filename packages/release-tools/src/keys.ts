@@ -13,8 +13,9 @@ import { canonicalJson, isObject, isTimestamp, sha256Hex } from './canonical';
  */
 
 /** model_pack (M14): a signed model pack manifest, approving which model a self-hosted inference server runs. */
-export type Purpose = 'release' | 'licence' | 'revocation' | 'model_pack';
-export const PURPOSES: readonly Purpose[] = ['release', 'licence', 'revocation', 'model_pack'];
+/** `deletion`: signed deletion certificates after a customer's exit (NFR-PO-04). */
+export type Purpose = 'release' | 'licence' | 'revocation' | 'model_pack' | 'deletion';
+export const PURPOSES: readonly Purpose[] = ['release', 'licence', 'revocation', 'model_pack', 'deletion'];
 
 export const TRUSTED_KEYS_FORMAT = 'thyron.trusted-keys/1';
 export const SIGNATURE_FORMAT = 'thyron.signature/1';

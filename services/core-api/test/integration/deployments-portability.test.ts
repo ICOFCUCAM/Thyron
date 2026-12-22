@@ -1,17 +1,15 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import request from 'supertest';
 import { canonicalJson } from '../../src/intelligence/case-export';
-import { FilesystemEvidenceStore, sha256 } from '../../src/intelligence/evidence-store';
+import { sha256 } from '../../src/intelligence/evidence-store';
 import { verifyDataExport, type DataExportManifest } from '../../src/portability/data-export';
 import { DataExportRunner } from '../../src/portability/export.runner';
+import { startEvidenceBackend, type EvidenceBackend } from '../support/evidence-backend';
 import { startHarness, T_A, T_B, W_A2, type Harness } from './harness';
 
 // Milestone M10: deployment registrations (C-009) and tenant data export
 // on termination and for portability (C-010; NFR-PO-01..04; NFR-DRS-01..03).
 let h: Harness;
-let store: string;
+let backend: EvidenceBackend;
 const OFFICER = '11111111-0000-0000-0000-0000000010b1';
 const OWNER_B = '22222222-0000-0000-0000-0000000010b0';
 const LICENCE_A = 'a0000000-0000-0000-0000-0000000e0001';
@@ -22,10 +20,10 @@ const SECRET_REF = 'vault://tenants/a/linkedin-it-secret';
 const ORIGINAL = Buffer.from('original screenshot bytes of evidence EV-IT-1');
 
 beforeAll(async () => {
-  store = mkdtempSync(join(tmpdir(), 'thyron-m10-'));
-  h = await startHarness({ staff: true, worker: true, env: { DATA_EXPORT_RUN_ON_REQUEST: 'false', MONITORING_RUN_ON_REQUEST: 'false', EVIDENCE_STORE_DIR: store,
+  backend = await startEvidenceBackend();
+  h = await startHarness({ staff: true, worker: true, env: { DATA_EXPORT_RUN_ON_REQUEST: 'false', MONITORING_RUN_ON_REQUEST: 'false', ...backend.env,
     DATA_EXPORT_PAGE_SIZE: '10' } });
-  const stored = await new FilesystemEvidenceStore(store).put(T_A, ORIGINAL);
+  const stored = await backend.store.put(T_A, ORIGINAL, { purpose: 'evidence' });
   await h.admin.query(`
     INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code, status) VALUES
       ('99999999-0000-0000-0000-000000000031', 'staff|commercial', 'Commercial', 'human', 'commercial_admin', 'active');
@@ -46,15 +44,16 @@ beforeAll(async () => {
     SELECT set_config('app.tenant_id', '${T_A}', true), set_config('app.workspace_id', '${W_A2}', true), set_config('app.scope', 'tenant', true);
     INSERT INTO intelligence.cases (id, tenant_id, workspace_id, case_number, case_type, title, lead_investigator)
       VALUES ('${CASE}', '${T_A}', '${W_A2}', 'C-M10', 'disinformation', 'Flood rumours', '11111111-0000-0000-0000-000000000003');
-    INSERT INTO intelligence.evidence_items (id, tenant_id, workspace_id, case_id, evidence_number, description, storage_ref, sha256, size_bytes,
+    INSERT INTO intelligence.evidence_items (id, tenant_id, workspace_id, case_id, evidence_number, description, storage_ref, storage_version_id, sha256, size_bytes,
                                              acquired_at, acquired_by, acquisition_method)
-      VALUES ('${EVIDENCE}', '${T_A}', '${W_A2}', '${CASE}', 'EV-IT-1', 'Screenshot', '${stored.ref}', '${stored.sha256}', ${stored.size}, now(),
+      VALUES ('${EVIDENCE}', '${T_A}', '${W_A2}', '${CASE}', 'EV-IT-1', 'Screenshot', '${stored.ref}', ${stored.versionId ? `'${stored.versionId}'` : 'NULL'},
+              '${stored.sha256}', ${stored.size}, now(),
               '11111111-0000-0000-0000-000000000004', 'platform export');
     COMMIT;`);
 });
 afterAll(async () => {
   await h?.close();
-  rmSync(store, { recursive: true, force: true });
+  await backend?.close();
 });
 
 const http = () => request(h.app.getHttpServer());
@@ -271,9 +270,7 @@ describe('data export (C-010)', () => {
   });
 
   it('fails, and says why, when an evidence original no longer matches its hash', async () => {
-    const file = join(store, T_A, sha256(ORIGINAL));
-    chmodSync(file, 0o600);
-    writeFileSync(file, 'tampered');
+    backend.tamper(T_A, sha256(ORIGINAL), Buffer.from('tampered'));
     const id = (await http().post('/api/v1/compliance/data-exports').set(as(await owner())).set('Idempotency-Key', 'export-a-0003').send({}).expect(202)).body.data.id;
     const [out] = await runner().drain();
     expect(out).toMatchObject({ exportId: id, status: 'failed' });

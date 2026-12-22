@@ -86,12 +86,32 @@ const schema = z.object({
   DATA_EXPORT_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
   DATA_EXPORT_RUN_ON_REQUEST: bool.default(true),
   DATA_EXPORT_PAGE_SIZE: z.coerce.number().int().min(10).max(5000).default(1000),
+  /** Deletion after exit (M14; NFR-PO-04): how often the deletion worker looks for due deletions, and the most rows one batch deletes from one table. */
+  TENANT_DELETION_INTERVAL_MS: z.coerce.number().int().min(1000).max(86400000).default(3600000),
+  TENANT_DELETION_BATCH_SIZE: z.coerce.number().int().min(1).max(10000).default(1000),
   /**
-   * Evidence (M9 part 2, ADR-0033): where evidence objects are kept, write-once.
-   * 'filesystem' keeps each object read-only under EVIDENCE_STORE_DIR, named by
-   * tenant and SHA-256; production mounts object storage with object lock there.
+   * Evidence (M9 part 2, M14; ADR-0033): where evidence objects and data
+   * export files are kept, write-once. 'fs' keeps each object read-only under
+   * EVIDENCE_STORE_DIR, named by tenant and SHA-256 (development and tests).
+   * 's3' keeps them in a versioned bucket with object lock, in compliance
+   * mode, through the S3 API (the provider's object storage or an
+   * S3-compatible store): required in production. Credentials come from the
+   * SDK's standard chain (workload identity, or the AWS_* variables from the
+   * secret store), never from this configuration.
    */
+  EVIDENCE_STORE: z.enum(['fs', 's3']).default('fs'),
   EVIDENCE_STORE_DIR: z.string().min(1).optional(),
+  EVIDENCE_S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a bucket name').optional(),
+  // The bucket's region. There is no default: every deployment names its own.
+  EVIDENCE_S3_REGION: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/).optional(),
+  // An S3-compatible endpoint (private and sovereign deployments); unset for the provider's own.
+  EVIDENCE_S3_ENDPOINT: z.string().url().optional(),
+  EVIDENCE_S3_FORCE_PATH_STYLE: bool.default(false),
+  // The deployment's key for server-side encryption (SSE-KMS): a key id, alias or ARN. Required in production.
+  EVIDENCE_S3_KMS_KEY_ID: z.string().regex(/^[A-Za-z0-9:/_.+=,@-]{1,2048}$/).optional(),
+  // Object-lock retention in days (compliance mode: nobody can shorten it). No default: the period is the deployment's legal decision.
+  EVIDENCE_RETENTION_DAYS: z.coerce.number().int().min(1).max(36500).optional(),
+  DATA_EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(36500).optional(),
   EVIDENCE_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(26214400),
   EVIDENCE_EXPORT_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(209715200),
   // The AI worker's own database login, a member of thyron_worker only.
@@ -132,6 +152,11 @@ const schema = z.object({
       if (c.NODE_ENV === 'production' && u.protocol !== 'https:') ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'must use https in production' });
     }
   }
+  if (c.EVIDENCE_STORE === 's3') {
+    for (const k of ['EVIDENCE_S3_BUCKET', 'EVIDENCE_S3_REGION', 'EVIDENCE_RETENTION_DAYS', 'DATA_EXPORT_RETENTION_DAYS'] as const) {
+      if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the s3 evidence store' });
+    }
+  }
   if (c.NODE_ENV === 'production') {
     if (c.CREDENTIAL_VAULT !== 'kv') ctx.addIssue({ code: 'custom', path: ['CREDENTIAL_VAULT'], message: 'must be kv in production' });
     if (c.VAULT_ADDR !== undefined && !c.VAULT_ADDR.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['VAULT_ADDR'], message: 'must use https in production' });
@@ -144,7 +169,9 @@ const schema = z.object({
     }
     if (c.WEB_ALLOWED_ORIGINS.some((o) => !o.startsWith('https://'))) ctx.addIssue({ code: 'custom', path: ['WEB_ALLOWED_ORIGINS'], message: 'must use https in production' });
     if (!c.REQUIRE_MFA) ctx.addIssue({ code: 'custom', path: ['REQUIRE_MFA'], message: 'cannot be disabled in production' });
-    if (c.EVIDENCE_STORE_DIR === undefined) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE_DIR'], message: 'is required in production' });
+    if (c.EVIDENCE_STORE !== 's3') ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE'], message: 'must be s3 (object-locked storage) in production' });
+    if (c.EVIDENCE_STORE === 's3' && c.EVIDENCE_S3_KMS_KEY_ID === undefined) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_S3_KMS_KEY_ID'], message: 'is required in production' });
+    if (c.EVIDENCE_S3_ENDPOINT !== undefined && !c.EVIDENCE_S3_ENDPOINT.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_S3_ENDPOINT'], message: 'must use https in production' });
   }
 });
 
