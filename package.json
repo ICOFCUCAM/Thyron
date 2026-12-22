@@ -15,6 +15,7 @@
     "apps/client-portal",
     "apps/agency-portal",
     "services/core-api",
+    "services/hybrid-link",
     "apps/global-admin"
   ],
   "scripts": {

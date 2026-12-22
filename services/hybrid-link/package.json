@@ -1,0 +1,28 @@
+{
+  "name": "@thyron/hybrid-link",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hybrid link (spec 10 section 2, ADR-0035): the private CA, the Plane A mutual-TLS gateway and the Plane B agent",
+  "license": "UNLICENSED",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": { "hybrid-link": "dist/cli.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest --runInBand"
+  },
+  "dependencies": {
+    "@thyron/release-tools": "0.1.0"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "roots": ["<rootDir>/test"],
+    "testTimeout": 30000,
+    "moduleNameMapper": {
+      "^@thyron/release-tools$": "<rootDir>/../../packages/release-tools/src"
+    }
+  }
+}
