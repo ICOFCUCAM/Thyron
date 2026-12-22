@@ -81,6 +81,20 @@ jobs:
         env:
           THYRON_E2E_WEB_SERVER: nginx
         run: npx playwright test --trace off
+      - name: End-to-end tests of the client portal
+        if: hashFiles('apps/client-portal/package.json') != ''
+        working-directory: tests/e2e
+        env:
+          THYRON_E2E_WEB_SERVER: nginx
+          THYRON_E2E_APP_DIR: apps/client-portal/dist
+        run: npx playwright test specs/client-portal specs/synthetic.spec.ts --trace off
+      - name: End-to-end tests of the agency portal
+        if: hashFiles('apps/agency-portal/package.json') != ''
+        working-directory: tests/e2e
+        env:
+          THYRON_E2E_WEB_SERVER: nginx
+          THYRON_E2E_APP_DIR: apps/agency-portal/dist
+        run: npx playwright test specs/agency-portal specs/synthetic.spec.ts --trace off
       - name: End-to-end tests of the staff console (global control plane, staff sign-in provider)
         if: hashFiles('apps/global-admin/package.json') != ''
         working-directory: tests/e2e

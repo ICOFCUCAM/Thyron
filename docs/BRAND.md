@@ -82,5 +82,5 @@ Earlier draft of this section: two products (THYRON Intelligence, THYRON Respons
 
 - [ ] Final adoption of the name (after clearance)
 - [ ] Wordmark and logo (shield motif is an obvious candidate; avoid literal medieval shields)
-- [ ] Colour palette and typography
+- [ ] Colour palette and typography (the applications use a provisional theme, `packages/ui/src/themes/provisional.css`, until this is decided; a final theme fills the same tokens and must pass the contrast test)
 - [ ] Whether to publish the *thyreos* origin story on the website

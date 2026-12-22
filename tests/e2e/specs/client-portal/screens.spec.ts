@@ -3,6 +3,9 @@ import { expectAccessible } from '../../support/a11y';
 import { signInAs } from '../../support/auth';
 import { expect, test } from '../../support/fixtures';
 
+// These specs need the client portal: THYRON_E2E_APP_DIR=apps/client-portal/dist.
+test.skip(!/client-portal/.test(process.env.THYRON_E2E_APP_DIR ?? ''), 'runs against apps/client-portal (THYRON_E2E_APP_DIR)');
+
 /**
  * Every screen of the client portal, signed in as an editorial manager of
  * tenant A, with axe-core (WCAG 2.2 AA; serious and critical fail), then an

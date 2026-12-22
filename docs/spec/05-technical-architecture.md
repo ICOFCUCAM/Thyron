@@ -199,6 +199,8 @@ Do not begin with 30 independent microservices. Start with clearly separated dom
 | `client-portal` | Client Dashboard, Editorial Studio, Analytics Studio |
 | `mobile` | Mobile access |
 
+Built in M13 ([ADR-0038](adr/0038-user-applications.md)): `apps/client-portal`, `apps/agency-portal` and `apps/global-admin` (staff only, deployed only on THYRON's internal instance), on `packages/web-core` and `packages/ui`. The public `web` application and `mobile` are not built yet.
+
 ### 3.2 Services (source F repository)
 
 - identity

@@ -3,6 +3,9 @@ import { expectAccessible } from '../../support/a11y';
 import { signInAs } from '../../support/auth';
 import { expect, test } from '../../support/fixtures';
 
+// These specs need the client portal: THYRON_E2E_APP_DIR=apps/client-portal/dist.
+test.skip(!/client-portal/.test(process.env.THYRON_E2E_APP_DIR ?? ''), 'runs against apps/client-portal (THYRON_E2E_APP_DIR)');
+
 /**
  * The client portal's main path, through the real stack (core-api, its
  * publishing worker, the development sign-in provider, a fake vault and
