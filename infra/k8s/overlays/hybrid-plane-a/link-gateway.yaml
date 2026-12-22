@@ -1,0 +1,379 @@
+# Hybrid link, Plane A: the mutual-TLS gateway (services/hybrid-link, spec 10
+# section 2, ADR-0035). It runs in its own namespace, labelled
+# thyron.io/role=link-gateway, which the API admits (core-api-ingress patch in
+# kustomization.yaml). The internal network load balancer of the Terraform
+# module link-service passes TLS through to port 8443 here (register the pods
+# with the target group output gateway_target_group_arn, for example with a
+# TargetGroupBinding of the AWS Load Balancer Controller on Service
+# link-gateway). The gateway answers Plane B; it never opens a connection to it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: thyron-link
+  labels:
+    app.kubernetes.io/part-of: thyron
+    thyron.io/role: link-gateway
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: thyron-link
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: thyron-link
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# Ingress: the link (mutual TLS) on 8443 only, from the load balancer's
+# addresses in the Plane A application tier (10.30.128.0/17 here: replace with
+# the Terraform output app_subnet_cidrs); metrics on 9464 from the
+# observability namespace only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: link-gateway-ingress
+  namespace: thyron-link
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: link-gateway
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock: { cidr: 10.30.128.0/17 }
+      ports:
+        - { protocol: TCP, port: 8443 }
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              thyron.io/role: observability
+      ports:
+        - { protocol: TCP, port: 9464 }
+---
+# Egress: the API in namespace thyron (heartbeats, POST
+# /api/v1/global/deployments/{id}/heartbeats) and HTTPS to THYRON's staff
+# identity provider for the gateway's service-account token. Never Plane B.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: link-gateway-egress
+  namespace: thyron-link
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: link-gateway
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: thyron
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: core-api
+      ports:
+        - { protocol: TCP, port: 8080 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: link-gateway
+  namespace: thyron-link
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: thyron
+  namespace: thyron-link
+spec:
+  provider:
+    aws:
+      service: SecretsManager
+      region: us-east-1
+---
+# Trust material from the CA ceremony (README "CA ceremony"): the gateway's
+# certificate and key, the link CA certificate, the CRL and the signed
+# allow-list. Refreshed every 5 minutes so a revocation takes effect quickly;
+# the gateway reloads them every 30 seconds and keeps the last good set if a
+# new one is refused.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: link-gateway-trust
+  namespace: thyron-link
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: SecretStore
+    name: thyron
+  target:
+    name: link-gateway-trust
+    creationPolicy: Owner
+  data:
+    - secretKey: tls.crt
+      remoteRef: { key: thyron/link-gateway, property: tls.crt }
+    - secretKey: tls.key
+      remoteRef: { key: thyron/link-gateway, property: tls.key }
+    - secretKey: ca.pem
+      remoteRef: { key: thyron/link-ca, property: ca.pem }
+    - secretKey: crl.pem
+      remoteRef: { key: thyron/link-ca, property: crl.pem }
+    - secretKey: allow-list.json
+      remoteRef: { key: thyron/link-ca, property: allow-list.json }
+---
+# What Plane B receives: the signed cancellation list and the release-tools
+# trusted keys (the gateway refuses to publish a list or release that does
+# not verify; Plane B verifies again itself).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: link-gateway-publications
+  namespace: thyron-link
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: SecretStore
+    name: thyron
+  target:
+    name: link-gateway-publications
+    creationPolicy: Owner
+  data:
+    - secretKey: thyron-revocations.json
+      remoteRef: { key: thyron/link-publications, property: thyron-revocations.json }
+    - secretKey: trusted-keys.json
+      remoteRef: { key: thyron/link-publications, property: trusted-keys.json }
+---
+# The gateway's service account at THYRON's staff identity provider
+# (global.platform_operators kind service, role deployment_reporter).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: link-gateway-staff
+  namespace: thyron-link
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: thyron
+  target:
+    name: link-gateway-staff
+    creationPolicy: Owner
+  data:
+    - secretKey: client-secret
+      remoteRef: { key: thyron/link-gateway, property: staff-client-secret }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: link-gateway-config
+  namespace: thyron-link
+data:
+  LINK_PORT: "8443"
+  LINK_METRICS_PORT: "9464"
+  LINK_TLS_CERT_FILE: /etc/thyron-link/trust/tls.crt
+  LINK_TLS_KEY_FILE: /etc/thyron-link/trust/tls.key
+  LINK_CA_CERT_FILE: /etc/thyron-link/trust/ca.pem
+  LINK_CRL_FILE: /etc/thyron-link/trust/crl.pem
+  LINK_ALLOW_LIST_FILE: /etc/thyron-link/trust/allow-list.json
+  LINK_REVOCATIONS_FILE: /etc/thyron-link/publications/thyron-revocations.json
+  LINK_TRUSTED_KEYS_FILE: /etc/thyron-link/publications/trusted-keys.json
+  LINK_RELEASES_DIR: /var/lib/thyron-link/releases
+  LINK_RATE_LIMIT_PER_MINUTE: "120"
+  LINK_RATE_LIMIT_BURST: "60"
+  CONTROL_PLANE_URL: http://core-api.thyron.svc:8080/api/v1
+  STAFF_OAUTH_ENDPOINT: https://staff-identity.thyron.example.invalid/oauth2/token
+  STAFF_CLIENT_ID: thyron-link-gateway
+  STAFF_AUDIENCE: thyron-api
+  STAFF_CLIENT_SECRET_FILE: /etc/thyron-link/staff/client-secret
+---
+# Signed release bundles, one directory per version (release-tools layout),
+# written by THYRON's release pipeline and served read-only.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: link-releases
+  namespace: thyron-link
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: thyron-releases
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: link-gateway
+  namespace: thyron-link
+  labels:
+    app.kubernetes.io/name: link-gateway
+    app.kubernetes.io/part-of: thyron
+    thyron.io/phase: app
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: link-gateway
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: link-gateway
+        app.kubernetes.io/part-of: thyron
+    spec:
+      serviceAccountName: link-gateway
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: link-gateway
+      containers:
+        - name: link-gateway
+          image: registry.example.invalid/thyron/hybrid-link:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [gateway]
+          ports:
+            - { name: link, containerPort: 8443, protocol: TCP }
+            - { name: metrics, containerPort: 9464, protocol: TCP }
+          envFrom:
+            - configMapRef:
+                name: link-gateway-config
+          startupProbe:
+            httpGet: { path: /healthz, port: metrics }
+            periodSeconds: 2
+            failureThreshold: 15
+          livenessProbe:
+            tcpSocket: { port: metrics }
+            periodSeconds: 10
+            failureThreshold: 3
+          # Not ready once the CRL has expired: every link connection would be refused.
+          readinessProbe:
+            httpGet: { path: /healthz, port: metrics }
+            periodSeconds: 10
+            failureThreshold: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: trust, mountPath: /etc/thyron-link/trust, readOnly: true }
+            - { name: publications, mountPath: /etc/thyron-link/publications, readOnly: true }
+            - { name: staff, mountPath: /etc/thyron-link/staff, readOnly: true }
+            - { name: releases, mountPath: /var/lib/thyron-link/releases, readOnly: true }
+      volumes:
+        - name: trust
+          secret:
+            secretName: link-gateway-trust
+            defaultMode: 0400
+        - name: publications
+          secret:
+            secretName: link-gateway-publications
+            defaultMode: 0440
+        - name: staff
+          secret:
+            secretName: link-gateway-staff
+            defaultMode: 0400
+        - name: releases
+          persistentVolumeClaim:
+            claimName: link-releases
+            readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: link-gateway
+  namespace: thyron-link
+  labels:
+    app.kubernetes.io/name: link-gateway
+    thyron.io/phase: app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: link-gateway
+  ports:
+    - { name: link, port: 8443, targetPort: link, protocol: TCP }
+    - { name: metrics, port: 9464, targetPort: metrics, protocol: TCP }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: link-gateway
+  namespace: thyron-link
+  labels:
+    thyron.io/phase: app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: link-gateway
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: link-gateway
+  namespace: thyron-link
+  labels:
+    thyron.io/phase: app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: link-gateway
+  minReplicas: 2
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }

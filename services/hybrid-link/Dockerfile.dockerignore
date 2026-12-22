@@ -1,0 +1,16 @@
+# BuildKit build-context exclusions for `docker build -f services/hybrid-link/Dockerfile .`
+# (repository root as context). Only what the image needs is sent to the builder.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages/release-tools/
+!services/hybrid-link/
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.log
+services/hybrid-link/test
+packages/*/test

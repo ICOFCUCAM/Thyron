@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "jest"],
+    "baseUrl": ".",
+    "paths": {
+      "@thyron/release-tools": ["../../packages/release-tools/src"]
+    }
+  },
+  "include": ["src", "test"]
+}

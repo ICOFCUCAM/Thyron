@@ -1,7 +1,10 @@
-# Outbound only: Plane B workloads may open HTTPS (mutual TLS) connections to
-# the control-plane interface endpoint in the Plane B application tier
-# (10.70.128.0/17 here: replace with the Terraform output app_subnet_cidrs).
-# No NetworkPolicy admits connections from Plane A.
+# Outbound only: the link agent (link-agent.yaml), and nothing else in
+# Plane B, may open HTTPS (mutual TLS) connections to the control-plane
+# interface endpoint in the Plane B application tier (10.70.128.0/17 here:
+# replace with the Terraform output app_subnet_cidrs, or narrower, the
+# endpoint's own addresses). With DNS (allow-dns in the base) this is all the
+# agent may reach. No NetworkPolicy admits connections from Plane A, and none
+# admits any connection to the agent.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -9,10 +12,8 @@ metadata:
   namespace: thyron
 spec:
   podSelector:
-    matchExpressions:
-      - key: app.kubernetes.io/name
-        operator: In
-        values: [core-api, worker]
+    matchLabels:
+      app.kubernetes.io/name: link-agent
   policyTypes: [Egress]
   egress:
     - to:

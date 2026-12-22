@@ -20,6 +20,7 @@ PROD = os.path.join(cp.OVERLAYS, "shared-cloud-prod")
 PLANE_B = os.path.join(cp.OVERLAYS, "hybrid-plane-b")
 ON_PREM = os.path.join(cp.OVERLAYS, "on-premises")
 PRIVATE = os.path.join(cp.OVERLAYS, "private")
+PLANE_A = os.path.join(cp.OVERLAYS, "hybrid-plane-a")
 
 
 def find(docs, kind, name):
@@ -265,6 +266,77 @@ class WebPolicies(unittest.TestCase):
         r = cp.Report()
         cp.check_overlay(r, "shared-cloud-prod", docs)
         self.assertTrue(any(e.startswith("K6") and "web" in e for e in r.errors))
+
+
+class LinkPolicies(unittest.TestCase):
+    """K14: the hybrid link (M14): gateway in Plane A, outbound-only agent in Plane B."""
+
+    def k11(self, docs, overlay):
+        r = cp.Report()
+        cp.check_overlay(r, overlay, docs)
+        return [e for e in r.errors if e.startswith("K14")]
+
+    def setUp(self):
+        self.a = render_kustomize.render(PLANE_A)
+        self.b = render_kustomize.render(PLANE_B)
+
+    def test_rendered_planes_pass(self):
+        self.assertEqual(self.k11(self.a, "hybrid-plane-a"), [])
+        self.assertEqual(self.k11(self.b, "hybrid-plane-b"), [])
+
+    def test_gateway_and_agent_required(self):
+        a = [d for d in self.a if not (d["kind"] == "Deployment" and d["metadata"]["name"] == "link-gateway")]
+        self.assertTrue(any("no link-gateway" in e for e in self.k11(a, "hybrid-plane-a")))
+        b = [d for d in self.b if d["metadata"]["name"] != "link-agent"]
+        self.assertTrue(any("no link-agent" in e for e in self.k11(b, "hybrid-plane-b")))
+
+    def test_gateway_extra_ingress_port(self):
+        docs = copy.deepcopy(self.a)
+        find(docs, "NetworkPolicy", "link-gateway-ingress")["spec"]["ingress"][0]["ports"].append({"protocol": "TCP", "port": 8080})
+        self.assertTrue(any("ports other than" in e for e in self.k11(docs, "hybrid-plane-a")))
+
+    def test_gateway_metrics_from_anywhere(self):
+        docs = copy.deepcopy(self.a)
+        find(docs, "NetworkPolicy", "link-gateway-ingress")["spec"]["ingress"][1]["from"] = [{"ipBlock": {"cidr": "0.0.0.0/0"}}]
+        self.assertTrue(any("observability" in e for e in self.k11(docs, "hybrid-plane-a")))
+
+    def test_gateway_namespace_label(self):
+        docs = copy.deepcopy(self.a)
+        find(docs, "Namespace", "thyron-link")["metadata"]["labels"]["thyron.io/role"] = "ingress"
+        self.assertTrue(any("link-gateway" in e for e in self.k11(docs, "hybrid-plane-a")))
+
+    def test_agent_listening_port(self):
+        docs = copy.deepcopy(self.b)
+        find(docs, "StatefulSet", "link-agent")["spec"]["template"]["spec"]["containers"][0]["ports"] = [{"containerPort": 8080}]
+        self.assertTrue(any("listens on nothing" in e for e in self.k11(docs, "hybrid-plane-b")))
+
+    def test_agent_service(self):
+        docs = copy.deepcopy(self.b)
+        docs.append({"apiVersion": "v1", "kind": "Service", "metadata": {"name": "link-agent", "namespace": "thyron"},
+                     "spec": {"selector": {"app.kubernetes.io/name": "link-agent"}, "ports": [{"port": 80}]}})
+        self.assertTrue(any("Service selects the agent" in e for e in self.k11(docs, "hybrid-plane-b")))
+
+    def test_agent_ingress_from_a_pod(self):
+        docs = copy.deepcopy(self.b)
+        docs.append({"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "into-agent", "namespace": "thyron"},
+                     "spec": {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "link-agent"}}, "policyTypes": ["Ingress"],
+                              "ingress": [{"from": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "core-api"}}}]}]}})
+        self.assertTrue(any("admits ingress to the agent" in e for e in self.k11(docs, "hybrid-plane-b")))
+
+    def test_agent_egress_to_the_internet(self):
+        docs = copy.deepcopy(self.b)
+        find(docs, "NetworkPolicy", "allow-external-https")["spec"]["podSelector"]["matchExpressions"][0]["values"].append("link-agent")
+        self.assertTrue(any("more than DNS" in e for e in self.k11(docs, "hybrid-plane-b")))
+
+    def test_agent_without_link_egress(self):
+        docs = [d for d in self.b if not (d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "allow-control-plane-link")]
+        self.assertTrue(any("reach the control-plane endpoint" in e for e in self.k11(docs, "hybrid-plane-b")))
+
+    def test_client_certificate_mounted_elsewhere(self):
+        docs = copy.deepcopy(self.b)
+        spec = find(docs, "Deployment", "core-api")["spec"]["template"]["spec"]
+        spec["volumes"].append({"name": "link", "secret": {"secretName": "link-agent-tls"}})
+        self.assertTrue(any("only link-agent may hold" in e for e in self.k11(docs, "hybrid-plane-b")))
 
 
 class TerraformPolicies(unittest.TestCase):

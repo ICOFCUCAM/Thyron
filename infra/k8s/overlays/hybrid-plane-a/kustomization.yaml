@@ -1,11 +1,13 @@
 # Hybrid, Plane A: the THYRON control plane (global administration, identity,
 # subscriptions, catalogue, AI orchestration) in THYRON's cloud. Customer data
-# stays in Plane B. The API also accepts the Plane B link, which arrives
-# through the control-plane gateway namespace (mutual TLS terminated there).
+# stays in Plane B. The Plane B link arrives at the hybrid link gateway
+# (link-gateway.yaml, namespace thyron-link, mutual TLS terminated there),
+# which records heartbeats through the API with its own service account.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+  - link-gateway.yaml
 images:
   - name: registry.example.invalid/thyron/core-api
     newName: 333333333333.dkr.ecr.us-east-1.amazonaws.com/thyron/core-api
@@ -15,6 +17,9 @@ images:
     newTag: 0.1.0
   - name: registry.example.invalid/thyron/web
     newName: 333333333333.dkr.ecr.us-east-1.amazonaws.com/thyron/web
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/hybrid-link
+    newName: 333333333333.dkr.ecr.us-east-1.amazonaws.com/thyron/hybrid-link
     newTag: 0.1.0
 patches:
   - target: { kind: NetworkPolicy, name: allow-database }

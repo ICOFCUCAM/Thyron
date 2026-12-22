@@ -50,6 +50,9 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [AI requests processed outside the registered AI locations](residency-ai-processing.md) | `ThyronResidencyAiProcessing` | THY-MON-13 | SEV2 | compliance |
 | [Certificate expiring within 14 days](certificate-expiring-soon.md) | `ThyronCertificateExpiringSoon` | ALR-14 | SEV3 | platform-team |
 | [Deployment not reporting health](deployment-heartbeat-stale.md) | `ThyronDeploymentHeartbeatStale` | THY-MON-14 | SEV2 | platform-on-call |
+| [Hybrid link client certificate expiring](hybrid-link-certificate-expiring.md) | `ThyronHybridLinkCertificateExpiring` | THY-MON-21 | SEV3 | platform-team |
+| [Hybrid link CRL expiring](hybrid-link-crl-expiring.md) | `ThyronHybridLinkCrlExpiring` | THY-MON-19 | SEV2 | platform-on-call |
+| [Hybrid deployment reports a location outside its registration](hybrid-location-drift.md) | `ThyronHybridLocationDrift` | THY-MON-20 | SEV2 | compliance |
 | [Tenant AI spend above 90% of budget](ai-spend-near-budget.md) | `ThyronAiSpendNearBudget` | ALR-15 | Notice | customer-notice |
 | [Licence in its grace period](licence-in-grace.md) | `ThyronLicenceInGrace` | THY-MON-15 | Notice | commercial |
 | [Licence term ending within 90 days](licence-approaching-end.md) | `ThyronLicenceApproachingEnd` | THY-MON-16 | Notice | commercial |

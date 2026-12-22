@@ -6,8 +6,9 @@ rule that names a metric missing from this file.
 
 ## What exists today
 
-**No THYRON component emits Prometheus or OpenTelemetry metrics yet.** The
-alert rules are written against the names below so that the code, the
+**Only the hybrid link (`services/hybrid-link`, M14) emits Prometheus
+metrics so far** (its gateway on `/metrics`, its agent as a text file; see
+"Hybrid link" below). The other are written against the names below so that the code, the
 exporters and the rules can be built to one contract; until a metric is
 emitted, the alerts that use it stay silent. Gate G-10 ("Production
 monitoring operational") cannot be signed off until the metrics its alerts
@@ -111,6 +112,39 @@ install; the name is that exporter's).
 | `thyron_licence_term_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `term_end` (subscriptions only; perpetual licences have none) |
 | `thyron_licence_grace_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `term_end + commercial.licence_grace_days()` |
 | `thyron_data_export_overdue_requests` | gauge | `tenant_id`, `deployment_id`, `region`, `national_environment` | to be emitted | Commercial exporter: requests in `requested` or `in_progress` with `due_at < now()` |
+
+### Hybrid link
+
+Emitted by `services/hybrid-link` (spec 10 §2, ADR-0035). The gateway runs
+in Plane A and serves `/metrics` on its metrics port (9464) to the
+observability namespace only; Plane B's agent listens on nothing, so it
+writes its series to `<state>/agent.prom` (Prometheus text format, for a
+node-exporter textfile collector or the customer's own agent) and reports
+the essentials to Plane A in its heartbeat. On series about one Plane B
+deployment, the gateway sets `deployment_id` to that deployment's code; the
+gateway's own series get `deployment_id` and `region` of Plane A from the
+collector's external labels. No label carries customer content: values are
+deployment codes, operation names and enumerations.
+
+| Metric | Type | Labels | Status | Source and notes |
+|---|---|---|---|---|
+| `thyron_link_requests_total` | counter | `deployment_id` (Plane B, or `unidentified`), `operation` (`heartbeat`, `metrics`, `cancellation_list`, `release_index`, `release_file`, `unknown`), `outcome` (`ok`, `refused_operation`, `refused_schema`, `refused_deployment_mismatch`, `refused_not_allowed`, `refused_revoked`, `refused_expired`, `refused_identity_mismatch`, `refused_certificate`, `rate_limited`, `not_available`, `control_plane_unavailable`, `error`) | emitted | Gateway, per request |
+| `thyron_link_handshake_failures_total` | counter | `reason` (`no_certificate`, `untrusted`, `revoked`, `expired`, `wrong_purpose`, `crl_invalid`, `protocol`, `other`), `deployment_id`, `region` | emitted | Gateway, per refused TLS connection (Plane A labels from the collector) |
+| `thyron_link_last_contact_timestamp_seconds` | gauge | `deployment_id` | emitted | Gateway: last accepted request from the Plane B deployment |
+| `thyron_link_client_certificate_expiry_timestamp_seconds` | gauge | `deployment_id` | emitted | Gateway: `notAfter` of the client certificate the deployment last connected with (rotation, ALR-14) |
+| `thyron_link_reported_cancellation_list_sequence` | gauge | `deployment_id` | emitted | Gateway, from the heartbeat: the highest cancellation list Plane B has verified and accepted |
+| `thyron_link_served_cancellation_list_sequence` | gauge | `deployment_id`, `region` | emitted | Gateway: the list it serves (Plane A labels from the collector) |
+| `thyron_link_reported_licence_standing` | gauge | `deployment_id`, `standing` (`in_term`, `in_grace`, `ended`, `not_started`, `cancelled`, `unknown`) | emitted | Gateway, from the heartbeat; value 1 for the reported standing |
+| `thyron_link_location_drift` | gauge | `deployment_id`, `kind` (`data_storage`, `processing`, `backup`, `ai_processing`) | emitted | Gateway: 1 when the heartbeat reports a location outside the deployment's registered locations (recorded in the CA allow-list) |
+| `thyron_link_reported_offline_seconds` | gauge | `deployment_id` | emitted | Gateway, from the heartbeat: how long the agent was cut off before contact returned |
+| `thyron_link_crl_next_update_timestamp_seconds` | gauge | `deployment_id`, `region` | emitted | Gateway: `nextUpdate` of the CRL in use; after it every link connection is refused |
+| `thyron_link_trust_reload_failures_total` | counter | `deployment_id`, `region` | emitted | Gateway: a new CA certificate, CRL, allow-list or server certificate was refused and the previous one kept |
+| `thyron_link_agent_last_success_timestamp_seconds` | gauge | `deployment_id`, `operation` (`heartbeat`, `cancellation_list`, `release_index`) | emitted | Agent text file, Plane B |
+| `thyron_link_agent_consecutive_failures` | gauge | `deployment_id` | emitted | Agent text file |
+| `thyron_link_agent_cancellation_list_sequence` | gauge | `deployment_id` | emitted | Agent text file: the verified list the platform reads |
+| `thyron_link_agent_certificate_expiry_timestamp_seconds` | gauge | `deployment_id` | emitted | Agent text file |
+| `thyron_link_agent_updates_awaiting_approval` | gauge | `deployment_id` | emitted | Agent text file: verified releases downloaded, not installed |
+| `thyron_link_agent_refused_total` | counter | `deployment_id`, `kind` (`cancellation_list`, `release_index`, `release`), `reason` | emitted | Agent text file: documents from Plane A that failed verification |
 
 The commercial exporter must run as THYRON commercial administration
 (`thyron_commercial_admin`), the only role that reads licences and
