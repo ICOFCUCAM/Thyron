@@ -33,6 +33,7 @@ with a test suite that proves the security rules hold in the database itself
 | `0023_deployments_portability.sql` | M10 ([ADR-0035](../docs/spec/adr/0035-hybrid-infrastructure-and-sovereign-delivery.md)): deployment registrations kept by THYRON commercial administration (lifecycle, residency and transfer checks against the national configuration, sovereign edition, customer keys and vendor access rules, the link to `global.deployments`, an append-only change log); the customer's data export (`data_export_requests`, worker functions that read exactly one tenant, delivery checked against the manifest, receipt starting the deletion clock; `export_exclusions`) |
 | `0024_licence_grace_period.sql` | M10, owner's decision: modules keep running for 30 days after a subscription's term (`commercial.licence_standing`, `security.module_enabled`, `module_enabled_in`); nothing newly activated in grace |
 | `0025_national_package_access.sql` | M11 security finding: `national.configuration_package` runs with the caller's rights and is not executable by PUBLIC |
+| `0026_publishing_and_analytics_fixes.sql` | M11 load and reliability findings: indexes for analytics per account and per item; the receipt locks the item so concurrent completions keep the post's record; exponential backoff when no retry-after is given |
 
 ## Rules the database enforces
 
