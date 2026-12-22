@@ -10,7 +10,7 @@ export const PACKS: LanguagePack[] = [
   { code: 'fr', name: 'Français', direction: 'ltr', completeness: 100, status: 'available' },
   { code: 'ar', name: 'العربية', direction: 'rtl', completeness: 60, status: 'beta' },
 ];
-export const ENVIRONMENT: NationalLocaleSettings = { defaultLanguage: 'fr', additionalLanguages: ['en', 'ar'], timeZones: ['Africa/Douala'], currency: 'XAF' };
+export const ENVIRONMENT: NationalLocaleSettings = { defaultLanguage: 'fr', additionalLanguages: ['en', 'ar'], timeZones: ['Africa/Accra'], currency: 'GHS' };
 
 export function localeFor(language: 'en' | 'fr' | 'ar') {
   return resolveLocale({ environment: ENVIRONMENT, languagePacks: PACKS, userLanguage: language });

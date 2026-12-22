@@ -4,7 +4,7 @@ import { FALLBACK_LANGUAGE } from './resolve.js';
 /** A message catalogue: keys to ICU MessageFormat strings. */
 export type Catalogue = Readonly<Record<string, string>>;
 
-/** Catalogues by language tag (`fr`, `fr-CM`, `ar`, ...). The fallback catalogue is required. */
+/** Catalogues by language tag (`fr`, `fr-FR`, `ar`, ...). The fallback catalogue is required. */
 export type Catalogues = Readonly<Record<string, Catalogue>>;
 
 export type MessageValues = Record<string, string | number | boolean | Date | null | undefined>;

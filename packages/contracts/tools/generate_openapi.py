@@ -1439,7 +1439,7 @@ doc['info'] = {
         '- Collections use cursor pagination (`cursor`, `limit`); `meta.next_cursor` is null on the last page.\n'
         '- Send `X-Request-Id` to correlate; the server echoes or assigns one.\n'
         '- Workspace-scoped operations need `X-Workspace-Id`; the server checks it against the caller\'s memberships and sets the database session context from it. Tenant identity always comes from the token, never from a parameter.\n'
-        '- Operations that create jobs, tasks, reports, evidence or exports require `Idempotency-Key`; a retry with the same key returns the original result.\n'
+        '- `Idempotency-Key` is required where an operation declares it (creating publishing jobs, generating a report, requesting a data export); a retry with the same key returns the original result. Other creating operations (AI tasks, evidence, case exports, collection tasks) do not yet take one, so a client must not retry them blindly.\n'
         '- `x-thyron-roles` lists the roles that may call an operation (`any_authenticated` means any signed-in member; `signed_in` means any person signed in to the customer identity provider, with no membership needed); `x-thyron-module` names the licensed module the tenant needs. Both are enforced by the server and, for modules, again by the database.\n'
         '- `x-thyron-source` records where an operation comes from: `F` (Global Architecture Specification 2.0 catalogue), `C` (Baseline 1.0 bodies) or `editor` (added to close a gap recorded in specification 07 section 5).\n'
         '- Rate limits are reported with `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a 429 carries `Retry-After`.\n'
