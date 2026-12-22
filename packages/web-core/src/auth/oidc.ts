@@ -1,0 +1,355 @@
+import * as oauth from 'oauth4webapi';
+import type { RuntimeConfig } from '../config/runtime-config.js';
+
+/** Authentication methods (RFC 8176 `amr`) that count as multi-factor, as the API counts them. */
+const MFA_AMR = new Set(['mfa', 'otp', 'hwk', 'swk', 'sc', 'fpt', 'face', 'iris', 'retina', 'vbm']);
+const PENDING_KEY = 'thyron.oidc.pending';
+const PENDING_MAX_AGE_MS = 10 * 60_000;
+const MIN_RENEW_LEAD_MS = 60_000;
+
+export type AuthStatus = 'initial' | 'signed_out' | 'redirecting' | 'completing' | 'signed_in' | 'renewing' | 'error';
+
+export interface AuthUser {
+  subject: string;
+  name: string | null;
+  email: string | null;
+  /** The ID token says the sign-in used more than one factor. The API decides from the access token. */
+  mfa: boolean;
+}
+
+export interface AuthError {
+  /** A stable code: `auth.callback_invalid`, `auth.provider_error`, `auth.renewal_failed`, `auth.discovery_failed`. */
+  code: string;
+  /** The identity provider's `error` value, when it sent one. */
+  providerError?: string;
+}
+
+export interface AuthState {
+  status: AuthStatus;
+  user: AuthUser | null;
+  /** When the access token expires (epoch milliseconds). */
+  expiresAt: number | null;
+  error: AuthError | null;
+  /** Why the session ended, when it did not end by signing out. */
+  endedBecause: 'expired' | 'renewal_failed' | null;
+}
+
+/** Short-lived storage for the PKCE verifier, state and nonce across the redirect; never tokens. */
+export type TransientStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+export interface AuthDeps {
+  fetch?: typeof fetch;
+  /** Leaves the page for the identity provider. */
+  navigate?: (url: string) => void;
+  /** Replaces the current address without reloading (removes code and state after the callback). */
+  replaceUrl?: (url: string) => void;
+  transientStorage?: TransientStorage;
+  now?: () => number;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (handle: unknown) => void;
+  /** The application's origin, for default redirect addresses. */
+  origin?: string;
+}
+
+export interface SignInOptions {
+  /** Path inside this application to return to; anything else is ignored. */
+  returnTo?: string;
+  /** `none` to restore a session from the identity provider without showing it, if it allows. */
+  prompt?: 'none' | 'login' | 'consent' | 'select_account';
+  /** Ask again with the multi-factor `acr_values` of the configuration (after `auth.mfa_required`). */
+  stepUp?: boolean;
+  /** Language for the identity provider's pages (`ui_locales`). */
+  uiLocales?: string[];
+}
+
+export interface Auth {
+  getState(): AuthState;
+  subscribe(listener: (s: AuthState) => void): () => void;
+  /** The access token for the API, or null. Renews first if it is about to expire. */
+  getAccessToken(): Promise<string | null>;
+  signIn(options?: SignInOptions): Promise<void>;
+  /** Whether this address is the identity provider's answer to our request. */
+  isCallback(url: string): boolean;
+  /** Completes sign-in on the callback address; returns the path to go to. */
+  completeSignIn(url: string): Promise<string>;
+  /**
+   * Call once when the application starts: completes sign-in on the callback
+   * address (returning the path to go to), otherwise marks the state signed
+   * out and returns null. The application then signs in, silently or not.
+   */
+  initialise(url: string): Promise<string | null>;
+  /** Renews the access token with the refresh token (single flight). */
+  renew(): Promise<void>;
+  signOut(): Promise<void>;
+  dispose(): void;
+}
+
+interface Pending {
+  state: string;
+  nonce: string;
+  verifier: string;
+  returnTo: string;
+  stepUp: boolean;
+  created: number;
+}
+
+interface Tokens {
+  accessToken: string;
+  refreshToken: string | undefined;
+  idToken: string | undefined;
+  expiresAt: number;
+}
+
+/** A path inside this application, never another origin (no open redirect). */
+export function safeReturnPath(p: unknown): string {
+  if (typeof p !== 'string' || !p.startsWith('/') || p.startsWith('//') || p.includes('\\') || /[\u0000-\u001f]/.test(p)) return '/';
+  return p;
+}
+
+function userFromClaims(claims: oauth.IDToken | undefined): AuthUser | null {
+  if (!claims) return null;
+  const amr = Array.isArray(claims.amr) ? claims.amr : [];
+  return {
+    subject: claims.sub,
+    name: typeof claims.name === 'string' ? claims.name : null,
+    email: typeof claims.email === 'string' && claims.email_verified === true ? claims.email : null,
+    mfa: amr.some((m) => typeof m === 'string' && MFA_AMR.has(m)),
+  };
+}
+
+/**
+ * OIDC sign-in for a browser application: authorisation code flow with PKCE
+ * (S256) as a public client, through oauth4webapi. Tokens are held in this
+ * closure only, never in localStorage, sessionStorage or cookies; a reload
+ * signs in again (silently, with `prompt: 'none'`, where the identity
+ * provider keeps a session). The access token is renewed with the refresh
+ * token before it expires.
+ */
+export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
+  const issuer = new URL(config.issuer);
+  const client: oauth.Client = { client_id: config.clientId };
+  const clientAuth = oauth.None();
+  const origin = deps.origin ?? globalThis.location?.origin ?? '';
+  const redirectUri = config.redirectUri ?? `${origin}/auth/callback`;
+  const postLogoutRedirectUri = config.postLogoutRedirectUri ?? `${origin}/`;
+  const now = deps.now ?? (() => Date.now());
+  const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+  const clearTimer = deps.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  const navigate = deps.navigate ?? ((url) => { globalThis.location.assign(url); });
+  const replaceUrl = deps.replaceUrl ?? ((url) => { globalThis.history?.replaceState(null, '', url); });
+  const storage = (): TransientStorage => deps.transientStorage ?? globalThis.sessionStorage;
+  const httpOptions = deps.fetch ? { [oauth.customFetch]: deps.fetch } : {};
+  const scopes = ['openid', ...(config.scopes ?? ['profile', 'email', 'offline_access'])].filter((s, i, a) => a.indexOf(s) === i);
+
+  let as: oauth.AuthorizationServer | undefined;
+  let tokens: Tokens | null = null;
+  let renewTimer: unknown = null;
+  let renewing: Promise<void> | null = null;
+  let state: AuthState = { status: 'initial', user: null, expiresAt: null, error: null, endedBecause: null };
+  const listeners = new Set<(s: AuthState) => void>();
+
+  function set(next: Partial<AuthState>): void {
+    state = { ...state, ...next };
+    for (const l of listeners) l(state);
+  }
+
+  async function server(): Promise<oauth.AuthorizationServer> {
+    if (as) return as;
+    try {
+      as = await oauth.processDiscoveryResponse(issuer, await oauth.discoveryRequest(issuer, { ...httpOptions, algorithm: 'oidc' }));
+    } catch (e) {
+      set({ status: 'error', error: { code: 'auth.discovery_failed' } });
+      throw e;
+    }
+    return as;
+  }
+
+  function audienceParams(params: URLSearchParams): void {
+    if (!config.audience) return;
+    // RFC 8707 resource indicator when the audience is a URI; otherwise the common `audience` parameter.
+    if (/^[a-z][a-z0-9+.-]*:/i.test(config.audience)) params.set('resource', config.audience);
+    else params.set('audience', config.audience);
+  }
+
+  function clearTokens(): void {
+    tokens = null;
+    if (renewTimer !== null) clearTimer(renewTimer);
+    renewTimer = null;
+  }
+
+  function accept(res: oauth.TokenEndpointResponse, keepUser: AuthUser | null): void {
+    const lifetime = (res.expires_in ?? 300) * 1000;
+    tokens = {
+      accessToken: res.access_token,
+      refreshToken: res.refresh_token ?? tokens?.refreshToken,
+      idToken: res.id_token ?? tokens?.idToken,
+      expiresAt: now() + lifetime,
+    };
+    const user = userFromClaims(oauth.getValidatedIdTokenClaims(res)) ?? keepUser;
+    if (renewTimer !== null) clearTimer(renewTimer);
+    renewTimer = null;
+    if (tokens.refreshToken) {
+      const lead = Math.max(MIN_RENEW_LEAD_MS, lifetime * 0.1);
+      renewTimer = setTimer(() => { renewTimer = null; void renew().catch(() => undefined); }, Math.max(0, lifetime - lead));
+    } else {
+      // Without a refresh token the session ends with the access token; the application signs in again.
+      renewTimer = setTimer(() => { renewTimer = null; clearTokens(); set({ status: 'signed_out', user: null, expiresAt: null, endedBecause: 'expired' }); }, lifetime);
+    }
+    set({ status: 'signed_in', user, expiresAt: tokens.expiresAt, error: null, endedBecause: null });
+  }
+
+  async function signIn(options: SignInOptions = {}): Promise<void> {
+    const a = await server();
+    const pending: Pending = {
+      state: oauth.generateRandomState(),
+      nonce: oauth.generateRandomNonce(),
+      verifier: oauth.generateRandomCodeVerifier(),
+      returnTo: safeReturnPath(options.returnTo),
+      stepUp: options.stepUp === true,
+      created: now(),
+    };
+    if (!a.authorization_endpoint) throw new Error('The identity provider has no authorization_endpoint');
+    const url = new URL(a.authorization_endpoint);
+    const p = url.searchParams;
+    p.set('client_id', config.clientId);
+    p.set('redirect_uri', redirectUri);
+    p.set('response_type', 'code');
+    p.set('scope', scopes.join(' '));
+    p.set('state', pending.state);
+    p.set('nonce', pending.nonce);
+    p.set('code_challenge', await oauth.calculatePKCECodeChallenge(pending.verifier));
+    p.set('code_challenge_method', 'S256');
+    audienceParams(p);
+    if (options.prompt) p.set('prompt', options.prompt);
+    if (options.uiLocales?.length) p.set('ui_locales', options.uiLocales.join(' '));
+    if (pending.stepUp) {
+      if (config.mfaAcrValues) p.set('acr_values', config.mfaAcrValues);
+      p.set('prompt', 'login');
+    }
+    storage().setItem(PENDING_KEY, JSON.stringify(pending));
+    set({ status: 'redirecting', error: null });
+    navigate(url.href);
+  }
+
+  function isCallback(href: string): boolean {
+    const u = new URL(href, origin || undefined);
+    const r = new URL(redirectUri);
+    return u.origin === r.origin && u.pathname === r.pathname && u.searchParams.has('state') && (u.searchParams.has('code') || u.searchParams.has('error'));
+  }
+
+  function readPending(): Pending | null {
+    const raw = storage().getItem(PENDING_KEY);
+    storage().removeItem(PENDING_KEY); // single use, whatever happens next
+    if (!raw) return null;
+    try {
+      const p = JSON.parse(raw) as Pending;
+      if (typeof p.state !== 'string' || typeof p.verifier !== 'string' || typeof p.nonce !== 'string') return null;
+      if (now() - p.created > PENDING_MAX_AGE_MS) return null;
+      return p;
+    } catch {
+      return null;
+    }
+  }
+
+  async function completeSignIn(href: string): Promise<string> {
+    const a = await server();
+    const url = new URL(href, origin || undefined);
+    const pending = readPending();
+    replaceUrl(url.pathname === new URL(redirectUri).pathname ? '/' : url.pathname); // code and state leave the address bar
+    if (!pending) {
+      set({ status: 'error', error: { code: 'auth.callback_invalid' } });
+      throw new Error('No sign-in in progress, or it is too old');
+    }
+    set({ status: 'completing' });
+    let params: URLSearchParams;
+    try {
+      params = oauth.validateAuthResponse(a, client, url.searchParams, pending.state);
+    } catch (e) {
+      const providerError = e instanceof oauth.AuthorizationResponseError ? e.error : undefined;
+      set({ status: providerError === 'login_required' ? 'signed_out' : 'error', error: providerError ? { code: 'auth.provider_error', providerError } : { code: 'auth.callback_invalid' } });
+      throw e;
+    }
+    try {
+      const res = await oauth.authorizationCodeGrantRequest(a, client, clientAuth, params, redirectUri, pending.verifier, httpOptions);
+      const result = await oauth.processAuthorizationCodeResponse(a, client, res, { expectedNonce: pending.nonce, requireIdToken: true });
+      accept(result, null);
+    } catch (e) {
+      clearTokens();
+      const providerError = e instanceof oauth.ResponseBodyError ? e.error : undefined;
+      set({ status: 'error', user: null, expiresAt: null, error: providerError ? { code: 'auth.provider_error', providerError } : { code: 'auth.callback_invalid' } });
+      throw e;
+    }
+    return pending.returnTo;
+  }
+
+  function renew(): Promise<void> {
+    if (renewing) return renewing;
+    renewing = (async () => {
+      const refresh = tokens?.refreshToken;
+      if (!refresh) {
+        clearTokens();
+        set({ status: 'signed_out', user: null, expiresAt: null, endedBecause: 'expired' });
+        return;
+      }
+      set({ status: 'renewing' });
+      try {
+        const a = await server();
+        const params = new URLSearchParams();
+        audienceParams(params);
+        const res = await oauth.refreshTokenGrantRequest(a, client, clientAuth, refresh, { ...httpOptions, additionalParameters: params });
+        accept(await oauth.processRefreshTokenResponse(a, client, res), state.user);
+      } catch {
+        clearTokens();
+        set({ status: 'signed_out', user: null, expiresAt: null, error: { code: 'auth.renewal_failed' }, endedBecause: 'renewal_failed' });
+      }
+    })().finally(() => { renewing = null; });
+    return renewing;
+  }
+
+  async function getAccessToken(): Promise<string | null> {
+    if (renewing) await renewing;
+    if (!tokens) return null;
+    if (tokens.expiresAt - now() < 5_000) {
+      if (!tokens.refreshToken) return null;
+      await renew();
+    }
+    return tokens?.accessToken ?? null;
+  }
+
+  async function signOut(): Promise<void> {
+    const ended = tokens;
+    clearTokens();
+    set({ status: 'signed_out', user: null, expiresAt: null, error: null, endedBecause: null });
+    let a: oauth.AuthorizationServer | undefined;
+    try { a = await server(); } catch { return; }
+    if (ended?.refreshToken && a.revocation_endpoint) {
+      try {
+        await oauth.processRevocationResponse(await oauth.revocationRequest(a, client, clientAuth, ended.refreshToken, httpOptions));
+      } catch { /* best effort: the token is gone from memory either way */ }
+    }
+    if (a.end_session_endpoint) {
+      const u = new URL(a.end_session_endpoint);
+      u.searchParams.set('client_id', config.clientId);
+      u.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri);
+      if (ended?.idToken) u.searchParams.set('id_token_hint', ended.idToken);
+      navigate(u.href);
+    }
+  }
+
+  return {
+    getState: () => state,
+    subscribe(l) { listeners.add(l); return () => { listeners.delete(l); }; },
+    getAccessToken,
+    signIn,
+    isCallback,
+    completeSignIn,
+    async initialise(href) {
+      if (isCallback(href)) return completeSignIn(href);
+      if (state.status === 'initial') set({ status: 'signed_out' });
+      return null;
+    },
+    renew,
+    signOut,
+    dispose() { clearTokens(); listeners.clear(); },
+  };
+}
