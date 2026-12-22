@@ -9222,12 +9222,13 @@ paths:
     post:
       operationId: declareIncident
       summary: Declare incident
+      description: Emits `incident.declared`.
       tags:
       - Intelligence
       x-thyron-roles:
       - incident_coordinator
       x-thyron-module: incident
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9278,13 +9279,37 @@ paths:
       - incident_coordinator
       - analyst
       - auditor
+      - case_investigator
       x-thyron-module: incident
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - declared
+          - responding
+          - stabilised
+          - resolved
+          - closed
+        description: Filter
+      - name: severity
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SEV1
+          - SEV2
+          - SEV3
+          - SEV4
+        description: Filter
       responses:
         '200':
           description: OK
@@ -9321,8 +9346,9 @@ paths:
       - incident_coordinator
       - analyst
       - auditor
+      - case_investigator
       x-thyron-module: incident
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9360,13 +9386,16 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     patch:
       operationId: updateIncident
-      summary: Change severity, status or commander
+      summary: Change severity, status, commander, title or review date
+      description: The database allows the commander (who may be the case lead of an integrity incident) or an incident coordinator. Emits `incident.severity.changed`
+        and `incident.closed`.
       tags:
       - Intelligence
       x-thyron-roles:
       - incident_coordinator
+      - case_investigator
       x-thyron-module: incident
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9418,8 +9447,9 @@ paths:
       - Intelligence
       x-thyron-roles:
       - incident_coordinator
+      - case_investigator
       x-thyron-module: incident
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9474,9 +9504,11 @@ paths:
       - Intelligence
       x-thyron-roles:
       - incident_coordinator
+      - analyst
       - auditor
+      - case_investigator
       x-thyron-module: incident
-      x-thyron-source: editor (R-11)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9518,12 +9550,14 @@ paths:
     get:
       operationId: queryAuditEvents
       summary: Query the audit log
-      description: Read-only. Served with the `thyron_auditor` database role; no other role can read audit rows.
+      description: 'The tenant''s own chain, in sequence order, through `compliance.read_audit_events`, which checks `audit.read`: the application
+        role cannot read audit rows otherwise. The query is itself audited.'
       tags:
       - Compliance
       x-thyron-roles:
+      - compliance_officer
       - auditor
-      x-thyron-source: editor (specification 08 section 7)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -9533,7 +9567,7 @@ paths:
         required: false
         schema:
           type: string
-        description: Exact action, e.g. content.version.approved
+        description: An action, e.g. content.version.approved, or a prefix ending in .*
       - name: object_type
         in: query
         required: false
@@ -9598,13 +9632,13 @@ paths:
     post:
       operationId: verifyAuditChain
       summary: Verify the tenant audit chain
-      description: A broken chain is a SEV2 incident (NFR-SE-07).
+      description: A broken chain emits `compliance.audit_chain.broken` for THYRON operations (SEV2, NFR-SE-07, ALR-05).
       tags:
       - Compliance
       x-thyron-roles:
-      - auditor
       - compliance_officer
-      x-thyron-source: editor (specification 08 section 7)
+      - auditor
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -9622,7 +9656,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ChainVerificationEnvelope'
+                $ref: '#/components/schemas/AuditChainVerificationEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -9644,11 +9678,21 @@ paths:
       x-thyron-roles:
       - compliance_officer
       - auditor
-      x-thyron-source: editor (migration 0007)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: decision
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - allow
+          - block
+          - escalate
+        description: Filter
       responses:
         '200':
           description: OK
@@ -9679,11 +9723,12 @@ paths:
     post:
       operationId: openComplianceCase
       summary: Open compliance case
+      description: Emits `compliance.case.opened`.
       tags:
       - Compliance
       x-thyron-roles:
       - compliance_officer
-      x-thyron-source: F events compliance.case.opened
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       requestBody:
@@ -9732,11 +9777,38 @@ paths:
       x-thyron-roles:
       - compliance_officer
       - auditor
-      x-thyron-source: F events compliance.case.opened
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - investigating
+          - action_required
+          - closed
+        description: Filter
+      - name: case_type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - content_review
+          - policy_breach
+          - misuse_report
+          - platform_notice
+          - legal_request
+          - dsr
+          - exit
+          - audit_finding
+          - other
+        description: Filter
       responses:
         '200':
           description: OK
@@ -9764,14 +9836,58 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /compliance/cases/{complianceCaseId}:
-    patch:
-      operationId: updateComplianceCase
-      summary: Update or close compliance case
+    get:
+      operationId: getComplianceCase
+      summary: Read compliance case
       tags:
       - Compliance
       x-thyron-roles:
       - compliance_officer
-      x-thyron-source: F events compliance.case.closed
+      - auditor
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: complianceCaseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceCaseEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateComplianceCase
+      summary: Update or close compliance case
+      description: Emits `compliance.case.closed` on closure.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - name: complianceCaseId
@@ -9818,11 +9934,12 @@ paths:
     post:
       operationId: receiveDataSubjectRequest
       summary: Log a data subject request
+      description: Emits `compliance.dsr.received`.
       tags:
       - Compliance
       x-thyron-roles:
       - compliance_officer
-      x-thyron-source: editor (specification 22)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       requestBody:
@@ -9871,11 +9988,30 @@ paths:
       x-thyron-roles:
       - compliance_officer
       - auditor
-      x-thyron-source: editor (specification 22)
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - received
+          - verifying
+          - in_progress
+          - completed
+          - refused
+          - extended
+        description: Filter
+      - name: overdue
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Past due and still open
       responses:
         '200':
           description: OK
@@ -9902,15 +10038,110 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /compliance/legal-holds:
-    post:
-      operationId: placeLegalHold
-      summary: Place legal hold
+  /compliance/data-subject-requests/{requestId}:
+    get:
+      operationId: getDataSubjectRequest
+      summary: Read a data subject request
       tags:
       - Compliance
       x-thyron-roles:
       - compliance_officer
-      x-thyron-source: editor (migration 0007)
+      - auditor
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataSubjectRequestEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateDataSubjectRequest
+      summary: Verify, work on, extend, complete or refuse a request
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataSubjectRequestUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataSubjectRequestEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/legal-holds:
+    post:
+      operationId: placeLegalHold
+      summary: Place legal hold
+      description: Emits `compliance.legal_hold.placed`.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       requestBody:
@@ -9951,15 +10182,61 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /compliance/legal-holds/{holdId}/release:
-    post:
-      operationId: releaseLegalHold
-      summary: Release legal hold
+    get:
+      operationId: listLegalHolds
+      summary: List legal holds
       tags:
       - Compliance
       x-thyron-roles:
       - compliance_officer
-      x-thyron-source: editor (migration 0007)
+      - auditor
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Not released
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalHoldListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/legal-holds/{holdId}/release:
+    post:
+      operationId: releaseLegalHold
+      summary: Release legal hold
+      description: Final. Emits `compliance.legal_hold.released`.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - name: holdId
@@ -10002,6 +10279,115 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/retention-policies:
+    post:
+      operationId: approveRetentionPolicy
+      summary: Approve a retention policy
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetentionPolicyCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionPolicyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listRetentionPolicies
+      summary: List retention policies
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      - auditor
+      x-thyron-source: editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: data_class
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - identity_accounts
+          - draft_content
+          - published_content
+          - ai_execution_logs
+          - ai_usage
+          - editorial_approvals
+          - publishing_records
+          - monitoring_events
+          - observations
+          - intelligence_cases
+          - evidence
+          - legal_authorisations
+          - audit_events
+          - commercial_records
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionPolicyListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /compliance/data-exports:
@@ -16505,8 +16891,12 @@ components:
           format: uuid
         incident_number:
           type: string
+          minLength: 1
+          maxLength: 100
         title:
           type: string
+          minLength: 3
+          maxLength: 300
         severity:
           type: string
           enum:
@@ -16525,12 +16915,14 @@ components:
           - service_outage
           - threat_to_staff
           - other
-        case_id:
-          type: string
-          format: uuid
         commander_id:
           type: string
           format: uuid
+          description: A member of the workspace who holds incident authority (422 `intelligence.commander_invalid`)
+        case_id:
+          type: string
+          format: uuid
+          description: A case of the workspace the declarer may read
       required:
       - workspace_id
       - incident_number
@@ -16538,6 +16930,8 @@ components:
       - severity
       - category
       - commander_id
+      description: Declared by an incident coordinator with the `incident` module. The database writes the declaration as the first action and
+        sets the acknowledgement target from the severity (SEV1 15 minutes, SEV2 1 hour, SEV3 4 hours, SEV4 1 day).
       additionalProperties: false
     Incident:
       type: object
@@ -16589,6 +16983,19 @@ components:
         declared_at:
           type: string
           format: date-time
+        declared_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        acknowledge_by:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         resolved_at:
           type:
           - string
@@ -16599,6 +17006,25 @@ components:
           - string
           - 'null'
           format: date
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        closed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+        acknowledge_overdue:
+          type: boolean
+          description: Still declared after the acknowledgement target
+        review_overdue:
+          type: boolean
+          description: Resolved, with the post-incident review date passed
       required:
       - id
       - workspace_id
@@ -16609,10 +17035,15 @@ components:
       - commander_id
       - status
       - declared_at
+      - acknowledge_by
       additionalProperties: false
     IncidentUpdate:
       type: object
       properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 300
         severity:
           type: string
           enum:
@@ -16634,12 +17065,17 @@ components:
         review_due:
           type: string
           format: date
-          description: Required before closing a SEV1 or SEV2 incident
+          description: Once resolved. Required to close a SEV1 (within 5 business days of resolution) or a SEV2 (within 10)
         reason:
           type: string
+          minLength: 5
+          maxLength: 2000
       required:
       - reason
-      description: Each change is also written as an incident action.
+      description: The commander or an incident coordinator. An incident goes from declared to responding, stabilised or resolved, between responding
+        and stabilised, to resolved, then to closed or back to responding; closed is final. Number, workspace, category, case and declaration
+        never change. The database logs each change with the reason. Closing a SEV1 or SEV2 without a review date is refused (422 `intelligence.review_required`,
+        I-017).
       additionalProperties: false
     IncidentActionCreate:
       type: object
@@ -16647,21 +17083,20 @@ components:
         action_type:
           type: string
           enum:
-          - declared
-          - severity_changed
-          - assigned
           - containment
           - communication
           - escalation
           - decision
-          - resolved
-          - closed
           - note
         description:
           type: string
+          minLength: 3
+          maxLength: 4000
       required:
       - action_type
       - description
+      description: The commander or an incident coordinator, while the incident is not closed. The actor is the caller. The declaration and every
+        change are logged by the platform.
       additionalProperties: false
     IncidentAction:
       type: object
@@ -16677,11 +17112,13 @@ components:
           - declared
           - severity_changed
           - assigned
+          - status_changed
           - containment
           - communication
           - escalation
           - decision
           - resolved
+          - reopened
           - closed
           - note
         description:
@@ -16699,6 +17136,7 @@ components:
       - description
       - actor_id
       - occurred_at
+      description: Append-only.
       additionalProperties: false
     AuditEvent:
       type: object
@@ -16781,6 +17219,31 @@ components:
       - prev_hash
       - row_hash
       additionalProperties: false
+    AuditChainVerification:
+      type: object
+      properties:
+        intact:
+          type: boolean
+        first_broken_seq:
+          type:
+          - integer
+          - 'null'
+          description: The first bad row, or -1 when rows are missing from the tail
+        events:
+          type: integer
+        last_seq:
+          type:
+          - integer
+          - 'null'
+        verified_at:
+          type: string
+          format: date-time
+      required:
+      - intact
+      - first_broken_seq
+      - events
+      - verified_at
+      additionalProperties: false
     ComplianceCaseCreate:
       type: object
       properties:
@@ -16795,25 +17258,30 @@ components:
           - misuse_report
           - platform_notice
           - legal_request
-          - dsr
           - exit
           - audit_finding
           - other
         subject_ref:
           type: string
+          minLength: 1
+          maxLength: 300
         description:
           type: string
+          minLength: 5
+          maxLength: 4000
         owner_id:
           type: string
           format: uuid
+          description: A compliance officer of the tenant; default the caller
         due_at:
           type: string
           format: date-time
+          description: In the future
       required:
       - case_type
       - subject_ref
       - description
-      - owner_id
+      description: A `dsr` case is opened by logging a data subject request.
       additionalProperties: false
     ComplianceCase:
       type: object
@@ -16860,10 +17328,27 @@ components:
         opened_at:
           type: string
           format: date-time
+        opened_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
         closed_at:
           type:
           - string
           - 'null'
+          format: date-time
+        closed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        outcome:
+          type:
+          - string
+          - 'null'
+        updated_at:
+          type: string
           format: date-time
       required:
       - id
@@ -16873,6 +17358,7 @@ components:
       - status
       - owner_id
       - opened_at
+      description: Never deleted.
       additionalProperties: false
     ComplianceCaseUpdate:
       type: object
@@ -16887,8 +17373,23 @@ components:
         owner_id:
           type: string
           format: uuid
+        due_at:
+          type: string
+          format: date-time
+        description:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        outcome:
+          type: string
+          minLength: 5
+          maxLength: 4000
+          description: Required to close
         note:
           type: string
+          description: Recorded in the audit log
+      description: Type, subject and opening never change; a closed case is final. A `dsr` case closes once its request is completed or refused
+        (409 `compliance.dsr_open`).
       additionalProperties: false
     PolicyDecision:
       type: object
@@ -16941,15 +17442,24 @@ components:
         received_at:
           type: string
           format: date-time
+          description: Default now; never in the future
         subject_ref:
           type: string
+          minLength: 1
+          maxLength: 300
           description: Pseudonymous reference; identity documents are held in the records system, not here
         description:
           type: string
+          minLength: 5
+          maxLength: 4000
+        due_at:
+          type: string
+          format: date-time
+          description: A shorter statutory period; default 30 days after receipt
       required:
       - request_type
       - subject_ref
-      description: Opens a compliance case of type `dsr`; due within 30 days unless formally extended.
+      description: Opens a compliance case of type `dsr`, owned by the caller; due within 30 days (NFR-PR-03).
       additionalProperties: false
     DataSubjectRequest:
       type: object
@@ -16977,6 +17487,16 @@ components:
           format: date-time
         identity_verified:
           type: boolean
+        verified_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        verified_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         status:
           type: string
           enum:
@@ -16986,6 +17506,14 @@ components:
           - completed
           - refused
           - extended
+        extension_reason:
+          type:
+          - string
+          - 'null'
+        refusal_reason:
+          type:
+          - string
+          - 'null'
         response_ref:
           type:
           - string
@@ -16995,13 +17523,237 @@ components:
           - string
           - 'null'
           format: date-time
+        completed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+        overdue:
+          type: boolean
       required:
       - id
       - compliance_case_id
       - request_type
       - received_at
       - due_at
+      - identity_verified
       - status
+      - overdue
+      additionalProperties: false
+    DataSubjectRequestUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - received
+          - verifying
+          - in_progress
+          - completed
+          - refused
+          - extended
+        identity_verified:
+          type: boolean
+          enum:
+          - true
+        response_ref:
+          type: string
+          minLength: 1
+          maxLength: 500
+        due_at:
+          type: string
+          format: date-time
+          description: Only with an extension
+        extension_reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        refusal_reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+      description: received → verifying → in_progress → completed, refusable at any step; verifying or in_progress → extended once, with a reason,
+        to at most 90 days after receipt. Work starts only once identity is verified (409 `compliance.identity_unverified`). Completed needs `response_ref`,
+        refused `refusal_reason`; both are final.
+      additionalProperties: false
+    LegalHoldScope:
+      type: object
+      properties:
+        observation_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 1000
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 1000
+        collection_task_id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+      description: At least one key; everything named must exist in the tenant (422 `compliance.hold_scope_invalid`).
+      additionalProperties: false
+    LegalHoldCreate:
+      type: object
+      properties:
+        scope:
+          type: object
+          additionalProperties: true
+          description: Object types and ids, or a case
+        reason:
+          type: string
+      required:
+      - scope
+      - reason
+      additionalProperties: false
+    LegalHold:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          type: object
+          additionalProperties: true
+        reason:
+          type: string
+        placed_by:
+          type: string
+          format: uuid
+        placed_at:
+          type: string
+          format: date-time
+        released_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        released_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - scope
+      - reason
+      - placed_by
+      - placed_at
+      additionalProperties: false
+    RetentionPolicyCreate:
+      type: object
+      properties:
+        data_class:
+          type: string
+          enum:
+          - identity_accounts
+          - draft_content
+          - published_content
+          - ai_execution_logs
+          - ai_usage
+          - editorial_approvals
+          - publishing_records
+          - monitoring_events
+          - observations
+          - intelligence_cases
+          - evidence
+          - legal_authorisations
+          - audit_events
+          - commercial_records
+        retention_days:
+          type: integer
+          minimum: 1
+          maximum: 36500
+        action:
+          type: string
+          enum:
+          - delete
+          - anonymise
+          - archive
+          default: delete
+        legal_basis:
+          type: string
+          minLength: 3
+          maxLength: 500
+        effective_from:
+          type: string
+          format: date
+          description: Today or later, never retroactive
+      required:
+      - data_class
+      - retention_days
+      - legal_basis
+      - effective_from
+      description: 'Approved by the caller. A policy never changes: a later one supersedes it. The worker''s round applies `observations` today.'
+      additionalProperties: false
+    RetentionPolicy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        data_class:
+          type: string
+          enum:
+          - identity_accounts
+          - draft_content
+          - published_content
+          - ai_execution_logs
+          - ai_usage
+          - editorial_approvals
+          - publishing_records
+          - monitoring_events
+          - observations
+          - intelligence_cases
+          - evidence
+          - legal_authorisations
+          - audit_events
+          - commercial_records
+        retention_days:
+          type: integer
+        action:
+          type: string
+          enum:
+          - delete
+          - anonymise
+          - archive
+        legal_basis:
+          type: string
+        approved_by:
+          type: string
+          format: uuid
+        effective_from:
+          type: string
+          format: date
+        created_at:
+          type: string
+          format: date-time
+        in_force:
+          type: boolean
+          description: The latest policy of its class in effect today
+      required:
+      - id
+      - data_class
+      - retention_days
+      - action
+      - legal_basis
+      - approved_by
+      - effective_from
+      - in_force
       additionalProperties: false
     DataExportCreate:
       type: object
@@ -17068,53 +17820,6 @@ components:
       - format
       - status
       - requested_at
-      additionalProperties: false
-    LegalHoldCreate:
-      type: object
-      properties:
-        scope:
-          type: object
-          additionalProperties: true
-          description: Object types and ids, or a case
-        reason:
-          type: string
-      required:
-      - scope
-      - reason
-      additionalProperties: false
-    LegalHold:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        scope:
-          type: object
-          additionalProperties: true
-        reason:
-          type: string
-        placed_by:
-          type: string
-          format: uuid
-        placed_at:
-          type: string
-          format: date-time
-        released_by:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        released_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-      required:
-      - id
-      - scope
-      - reason
-      - placed_by
-      - placed_at
       additionalProperties: false
     CountryListEnvelope:
       type: object
@@ -18506,6 +19211,17 @@ components:
       - data
       - meta
       additionalProperties: false
+    AuditChainVerificationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AuditChainVerification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     PolicyDecisionListEnvelope:
       type: object
       properties:
@@ -18572,6 +19288,43 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/LegalHold'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    LegalHoldListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegalHold'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RetentionPolicyEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RetentionPolicy'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RetentionPolicyListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetentionPolicy'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

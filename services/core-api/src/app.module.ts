@@ -11,6 +11,8 @@ import { CampaignsController, PublishingController } from './publishing/publishi
 import { PUBLISHING_SETTINGS, PublishingRunner } from './publishing/runner';
 import { AnalyticsController } from './analytics/analytics.controller';
 import { CasesController } from './intelligence/cases.controller';
+import { IncidentsController } from './intelligence/incidents.controller';
+import { ComplianceController } from './compliance/compliance.controller';
 import { EVIDENCE_SETTINGS, EVIDENCE_STORE, evidenceStoreFromConfig, type EvidenceStore } from './intelligence/evidence-store';
 import { IntelligenceController } from './intelligence/intelligence.controller';
 import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
@@ -63,7 +65,7 @@ export class AppModule {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
-        AnalyticsController, IntelligenceController, CasesController],
+        AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },

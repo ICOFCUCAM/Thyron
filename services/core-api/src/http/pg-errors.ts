@@ -6,7 +6,10 @@ const PROBLEM_CODE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 /** Rule refusals about the request's own content (422), not the state of the record (409). */
 const UNPROCESSABLE = new Set(['intelligence.outside_authorisation', 'intelligence.query_invalid', 'intelligence.period_too_long', 'analytics.period_invalid',
   'intelligence.grant_invalid', 'intelligence.evidence_invalid', 'intelligence.custody_invalid', 'intelligence.export_incomplete',
-  'ai.input_invalid', 'ai.individuals_excluded']);
+  'ai.input_invalid', 'ai.individuals_excluded',
+  'intelligence.commander_invalid', 'intelligence.case_invalid', 'intelligence.action_invalid', 'intelligence.review_required', 'intelligence.review_invalid',
+  'compliance.owner_invalid', 'compliance.case_invalid', 'compliance.outcome_required', 'compliance.dsr_invalid', 'compliance.extension_invalid',
+  'compliance.response_required', 'compliance.hold_scope_invalid', 'compliance.retention_invalid']);
 
 /**
  * Maps database refusals to problems. The database is the last line of

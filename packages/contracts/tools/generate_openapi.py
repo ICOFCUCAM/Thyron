@@ -661,19 +661,35 @@ S['CaseExportPackage'] = obj({'format': E('thyron.case-export/1'), 'manifest': {
     ['format', 'manifest', 'manifest_sha256', 'files'],
     'Verify it anywhere with packages/contracts/tools/verify_case_export.py (Python standard library only).')
 INC_CAT = ('public_safety', 'disinformation', 'account_compromise', 'unauthorised_publication', 'data_breach', 'service_outage', 'threat_to_staff', 'other')
-S['IncidentCreate'] = obj({'workspace_id': T('uuid'), 'incident_number': T('text'), 'title': T('text'), 'severity': E('SEV1', 'SEV2', 'SEV3', 'SEV4'),
-    'category': E(*INC_CAT), 'case_id': T('uuid'), 'commander_id': T('uuid')}, ['workspace_id', 'incident_number', 'title', 'severity', 'category', 'commander_id'])
-S['Incident'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'incident_number': T('text'), 'title': T('text'), 'severity': E('SEV1', 'SEV2', 'SEV3', 'SEV4'),
-    'category': E(*INC_CAT), 'case_id': NUL(T('uuid')), 'commander_id': T('uuid'), 'status': E('declared', 'responding', 'stabilised', 'resolved', 'closed'),
-    'declared_at': T('ts'), 'resolved_at': NUL(T('ts')), 'review_due': NUL(T('date'))},
-    ['id', 'workspace_id', 'incident_number', 'title', 'severity', 'category', 'commander_id', 'status', 'declared_at'])
-S['IncidentUpdate'] = obj({'severity': E('SEV1', 'SEV2', 'SEV3', 'SEV4'), 'status': E('declared', 'responding', 'stabilised', 'resolved', 'closed'),
-    'commander_id': T('uuid'), 'review_due': T('date', description='Required before closing a SEV1 or SEV2 incident'), 'reason': T('text')}, ['reason'],
-    'Each change is also written as an incident action.')
-INC_ACT = ('declared', 'severity_changed', 'assigned', 'containment', 'communication', 'escalation', 'decision', 'resolved', 'closed', 'note')
-S['IncidentActionCreate'] = obj({'action_type': E(*INC_ACT), 'description': T('text')}, ['action_type', 'description'])
+SEV = ('SEV1', 'SEV2', 'SEV3', 'SEV4')
+INC_ST = ('declared', 'responding', 'stabilised', 'resolved', 'closed')
+S['IncidentCreate'] = obj({'workspace_id': T('uuid'), 'incident_number': T('text', minLength=1, maxLength=100), 'title': T('text', minLength=3, maxLength=300),
+    'severity': E(*SEV), 'category': E(*INC_CAT),
+    'commander_id': T('uuid', description='A member of the workspace who holds incident authority (422 `intelligence.commander_invalid`)'),
+    'case_id': T('uuid', description='A case of the workspace the declarer may read')},
+    ['workspace_id', 'incident_number', 'title', 'severity', 'category', 'commander_id'],
+    'Declared by an incident coordinator with the `incident` module. The database writes the declaration as the first action and sets the '
+    'acknowledgement target from the severity (SEV1 15 minutes, SEV2 1 hour, SEV3 4 hours, SEV4 1 day).')
+S['Incident'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'incident_number': T('text'), 'title': T('text'), 'severity': E(*SEV),
+    'category': E(*INC_CAT), 'case_id': NUL(T('uuid')), 'commander_id': T('uuid'), 'status': E(*INC_ST),
+    'declared_at': T('ts'), 'declared_by': NUL(T('uuid')), 'acknowledge_by': T('ts'), 'acknowledged_at': NUL(T('ts')), 'resolved_at': NUL(T('ts')),
+    'review_due': NUL(T('date')), 'closed_at': NUL(T('ts')), 'closed_by': NUL(T('uuid')), 'updated_at': T('ts'),
+    'acknowledge_overdue': T('bool', description='Still declared after the acknowledgement target'),
+    'review_overdue': T('bool', description='Resolved, with the post-incident review date passed')},
+    ['id', 'workspace_id', 'incident_number', 'title', 'severity', 'category', 'commander_id', 'status', 'declared_at', 'acknowledge_by'])
+S['IncidentUpdate'] = obj({'title': T('text', minLength=3, maxLength=300), 'severity': E(*SEV), 'status': E(*INC_ST), 'commander_id': T('uuid'),
+    'review_due': T('date', description='Once resolved. Required to close a SEV1 (within 5 business days of resolution) or a SEV2 (within 10)'),
+    'reason': T('text', minLength=5, maxLength=2000)}, ['reason'],
+    'The commander or an incident coordinator. An incident goes from declared to responding, stabilised or resolved, between responding and '
+    'stabilised, to resolved, then to closed or back to responding; closed is final. Number, workspace, category, case and declaration never change. '
+    'The database logs each change with the reason. Closing a SEV1 or SEV2 without a review date is refused (422 `intelligence.review_required`, I-017).')
+INC_ACT = ('declared', 'severity_changed', 'assigned', 'status_changed', 'containment', 'communication', 'escalation', 'decision', 'resolved', 'reopened', 'closed', 'note')
+S['IncidentActionCreate'] = obj({'action_type': E('containment', 'communication', 'escalation', 'decision', 'note'),
+    'description': T('text', minLength=3, maxLength=4000)}, ['action_type', 'description'],
+    'The commander or an incident coordinator, while the incident is not closed. The actor is the caller. The declaration and every change are '
+    'logged by the platform.')
 S['IncidentAction'] = obj({'id': T('int'), 'incident_id': T('uuid'), 'action_type': E(*INC_ACT), 'description': T('text'), 'actor_id': T('uuid'), 'occurred_at': T('ts')},
-    ['id', 'incident_id', 'action_type', 'description', 'actor_id', 'occurred_at'])
+    ['id', 'incident_id', 'action_type', 'description', 'actor_id', 'occurred_at'], 'Append-only.')
 
 # ---------------------------------------------------------------- compliance
 S['AuditEvent'] = obj({'chain_id': T('uuid'), 'seq': T('int'), 'tenant_id': NUL(T('uuid')), 'workspace_id': NUL(T('uuid')),
@@ -681,22 +697,59 @@ S['AuditEvent'] = obj({'chain_id': T('uuid'), 'seq': T('int'), 'tenant_id': NUL(
     'object_type': T('text'), 'object_id': NUL(T('uuid')), 'outcome': E('success', 'denied', 'failure'), 'reason': NUL(T('text')),
     'request_id': NUL(T('text')), 'ip_address': NUL(T('text')), 'details': T('json'), 'occurred_at': T('ts'), 'prev_hash': T('sha'), 'row_hash': T('sha')},
     ['chain_id', 'seq', 'actor_type', 'action', 'object_type', 'outcome', 'occurred_at', 'prev_hash', 'row_hash'])
+S['AuditChainVerification'] = obj({'intact': T('bool'), 'first_broken_seq': NUL(T('int', description='The first bad row, or -1 when rows are missing from the tail')),
+    'events': T('int'), 'last_seq': NUL(T('int')), 'verified_at': T('ts')}, ['intact', 'first_broken_seq', 'events', 'verified_at'])
 CC_TYPES = ('content_review', 'policy_breach', 'misuse_report', 'platform_notice', 'legal_request', 'dsr', 'exit', 'audit_finding', 'other')
-S['ComplianceCaseCreate'] = obj({'workspace_id': T('uuid'), 'case_type': E(*CC_TYPES), 'subject_ref': T('text'), 'description': T('text'), 'owner_id': T('uuid'),
-    'due_at': T('ts')}, ['case_type', 'subject_ref', 'description', 'owner_id'])
+CC_ST = ('open', 'investigating', 'action_required', 'closed')
+S['ComplianceCaseCreate'] = obj({'workspace_id': T('uuid'), 'case_type': E(*[t for t in CC_TYPES if t != 'dsr']), 'subject_ref': T('text', minLength=1, maxLength=300),
+    'description': T('text', minLength=5, maxLength=4000), 'owner_id': T('uuid', description='A compliance officer of the tenant; default the caller'),
+    'due_at': T('ts', description='In the future')}, ['case_type', 'subject_ref', 'description'],
+    'A `dsr` case is opened by logging a data subject request.')
 S['ComplianceCase'] = obj({'id': T('uuid'), 'workspace_id': NUL(T('uuid')), 'case_type': E(*CC_TYPES), 'subject_ref': T('text'), 'description': T('text'),
-    'status': E('open', 'investigating', 'action_required', 'closed'), 'owner_id': T('uuid'), 'due_at': NUL(T('ts')), 'opened_at': T('ts'), 'closed_at': NUL(T('ts'))},
-    ['id', 'case_type', 'subject_ref', 'description', 'status', 'owner_id', 'opened_at'])
-S['ComplianceCaseUpdate'] = obj({'status': E('open', 'investigating', 'action_required', 'closed'), 'owner_id': T('uuid'), 'note': T('text')})
+    'status': E(*CC_ST), 'owner_id': T('uuid'), 'due_at': NUL(T('ts')), 'opened_at': T('ts'), 'opened_by': NUL(T('uuid')), 'closed_at': NUL(T('ts')),
+    'closed_by': NUL(T('uuid')), 'outcome': NUL(T('text')), 'updated_at': T('ts')},
+    ['id', 'case_type', 'subject_ref', 'description', 'status', 'owner_id', 'opened_at'], 'Never deleted.')
+S['ComplianceCaseUpdate'] = obj({'status': E(*CC_ST), 'owner_id': T('uuid'), 'due_at': T('ts'), 'description': T('text', minLength=5, maxLength=4000),
+    'outcome': T('text', minLength=5, maxLength=4000, description='Required to close'), 'note': T('text', description='Recorded in the audit log')}, (),
+    'Type, subject and opening never change; a closed case is final. A `dsr` case closes once its request is completed or refused (409 `compliance.dsr_open`).')
 S['PolicyDecision'] = obj({'id': T('int'), 'policy_code': T('text'), 'policy_version': T('text'), 'subject_type': T('text'), 'subject_id': T('uuid'),
     'decision': E('allow', 'block', 'escalate'), 'reasons': T('texts'), 'decided_at': T('ts')},
     ['id', 'policy_code', 'policy_version', 'subject_type', 'subject_id', 'decision', 'decided_at'])
 DSR = ('access', 'rectification', 'erasure', 'restriction', 'portability', 'objection')
-S['DataSubjectRequestCreate'] = obj({'request_type': E(*DSR), 'received_at': T('ts'), 'subject_ref': T('text', description='Pseudonymous reference; identity documents are held in the records system, not here'),
-    'description': T('text')}, ['request_type', 'subject_ref'], 'Opens a compliance case of type `dsr`; due within 30 days unless formally extended.')
+DSR_ST = ('received', 'verifying', 'in_progress', 'completed', 'refused', 'extended')
+S['DataSubjectRequestCreate'] = obj({'request_type': E(*DSR), 'received_at': T('ts', description='Default now; never in the future'),
+    'subject_ref': T('text', minLength=1, maxLength=300, description='Pseudonymous reference; identity documents are held in the records system, not here'),
+    'description': T('text', minLength=5, maxLength=4000), 'due_at': T('ts', description='A shorter statutory period; default 30 days after receipt')},
+    ['request_type', 'subject_ref'], 'Opens a compliance case of type `dsr`, owned by the caller; due within 30 days (NFR-PR-03).')
 S['DataSubjectRequest'] = obj({'id': T('uuid'), 'compliance_case_id': T('uuid'), 'request_type': E(*DSR), 'received_at': T('ts'), 'due_at': T('ts'),
-    'identity_verified': T('bool'), 'status': E('received', 'verifying', 'in_progress', 'completed', 'refused', 'extended'),
-    'response_ref': NUL(T('text')), 'completed_at': NUL(T('ts'))}, ['id', 'compliance_case_id', 'request_type', 'received_at', 'due_at', 'status'])
+    'identity_verified': T('bool'), 'verified_by': NUL(T('uuid')), 'verified_at': NUL(T('ts')), 'status': E(*DSR_ST),
+    'extension_reason': NUL(T('text')), 'refusal_reason': NUL(T('text')), 'response_ref': NUL(T('text')), 'completed_at': NUL(T('ts')),
+    'completed_by': NUL(T('uuid')), 'updated_at': T('ts'), 'overdue': T('bool')},
+    ['id', 'compliance_case_id', 'request_type', 'received_at', 'due_at', 'identity_verified', 'status', 'overdue'])
+S['DataSubjectRequestUpdate'] = obj({'status': E(*DSR_ST), 'identity_verified': {'type': 'boolean', 'enum': [True]}, 'response_ref': T('text', minLength=1, maxLength=500),
+    'due_at': T('ts', description='Only with an extension'), 'extension_reason': T('text', minLength=5, maxLength=2000),
+    'refusal_reason': T('text', minLength=5, maxLength=2000)}, (),
+    'received → verifying → in_progress → completed, refusable at any step; verifying or in_progress → extended once, with a reason, to at most 90 days '
+    'after receipt. Work starts only once identity is verified (409 `compliance.identity_unverified`). Completed needs `response_ref`, refused '
+    '`refusal_reason`; both are final.')
+S['LegalHoldScope'] = obj({'observation_ids': {'type': 'array', 'items': T('uuid'), 'minItems': 1, 'maxItems': 1000},
+    'evidence_ids': {'type': 'array', 'items': T('uuid'), 'minItems': 1, 'maxItems': 1000}, 'collection_task_id': T('uuid'), 'case_id': T('uuid'),
+    'workspace_id': T('uuid')}, (), 'At least one key; everything named must exist in the tenant (422 `compliance.hold_scope_invalid`).')
+S['LegalHoldCreate'] = obj({'scope': {'$ref': '#/components/schemas/LegalHoldScope'}, 'reason': T('text', minLength=5, maxLength=2000)}, ['scope', 'reason'],
+    'Held data is kept from retention deletion and evidence disposal until the hold is released.')
+S['LegalHold'] = obj({'id': T('uuid'), 'scope': {'$ref': '#/components/schemas/LegalHoldScope'}, 'reason': T('text'), 'placed_by': T('uuid'), 'placed_at': T('ts'),
+    'released_by': NUL(T('uuid')), 'released_at': NUL(T('ts')), 'release_reason': NUL(T('text'))}, ['id', 'scope', 'reason', 'placed_by', 'placed_at'],
+    'Never changed except by its release, which is final.')
+DATA_CLASSES = ('identity_accounts', 'draft_content', 'published_content', 'ai_execution_logs', 'ai_usage', 'editorial_approvals', 'publishing_records',
+    'monitoring_events', 'observations', 'intelligence_cases', 'evidence', 'legal_authorisations', 'audit_events', 'commercial_records')
+S['RetentionPolicyCreate'] = obj({'data_class': E(*DATA_CLASSES), 'retention_days': T('int', minimum=1, maximum=36500),
+    'action': E('delete', 'anonymise', 'archive', default='delete'), 'legal_basis': T('text', minLength=3, maxLength=500),
+    'effective_from': T('date', description='Today or later, never retroactive')}, ['data_class', 'retention_days', 'legal_basis', 'effective_from'],
+    'Approved by the caller. A policy never changes: a later one supersedes it. The worker\'s round applies `observations` today.')
+S['RetentionPolicy'] = obj({'id': T('uuid'), 'data_class': E(*DATA_CLASSES), 'retention_days': T('int'), 'action': E('delete', 'anonymise', 'archive'),
+    'legal_basis': T('text'), 'approved_by': T('uuid'), 'effective_from': T('date'), 'created_at': T('ts'),
+    'in_force': T('bool', description='The latest policy of its class in effect today')},
+    ['id', 'data_class', 'retention_days', 'action', 'legal_basis', 'approved_by', 'effective_from', 'in_force'])
 S['DataExportCreate'] = obj({'termination_related': T('bool'), 'scope': T('text', default='full'), 'format': E('jsonl+files', 'csv+files', 'sql_dump')})
 S['DataExport'] = obj({'id': T('uuid'), 'requested_by': T('uuid'), 'termination_related': T('bool'), 'scope': T('text'), 'format': E('jsonl+files', 'csv+files', 'sql_dump'),
     'status': E('requested', 'in_progress', 'delivered', 'failed'), 'manifest_sha256': NUL(T('sha')), 'requested_at': T('ts'), 'delivered_at': NUL(T('ts')),
@@ -1181,41 +1234,59 @@ op('get', '/intelligence/cases/{caseId}/exports', 'listCaseExports', 'List a cas
    resp='CaseExport', source=S19)
 op('get', '/intelligence/case-exports/{exportId}/package', 'getCaseExportPackage', 'Download a court export', 'Intelligence', CUST, module='evidence',
    resp='CaseExportPackage', source=S19, desc='The recorded manifest and the files, each re-checked against its hash. The download is audited.')
-op('post', '/intelligence/incidents', 'declareIncident', 'Declare incident', 'Intelligence', ['incident_coordinator'], module='incident', body='IncidentCreate', resp='Incident',
-   status='201', source='editor (R-11)')
-op('get', '/intelligence/incidents', 'listIncidents', 'List incidents', 'Intelligence', ['incident_coordinator', 'analyst', 'auditor'], module='incident', lst=True,
-   resp='Incident', source='editor (R-11)')
-op('get', '/intelligence/incidents/{incidentId}', 'getIncident', 'Read incident', 'Intelligence', ['incident_coordinator', 'analyst', 'auditor'], module='incident',
-   resp='Incident', source='editor (R-11)')
-op('patch', '/intelligence/incidents/{incidentId}', 'updateIncident', 'Change severity, status or commander', 'Intelligence', ['incident_coordinator'], module='incident',
-   body='IncidentUpdate', resp='Incident', source='editor (R-11)')
-op('post', '/intelligence/incidents/{incidentId}/actions', 'recordIncidentAction', 'Log an incident action', 'Intelligence', ['incident_coordinator'], module='incident',
-   body='IncidentActionCreate', resp='IncidentAction', status='201', source='editor (R-11)')
-op('get', '/intelligence/incidents/{incidentId}/actions', 'listIncidentActions', 'Incident log', 'Intelligence', ['incident_coordinator', 'auditor'], module='incident', lst=True,
-   resp='IncidentAction', source='editor (R-11)')
+S34 = 'editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)'
+INC_R = ['incident_coordinator', 'analyst', 'auditor', 'case_investigator']
+INC_W = ['incident_coordinator', 'case_investigator']
+op('post', '/intelligence/incidents', 'declareIncident', 'Declare incident', 'Intelligence', ['incident_coordinator'], module='incident', body='IncidentCreate',
+   resp='Incident', status='201', source=S34, desc='Emits `incident.declared`.')
+op('get', '/intelligence/incidents', 'listIncidents', 'List incidents', 'Intelligence', INC_R, module='incident', lst=True, resp='Incident', source=S34,
+   query=[q('status', E(*INC_ST), 'Filter'), q('severity', E(*SEV), 'Filter')])
+op('get', '/intelligence/incidents/{incidentId}', 'getIncident', 'Read incident', 'Intelligence', INC_R, module='incident', resp='Incident', source=S34)
+op('patch', '/intelligence/incidents/{incidentId}', 'updateIncident', 'Change severity, status, commander, title or review date', 'Intelligence', INC_W,
+   module='incident', body='IncidentUpdate', resp='Incident', source=S34,
+   desc='The database allows the commander (who may be the case lead of an integrity incident) or an incident coordinator. Emits '
+        '`incident.severity.changed` and `incident.closed`.')
+op('post', '/intelligence/incidents/{incidentId}/actions', 'recordIncidentAction', 'Log an incident action', 'Intelligence', INC_W, module='incident',
+   body='IncidentActionCreate', resp='IncidentAction', status='201', source=S34)
+op('get', '/intelligence/incidents/{incidentId}/actions', 'listIncidentActions', 'Incident log', 'Intelligence', INC_R, module='incident', lst=True,
+   resp='IncidentAction', source=S34)
 # Compliance
-op('get', '/compliance/audit-events', 'queryAuditEvents', 'Query the audit log', 'Compliance', ['auditor'], lst=True, resp='AuditEvent', ws=False,
-   query=[q('action', T('text'), 'Exact action, e.g. content.version.approved'), q('object_type', T('text'), 'Filter'), q('object_id', T('uuid'), 'Filter'),
-          q('actor_id', T('uuid'), 'Filter'), q('from', T('ts'), 'Inclusive start'), q('to', T('ts'), 'Exclusive end')],
-   desc='Read-only. Served with the `thyron_auditor` database role; no other role can read audit rows.', source='editor (specification 08 section 7)')
-op('post', '/compliance/audit-chain/verification', 'verifyAuditChain', 'Verify the tenant audit chain', 'Compliance', ['auditor', 'compliance_officer'], resp='ChainVerification',
-   ws=False, desc='A broken chain is a SEV2 incident (NFR-SE-07).', source='editor (specification 08 section 7)')
-op('get', '/compliance/policy-decisions', 'listPolicyDecisions', 'Automated policy decisions', 'Compliance', ['compliance_officer', 'auditor'], lst=True, resp='PolicyDecision',
-   ws=False, source='editor (migration 0007)')
-op('post', '/compliance/cases', 'openComplianceCase', 'Open compliance case', 'Compliance', ['compliance_officer'], body='ComplianceCaseCreate', resp='ComplianceCase', status='201',
-   ws=False, source='F events compliance.case.opened')
-op('get', '/compliance/cases', 'listComplianceCases', 'List compliance cases', 'Compliance', ['compliance_officer', 'auditor'], lst=True, resp='ComplianceCase', ws=False,
-   source='F events compliance.case.opened')
-op('patch', '/compliance/cases/{complianceCaseId}', 'updateComplianceCase', 'Update or close compliance case', 'Compliance', ['compliance_officer'], body='ComplianceCaseUpdate',
-   resp='ComplianceCase', ws=False, source='F events compliance.case.closed')
-op('post', '/compliance/data-subject-requests', 'receiveDataSubjectRequest', 'Log a data subject request', 'Compliance', ['compliance_officer'], body='DataSubjectRequestCreate',
-   resp='DataSubjectRequest', status='201', ws=False, source='editor (specification 22)')
-op('get', '/compliance/data-subject-requests', 'listDataSubjectRequests', 'List data subject requests', 'Compliance', ['compliance_officer', 'auditor'], lst=True,
-   resp='DataSubjectRequest', ws=False, source='editor (specification 22)')
-op('post', '/compliance/legal-holds', 'placeLegalHold', 'Place legal hold', 'Compliance', ['compliance_officer'], body='LegalHoldCreate', resp='LegalHold', status='201', ws=False,
-   source='editor (migration 0007)')
-op('post', '/compliance/legal-holds/{holdId}/release', 'releaseLegalHold', 'Release legal hold', 'Compliance', ['compliance_officer'], body='RevokeRequest', resp='LegalHold',
-   ws=False, source='editor (migration 0007)')
+CO = ['compliance_officer']
+CR = ['compliance_officer', 'auditor']
+op('get', '/compliance/audit-events', 'queryAuditEvents', 'Query the audit log', 'Compliance', CR, lst=True, resp='AuditEvent', ws=False,
+   query=[q('action', T('text'), 'An action, e.g. content.version.approved, or a prefix ending in .*'), q('object_type', T('text'), 'Filter'),
+          q('object_id', T('uuid'), 'Filter'), q('actor_id', T('uuid'), 'Filter'), q('from', T('ts'), 'Inclusive start'), q('to', T('ts'), 'Exclusive end')],
+   desc='The tenant\'s own chain, in sequence order, through `compliance.read_audit_events`, which checks `audit.read`: the application role cannot read '
+        'audit rows otherwise. The query is itself audited.', source=S34)
+op('post', '/compliance/audit-chain/verification', 'verifyAuditChain', 'Verify the tenant audit chain', 'Compliance', CR, resp='AuditChainVerification',
+   ws=False, desc='A broken chain emits `compliance.audit_chain.broken` for THYRON operations (SEV2, NFR-SE-07, ALR-05).', source=S34)
+op('get', '/compliance/policy-decisions', 'listPolicyDecisions', 'Automated policy decisions', 'Compliance', CR, lst=True, resp='PolicyDecision',
+   ws=False, source=S34, query=[q('decision', E('allow', 'block', 'escalate'), 'Filter')])
+op('post', '/compliance/cases', 'openComplianceCase', 'Open compliance case', 'Compliance', CO, body='ComplianceCaseCreate', resp='ComplianceCase', status='201',
+   ws=False, source=S34, desc='Emits `compliance.case.opened`.')
+op('get', '/compliance/cases', 'listComplianceCases', 'List compliance cases', 'Compliance', CR, lst=True, resp='ComplianceCase', ws=False, source=S34,
+   query=[q('status', E(*CC_ST), 'Filter'), q('case_type', E(*CC_TYPES), 'Filter')])
+op('get', '/compliance/cases/{complianceCaseId}', 'getComplianceCase', 'Read compliance case', 'Compliance', CR, resp='ComplianceCase', ws=False, source=S34)
+op('patch', '/compliance/cases/{complianceCaseId}', 'updateComplianceCase', 'Update or close compliance case', 'Compliance', CO, body='ComplianceCaseUpdate',
+   resp='ComplianceCase', ws=False, source=S34, desc='Emits `compliance.case.closed` on closure.')
+op('post', '/compliance/data-subject-requests', 'receiveDataSubjectRequest', 'Log a data subject request', 'Compliance', CO, body='DataSubjectRequestCreate',
+   resp='DataSubjectRequest', status='201', ws=False, source=S34, desc='Emits `compliance.dsr.received`.')
+op('get', '/compliance/data-subject-requests', 'listDataSubjectRequests', 'List data subject requests', 'Compliance', CR, lst=True,
+   resp='DataSubjectRequest', ws=False, source=S34, query=[q('status', E(*DSR_ST), 'Filter'), q('overdue', T('bool'), 'Past due and still open')])
+op('get', '/compliance/data-subject-requests/{requestId}', 'getDataSubjectRequest', 'Read a data subject request', 'Compliance', CR, resp='DataSubjectRequest',
+   ws=False, source=S34)
+op('patch', '/compliance/data-subject-requests/{requestId}', 'updateDataSubjectRequest', 'Verify, work on, extend, complete or refuse a request', 'Compliance', CO,
+   body='DataSubjectRequestUpdate', resp='DataSubjectRequest', ws=False, source=S34)
+op('post', '/compliance/legal-holds', 'placeLegalHold', 'Place legal hold', 'Compliance', CO, body='LegalHoldCreate', resp='LegalHold', status='201', ws=False,
+   source=S34, desc='Emits `compliance.legal_hold.placed`.')
+op('get', '/compliance/legal-holds', 'listLegalHolds', 'List legal holds', 'Compliance', CR, lst=True, resp='LegalHold', ws=False, source=S34,
+   query=[q('active', T('bool'), 'Not released')])
+op('post', '/compliance/legal-holds/{holdId}/release', 'releaseLegalHold', 'Release legal hold', 'Compliance', CO, body='RevokeRequest', resp='LegalHold',
+   ws=False, source=S34, desc='Final. Emits `compliance.legal_hold.released`.')
+op('post', '/compliance/retention-policies', 'approveRetentionPolicy', 'Approve a retention policy', 'Compliance', CO, body='RetentionPolicyCreate',
+   resp='RetentionPolicy', status='201', ws=False, source=S34)
+op('get', '/compliance/retention-policies', 'listRetentionPolicies', 'List retention policies', 'Compliance', CR, lst=True, resp='RetentionPolicy', ws=False,
+   source=S34, query=[q('data_class', E(*DATA_CLASSES), 'Filter')])
 op('post', '/compliance/data-exports', 'requestDataExport', 'Request full data export', 'Compliance', ['tenant_owner'], body='DataExportCreate', resp='DataExport', status='202',
    idem=True, ws=False, desc='Portability and exit (E section 17; NFR-PO-01..03).', source='editor (E section 17)')
 op('get', '/compliance/data-exports/{exportId}', 'getDataExport', 'Data export status', 'Compliance', ['tenant_owner'], resp='DataExport', ws=False, source='editor (E section 17)')
