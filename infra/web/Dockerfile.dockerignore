@@ -1,0 +1,7 @@
+# Build context for infra/web/Dockerfile: the server files and built applications only.
+**
+!infra/web/nginx.conf.template
+!infra/web/security-headers.conf.template
+!infra/web/start.sh
+!apps/*/dist/**
+!tests/e2e/fixtures/placeholder/**

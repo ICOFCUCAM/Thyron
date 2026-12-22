@@ -2,10 +2,10 @@ name: infra
 
 on:
   push:
-    paths: ['infra/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
+    paths: ['infra/**', 'tests/e2e/fixtures/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
             'services/core-api/Dockerfile.dockerignore', 'database/migrations/**', '.github/workflows/infra.yml']
   pull_request:
-    paths: ['infra/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
+    paths: ['infra/**', 'tests/e2e/fixtures/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
             'services/core-api/Dockerfile.dockerignore', 'database/migrations/**', '.github/workflows/infra.yml']
 
 permissions:
@@ -83,10 +83,16 @@ jobs:
         run: python3 -I infra/tools/check_policies.py --rendered rendered/kubectl
       - name: Policy checks test suite
         run: python3 -I infra/tools/test_check_policies.py
+      - name: Web application server (runtime configuration, headers, caching)
+        run: |
+          sudo apt-get update && sudo apt-get install -y nginx-light gettext-base
+          sudo systemctl stop nginx || true
+          python3 -I infra/web/test_web_server.py
       - name: Shell scripts
         run: |
           bash -n infra/migrate/migrate.sh infra/tools/rollout.sh
-          shellcheck -S warning infra/migrate/migrate.sh infra/tools/rollout.sh
+          sh -n infra/web/start.sh
+          shellcheck -S warning infra/migrate/migrate.sh infra/tools/rollout.sh infra/web/start.sh
 
   migrations:
     runs-on: ubuntu-latest
@@ -132,3 +138,18 @@ jobs:
           set -euo pipefail
           test "$(docker image inspect -f '{{.Config.User}}' thyron/core-api:ci)" = "65532:65532"
           test "$(docker image inspect -f '{{.Config.User}}' thyron/migrate:ci)" = "999:999"
+      - name: Build the web application image with the placeholder page (not pushed)
+        run: docker build -f infra/web/Dockerfile --build-arg APP_DIST=tests/e2e/fixtures/placeholder -t thyron/web:ci .
+      - name: Web image runs non-root on a read-only file system with its runtime configuration
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect -f '{{.Config.User}}' thyron/web:ci)" = "101:101"
+          docker run -d --name web --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -p 8088:8080 \
+            -e THYRON_API_BASE_URL=https://api.ci.example/api/v1 -e THYRON_OIDC_ISSUER=https://id.ci.example \
+            -e THYRON_OIDC_CLIENT_ID=thyron-ci thyron/web:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8088/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8088/config.json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert c["clientId"]=="thyron-ci" and c["apiBaseUrl"]=="https://api.ci.example/api/v1", c'
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8088/ | tee headers.txt
+          grep -qi "^content-security-policy: default-src 'self'; script-src 'self';.*connect-src 'self' https://api.ci.example https://id.ci.example;" headers.txt
+          grep -qi '^cache-control: no-cache' headers.txt
+          docker rm -f web

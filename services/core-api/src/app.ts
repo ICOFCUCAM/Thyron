@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { normaliseRequestId, REQUEST_ID_HEADER } from '@thyron/observability';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule, type AppDeps } from './app.module';
+import { browserSecurity } from './http/browser';
 import { NestLoggerAdapter } from './logger.provider';
 
 /** Builds the HTTP application. main.ts and the integration tests both use it. */
@@ -23,8 +24,6 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
     const started = process.hrtime.bigint();
     req.requestId = normaliseRequestId(req.headers[REQUEST_ID_HEADER]);
     res.setHeader('X-Request-Id', req.requestId);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.on('finish', () => {
       deps.logger.info({
         request_id: req.requestId,
@@ -39,5 +38,7 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
     });
     next();
   });
+  // Security headers on every response; CORS only for the configured web origins (preflights answered here).
+  app.use(browserSecurity(deps.config.WEB_ALLOWED_ORIGINS));
   return app;
 }

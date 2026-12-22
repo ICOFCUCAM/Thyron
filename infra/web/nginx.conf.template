@@ -1,0 +1,80 @@
+# THYRON web application server (rendered at start by thyron-web-start).
+# Serves one built application read-only; the only writable path is the
+# runtime directory (an emptyDir in Kubernetes, a tmpfs with docker --read-only).
+worker_processes auto;
+pid ${THYRON_RUNTIME_DIR}/nginx.pid;
+error_log stderr warn;
+
+events {
+  worker_connections 1024;
+}
+
+http {
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+  server_tokens off;
+  sendfile on;
+  keepalive_timeout 65;
+  client_max_body_size 1k;
+
+  client_body_temp_path ${THYRON_RUNTIME_DIR}/client_temp;
+  proxy_temp_path ${THYRON_RUNTIME_DIR}/proxy_temp;
+  fastcgi_temp_path ${THYRON_RUNTIME_DIR}/fastcgi_temp;
+  uwsgi_temp_path ${THYRON_RUNTIME_DIR}/uwsgi_temp;
+  scgi_temp_path ${THYRON_RUNTIME_DIR}/scgi_temp;
+
+  # One JSON line per request; never the query string (it can carry an authorisation code).
+  log_format thyron escape=json '{"time":"$time_iso8601","method":"$request_method","path":"$uri","status":$status,'
+                                '"bytes":$body_bytes_sent,"duration_s":$request_time,"request_id":"$request_id"}';
+  access_log /dev/stdout thyron;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml text/plain;
+  gzip_min_length 1024;
+
+  server {
+    listen ${THYRON_WEB_PORT};
+    root ${THYRON_WEB_ROOT};
+    index index.html;
+    absolute_redirect off;
+    etag on;
+
+    # Probes.
+    location = /healthz {
+      access_log off;
+      include ${THYRON_RUNTIME_DIR}/security-headers.conf;
+      add_header Cache-Control "no-store" always;
+      default_type text/plain;
+      return 200 "ok\n";
+    }
+
+    # Per-deployment runtime configuration (API, identity provider, client id): never cached.
+    location = /config.json {
+      limit_except GET { deny all; }
+      include ${THYRON_RUNTIME_DIR}/security-headers.conf;
+      add_header Cache-Control "no-store" always;
+      default_type application/json;
+      alias ${THYRON_RUNTIME_DIR}/config.json;
+    }
+
+    # Content-hashed build output: cached for a year, never revalidated.
+    location /assets/ {
+      limit_except GET { deny all; }
+      include ${THYRON_RUNTIME_DIR}/security-headers.conf;
+      add_header Cache-Control "public, max-age=31536000, immutable" always;
+      try_files $uri =404;
+    }
+
+    location ~ /\. {
+      return 404;
+    }
+
+    # Everything else is the application shell (client-side routes included): always revalidated.
+    location / {
+      limit_except GET { deny all; }
+      include ${THYRON_RUNTIME_DIR}/security-headers.conf;
+      add_header Cache-Control "no-cache" always;
+      try_files $uri /index.html =404;
+    }
+  }
+}

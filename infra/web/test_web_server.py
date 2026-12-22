@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Tests for the web application server (infra/web): runtime configuration,
+security headers and caching, with the nginx and envsubst on this machine.
+
+Run: python3 -I infra/web/test_web_server.py
+Skips when nginx or envsubst is not installed (CI installs them).
+"""
+import json
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+START = os.path.join(HERE, "start.sh")
+HAVE = shutil.which("nginx") and shutil.which("envsubst")
+
+BASE_ENV = {
+    "THYRON_API_BASE_URL": "https://api.eu-1.thyron.example/api/v1",
+    "THYRON_OIDC_ISSUER": "https://id.customer.example/realms/ministry",
+    "THYRON_OIDC_CLIENT_ID": "thyron-client-portal",
+}
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Site:
+    def __init__(self, extra_env=None):
+        self.dir = tempfile.mkdtemp(prefix="thyron-web-test-")
+        os.chmod(self.dir, 0o755)
+        self.root = os.path.join(self.dir, "root")
+        os.makedirs(os.path.join(self.root, "assets"))
+        with open(os.path.join(self.root, "index.html"), "w") as f:
+            f.write('<!doctype html><html lang="en"><title>t</title><script type="module" src="/assets/app-3f2a9c.js"></script></html>')
+        with open(os.path.join(self.root, "assets", "app-3f2a9c.js"), "w") as f:
+            f.write("export {};\n")
+        for d, _, files in os.walk(self.dir):
+            os.chmod(d, 0o755)
+            for name in files:
+                os.chmod(os.path.join(d, name), 0o644)
+        self.port = free_port()
+        self.env = {"PATH": os.environ["PATH"], "THYRON_RUNTIME_DIR": os.path.join(self.dir, "run"), "THYRON_WEB_ROOT": self.root,
+                    "THYRON_WEB_TEMPLATES": HERE, "THYRON_WEB_PORT": str(self.port), **BASE_ENV, **(extra_env or {})}
+        self.proc = None
+
+    def run_check(self):
+        return subprocess.run(["sh", START, "--check"], env=self.env, capture_output=True, text=True)
+
+    def start(self):
+        os.makedirs(self.env["THYRON_RUNTIME_DIR"], mode=0o777, exist_ok=True)
+        os.chmod(self.env["THYRON_RUNTIME_DIR"], 0o777)
+        self.proc = subprocess.Popen(["sh", START], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{self.port}/healthz", timeout=1)
+                return self
+            except (urllib.error.URLError, ConnectionError):
+                time.sleep(0.1)
+        raise RuntimeError("web server did not start: " + self.proc.stderr.read().decode())
+
+    def get(self, path, method="GET"):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=2) as r:
+                return r.status, dict(r.headers), r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read()
+
+    def stop(self):
+        if self.proc:
+            self.proc.terminate()
+            self.proc.wait(timeout=5)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+@unittest.skipUnless(HAVE, "nginx and envsubst are needed")
+class WebServer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.site = Site({"THYRON_OIDC_AUDIENCE": "thyron-api", "THYRON_OIDC_SCOPES": "profile email offline_access",
+                         "THYRON_CSP_CONNECT_EXTRA": "https://login.idp.example"}).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.site.stop()
+
+    def test_runtime_config(self):
+        status, headers, body = self.site.get("/config.json")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertIn("application/json", headers["Content-Type"])
+        self.assertEqual(json.loads(body), {
+            "apiBaseUrl": "https://api.eu-1.thyron.example/api/v1", "issuer": "https://id.customer.example/realms/ministry",
+            "clientId": "thyron-client-portal", "audience": "thyron-api", "scopes": ["profile", "email", "offline_access"]})
+
+    def test_strict_csp_and_security_headers(self):
+        for path in ("/", "/config.json", "/assets/app-3f2a9c.js", "/healthz"):
+            _, h, _ = self.site.get(path)
+            csp = h["Content-Security-Policy"]
+            self.assertIn("default-src 'self'", csp)
+            self.assertIn("script-src 'self';", csp)
+            self.assertNotIn("unsafe-inline", csp)
+            self.assertNotIn("unsafe-eval", csp)
+            self.assertIn("frame-ancestors 'none'", csp)
+            self.assertIn("connect-src 'self' https://api.eu-1.thyron.example https://id.customer.example https://login.idp.example;", csp)
+            self.assertIn("max-age=63072000", h["Strict-Transport-Security"])
+            self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(h["Referrer-Policy"], "no-referrer")
+            self.assertIn("camera=()", h["Permissions-Policy"])
+            self.assertNotIn("/", h.get("Server", ""), "no server version")
+
+    def test_caching(self):
+        status, h, body = self.site.get("/")
+        self.assertEqual((status, h["Cache-Control"]), (200, "no-cache"))
+        self.assertIn(b"<!doctype html>", body)
+        status, h, _ = self.site.get("/workspaces/42/content")  # a client-side route
+        self.assertEqual((status, h["Cache-Control"]), (200, "no-cache"))
+        status, h, _ = self.site.get("/assets/app-3f2a9c.js")
+        self.assertEqual((status, h["Cache-Control"]), (200, "public, max-age=31536000, immutable"))
+        status, _, _ = self.site.get("/assets/missing-0000.js")
+        self.assertEqual(status, 404, "a missing asset is not answered with the application shell")
+
+    def test_refuses_writes_and_hidden_files(self):
+        self.assertEqual(self.site.get("/", method="POST")[0], 403)
+        self.assertEqual(self.site.get("/.env")[0], 404)
+
+
+@unittest.skipUnless(HAVE, "nginx and envsubst are needed")
+class StartupRefusals(unittest.TestCase):
+    def refused(self, env, pattern):
+        site = Site(env)
+        try:
+            r = site.run_check()
+            self.assertNotEqual(r.returncode, 0, r.stderr)
+            self.assertRegex(r.stderr, pattern)
+        finally:
+            site.stop()
+
+    def test_valid_configuration_passes(self):
+        site = Site()
+        try:
+            r = site.run_check()
+            self.assertEqual(r.returncode, 0, r.stderr)
+        finally:
+            site.stop()
+
+    def test_missing_settings(self):
+        for k in BASE_ENV:
+            self.refused({k: ""}, k)
+
+    def test_plain_http_outside_loopback(self):
+        self.refused({"THYRON_API_BASE_URL": "http://api.example/api/v1"}, "THYRON_API_BASE_URL")
+        self.refused({"THYRON_OIDC_ISSUER": "http://id.example"}, "THYRON_OIDC_ISSUER")
+
+    def test_injection_is_refused(self):
+        self.refused({"THYRON_API_BASE_URL": 'https://api.example/"; add_header X 1; "'}, "THYRON_API_BASE_URL")
+        self.refused({"THYRON_OIDC_CLIENT_ID": 'a","x":"y'}, "THYRON_OIDC_CLIENT_ID")
+        self.refused({"THYRON_CSP_CONNECT_EXTRA": "https://ok.example 'unsafe-inline'"}, "THYRON_CSP_CONNECT_EXTRA")
+        self.refused({"THYRON_OIDC_ISSUER": "https://user:pw@id.example"}, "THYRON_OIDC_ISSUER")
+
+    def test_loopback_http_for_local_development(self):
+        site = Site({"THYRON_API_BASE_URL": "http://127.0.0.1:8080/api/v1", "THYRON_OIDC_ISSUER": "http://127.0.0.1:9410"})
+        try:
+            self.assertEqual(site.run_check().returncode, 0)
+        finally:
+            site.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()

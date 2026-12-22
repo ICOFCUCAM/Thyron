@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseOrigin } from '../http/browser';
 
 const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
 
@@ -37,6 +38,11 @@ const schema = z.object({
   OAUTH_REDIRECT_URIS: z.string().default('')
     .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
     .pipe(z.array(z.string().url().refine((u) => u.startsWith('https://'), 'must use https')).max(20)),
+  // Web applications (M13): exact browser origins allowed to call the API (CORS), comma-separated.
+  // Empty means no browser origin is allowed. Bare origins only (https://portal.example), no path.
+  WEB_ALLOWED_ORIGINS: z.string().default('')
+    .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
+    .pipe(z.array(z.string().refine((o) => parseOrigin(o) !== null, 'must be a bare origin such as https://portal.example (scheme, host, optional port)')).max(50)),
   // AI orchestration (M6, ADR-0029). 'none' turns the AI worker off; tasks then wait in the queue.
   // The provider's API key is read from its own variable (ANTHROPIC_API_KEY) by the provider's SDK,
   // server-side only, and is never part of this configuration.
@@ -99,6 +105,7 @@ const schema = z.object({
     for (const k of ['OIDC_ISSUER', 'OIDC_JWKS_URI'] as const) {
       if (!c[k].startsWith('https://')) ctx.addIssue({ code: 'custom', path: [k], message: 'must use https in production' });
     }
+    if (c.WEB_ALLOWED_ORIGINS.some((o) => !o.startsWith('https://'))) ctx.addIssue({ code: 'custom', path: ['WEB_ALLOWED_ORIGINS'], message: 'must use https in production' });
     if (!c.REQUIRE_MFA) ctx.addIssue({ code: 'custom', path: ['REQUIRE_MFA'], message: 'cannot be disabled in production' });
     if (c.EVIDENCE_STORE_DIR === undefined) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE_DIR'], message: 'is required in production' });
   }

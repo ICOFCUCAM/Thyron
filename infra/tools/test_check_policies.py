@@ -109,6 +109,67 @@ class KubernetesPolicies(unittest.TestCase):
         self.assertIn("K9", self.rules(docs, "hybrid-plane-b"))
 
 
+class WebPolicies(unittest.TestCase):
+    """K10: the web application component (M13)."""
+
+    def setUp(self):
+        self.docs = render_kustomize.render(PROD)
+
+    def rules(self, docs):
+        r = cp.Report()
+        cp.check_overlay(r, "shared-cloud-prod", docs)
+        return [e for e in r.errors if e.startswith("K10")]
+
+    def test_rendered_overlays_pass(self):
+        for o in sorted(os.listdir(cp.OVERLAYS)):
+            r = cp.Report()
+            cp.check_overlay(r, o, render_kustomize.render(os.path.join(cp.OVERLAYS, o)))
+            self.assertEqual(r.errors, [], o)
+
+    def test_missing_web(self):
+        docs = [d for d in self.docs if not (d["kind"] == "Deployment" and d["metadata"]["name"] == "web")]
+        self.assertTrue(self.rules(docs))
+
+    def test_web_writable_root_filesystem(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Deployment", "web")["spec"]["template"]["spec"]["containers"][0]["securityContext"]["readOnlyRootFilesystem"] = False
+        r = cp.Report()
+        cp.check_overlay(r, "shared-cloud-prod", docs)
+        self.assertIn("K3", {e.split()[0] for e in r.errors})
+
+    def test_web_ingress_from_anywhere(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "NetworkPolicy", "web-ingress")["spec"]["ingress"][0]["from"].append({"ipBlock": {"cidr": "0.0.0.0/0"}})
+        self.assertTrue(any("ingress controller" in e for e in self.rules(docs)))
+
+    def test_web_without_ingress_policy(self):
+        docs = [d for d in self.docs if not (d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "web-ingress")]
+        self.assertTrue(any("admits the ingress controller" in e for e in self.rules(docs)))
+
+    def test_web_egress(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "NetworkPolicy", "allow-external-https")["spec"]["podSelector"]["matchExpressions"][0]["values"].append("web")
+        self.assertTrue(any("beyond DNS" in e for e in self.rules(docs)))
+
+    def test_web_config_plain_http(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "ConfigMap", "web-config")["data"]["THYRON_API_BASE_URL"] = "http://api.example.invalid/api/v1"
+        self.assertTrue(any("THYRON_API_BASE_URL" in e for e in self.rules(docs)))
+
+    def test_cors_origin_with_path_or_wildcard(self):
+        for bad in ("https://app.example.invalid/portal", "*", "http://app.example.invalid"):
+            docs = copy.deepcopy(self.docs)
+            find(docs, "ConfigMap", "core-api-config")["data"]["WEB_ALLOWED_ORIGINS"] = bad
+            self.assertTrue(any("WEB_ALLOWED_ORIGINS" in e for e in self.rules(docs)), bad)
+
+    def test_web_sizing(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "HorizontalPodAutoscaler", "web")["spec"]["maxReplicas"] = 6
+        r = cp.Report()
+        cp.check_overlay(r, "shared-cloud-prod", docs)
+        self.assertTrue(any(e.startswith("K6") and "web" in e for e in r.errors))
+
+
 class TerraformPolicies(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

@@ -22,6 +22,10 @@ Kubernetes invariants (checked on every rendered overlay):
   K8  ExternalSecrets use a SecretStore defined in the same overlay
   K9  hybrid Plane B admits no ingress from address ranges (only the
       ingress controller namespace), so Plane A cannot open connections
+  K10 the web application (M13): a web Deployment exists, probes /healthz,
+      accepts ingress only from the ingress controller namespace and has no
+      egress beyond DNS; web-config names https API and issuer URLs and a
+      client id; core-api's WEB_ALLOWED_ORIGINS lists bare https origins only
 
 Terraform invariants (checked on the source):
   T1  every deployment stack exports deployment_registration from the
@@ -275,6 +279,9 @@ def check_overlay(r, overlay, docs):
         if not ok:
             r.fail("K8", f"{where} {name_of(e)}", "refers to a secret store the overlay does not define")
 
+    # K10
+    check_web(r, where, by_kind)
+
     # K9
     if overlay == "hybrid-plane-b":
         for n in by_kind.get("NetworkPolicy", []):
@@ -282,6 +289,80 @@ def check_overlay(r, overlay, docs):
                 for peer in rule.get("from") or [{}]:
                     if "ipBlock" in peer or peer == {}:
                         r.fail("K9", f"{where} {name_of(n)}", "Plane B admits ingress from an address range or from anywhere")
+
+
+INGRESS_ROLES = {"ingress", "link-gateway"}
+BARE_HTTPS_ORIGIN = re.compile(r"^https://[a-z0-9.-]+(:[0-9]{1,5})?$")
+HTTPS_URL = re.compile(r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?$")
+
+
+def selects(np, app):
+    """Whether a NetworkPolicy's podSelector selects pods labelled app.kubernetes.io/name=app."""
+    sel = (np.get("spec") or {}).get("podSelector") or {}
+    labels = sel.get("matchLabels") or {}
+    exprs = sel.get("matchExpressions") or []
+    if not labels and not exprs:
+        return True
+    if labels and labels != {"app.kubernetes.io/name": app}:
+        return False
+    for e in exprs:
+        if e.get("key") != "app.kubernetes.io/name":
+            return False
+        values = e.get("values") or []
+        if e.get("operator") == "In" and app not in values:
+            return False
+        if e.get("operator") == "NotIn" and app in values:
+            return False
+    return True
+
+
+def is_dns_only(np):
+    for rule in (np.get("spec") or {}).get("egress") or []:
+        ports = rule.get("ports") or []
+        if not ports or any(p.get("port") != 53 for p in ports):
+            return False
+    return True
+
+
+def check_web(r, where, by_kind):
+    deployments = {d["metadata"]["name"]: d for d in by_kind.get("Deployment", [])}
+    web = deployments.get("web")
+    if web is None:
+        r.fail("K10", where, "no web Deployment")
+        return
+    w = f"{where} {name_of(web)}"
+    c = (pod_spec(web) or {}).get("containers", [{}])[0]
+    for probe in ("readinessProbe", "livenessProbe"):
+        if ((c.get(probe) or {}).get("httpGet") or {}).get("path") != "/healthz":
+            r.fail("K10", w, f"{probe} must use /healthz")
+    nps = by_kind.get("NetworkPolicy", [])
+    ingress = [n for n in nps if "Ingress" in ((n.get("spec") or {}).get("policyTypes") or []) and selects(n, "web")
+               and (n.get("spec") or {}).get("ingress")]
+    if not ingress:
+        r.fail("K10", w, "no NetworkPolicy admits the ingress controller to the web pods")
+    for n in ingress:
+        for rule in n["spec"]["ingress"]:
+            for peer in rule.get("from") or [{}]:
+                role = ((peer.get("namespaceSelector") or {}).get("matchLabels") or {}).get("thyron.io/role")
+                if set(peer) != {"namespaceSelector"} or role not in INGRESS_ROLES:
+                    r.fail("K10", f"{where} {name_of(n)}", "web admits ingress from something other than the ingress controller namespace")
+    for n in nps:
+        if "Egress" in ((n.get("spec") or {}).get("policyTypes") or []) and selects(n, "web") and not is_dns_only(n):
+            r.fail("K10", f"{where} {name_of(n)}", "web pods must not open connections beyond DNS")
+    cms = {d["metadata"]["name"]: d.get("data") or {} for d in by_kind.get("ConfigMap", [])}
+    cfg = cms.get("web-config")
+    if cfg is None:
+        r.fail("K10", where, "no web-config ConfigMap")
+    else:
+        for k in ("THYRON_API_BASE_URL", "THYRON_OIDC_ISSUER"):
+            if not HTTPS_URL.match(str(cfg.get(k, ""))):
+                r.fail("K10", f"{where} ConfigMap/web-config", f"{k} must be an https URL")
+        if not cfg.get("THYRON_OIDC_CLIENT_ID"):
+            r.fail("K10", f"{where} ConfigMap/web-config", "THYRON_OIDC_CLIENT_ID is required")
+    origins = [o.strip() for o in str((cms.get("core-api-config") or {}).get("WEB_ALLOWED_ORIGINS", "")).split(",") if o.strip()]
+    for o in origins:
+        if not BARE_HTTPS_ORIGIN.match(o):
+            r.fail("K10", f"{where} ConfigMap/core-api-config", f"WEB_ALLOWED_ORIGINS entry {o} must be a bare https origin")
 
 
 def check_kubernetes(r, rendered=None):
