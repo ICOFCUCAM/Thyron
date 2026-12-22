@@ -3,7 +3,7 @@ import { polar } from "../lib/insignia";
 import { LAND_COAST, LAND_FILL, POLAR } from "../lib/polar-map";
 
 // ── THE LIVING INSTRUMENT (HX6) ─────────────────────────────────────
-// The hero's dial: the ExitOS insignia opened into a full instrument. It
+// The hero's dial: the THYRON insignia opened into a full instrument. It
 // is composed at first paint (no entrance) and alive only in slow, quiet
 // ways. Every motion is decorative and says so: nothing here is market
 // data, nothing implies a live transaction, and nothing waits on a request.

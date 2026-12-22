@@ -6,7 +6,7 @@ import type { Region } from "@exit/engines";
 // The Sovereign product estate (sovereigndo.com), transcribed verbatim from
 // the published catalog: name, category, descriptor, description and the real
 // deployment / infrastructure value each carries. These are seeded into the
-// ExitOS exchange as acquisition listings owned by the admin account so buyers
+// THYRON exchange as acquisition listings owned by the admin account so buyers
 // see the real estate immediately. Every figure here is published by the
 // source — none is invented. The portfolio companies at the end come from
 // each product's own repository and carry no value.
@@ -17,7 +17,7 @@ export interface SovereignProduct {
   readonly category: string;        // catalog section, e.g. "Governance"
   readonly label: string;           // the uppercase descriptor under the icon
   readonly description: string;
-  readonly sector: Sector;          // mapped ExitOS sector
+  readonly sector: Sector;          // mapped THYRON sector
   readonly valueLabel?: string;     // "Deployment value" | "Est. infrastructure value"
   readonly valueText?: string;      // verbatim published value, e.g. "From $8M", "$300M–$500M", "$18M"
   readonly coverage?: readonly string[];
@@ -103,7 +103,7 @@ const CORE: SovereignProduct[] = [
   { id: "marketplace-infrastructure", name: "Marketplace Infrastructure", category: "Commerce", label: "Commerce & Marketplace", description: "Multi-vendor commerce, ready to run.", sector: "b2b_marketplace" },
 
   // ── Operations ──
-  { id: "exitos", name: "ExitOS", category: "Operations", label: "Founder Acquisition Infrastructure", description: "The operating system founders interact with to run an exit — from sourcing to closed deal, on one runtime.", sector: "enterprise_saas", valueLabel: "Deployment value", valueText: "$4M–$8M" },
+  { id: "exitos", name: "THYRON", category: "Operations", label: "Founder Acquisition Infrastructure", description: "The operating system founders interact with to run an exit — from sourcing to closed deal, on one runtime.", sector: "enterprise_saas", valueLabel: "Deployment value", valueText: "$4M–$8M" },
   { id: "veritas-operations", name: "Veritas Operations", category: "Operations", label: "Autonomous Company Operations Infrastructure", description: "Operational management, workflow orchestration, accounting intelligence and autonomous company operations.", sector: "enterprise_saas", valueLabel: "Deployment value", valueText: "$25M–$80M" },
   { id: "sovereign-dispatch", name: "Sovereign Dispatch", category: "Operations", label: "Institutional Trust Infrastructure", description: "Institutional trust infrastructure — governed, certified and permanently verifiable official records.", sector: "media_content", valueLabel: "Deployment value", valueText: "$6M–$15M" },
   { id: "deployment-engine", name: "Deployment Engine", category: "Operations", label: "Sovereign Deployment Infrastructure", description: "From acquisition to live, automatically.", sector: "developer_tools" },

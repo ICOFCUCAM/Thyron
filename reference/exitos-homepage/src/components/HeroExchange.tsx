@@ -7,7 +7,7 @@ import { Dial, INSTRUMENT_CSS, OutcomeIndicator } from "./HeroInstrument";
 // 01 · THE HERO (owner brief HX1; final colour, signature and benchmark HX2).
 // Built to the owner's benchmark image: warm porcelain on the left falling
 // through neutral warm greys into mineral graphite on the right, with no
-// seam; the ExitOS insignia opened into a full instrument — dotted bezel,
+// seam; the THYRON insignia opened into a full instrument — dotted bezel,
 // graduated ring, market rings, a lit aperture wedge, registration orbs and
 // the ice-white transaction node — centred at three-quarters across; the
 // ivory wordmark beneath it; a charcoal capability rail with bronze-ringed
@@ -99,7 +99,7 @@ const HeroExchange: React.FC = () => {
             <div className="relative flex flex-col items-center" style={{ fontSize: "clamp(3rem, 5.4vw, 6rem)" }}>
               <div className="relative mt-[0.05em] font-editorial font-medium leading-none tracking-[-0.025em] text-transparent"
                 style={{ backgroundImage: "linear-gradient(180deg, #F2E9DA 0%, #DCCDB3 50%, #B39E7E 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", filter: "drop-shadow(0 0 22px rgba(232,220,200,0.14))" }}>
-                Exit<span className="italic">OS</span>
+                THYRON
               </div>
               <div className="relative mt-3 flex items-center gap-4 font-mono text-[10px] uppercase tracking-[0.3em] text-[#ECE5D8] sm:text-[11px]">
                 <span className="h-px w-12 bg-[#E3DCCF]/55 sm:w-16" />The acquisition exchange<span className="h-px w-12 bg-[#E3DCCF]/55 sm:w-16" />

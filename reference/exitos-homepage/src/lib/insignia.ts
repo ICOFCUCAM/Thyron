@@ -1,5 +1,5 @@
 // ── THE EXITOS INSIGNIA — master geometry (owner addendum and benchmark, HX2) ──
-// One symbol on a 100-unit grid, from which every ExitOS mark is cut: the
+// One symbol on a 100-unit grid, from which every THYRON mark is cut: the
 // header lockup, the favicon, the document mark and the hero's dial.
 //
 //   market ring        the exchange: one full circle
@@ -59,7 +59,7 @@ export const insigniaSvg = ({ tier, variant, size = 100, color = INK.shadow }: {
     ? (T.coreRing ? `<circle cx="50" cy="50" r="${T.coreRing}" fill="${TILE.core}"/><circle cx="50" cy="50" r="${T.core}" fill="${TILE.coreDeep}"/>` : `<circle cx="50" cy="50" r="${T.core}" fill="${TILE.core}"/>`)
     : (T.coreRing ? `<circle cx="50" cy="50" r="${T.coreRing - T.coreRingW / 2}" stroke="${fg}" stroke-width="${T.coreRingW}"/>` : `<circle cx="50" cy="50" r="${T.core}" fill="${fg}"/>`);
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" role="img" aria-label="ExitOS">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" role="img" aria-label="THYRON">`,
     tile ? `<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${TILE.from}"/><stop offset="1" stop-color="${TILE.to}"/></linearGradient></defs><rect x="2" y="2" width="96" height="96" rx="22" fill="url(#t)"/>` : "",
     `<circle cx="50" cy="50" r="${T.r}" stroke="${fg}" stroke-width="${T.ring}"/>`,
     `<g stroke="${fg}" stroke-width="${T.tickW}" stroke-linecap="round">${tickLines}</g>`,

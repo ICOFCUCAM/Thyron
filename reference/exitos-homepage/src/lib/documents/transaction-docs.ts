@@ -82,7 +82,7 @@ export function processLetter(company: CompanyProfile, timeline: ProcessTimeline
       "Internal and regulatory approvals required, and any other condition to proceeding.",
       "The key assumptions behind your proposal, and how long it remains valid.",
     ] },
-    { heading: "How to submit", body: `Submit through ExitOS by ${opts.ioiDueDate ?? (ioi ? `the end of week ${ioi.endWeek}` : "the date notified to you")}, using the structured indication-of-interest form, so every proposal is recorded in the same terms. Proposals sent by other means may not be considered.${opts.contactName ? ` Questions go to ${opts.contactName}.` : ""}` },
+    { heading: "How to submit", body: `Submit through THYRON by ${opts.ioiDueDate ?? (ioi ? `the end of week ${ioi.endWeek}` : "the date notified to you")}, using the structured indication-of-interest form, so every proposal is recorded in the same terms. Proposals sent by other means may not be considered.${opts.contactName ? ` Questions go to ${opts.contactName}.` : ""}` },
     { heading: "Management meetings and diligence", body: "Management presentations are arranged with parties who remain in the process. Documents are released through the data room to parties with an executed confidentiality agreement; access is limited to the files the company discloses and can be withdrawn. Detailed diligence follows for the party chosen to proceed." },
     { heading: "Conduct of the process", bullets: [
       "Do not contact the company's employees, customers, suppliers or investors except through the channels this letter names.",
@@ -143,7 +143,7 @@ export function offerComparison(company: CompanyProfile, offers: readonly Record
     { heading: "Summary", body: `${ordered.length} live proposal${ordered.length === 1 ? "" : "s"} recorded for ${company.name}. The table restates the terms each bidder gave, in one place; "not stated" means the bidder did not give that term. No ranking is implied.` },
     { heading: "Terms compared", table: { headers: ["Term", ...ordered.map((o) => labels.get(o.id)!)], rows } },
     { heading: "Cash at completion", body: ordered.map((o) => { const c = cashAtCompletion(o); return `${labels.get(o.id)}: ${c != null ? `about ${usd(c)} at completion` : "cannot be worked out until the bidder states its cash share"}.`; }).join(" ") },
-    { heading: "Against your positions", ...(anyPositions ? { bullets: against } : { body: "Not yet supplied: you have not set any negotiating positions, so the proposals are not measured against them. Set them in the Bid Room; ExitOS proposes none." }) },
+    { heading: "Against your positions", ...(anyPositions ? { bullets: against } : { body: "Not yet supplied: you have not set any negotiating positions, so the proposals are not measured against them. Set them in the Bid Room; THYRON proposes none." }) },
   ];
   return { title: "Offer Comparison", subtitle: company.name, sections,
     coverage: [
@@ -177,12 +177,12 @@ export function counterOffer(company: CompanyProfile, offer: RecordedOffer, all:
   const label = bidderLabels(all).get(offer.id) ?? "the bidder";
   const rows = positionRows(offer, positions.values);
   const proposed = rows.filter((r) => r[2] !== "Not proposed");
-  if (!proposed.length) throw new Error("Set at least one negotiating position before drafting a counter-proposal: ExitOS proposes none.");
+  if (!proposed.length) throw new Error("Set at least one negotiating position before drafting a counter-proposal: THYRON proposes none.");
   const sections: ContentSection[] = [
     { heading: "Summary", body: `${company.name} thanks ${label} for its indication of interest of ${usd(offer.amountUsd)} dated ${offer.createdAt.slice(0, 10)}, and responds on the terms below. This is a non-binding response to continue discussions; it is not an offer capable of acceptance.` },
     { heading: "Parties", bullets: [`${company.name}, the company, acting for its shareholders`, `${label}, the prospective buyer`] },
     { heading: "Proposed terms", table: { headers: ["Term", "Your proposal", "Our response"], rows }, body: "Where the response reads \"Not proposed\", the company has not taken a position and the term remains open for discussion." },
-    { heading: "Timing and next steps", body: `Please respond through ExitOS. The company may continue discussions with other parties until exclusivity is agreed in writing. ${reviewNote(positions)}` },
+    { heading: "Timing and next steps", body: `Please respond through THYRON. The company may continue discussions with other parties until exclusivity is agreed in writing. ${reviewNote(positions)}` },
   ];
   return { title: `Response to Indication of Interest — ${label}`, subtitle: company.name, sections,
     coverage: [

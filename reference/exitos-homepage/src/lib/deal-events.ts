@@ -1,5 +1,5 @@
 // ── DEAL-FLOW TELEMETRY · the capture spine ─────────────────────────
-// The moat is transaction data — behavior ExitOS generates that no one can
+// The moat is transaction data — behavior THYRON generates that no one can
 // buy or scrape. This is the layer that captures every deal-flow action
 // (view → interest → NDA → CIM → meeting → LOI → close) forever, attributed
 // to the actor. It writes through a swappable PersistenceAdapter: a

@@ -29,11 +29,11 @@ const HOME_MODULES: ReadonlyArray<[string, string, Record<string, number>]> = [
   ["Data Room", "dataRoom", { a: N.diligencePackages, b: N.artifactsIndexed }],
 ];
 
-// Public marketing home — the front door to ExitOS, wrapped in the shared
+// Public marketing home — the front door to THYRON, wrapped in the shared
 // marketing chrome (header nav → Platform / Modules / Pricing + footer).
 // Editorial layout from the index(9) skeleton: an editorial-serif headline
 // beside the coded "Acquisition Command Center" board, a lifecycle band, then
-// numbered chapters on hairline rules. Colours are the locked ExitOS palette.
+// numbered chapters on hairline rules. Colours are the locked THYRON palette.
 // Company marks are brand-coloured monogram placeholders.
 
 const WRAP = "mx-auto w-full max-w-[1480px] px-5 sm:px-8 lg:px-12";
@@ -123,7 +123,7 @@ const Landing: React.FC = () => {
           {/* Bloomberg-style exchange ribbon */}
           <div className="mb-1.5 flex items-center justify-between gap-3 rounded-md bg-black/25 px-3 py-1.5">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/90">ExitOS Acquisition Exchange</span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/90">THYRON Acquisition Exchange</span>
               <span className="hidden items-center gap-1 rounded-sm bg-emerald-400/15 px-1.5 py-0.5 sm:inline-flex">
                 <span className="h-1 w-1 animate-pulse rounded-full bg-emerald-400" />
                 <span className="text-[8px] font-bold uppercase tracking-[0.16em] text-emerald-300">Live Market</span>
@@ -194,18 +194,18 @@ const Landing: React.FC = () => {
                   <dt className="font-editorial text-[19px] font-semibold text-ink-900">{l.dimension}</dt>
                   <dd className="mt-3 grid grid-cols-[88px_1fr] gap-x-3 gap-y-2 text-[13.5px] leading-snug">
                     <span className="pt-0.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-slate-600">Traditional</span><span className="text-slate-600">{l.problem}</span>
-                    <span className="pt-0.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[#6A5539]">ExitOS</span><span className="font-medium text-ink-900">{l.fix}</span>
+                    <span className="pt-0.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[#6A5539]">THYRON</span><span className="font-medium text-ink-900">{l.fix}</span>
                   </dd>
                 </div>
               ))}
             </dl>
-            <div role="region" aria-label="Traditional sale compared with ExitOS" tabIndex={0} className="hidden overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:block">
+            <div role="region" aria-label="Traditional sale compared with THYRON" tabIndex={0} className="hidden overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:block">
               <table className="w-full min-w-[620px] text-left">
                 <thead>
                   <tr className="border-b border-ink-900 font-mono text-[10.5px] uppercase tracking-[0.14em]">
                     <th scope="col" className="py-3 pr-4 font-semibold text-slate-600"><span className="sr-only">Dimension</span></th>
                     <th scope="col" className="border-l border-slate-300 px-4 py-3 font-semibold text-slate-600">Traditional Sale</th>
-                    <th scope="col" className="border-l border-slate-300 px-4 py-3 font-semibold text-ink-900">With ExitOS</th>
+                    <th scope="col" className="border-l border-slate-300 px-4 py-3 font-semibold text-ink-900">With THYRON</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -238,7 +238,7 @@ const Landing: React.FC = () => {
           <div className="mt-12 border-t-4 border-double border-ink-900 pt-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-ink-900 pb-3">
               <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-slate-600">Disclosed acquisitions</span>
-              <span className="font-editorial text-[clamp(1.6rem,3vw,2.4rem)] font-semibold uppercase tracking-[0.06em] text-ink-900">The ExitOS Ledger</span>
+              <span className="font-editorial text-[clamp(1.6rem,3vw,2.4rem)] font-semibold uppercase tracking-[0.06em] text-ink-900">The THYRON Ledger</span>
               <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-slate-600">Index as of {MARKET_INDEX_FMT.asOf} · {HISTORY_FMT.events} recorded deals, {LEDGER_PRICED} priced<Note n={3} /></span>
             </div>
           </div>

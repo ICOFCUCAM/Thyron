@@ -199,7 +199,7 @@ export const MarketingChrome: React.FC<{ active?: string; children: React.ReactN
       <header className={`sticky top-0 z-40 border-b backdrop-blur transition-[color,background-color,border-color,box-shadow] duration-200 motion-reduce:transition-none ${ink ? "border-white/10 bg-ex-1/85 text-white" : "border-[#E7E1D7] bg-[#F7F4EF]/[0.94]"} ${raised ? (ink ? "shadow-[0_10px_30px_-18px_rgba(0,0,0,0.9)]" : "shadow-[0_10px_30px_-18px_rgba(36,37,34,0.45)]") : ""}`}>
         <div className={`${WRAP} grid min-h-[72px] grid-cols-[1fr_auto] items-center gap-5 lg:grid-cols-[1fr_auto_1fr]`}>
           <div className="flex items-center gap-5">
-            <button onClick={goHome} aria-label="ExitOS — home"><ExchangeLockup size={34} dark={ink} /></button>
+            <button onClick={goHome} aria-label="THYRON — home"><ExchangeLockup size={34} dark={ink} /></button>
             <span className={`hidden border-l pl-5 font-mono text-[10px] uppercase tracking-[0.3em] xl:inline ${ink ? "border-white/15 text-[#E8E0D2]/60" : "border-slate-300 text-slate-600"}`}>A Sovereign Infrastructure</span>
           </div>
           <nav aria-label="Main" className="hidden items-center gap-8 lg:flex">
@@ -273,7 +273,7 @@ export const MarketingChrome: React.FC<{ active?: string; children: React.ReactN
           <div className="mt-10 border-t border-white/10 pt-6">
             <p className="max-w-3xl text-[11px] leading-relaxed text-[#E8E0D2]/65">{t("ft.legal")}</p>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-[12px] text-[#E8E0D2]/70">
-              <div>© {new Date().getFullYear()} ExitOS — A Sovereign Infrastructure</div>
+              <div>© {new Date().getFullYear()} THYRON — A Sovereign Infrastructure</div>
               <div className="flex items-center gap-4">
                 <LocaleSwitch dark />
                 <div className="font-mono">exit.sovereigndo.com</div>
@@ -291,7 +291,7 @@ export const MarketingChrome: React.FC<{ active?: string; children: React.ReactN
             ivory-to-bronze, fading into the floor */}
         <div aria-hidden className="pointer-events-none mx-auto -mb-[0.2em] max-w-[1480px] select-none overflow-hidden px-5 font-editorial sm:px-8 lg:px-12 font-semibold leading-[0.8] tracking-[-0.06em] text-transparent"
           style={{ fontSize: "clamp(6rem, 23vw, 21rem)", backgroundImage: "linear-gradient(180deg, rgba(242,233,218,0.5) 0%, rgba(220,205,179,0.32) 30%, rgba(179,158,126,0.12) 62%, rgba(179,158,126,0) 88%)", WebkitBackgroundClip: "text", backgroundClip: "text" }}>
-          Exit<span className="italic">OS</span>
+          THYRON
         </div>
       </footer>
     </div>

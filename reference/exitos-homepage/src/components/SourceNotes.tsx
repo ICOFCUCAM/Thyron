@@ -25,7 +25,7 @@ const SOURCES: ReadonlyArray<{ n: SourceId; title: string; body: string }> = [
   { n: 3, title: "Disclosed-deal history", body: `${HISTORY_FMT.events} recorded deals, ${LEDGER_PRICED} with a disclosed price (${HISTORY_FMT.disclosedValue} in total), each citing SEC 8-K / 10-K filings, Wikidata or press releases as listed in the ledger. Record tier: ${tiers} — not re-checked against the primary filing in this build.` },
   { n: 4, title: "Deal medians", body: `Median premium over reference ${DEAL_INTEL_FMT.medianPremium} (from ${DEAL_INTEL.measuredPremiums} deals with a reference price) and median announce-to-close ${DEAL_INTEL_FMT.medianClose} (from ${DEAL_INTEL.measuredCloses} deals with both dates), computed over the deal history above; ${DEAL_INTEL_FMT.closedRate} of its ${HISTORY_FMT.events} recorded deals are marked closed.` },
   { n: 5, title: "Valuation", body: "The institutional valuation framework the console uses — deterministic: the same inputs always give the same answer. The homepage estimate fills every input other than sector, revenue and growth with typical values, listed beside the result." },
-  { n: 6, title: "Typical timeline", body: "The weeks shown for each lifecycle stage are ExitOS's planning assumptions for a run process, not measurements." },
+  { n: 6, title: "Typical timeline", body: "The weeks shown for each lifecycle stage are THYRON's planning assumptions for a run process, not measurements." },
 ];
 
 /** The numbered sources. `collapsed` (homepage, AA10) folds the list under its

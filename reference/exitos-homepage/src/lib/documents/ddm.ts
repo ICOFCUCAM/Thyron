@@ -7,11 +7,11 @@ import type { Classification } from "./registry";
 // the same model, so the on-screen view, the Markdown and the PDF of a version
 // cannot drift apart.
 //
-// Each ExitOS family maps onto a Dispatch document type, which fixes its
+// Each THYRON family maps onto a Dispatch document type, which fixes its
 // layout: sell-side memoranda are a proposal package, the closing checklist a
 // contract record, diligence findings a due-diligence report. A type's required
-// section roles are carried by ExitOS's own sections where they fit, otherwise
-// by a section ExitOS adds that states something true about the document
+// section roles are carried by THYRON's own sections where they fit, otherwise
+// by a section THYRON adds that states something true about the document
 // (its scope, its basis, its limits). Sections keep their own order.
 
 export interface ContentSection {
@@ -36,7 +36,7 @@ export interface DdmInput {
   readonly date: string;
   readonly version: string;
   readonly status: "draft" | "review" | "final";
-  /** Who prepared it, e.g. "ExitOS Advisory" or the company's code name. */
+  /** Who prepared it, e.g. "THYRON Advisory" or the company's code name. */
   readonly owningBody: string;
   readonly audience: string;
   /** A short reference tying the rendered file back to its version (type, version, content hash). */
@@ -99,7 +99,7 @@ export function toDdm(input: DdmInput): DdmDocument {
     const n = sections.length + 1;
     sections.push({ id: sid(n), heading, level: 1, role, order: n, blocks: b.map((x, k) => ({ ...x, id: `${sid(n)}-${k}` })) });
   };
-  const noticeCallout = (title: string): Record<string, unknown> => ({ type: "callout", style: "info", title, text: input.notices.join(" ").slice(0, 3000) || "Prepared by ExitOS from the company's own figures." });
+  const noticeCallout = (title: string): Record<string, unknown> => ({ type: "callout", style: "info", title, text: input.notices.join(" ").slice(0, 3000) || "Prepared by THYRON from the company's own figures." });
 
   if (input.family === "memorandum") {
     roleAt(0, "executive_summary");

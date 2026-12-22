@@ -11,7 +11,7 @@ import { toDdm, CLASSIFICATION_LEVEL, CLASSIFICATION_HANDLING, type ContentSecti
 // renders to PDF, so a version's Markdown, preview and PDF are one document.
 
 export type ReviewStatus = "draft" | "in_review" | "counsel_review" | "approved" | "superseded";
-/** Template version of the ExitOS → DDM mapping; bump when ddm.ts changes what a document contains. */
+/** Template version of the THYRON → DDM mapping; bump when ddm.ts changes what a document contains. */
 export const TEMPLATE_VERSION = "ddm-map@1.1.0";
 
 export interface DocumentVersion {

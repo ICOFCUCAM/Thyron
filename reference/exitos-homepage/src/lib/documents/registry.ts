@@ -1,7 +1,7 @@
 import type { IntakeField } from "../active-company";
 
 // ── DOCUMENT REGISTRY ───────────────────────────────────────────────
-// One canonical entry per document type ExitOS generates, drafts, tracks,
+// One canonical entry per document type THYRON generates, drafts, tracks,
 // requests or expects from counsel, from the first valuation to the
 // obligations after closing. It is the machine-readable inventory of the
 // document system: every generator and page should be reachable from an
@@ -37,13 +37,13 @@ export type Classification =
 
 export type Audience = "founder" | "board" | "buyers" | "buyer" | "counsel" | "parties" | "public";
 
-/** What ExitOS does with it. */
+/** What THYRON does with it. */
 export type Kind =
-  | "generated"              // ExitOS composes it from data
-  | "drafted"                // ExitOS composes a draft the founder edits and sends
-  | "tracked"                // ExitOS records its status only; no document is produced
+  | "generated"              // THYRON composes it from data
+  | "drafted"                // THYRON composes a draft the founder edits and sends
+  | "tracked"                // THYRON records its status only; no document is produced
   | "requested"              // supplied by the company or a counterparty (uploads)
-  | "counsel";               // drafted by counsel; ExitOS prepares inputs and tracks versions
+  | "counsel";               // drafted by counsel; THYRON prepares inputs and tracks versions
 
 /** Formats that exist today. "print" is the browser's print dialog, not a generated PDF. */
 export type Format = "screen" | "print" | "md" | "txt" | "csv" | "json" | "ics" | "clipboard" | "share";
@@ -149,7 +149,7 @@ export const DOCUMENT_TYPES: readonly DocumentType[] = [
   { id: "exitos.nda_request", title: "NDA request (buyer)", stage: 4, audience: "parties", kind: "tracked", classification: "restricted_parties", inputs: [],
     source: "lib/exit-api.ts:requestNda", formats: ["screen"], status: "built" },
   { id: "exitos.data_room_policy", title: "Data-room access policy", stage: 4, audience: "founder", kind: "generated", classification: "internal", inputs: [],
-    source: "lib/deliverables.ts:dataRoomGatingDoc", formats: ["md"], status: "built", note: "States what ExitOS records and does not verify." },
+    source: "lib/deliverables.ts:dataRoomGatingDoc", formats: ["md"], status: "built", note: "States what THYRON records and does not verify." },
   { id: "exitos.breach_notice", title: "NDA breach notice (illustrative)", stage: 4, audience: "parties", kind: "drafted", classification: "restricted_parties", inputs: [],
     source: "exit-engines nda/engine.ts:generateBreachNotice", formats: ["screen"], status: "partial", reviewRequired: "counsel", note: "Illustrative allegations; on screen only." },
 
@@ -181,7 +181,7 @@ export const DOCUMENT_TYPES: readonly DocumentType[] = [
   // ── 7 · Signing and closing ──
   { id: "exitos.spa", title: "Share purchase agreement (drafting brief)", stage: 7, audience: "parties", kind: "counsel", classification: "restricted_parties", inputs: [],
     source: "lib/documents/closing-docs.ts:spaBrief", formats: ["screen", "md"], status: "partial", reviewRequired: "counsel", executionRequired: true,
-    note: "A brief for counsel from the transaction record (accepted terms, recorded conditions); ExitOS does not draft the agreement." },
+    note: "A brief for counsel from the transaction record (accepted terms, recorded conditions); THYRON does not draft the agreement." },
   { id: "exitos.disclosure_schedules", title: "Disclosure schedules", stage: 7, audience: "parties", kind: "counsel", classification: "restricted_parties", inputs: [],
     source: null, formats: [], status: "not_built", reviewRequired: "counsel", dependsOn: ["exitos.spa"] },
   { id: "exitos.consents", title: "Board resolutions and shareholder consents", stage: 7, audience: "parties", kind: "counsel", classification: "restricted_parties", inputs: [],

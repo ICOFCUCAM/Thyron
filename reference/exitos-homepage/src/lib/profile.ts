@@ -1,6 +1,6 @@
 import type { CompanyProfile } from "@exit/engines";
 
-// Sample CompanyProfile used by the ExitOS console in demo mode. When
+// Sample CompanyProfile used by the THYRON console in demo mode. When
 // the production exit-api is wired, the profile is loaded per workspace
 // from /v1/companies/{id}; until then every page reads this same input.
 

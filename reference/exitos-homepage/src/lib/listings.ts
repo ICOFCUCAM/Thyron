@@ -46,7 +46,7 @@ export interface Listing {
 export interface ListingVerification { readonly provider: string; readonly verifiedAt: string }
 
 export interface ListingPublicView {
-  readonly sector: string;               // ExitOS sector
+  readonly sector: string;               // THYRON sector
   readonly region: Region;
   readonly revenueBand?: Band;           // brackets, never exact figures (absent when withheld)
   readonly growthBand?: Band;

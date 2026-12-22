@@ -1,6 +1,6 @@
 import type { CapTable } from "@exit/engines";
 
-// Sample cap-table the ExitOS console reads in demo mode. Mirrors the
+// Sample cap-table the THYRON console reads in demo mode. Mirrors the
 // fixture used by the engine tests so that the Investors page renders
 // against the same numbers the analytics are computed from.
 

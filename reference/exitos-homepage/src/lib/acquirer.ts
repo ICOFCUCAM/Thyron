@@ -5,11 +5,11 @@ import type { ListingPublicView } from "./listings";
 
 // ── ACQUIRER SIDE — Buyer → Company matching ────────────────────────
 // The reverse of founder→buyer discovery. A buyer configures an acquisition
-// mandate (sectors, revenue band, regions, growth) and ExitOS scores listed
+// mandate (sectors, revenue band, regions, growth) and THYRON scores listed
 // companies against it. Every match is itemized against real company figures
 // — a qualified opportunity is earned on the data, never asserted.
 
-// Buyers think in ExitOS sectors (the index taxonomy); companies carry a
+// Buyers think in THYRON sectors (the index taxonomy); companies carry a
 // SectorTag. This maps one to the other so a mandate can match a listing.
 const SECTORTAG_TO_EXITOS: Record<string, string> = {
   enterprise_saas: "Software", vertical_saas: "Software", developer_tools: "Developer Tools",
@@ -21,7 +21,7 @@ const SECTORTAG_TO_EXITOS: Record<string, string> = {
 export const exitosSectorOf = (company: CompanyProfile): string => SECTORTAG_TO_EXITOS[company.sector] ?? "Other";
 
 export interface AcquisitionCriteria {
-  sectors: readonly string[];      // ExitOS sectors; empty = any
+  sectors: readonly string[];      // THYRON sectors; empty = any
   minRevUsd: number;
   maxRevUsd: number;
   regions: readonly Region[];      // empty = any

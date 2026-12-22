@@ -52,7 +52,7 @@ const STAGES: ReadonlyArray<[string, string, number, number, "above" | "below"]>
   ["lc.diligence", "wk 6–9", 7.5, 360, "below"],
   ["lc.closing", "wk 10+", 10, 250, "below"],
 ];
-// what ExitOS does at each stage, and the module that does it (interactive mode)
+// what THYRON does at each stage, and the module that does it (interactive mode)
 const STAGE_MODULE: Readonly<Record<string, string>> = {
   "lc.signal": "Acquisition Radar", "lc.discovery": "Buyer Intelligence", "lc.nda": "Access Requests", "lc.cim": "Documents",
   "lc.meetings": "Outreach", "lc.loi": "Negotiator", "lc.diligence": "Data Room", "lc.closing": "Closing Center",

@@ -32,7 +32,7 @@ export interface GateResult {
 
 const GATED = new Set(["public", "pre_nda"]);
 
-/** The ways a dollar figure is written across ExitOS's generators. */
+/** The ways a dollar figure is written across THYRON's generators. */
 export function figureForms(usd: number): string[] {
   if (!Number.isFinite(usd) || usd <= 0) return [];
   const m = usd / 1e6;
@@ -61,7 +61,7 @@ export function confidentialTerms(company: CompanyProfile, extra: { valuationMid
   return out;
 }
 
-/** Seller-only material, as ExitOS's generators phrase it. */
+/** Seller-only material, as THYRON's generators phrase it. */
 const SELLER_ONLY: ReadonlyArray<readonly [RegExp, string]> = [
   [/\benterprise value (?:is|of|range)\b|\bvaluation range\b|\bmidpoint valuation\b|\bindicative (?:enterprise )?valuation\b|\bstrategic premium\b/i, "the seller's valuation"],
   [/\bprice guidance\b|\breservation (?:price|line)\b|\bwalk-away\b/i, "price guidance"],
