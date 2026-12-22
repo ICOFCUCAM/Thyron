@@ -10,6 +10,8 @@
     "packages/observability",
     "packages/audit-sdk",
     "packages/release-tools",
+    "packages/web-core",
+    "packages/ui",
     "services/core-api"
   ],
   "scripts": {

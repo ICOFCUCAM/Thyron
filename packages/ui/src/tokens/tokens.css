@@ -1,0 +1,49 @@
+/*
+ * THYRON design system: structural tokens (space, size, type scale, motion).
+ * They do not depend on the brand; colours and typefaces are in the theme
+ * (src/themes/provisional.css). Every length is logical-direction neutral.
+ */
+:root {
+  --thy-space-1: 0.25rem;
+  --thy-space-2: 0.5rem;
+  --thy-space-3: 0.75rem;
+  --thy-space-4: 1rem;
+  --thy-space-5: 1.5rem;
+  --thy-space-6: 2rem;
+  --thy-space-7: 2.5rem;
+  --thy-space-8: 3rem;
+
+  --thy-radius-1: 0.25rem;
+  --thy-radius-2: 0.5rem;
+  --thy-radius-pill: 999px;
+
+  --thy-font-size-0: 0.8125rem;
+  --thy-font-size-1: 0.875rem;
+  --thy-font-size-2: 1rem;
+  --thy-font-size-3: 1.125rem;
+  --thy-font-size-4: 1.375rem;
+  --thy-font-size-5: 1.75rem;
+  --thy-font-weight-regular: 400;
+  --thy-font-weight-strong: 600;
+  /* Generous line height: Arabic and other scripts with tall marks need it. */
+  --thy-line-height: 1.6;
+  --thy-line-height-tight: 1.3;
+
+  /* WCAG 2.2: target size at least 24 by 24 CSS pixels (2.5.8); controls use 2.5rem. */
+  --thy-control-block-size: 2.5rem;
+  --thy-focus-width: 3px;
+  --thy-focus-offset: 2px;
+  --thy-measure: 70ch;
+  --thy-shell-inline-max: 80rem;
+
+  --thy-motion-duration: 150ms;
+  --thy-motion-easing: cubic-bezier(0.2, 0, 0, 1);
+
+  --thy-z-dialog: 1000;
+  --thy-z-toast: 1100;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) { --thy-motion-duration: 0ms; }
+}
+[data-motion="reduced"] { --thy-motion-duration: 0ms; }
