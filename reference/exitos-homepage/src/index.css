@@ -1,0 +1,234 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  /* the exchange ink (EE1): kept in step with `ex` in tailwind.config.ts */
+  --ex-0: #111310; --ex-1: #1B1C1A; --ex-2: #242522; --ex-3: #3A3934;
+  --ex-paper: #F8F4EE; --ex-live: #7CFF9F; --ex-done: #6ee7b7;
+  --ex-hair: rgba(180,154,117,0.22);
+  /* the hero and insignia (HX2): owner palette */
+  --hx-porcelain: #F5F1E9; --hx-graphite: #242522; --hx-shadow: #111310; --hx-bronze: #B49A75; --hx-ivory: #E8E0D2;
+  --ex-glow: rgba(180,154,117,0.12);
+  /* the field: a dark chapter's ground, top to floor */
+  --ex-field: linear-gradient(180deg, #161614 0%, #1B1C1A 50%, #111310 100%);
+  /* a lit seam: the hairline of light that opens a dark chapter */
+  --ex-seam: linear-gradient(90deg, transparent, rgba(180,154,117,0.5) 30%, rgba(180,154,117,0.5) 70%, transparent);
+}
+
+/* the console palette (`xo` in tailwind.config.ts): ivory for content, charcoal for chrome */
+:root {
+  --xo-ink: 244 239 230;
+  --xo-panel: 255 253 249;
+  --xo-raise: 242 235 223;
+  --xo-line: 228 218 202;
+  --xo-text: 26 25 22;
+  --xo-muted: 79 74 66;
+  --xo-faint: 102 95 85;
+  --xo-paper: 255 255 255;
+  --xo-paper-line: 228 218 202;
+  --xo-paper-text: 26 25 22;
+  --xo-paper-muted: 79 74 66;
+  --xo-verified: 47 107 63;
+  --xo-verified-ink: 47 107 63;
+  --xo-action: 126 94 46;
+  --xo-action-ink: 126 94 46;
+  --xo-brass: 132 99 43;
+  --xo-caution: 127 83 0;
+  --xo-risk: 162 58 42;
+}
+[data-xo="dark"] {
+  --xo-ink: 18 19 17;
+  --xo-panel: 27 28 26;
+  --xo-raise: 36 37 34;
+  --xo-line: 58 57 52;
+  --xo-text: 236 230 219;
+  --xo-muted: 196 188 175;
+  --xo-faint: 160 152 140;
+  --xo-paper: 248 244 238;
+  --xo-paper-line: 221 216 204;
+  --xo-paper-text: 26 25 22;
+  --xo-paper-muted: 79 74 66;
+  --xo-verified: 125 196 145;
+  --xo-verified-ink: 47 107 63;
+  --xo-action: 226 192 127;
+  --xo-action-ink: 126 94 46;
+  --xo-brass: 201 168 106;
+  --xo-caution: 232 180 74;
+  --xo-risk: 240 138 117;
+  color-scheme: dark;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 70% -10%, rgba(16,185,129,0.18), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgba(245,158,11,0.10), transparent 60%),
+    #0a1018;
+  color: #e7ecf5;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #243353; border-radius: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* the marketing site's own ground (home, platform, modules, pricing): the canvas behind an overscroll is
+   porcelain above and graphite below, as the page itself is; scrollbars and text selection in the palette */
+html:has(.ex-site) { background: linear-gradient(180deg, #F8F4EE 50%, #111310 50%); scrollbar-color: #B8AC9A transparent; }
+html:has(.ex-site) body { background: transparent; }
+html:has(.ex-site)::-webkit-scrollbar-thumb { background: #B8AC9A; border: 2px solid transparent; background-clip: padding-box; }
+/* in-page jumps (the chapter rail, "value my company", back to top) land below the sticky header, and glide
+   when motion is welcome */
+.ex-site [id^="ch-"] { scroll-margin-top: 72px; }
+@media (prefers-reduced-motion: no-preference) { html:has(.ex-site) { scroll-behavior: smooth; } }
+/* disclosures (questions, modules) open and close smoothly where the browser can animate to auto height;
+   elsewhere, and under reduced motion, they open at once as before */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    .ex-site { interpolate-size: allow-keywords; }
+    .ex-site details::details-content { block-size: 0; overflow-y: clip; transition: block-size .45s cubic-bezier(.2,.7,.2,1), content-visibility .45s allow-discrete; }
+    .ex-site details[open]::details-content { block-size: auto; }
+  }
+}
+/* paper: the porcelain chapters carry a fine, static grain, as printed stock does (no motion, under 4% ink) */
+.ex-site .bg-ex-paper { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E"); }
+/* native controls (selects and their menus, search fields, scrollbars) follow the ground they sit on: light on
+   porcelain and white chapters, dark on ink */
+.ex-site { color-scheme: light; }
+.ex-site :where([data-ink], footer) { color-scheme: dark; }
+.ex-site ::selection { background: rgba(180,154,117,0.32); color: inherit; }
+.ex-site :where([data-ink], footer) ::selection { background: rgba(201,176,138,0.4); color: #fff; }
+
+/* console toasts rise into place (not under reduced motion) */
+@keyframes exToastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) { .ex-toast { animation: exToastIn .28s cubic-bezier(.2,.7,.2,1); } }
+/* console dialogs: the scrim fades in, the dialog settles from slightly below */
+@keyframes exScrimIn { from { opacity: 0; } }
+@keyframes exDialogIn { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@media (prefers-reduced-motion: no-preference) {
+  .ex-scrim { animation: exScrimIn .2s ease-out; }
+  .ex-dialog { animation: exDialogIn .26s cubic-bezier(.2,.7,.2,1); }
+}
+
+/* in the console, a reader who prefers reduced motion gets still status dots: the pulse and ping of
+   indicators stop (they repeat forever); a spinner keeps turning, since it says work is in progress */
+@media (prefers-reduced-motion: reduce) {
+  .ex-console .animate-pulse, .ex-console .animate-ping { animation: none; }
+}
+
+/* the console menu: soft edges where it scrolls, and a thin scrollbar */
+.ex-navscroll { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(180deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.12) transparent; }
+.ex-navscroll::-webkit-scrollbar { width: 6px; }
+.ex-navscroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); }
+
+/* the console's sideways strips (the market ribbon, the layer sub-navigation): content that runs past the
+   edge fades out instead of stopping mid-word, and the scrollbar stays out of the way */
+.ex-hscroll { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); scrollbar-width: none; }
+.ex-hscroll::-webkit-scrollbar { display: none; }
+
+/* one focus mark across the console: controls without a focus style of their own (about 110 buttons set
+   none) showed the browser's default outline, black or blue by platform; they now take the console's emerald.
+   :where() keeps this at zero specificity, so controls that draw their own ring keep theirs */
+.ex-console :where(a, button, summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid #9A7536; outline-offset: 2px; }
+.ex-console [data-xo="dark"] :where(a, button, summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline-color: #E2C07F; }
+
+/* the console's own selection (an emerald wash, not the browser's blue) and a workspace scrollbar that sits
+   back on the ink */
+.ex-console ::selection { background: rgba(185,146,79,0.28); color: inherit; }
+.ex-console { color-scheme: light; }
+.ex-console main { scrollbar-width: thin; scrollbar-color: rgba(60,45,20,0.22) transparent; }
+.ex-console main::-webkit-scrollbar { width: 8px; }
+.ex-console main::-webkit-scrollbar-thumb { background: rgba(60,45,20,0.22); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.ex-console main::-webkit-scrollbar-thumb:hover { background-color: rgba(60,45,20,0.34); }
+
+/* Exchange Mark — orbital sweep for the brand loader (honest motion) */
+@keyframes exMarkOrbit { to { transform: rotate(360deg); } }
+
+/* Market tape — a continuous ticker of real market activity. The track is
+   rendered twice so the loop is seamless; honors reduced-motion. */
+@keyframes exTicker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.ex-ticker { animation: exTicker 60s linear infinite; }
+.ex-ticker:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .ex-ticker { animation: none; } }
+
+/* Ambient signal layer — a slow institutional sweep across the operating
+   surface, like a desk scope refreshing. Decorative depth, not data. */
+@keyframes exSweep { 0% { transform: translateY(-35%); opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translateY(135%); opacity: 0; } }
+.ex-sweep { animation: exSweep 16s cubic-bezier(.4,0,.2,1) infinite; }
+@media (prefers-reduced-motion: reduce) { .ex-sweep { animation: none; opacity: 0; } }
+
+/* Reactor system — telemetry-driven instruments. Slow rotation of the orbital
+   field + node pulse. The DATA (node size, colour, position) is real; only
+   the motion is decorative. Reduced-motion stills it. */
+@keyframes exReactorSpin { to { transform: rotate(360deg); } }
+@keyframes exReactorSpinR { to { transform: rotate(-360deg); } }
+@keyframes exNodePulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+.ex-rspin { animation: exReactorSpin 48s linear infinite; transform-origin: center; }
+.ex-rspin-r { animation: exReactorSpinR 64s linear infinite; transform-origin: center; }
+.ex-node { animation: exNodePulse 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ex-rspin, .ex-rspin-r, .ex-node { animation: none; } }
+
+/* Exchange board mount — the 3D rotation only renders at desktop width;
+   phones and tablets get the flat board, full-width and unclipped. */
+@media (min-width: 1024px) {
+  .ex-bezel { transform: rotateY(-11deg) rotateX(2.5deg); transform-origin: center right; }
+  .ex-reflection { transform: rotateY(-11deg) rotateX(2.5deg) scaleY(-1); transform-origin: center right; }
+}
+
+/* the lit seam (EE1): put .ex-seam on a relative dark chapter */
+.ex-seam::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: var(--ex-seam); pointer-events: none; z-index: 1; }
+
+/* light chapters meet on a double hairline set to the text measure (EE14) */
+.ex-light { position: relative; }
+.ex-light + .ex-light::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(1384px, calc(100% - 40px)); height: 4px; border-top: 1px solid #D8CFC2; border-bottom: 1px solid #E8E1D6; pointer-events: none; }
+
+/* one focus ring and one text link (EE23). The ring is the fallback for any
+   control without its own; controls that set a ring keep theirs (higher
+   specificity). On ink the ring lightens. */
+:where(header, main, footer) :is(a, button, summary, select, input, [tabindex]):focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+:where([data-ink], footer) :is(a, button, summary, [tabindex]):focus-visible { outline-color: #60a5fa; }
+.ex-link { display: inline-flex; align-items: center; gap: .75rem; padding-bottom: .55rem; font-weight: 600; color: #15171A; background: linear-gradient(#9A7E56, #9A7E56) left bottom / 100% 1px no-repeat; transition: color .3s, background-size .3s; }
+.ex-link:hover { color: #7A6344; background-size: 100% 2px; }
+.ex-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+
+/* figures (EE24): old-style in serif running text, lining and proportional in
+   headings, lining and tabular wherever figures are read in columns */
+main p.font-editorial, main blockquote { font-variant-numeric: oldstyle-nums proportional-nums; }
+main :is(h1, h2, h3) { font-variant-numeric: lining-nums proportional-nums; }
+main :is(table, dl, time, figcaption, [data-edition], .tabular-nums) { font-variant-numeric: lining-nums tabular-nums; }
+
+/* print: the homepage as a document — no fixed furniture (header, chapter rail, reading bar, phone bar), no
+   film or motion, figures and rows kept whole across pages, and the ink chapters printed as designed */
+@media print {
+  .ex-site header { position: static !important; backdrop-filter: none !important; }
+  .ex-site nav[aria-label="Chapters"], .ex-site video, .ex-site .fixed { display: none !important; }
+  .ex-site *, .ex-site *::before, .ex-site *::after { animation: none !important; transition: none !important; }
+  .ex-site [data-ink], .ex-site footer, .ex-site #ch-01 { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ex-site :is(figure, table tr, details, dl > div) { break-inside: avoid; }
+  .ex-site h2, .ex-site h3 { break-after: avoid; }
+  /* what waits to be scrolled into view on screen is simply there on paper: chapter headings, and the board
+     with its power-on veil lifted */
+  .ex-site .rv-h { opacity: 1 !important; transform: none !important; }
+  .ex-site .pointer-events-none.absolute.inset-0.bg-\[\#02050a\] { display: none !important; }
+}
+
+
+/* The listing desk: focus in the desk's own bronze, not the marketing blue; the stage heading takes
+   focus programmatically (for screen readers) and draws no outline. */
+[data-page="listing-desk"] :is(a, button, summary, select, input, textarea, [tabindex]):focus-visible { outline: 2px solid #B49A75; outline-offset: 2px; }
+[data-page="listing-desk"] [tabindex="-1"]:focus, [data-page="listing-desk"] [tabindex="-1"]:focus-visible { outline: none; }
+
+/* The Acquisition Command Center's warm accents (look 6): champagne panel headers, gold-selected
+   chips, a gold rule and mark on the four mandate figures. Scores are tinted by tier in the page. */
+[data-page="acquisition-radar"] section > header { background: #F7F0E2; border-bottom-color: #E6D9BF; }
+[data-page="acquisition-radar"] fieldset button[aria-pressed="true"] { background: #FBF1DC; border-color: #B48737; color: #5A4318; }
+[data-page="acquisition-radar"] fieldset button[aria-pressed="true"] > span[aria-hidden] { color: #B48737; }
+[data-page="acquisition-radar"] .xo-tile { box-shadow: inset 0 2px 0 #C9A262; background: linear-gradient(180deg, #FFFBF2 0%, #FFFDF9 60%); }
+[data-page="acquisition-radar"] .xo-tile > div > div:first-child > span:first-child::before {
+  content: ""; display: inline-block; width: 22px; height: 22px; margin-right: 8px; vertical-align: -6px; border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #FFF8E8, #F2E1BC); box-shadow: inset 0 0 0 1px #E2C98F;
+}

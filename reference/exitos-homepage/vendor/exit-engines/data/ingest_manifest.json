@@ -1,0 +1,31 @@
+{
+ "generated_at": "2026-10-14T11:04:02.178Z",
+ "hosts_used": [
+  "en.wikipedia.org",
+  "www.wikidata.org",
+  "query.wikidata.org",
+  "www.sec.gov",
+  "data.sec.gov",
+  "efts.sec.gov"
+ ],
+ "counts": {
+  "buyers": 1497,
+  "acquisition_events": 6309,
+  "rollups": 478,
+  "graph_edges": 122
+ },
+ "targets": {
+  "phase1": {
+   "buyers": 1000,
+   "acquisition_events": 2000
+  },
+  "phase2": {
+   "buyers": 5000,
+   "acquisition_events": 10000
+  },
+  "phase3": {
+   "buyers": 10000,
+   "acquisition_events": 25000
+  }
+ }
+}
