@@ -65,7 +65,7 @@ Read these in this order when building. The order follows F's final engineering 
 | 2 | [14 — Repository and development governance](14-repository-governance.md) | Repository structure; development rules | C, F |
 | 3 | [06 — Database architecture and schema](06-database-schema.md) | Schemas; initial SQL (verified on PostgreSQL 16); RLS (tested); target tables by domain; organisation hierarchy; commercial tables (**GAP**); performance | A, C, E, F |
 | 4 | [07 — API contracts](07-api-contracts.md) | Endpoint catalogue; request and response contracts; API-wide requirements | C, F |
-| 3a | [Database implementation](../../database/README.md) | Nineteen PostgreSQL 16 migrations and the automated test suite (563 checks, run in CI) that implement 06 | editor |
+| 3a | [Database implementation](../../database/README.md) | Twenty PostgreSQL 16 migrations and the automated test suite (645 checks, run in CI) that implement 06 | editor |
 | 4a | [Machine-readable contracts](../../packages/contracts/README.md) | OpenAPI 3.1 contract and event envelope schema that implement 07 | editor |
 | 5 | [13 — Acceptance tests and release gates](13-acceptance-tests.md) | Launch requirements; functional, security, scale and reliability tests; commercial-system tests (**GAP**); release gates | A, C, E, F |
 

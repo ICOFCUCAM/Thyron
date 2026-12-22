@@ -47,7 +47,7 @@ Everything else in this document (workflows, states, data objects, scales, metri
 | G-6 | Case material is need-to-know: only the case lead and people with an unexpired, unrevoked grant can see it. Membership of the workspace is not enough. | E §15 ("role-based case access") | **[DB]** restrictive policies `case_need_to_know` |
 | G-7 | A consequential finding is released only after review by a second person. | E §15 ("human review of consequential findings") | **[DB]** CHECK on `intelligence.findings` |
 | G-8 | Evidence is immutable after intake, and every handling of it is appended to a hash-chained custody log. | E §15 ("defensible evidence preservation") | **[DB]** `forbid_change` trigger; `chain_custody_event()`; `verify_custody_chain()` |
-| G-9 | Every observation carries a retention date; retention is enforced automatically. | E §15 ("defined retention periods"); [22](22-data-governance.md) | **[DB]** `observations.retention_until NOT NULL`; deletion job ◆ |
+| G-9 | Every observation carries a retention date; retention is enforced automatically. | E §15 ("defined retention periods"); [22](22-data-governance.md) | **[DB]** `observations.retention_until NOT NULL`, set from the tenant's retention policy; the worker's round deletes or anonymises expired observations unless a legal hold covers them (migration 0020, [ADR-0032](adr/0032-monitoring-and-analytics.md); I-013) |
 | G-10 | AI may suggest, summarise, cluster and draft. It may not open cases, release findings, verify authorisations, take custody actions or contact anyone. | A, F ([03 §5](03-ai-agent-system.md#5-separation-of-recommendation-and-action-sources-c-f)) | Agent tool allow-lists in `global.ai_agents`; API permission checks ◆ |
 | G-11 | Every create, read of restricted material, change and export is written to the audit log. | E §15 ("independent auditability"); F | **[DB]** `compliance.audit_events` hash chain; API middleware ◆ |
 | G-12 | No individual-level profiling of voters or of the general public for persuasion. | A, E; NFR-PR-02 | No such entities exist in the data model; abuse detection ([§9](#9-prohibited-uses-and-abuse-prevention)) |
@@ -315,9 +315,9 @@ Rules:
 
 1. The authorisation records the issuing authority's own reference, the legal basis (statute and section), the purpose in plain words, the subject scope, the permitted modules and whether individuals may be targeted.
 2. The scanned instrument is stored in the vault; only its reference is kept in the row.
-3. A renewal is a new authorisation, not an edit of the old one ◆.
+3. A renewal is a new authorisation, not an edit of the old one **[DB]** (migration 0020: the terms never change, even for the owner; [ADR-0032](adr/0032-monitoring-and-analytics.md)).
 4. Thirty and seven days before `valid_until`, the authorisation officer and case leads are alerted ◆.
-5. Expiry is applied by a scheduled job that sets `status = 'expired'` and pauses dependent tasks ◆. The collection-task trigger already refuses periods that run past `valid_until` **[DB]**.
+5. Expiry is applied by a scheduled job that sets `status = 'expired'` and pauses dependent tasks **[DB]** (migration 0020: `intelligence.run_maintenance`, run by the monitoring worker; revocation stops dependent tasks at once). The collection-task trigger already refuses periods that run past `valid_until` **[DB]**.
 
 ---
 
@@ -359,7 +359,7 @@ A finding's `confidence` (`low`, `moderate`, `high`) is the analyst's overall ju
 
 ### 11.1 API ◆
 
-Paths follow F's style ([07 §2](07-api-contracts.md)); full contracts to be added to the OpenAPI file.
+Paths follow F's style ([07 §2](07-api-contracts.md)). **Implemented in M9 part 1** ([ADR-0032](adr/0032-monitoring-and-analytics.md)), in the OpenAPI file: legal authorisations (verification at `…/:id/verification`, and `…/:id/revocation`), sources (with `PATCH /intelligence/sources/:id`), collection tasks (activation at `…/:id/activation`) and alerts (triage as `PATCH /intelligence/alerts/:id`). Collection is created and activated by the case investigator. Cases, findings, evidence and incidents follow in parts 2 and 3.
 
 | Method and path | Purpose | Permission |
 |---|---|---|
@@ -375,7 +375,7 @@ Paths follow F's style ([07 §2](07-api-contracts.md)); full contracts to be add
 
 ### 11.2 Events ◆
 
-`intelligence.authorisation.activated`, `intelligence.authorisation.expired`, `intelligence.collection.refused`, `intelligence.alert.raised`, `intelligence.case.opened`, `intelligence.finding.released`, `intelligence.evidence.registered`, `intelligence.custody.integrity_failed`, `incident.declared`, `incident.severity_changed`, `incident.closed`. They are written to `events.outbox` in the same transaction as the change ([05 §4](05-technical-architecture.md#4-event-architecture-source-f)).
+Implemented in M9 part 1: `intelligence.authorisation.activated`, `.revoked` and `.expired`, `intelligence.collection.started`, `.stopped` and `.refused`, `intelligence.alert.raised`. Specified: `intelligence.authorisation.activated`, `intelligence.authorisation.expired`, `intelligence.collection.refused`, `intelligence.alert.raised`, `intelligence.case.opened`, `intelligence.finding.released`, `intelligence.evidence.registered`, `intelligence.custody.integrity_failed`, `incident.declared`, `incident.severity_changed`, `incident.closed`. They are written to `events.outbox` in the same transaction as the change ([05 §4](05-technical-architecture.md#4-event-architecture-source-f)).
 
 ---
 

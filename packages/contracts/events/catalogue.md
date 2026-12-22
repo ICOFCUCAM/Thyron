@@ -117,6 +117,8 @@ Implemented in M8 ([ADR-0031](../../../docs/spec/adr/0031-publishing-engine.md))
 | Event | Status | Producer | Consumers | Payload fields |
 |---|---|---|---|---|
 | `analytics.snapshot.created` | F | analytics | notifications | `snapshot_id`, `snapshot_type`, `period_start`, `period_end` |
+| `analytics.report.ready` | Proposed (M9) | analytics (monitoring worker) | notifications | `report_id`, `status` |
+| `analytics.report.failed` | Proposed (M9) | analytics (monitoring worker) | notifications, operations | `report_id`, `status` |
 | `compliance.case.opened` | F | compliance | notifications | `compliance_case_id`, `case_type`, `owner_id`, `due_at` |
 | `compliance.case.closed` | F | compliance | notifications, analytics | `compliance_case_id`, `case_type`, `closed_at` |
 | `compliance.alert.created` | Proposed | compliance | notifications | `policy_decision_id`, `policy_code`, `decision`, `subject_type`, `subject_id` |
@@ -131,10 +133,14 @@ Implemented in M8 ([ADR-0031](../../../docs/spec/adr/0031-publishing-engine.md))
 | Event | Status | Producer | Consumers | Payload fields |
 |---|---|---|---|---|
 | `intelligence.authorisation.activated` | Editor | intelligence | compliance | `authorisation_id`, `reference`, `permitted_modules`, `valid_until`, `verified_by` |
+| `intelligence.authorisation.revoked` | Proposed (M9) | intelligence | compliance, collection workers | `authorisation_id`, `reference`, `revoked_by`, `reason`, `was` (`pending` for a rejection, `active` for a revocation) |
 | `intelligence.authorisation.expired` | Editor | intelligence (scheduler) | intelligence (stop dependent collection), compliance, notifications | `authorisation_id`, `reference` |
 | `intelligence.collection.started` | Editor | intelligence | collection workers, compliance | `collection_task_id`, `module_code`, `targets_individuals`, `authorisation_id`, `ends_at` |
 | `intelligence.collection.stopped` | Editor | intelligence | collection workers, compliance | `collection_task_id`, `status`, `reason` |
-| `intelligence.alert.raised` | Editor | intelligence (rules, AI agents) | notifications, incident | `alert_id`, `module_code`, `severity`, `generated_by` |
+| `intelligence.collection.refused` | Proposed (M9; named in 19 §11.2) | intelligence | compliance | `collection_task_id`, `module_code`, `reason` (the problem code) |
+| `intelligence.alert.raised` | Editor | intelligence (rules, AI agents) | notifications, incident | `alert_id`, `module_code`, `severity`, `generated_by`, `rule_code` |
+
+Implemented in M9 part 1 ([ADR-0032](../../../docs/spec/adr/0032-monitoring-and-analytics.md)): the authorisation, collection and alert events above, and `analytics.report.ready` and `.failed`. The worker's events carry actor `service`, `monitoring-worker`.
 | `intelligence.case.opened` | Editor | intelligence | compliance | `case_id`, `case_type`, `classification`, `authorisation_id` |
 | `intelligence.finding.released` | Editor | intelligence | notifications, compliance | `finding_id`, `case_id`, `consequential`, `reviewed_by` |
 | `intelligence.evidence.registered` | Editor | intelligence | compliance | `evidence_id`, `case_id`, `sha256` |
