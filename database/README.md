@@ -35,6 +35,8 @@ with a test suite that proves the security rules hold in the database itself
 | `0025_national_package_access.sql` | M11 security finding: `national.configuration_package` runs with the caller's rights and is not executable by PUBLIC |
 | `0026_publishing_and_analytics_fixes.sql` | M11 load and reliability findings: indexes for analytics per account and per item; the receipt locks the item so concurrent completions keep the post's record; exponential backoff when no retry-after is given |
 | `0027_contract_currency_from_country.sql` | M12 (D-25, THYRON is global): no fixed default currency; a contract without one takes its customer's national environment's currency, and is refused if there is none |
+| `0028_evidence_objects_verified_deletion.sql` | M14 ([ADR-0039](../docs/spec/adr/0039-multi-country-and-sovereign-deployment.md)): evidence objects recorded with their storage version, retention and legal hold (`compliance.stored_objects`); deletion after exit, scheduled only after the confirmed exit export, refused or blocked under a legal hold, run by the worker in bounded batches under per-table rules (`compliance.deletion_rules`: deleted, kept with a reason, or kept in part), people who belong to no other customer anonymised, the result proved table by table, the key step recorded, and an unchangeable deletion certificate |
+| `0029_language_packs_ghana.sql` | M14: the English (Ghana) language pack, and Akan, Ewe, Ga and Dagbani as beta packs with no interface text yet |
 
 ## Rules the database enforces
 

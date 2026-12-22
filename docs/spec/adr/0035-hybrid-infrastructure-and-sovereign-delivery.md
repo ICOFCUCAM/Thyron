@@ -128,8 +128,8 @@ The work was built in parallel on three branches and merged after review. Every 
     - the choice of HSM product and signing hosts;
     - image signing and provenance.
   - **Hybrid and platform pieces:**
-    - the hybrid mutual-TLS gateway, its private CA and the Plane B agent;
-    - an evidence store on object-locked storage (the API still writes to a file system);
+    - the hybrid mutual-TLS gateway, its private CA and the Plane B agent (built in M14, ADR-0039);
+    - an evidence store on object-locked storage (built in M14, ADR-0039);
     - a setting to choose which runners a process starts;
     - queue-based autoscaling;
     - platform services such as ingress, WAF and External Secrets;

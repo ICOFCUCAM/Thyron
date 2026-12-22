@@ -144,5 +144,8 @@
   "ui.status.verified_available": "تم التحقق من التوفر",
   "ui.status.verifying": "قيد التحقق",
   "ui.status.withdrawn": "مسحوب",
-  "ui.toast.dismiss": "إغلاق الرسالة"
+  "ui.toast.dismiss": "إغلاق الرسالة",
+  "ui.status.blocked": "محظور",
+  "ui.status.executed": "منفّذ",
+  "ui.status.scheduled": "مجدول"
 }

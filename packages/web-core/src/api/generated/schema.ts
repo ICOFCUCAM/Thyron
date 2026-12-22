@@ -3196,6 +3196,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/global/tenants/{tenantId}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Schedule the deletion of a terminated customer's data
+         * @description Once per customer (`409 compliance.deletion_scheduled`), for a terminated customer (`409 compliance.tenant_not_terminated`) whose exit export was confirmed (`409 compliance.export_not_confirmed`). Refused while a legal hold is in force (`409 compliance.legal_hold_in_force`, naming the holds). The deletion worker executes it in bounded batches. Emits `compliance.tenant_deletion.scheduled`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["scheduleTenantDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/tenant-deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List deletions after exit
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listTenantDeletions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/tenant-deletions/{deletionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A deletion with its tables and stored objects
+         * @description Table names, row counts, object hashes and dates; never customer content.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getTenantDeletion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/tenant-deletions/{deletionId}/key-destruction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the cryptographic-erasure step
+         * @description After execution and before the certificate (`409 compliance.deletion_not_executed`). Emits `compliance.tenant_deletion.key_destruction_recorded`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordKeyDestruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/tenant-deletions/{deletionId}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The deletion certificate
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getDeletionCertificate"];
+        put?: never;
+        /**
+         * Issue the deletion certificate
+         * @description Built from what the database recorded and checked by it again (`422 compliance.certificate_invalid`); needs the key step (`409 compliance.key_step_required`). Final: the deletion is completed and never changes. Emits `compliance.tenant_deletion.completed`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["issueDeletionCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compliance/deletion-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deletion certificates of customers you owned
+         * @description For the people who owned the customer when its deletion started (matched by their sign-in subject, kept as a hash when their records were anonymised), for as long as the customer's tombstone remains. Nobody else sees them. A person has at most a few: one page.
+         */
+        get: operations["listMyDeletionCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5536,12 +5668,21 @@ export interface components {
             /** @description Required to withdraw */
             note?: string;
         };
-        /** @description The object is stored write-once, named by its hash. */
+        /** @description The object is stored write-once, named by its hash (ADR-0033, ADR-0035). On object-locked storage it is kept in compliance mode for the evidence retention period; it can be neither overwritten nor deleted through the API. */
         EvidenceUpload: {
             /** @description worm://evidence/{tenant}/{sha256} */
             upload_ref: string;
             sha256: string;
             size_bytes: number;
+            /** @description The object version the store assigned (object-locked storage); null on the development file store */
+            version_id: string | null;
+            /**
+             * Format: date-time
+             * @description End of the compliance-mode object lock; null on the development file store
+             */
+            retain_until: string | null;
+            /** @description Written under an object legal hold, because a legal hold in force covers the case */
+            legal_hold: boolean;
         };
         /** @description The evidence number is the natural key: a retry with the same number, case and hash returns the item. */
         EvidenceCreate: {
@@ -5577,6 +5718,8 @@ export interface components {
             /** Format: uuid */
             observation_id?: string | null;
             storage_ref: string;
+            /** @description The object version registered; every read re-hashes this version. Named in the registration custody event */
+            storage_version_id?: string | null;
             sha256: string;
             /** @description Bytes, as a decimal string (64-bit) */
             size_bytes: string;
@@ -6231,6 +6374,143 @@ export interface components {
             /** Format: date-time */
             occurred_at: string;
         };
+        TenantDeletionSchedule: {
+            /**
+             * Format: uuid
+             * @description The customer's exit export, delivered and confirmed by its owner
+             */
+            export_id: string;
+            /**
+             * Format: date-time
+             * @description Default: when the 30-day clock ends. Later only with contract_reference (422 `compliance.contract_reference_required`); never earlier (422 `compliance.deletion_too_early`)
+             */
+            execute_after?: string;
+            /** @description The contract clause that sets a later deletion */
+            contract_reference?: string;
+            reason: string;
+        };
+        HoldRef: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            placed_at?: string;
+            /** Format: date-time */
+            released_at?: string | null;
+            /** @description The kinds of thing the hold names */
+            scope?: string[];
+        };
+        /** @description Refused while a legal hold is in force (409 `compliance.legal_hold_in_force`, naming the holds); a hold placed while it runs blocks it until released. */
+        TenantDeletion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id: string;
+            /** Format: uuid */
+            export_id: string;
+            export_manifest_sha256?: string;
+            /** Format: date-time */
+            export_confirmed_at?: string;
+            /** @enum {string} */
+            status: "scheduled" | "blocked" | "executing" | "executed" | "completed";
+            /** Format: date-time */
+            deletion_due_at: string;
+            /** Format: date-time */
+            execute_after: string;
+            contract_reference?: string | null;
+            schedule_reason?: string;
+            /** Format: uuid */
+            scheduled_by: string;
+            /** Format: date-time */
+            scheduled_at: string;
+            /** Format: date-time */
+            blocked_at?: string | null;
+            blocking_holds?: components["schemas"]["HoldRef"][];
+            /** Format: date-time */
+            started_at?: string | null;
+            /** Format: date-time */
+            executed_at?: string | null;
+            executed_by?: string | null;
+            holds_at_execution?: components["schemas"]["HoldRef"][];
+            /** @enum {string} */
+            key_outcome: "pending" | "scheduled_for_destruction" | "destroyed" | "not_applicable";
+            key_id?: string | null;
+            /** Format: date-time */
+            key_destroy_at?: string | null;
+            key_evidence?: string | null;
+            /** Format: uuid */
+            key_recorded_by?: string | null;
+            /** Format: date-time */
+            key_recorded_at?: string | null;
+            certificate_sha256?: string | null;
+            /** Format: uuid */
+            completed_by?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /** @description In GET /global/tenant-deletions/{deletionId} only */
+            tables?: components["schemas"]["TenantDeletionTable"][];
+            /** @description In GET /global/tenant-deletions/{deletionId} only */
+            objects?: components["schemas"]["TenantDeletionObject"][];
+        };
+        TenantDeletionTable: {
+            table_name: string;
+            /** @enum {string} */
+            disposition: "delete" | "retain" | "anonymise" | "partial";
+            reason: string;
+            ord?: number;
+            /** @description Decimal string */
+            rows_before: string;
+            rows_after?: string | null;
+            deleted_rows?: string;
+            anonymised_rows?: string;
+            done?: boolean;
+        };
+        /** @description Objects under object lock cannot be deleted before retain_until; the bucket's lifecycle rule deletes them when it ends. */
+        TenantDeletionObject: {
+            ref: string;
+            sha256: string;
+            /** @enum {string} */
+            purpose: "evidence" | "export";
+            /** Format: uuid */
+            evidence_id?: string | null;
+            version_id?: string | null;
+            /** @enum {string|null} */
+            state?: "absent" | "retained_under_object_lock" | "awaiting_lifecycle_expiry" | "object_legal_hold" | null;
+            size_bytes?: string | null;
+            /** Format: date-time */
+            retain_until?: string | null;
+            /** Format: date-time */
+            checked_at?: string | null;
+        };
+        /** @description Records a step a person performs with the key service; the platform cannot verify it (422 `compliance.key_step_invalid`). */
+        KeyDestruction: {
+            /** @enum {string} */
+            outcome: "scheduled_for_destruction" | "destroyed" | "not_applicable";
+            /** @description The per-tenant data key (required unless not_applicable) */
+            key_id?: string;
+            /**
+             * Format: date-time
+             * @description When the key service destroys a key scheduled for destruction (required then, in the future)
+             */
+            destroy_at?: string;
+            /** @description What the person did with the key service and its evidence (request id, second officer) */
+            evidence: string;
+        };
+        DeletionCertificate: {
+            /** Format: uuid */
+            deletion_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** @description Format `thyron.deletion-certificate/1` */
+            certificate: {
+                [key: string]: unknown;
+            };
+            /** @description SHA-256 of `text` */
+            certificate_sha256: string;
+            /** @description The canonical JSON (keys sorted, no whitespace, UTF-8) that was hashed; sign it offline with `thyron-release certificate sign` */
+            text: string;
+            /** Format: date-time */
+            completed_at?: string;
+        };
         CountryListEnvelope: {
             data: components["schemas"]["Country"][];
             meta: components["schemas"]["Meta"];
@@ -6765,6 +7045,22 @@ export interface components {
         };
         DataExportFileEnvelope: {
             data: components["schemas"]["DataExportFile"];
+            meta: components["schemas"]["Meta"];
+        };
+        TenantDeletionEnvelope: {
+            data: components["schemas"]["TenantDeletion"];
+            meta: components["schemas"]["Meta"];
+        };
+        TenantDeletionListEnvelope: {
+            data: components["schemas"]["TenantDeletion"][];
+            meta: components["schemas"]["Meta"];
+        };
+        DeletionCertificateEnvelope: {
+            data: components["schemas"]["DeletionCertificate"];
+            meta: components["schemas"]["Meta"];
+        };
+        DeletionCertificateListEnvelope: {
+            data: components["schemas"]["DeletionCertificate"][];
             meta: components["schemas"]["Meta"];
         };
     };
@@ -15061,6 +15357,262 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    scheduleTenantDeletion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantDeletionSchedule"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDeletionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listTenantDeletions: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter */
+                status?: "scheduled" | "blocked" | "executing" | "executed" | "completed";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDeletionListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getTenantDeletion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                deletionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDeletionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordKeyDestruction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                deletionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyDestruction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDeletionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDeletionCertificate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                deletionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionCertificateEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    issueDeletionCertificate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                deletionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionCertificateEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMyDeletionCertificates: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionCertificateListEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
         };
     };

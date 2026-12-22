@@ -144,5 +144,8 @@
   "ui.status.verified_available": "Verified available",
   "ui.status.verifying": "Verifying",
   "ui.status.withdrawn": "Withdrawn",
-  "ui.toast.dismiss": "Dismiss message"
+  "ui.toast.dismiss": "Dismiss message",
+  "ui.status.blocked": "Blocked",
+  "ui.status.executed": "Executed",
+  "ui.status.scheduled": "Scheduled"
 }

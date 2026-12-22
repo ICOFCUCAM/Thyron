@@ -144,5 +144,8 @@
   "ui.status.verified_available": "Disponibilité vérifiée",
   "ui.status.verifying": "Vérification en cours",
   "ui.status.withdrawn": "Retiré",
-  "ui.toast.dismiss": "Fermer le message"
+  "ui.toast.dismiss": "Fermer le message",
+  "ui.status.blocked": "Bloqué",
+  "ui.status.executed": "Exécuté",
+  "ui.status.scheduled": "Planifié"
 }
