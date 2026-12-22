@@ -1,0 +1,15 @@
+{
+  "format": "thyron.release-evidence/1",
+  "release": "<release version>",
+  "evidence": "legal-compliance-assessment",
+  "scope": {
+    "jurisdiction": "GH"
+  },
+  "outcome": null,
+  "date": null,
+  "reference": null,
+  "approver": null,
+  "prepared_by": null,
+  "documents": [],
+  "notes": "Blank record for Ghana (GH), prepared by engineering for milestone M14. NOT SIGNED: it has no approver, date, reference or outcome, so the release-gate runner reports it as missing evidence. Launching in Ghana needs the owner's decision (roadmap 12 section 2.1, M14); fill this record only when the named approver has signed. See docs/pilot/launch-gh.md. Approver: legal counsel qualified in Ghana (role legal_counsel), named in the sign-off record of docs/legal-review/jurisdictions/gh/README.md section 4; attach the signed assessment under documents/ with its SHA-256."
+}

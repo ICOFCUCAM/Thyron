@@ -170,6 +170,81 @@ class RunnerTest(unittest.TestCase):
         gates_text = text(os.path.join(HERE, "gates.json"))
         self.assertNotRegex(gates_text, r'"(US|GH|GB|FR|NO)"')
 
+    # -- Ghana, the candidate second launch country (M14)
+    def test_scope_example_takes_platforms_from_the_country_files(self):
+        """The US+GH scope example offers, per country, every platform its national configuration does not mark unavailable."""
+        scope = load(os.path.join(HERE, "templates", "scope.example.json"))
+        self.assertEqual(scope["jurisdictions"], ["US", "GH"])
+        for code in scope["jurisdictions"]:
+            country = load(os.path.join(REPO, "tools", "pilot", "countries", f"{code.lower()}.json"))
+            offered = [p["platform"] for p in country["platform_availability"] if p["status"] != "unavailable"]
+            self.assertEqual(sorted(scope["platforms"][code]), sorted(offered), code)
+        jur, platforms = rg.parse_scope(None, None, os.path.join(HERE, "templates", "scope.example.json"))
+        self.assertEqual(jur, ["US", "GH"])
+        self.assertNotIn("tiktok", platforms["GH"])
+
+    def ghana_blank_records(self):
+        rdir = os.path.join(HERE, "templates", "gh", "records")
+        names = sorted(n for n in os.listdir(rdir) if n.endswith(".json"))
+        for n in names:
+            rec = load(os.path.join(rdir, n))
+            self.assertEqual(rec["format"], rg.EVIDENCE_FORMAT, n)
+            rec["release"] = RELEASE  # as if copied into the release folder, still unsigned
+            self.record(n, rec)
+        return names
+
+    def test_ghana_blank_records_are_never_signed(self):
+        rdir = os.path.join(HERE, "templates", "gh", "records")
+        for n in os.listdir(rdir):
+            rec = load(os.path.join(rdir, n))
+            for field in ("approver", "prepared_by", "outcome", "date", "reference"):
+                self.assertIsNone(rec[field], f"{n}: {field} must stay blank in the template")
+            self.assertEqual(rec["documents"], [], n)
+            scope = rec["scope"]
+            self.assertEqual(scope.get("jurisdiction") or scope.get("jurisdictions"), "GH" if "jurisdiction" in scope else ["GH"], n)
+
+    def test_ghana_blank_records_report_missing_evidence(self):
+        """With the real gates, the US+GH scope example and Ghana's blank records, no Ghana gate passes."""
+        names = self.ghana_blank_records()
+        self.assertEqual(len(names), 7)
+        code, rep = self.run_gates("--scope", os.path.join(HERE, "templates", "scope.example.json"),
+                                   gates=os.path.join(HERE, "gates.json"), jurisdictions=None, platforms=None)
+        self.assertEqual(code, 1)
+        self.assertEqual(rep["overall"], "not_ready")
+        self.assertEqual(rep["summary"]["passed"], 0)
+        self.assertEqual(rep["jurisdictions"], ["US", "GH"])
+        for gid, eid in (("G-04", "platform-permissions"), ("G-06", "legal-compliance-assessment"), ("G-10", "monitoring-operational")):
+            g = self.gate(rep, gid)
+            self.assertEqual(g["status"], "missing_evidence", gid)
+            gh_units = [q for q in g["requirements"] if q.get("id") == eid and q["unit"].endswith("GH")]
+            self.assertTrue(gh_units, gid)
+            for q in gh_units:
+                self.assertEqual(q["status"], "missing_evidence", (gid, q["unit"]))
+                text_ = " ".join(q["reasons"])
+                self.assertIn("invalid: no approver", text_)
+                self.assertIn("invalid: outcome must be passed or failed", text_)
+            us_units = [q for q in g["requirements"] if q.get("id") == eid and q["unit"].endswith("US")]
+            for q in us_units:
+                self.assertEqual(q["status"], "missing_evidence")
+                self.assertIn("record for", " ".join(q["reasons"]))
+        g4 = self.gate(rep, "G-04")
+        self.assertEqual(sorted(q["unit"] for q in g4["requirements"] if q["unit"].endswith(":GH")),
+                         sorted(f"{p}:GH" for p in ["facebook", "instagram", "x", "linkedin", "youtube"]))
+        self.assertEqual(self.gate(rep, "G-12")["status"], "missing_evidence")
+
+    def test_ghana_record_signed_by_a_non_lawyer_still_does_not_pass(self):
+        self.ghana_blank_records()
+        path = os.path.join(self.release_dir, "records", "legal-compliance-assessment.GH.json")
+        rec = load(path)
+        rec.update({"outcome": "passed", "date": day(-1), "reference": "LEGAL-GH-TEST",
+                    "approver": {"name": "Somebody", "role": "compliance_officer"}, "documents": [self.document("documents/gh.pdf")]})
+        save(rec, path)
+        _, rep = self.run_gates("--scope", os.path.join(HERE, "templates", "scope.example.json"),
+                                gates=os.path.join(HERE, "gates.json"), jurisdictions=None, platforms=None)
+        gh = next(q for q in self.gate(rep, "G-06")["requirements"] if q["unit"] == "GH")
+        self.assertEqual(gh["status"], "missing_evidence")
+        self.assertIn("may not sign this", " ".join(gh["reasons"]))
+
     # -- missing evidence
     def test_gate_with_missing_evidence(self):
         code, rep = self.run_gates()

@@ -1,0 +1,20 @@
+{
+  "format": "thyron.release-evidence/1",
+  "release": "<release version>",
+  "evidence": "monitoring-operational",
+  "scope": {
+    "jurisdiction": "GH"
+  },
+  "outcome": null,
+  "date": null,
+  "reference": null,
+  "approver": null,
+  "prepared_by": null,
+  "measurements": {
+    "alert_rules_loaded": null,
+    "test_page_acknowledged": null,
+    "dashboards_cover_slos": null
+  },
+  "documents": [],
+  "notes": "Blank record for Ghana (GH), prepared by engineering for milestone M14. NOT SIGNED: it has no approver, date, reference or outcome, so the release-gate runner reports it as missing evidence. Launching in Ghana needs the owner's decision (roadmap 12 section 2.1, M14); fill this record only when the named approver has signed. See docs/pilot/launch-gh.md. Covers the deployments serving the Ghana national environment (platform deployment af-shared-1 in tools/pilot/countries/gh.json); alerts carry national_environment=\"GH\". Approver: platform on-call lead or engineering lead."
+}

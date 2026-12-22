@@ -41,7 +41,11 @@ configuration error.
   maximum age, whether the evidence must postdate the candidate commit).
 - `release_gates.py`: the runner.
 - `test_release_gates.py`: its tests (`python3 -I tools/release-gates/test_release_gates.py`).
-- `templates/`: record and scope templates.
+- `templates/`: record and scope templates. `scope.example.json` is a release
+  targeting the United States and Ghana, with each country's platforms taken
+  from its national configuration (`tools/pilot/countries/`);
+  `templates/gh/records/` holds Ghana's blank, unsigned records for G-04, G-06
+  and G-10 (milestone M14), which the runner reports as missing evidence.
 
 The evidence format and the rules for when evidence counts are in
 [`release-evidence/README.md`](../../release-evidence/README.md).

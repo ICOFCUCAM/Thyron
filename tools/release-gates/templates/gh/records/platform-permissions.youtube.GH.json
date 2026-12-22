@@ -1,0 +1,18 @@
+{
+  "format": "thyron.release-evidence/1",
+  "release": "<release version>",
+  "evidence": "platform-permissions",
+  "scope": {
+    "platform": "youtube",
+    "jurisdictions": [
+      "GH"
+    ]
+  },
+  "outcome": null,
+  "date": null,
+  "reference": null,
+  "approver": null,
+  "prepared_by": null,
+  "documents": [],
+  "notes": "Blank record for Ghana (GH), prepared by engineering for milestone M14. NOT SIGNED: it has no approver, date, reference or outcome, so the release-gate runner reports it as missing evidence. Launching in Ghana needs the owner's decision (roadmap 12 section 2.1, M14); fill this record only when the named approver has signed. See docs/pilot/launch-gh.md. Platform youtube: marked unverified for Ghana in tools/pilot/countries/gh.json; record the app review or partner approval, scopes granted and terms version accepted for Ghana. Approver: integration lead or compliance officer."
+}
