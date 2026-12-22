@@ -32,7 +32,8 @@ export class ConfigError extends Error {}
 /** Sign-in steps by identity provider. Each resolves once the browser is back on the app. */
 export const SIGN_IN = {
   async 'dev-idp'(page, cfg, mark) {
-    await page.getByRole('button', { name: /sign in/i }).click({ timeout: cfg.timeoutMs });
+    // An app marks its sign-in button [data-synthetic="sign-in"], whatever the page's language; otherwise its English name.
+    await page.locator('[data-synthetic="sign-in"]').or(page.getByRole('button', { name: /sign in/i })).first().click({ timeout: cfg.timeoutMs });
     await page.waitForURL((u) => u.pathname === '/authorize', { timeout: cfg.timeoutMs });
     await page.getByRole('heading', { name: 'Choose a test user' }).waitFor({ timeout: cfg.timeoutMs });
     mark('sign_in_page');

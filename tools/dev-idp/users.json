@@ -6,6 +6,7 @@
     { "sub": "idp|investigator", "name": "Investigator A", "email": "investigator@a.test", "amr": ["pwd", "otp"], "locale": "es-MX", "zoneinfo": "America/Mexico_City", "description": "Tenant A, case investigator" },
     { "sub": "idp|custodian", "name": "Custodian A", "email": "custodian@a.test", "amr": ["pwd", "otp"], "locale": "ar-EG", "zoneinfo": "Africa/Cairo", "description": "Tenant A, evidence custodian" },
     { "sub": "idp|b-user", "name": "User B", "email": "user@b.test", "amr": ["pwd", "otp"], "locale": "ja-JP", "zoneinfo": "Asia/Tokyo", "description": "Tenant B, content creator" },
+    { "sub": "idp|agency-owner", "name": "Owner A", "email": "owner@a.test", "amr": ["pwd", "otp"], "locale": "en-GH", "zoneinfo": "Africa/Accra", "description": "Tenant A, tenant owner and publishing operator in Communications (agency portal e2e: tests/e2e/fixtures/agency-portal/seed.sql)" },
     { "sub": "idp|author-no-mfa", "name": "Author without MFA", "email": "author@a.test", "amr": ["pwd"], "description": "Signs in without a second factor (the API refuses: step-up required)" }
   ]
 }

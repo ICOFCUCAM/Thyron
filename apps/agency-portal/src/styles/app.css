@@ -1,0 +1,74 @@
+/* Agency portal layout. Design tokens and components come from @thyron/ui;
+   logical properties only, so every layout follows the text direction. */
+
+.app-centered { display: grid; place-items: center; min-block-size: 60vh; }
+
+.app-signin { min-block-size: 100vh; display: grid; place-items: center; padding: var(--thy-space-5); background: var(--thy-color-bg); }
+.app-signin__panel { inline-size: min(100%, 32rem); display: grid; gap: var(--thy-space-4); padding: var(--thy-space-6);
+  background: var(--thy-color-surface); border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-2); }
+.app-signin__panel:focus { outline: none; }
+.app-signin__brand { margin: 0; font-size: var(--thy-font-size-3); }
+.app-signin__title { margin: 0; font-size: var(--thy-font-size-4); line-height: var(--thy-line-height-tight); }
+
+.app-root { display: contents; }
+.app-context, .app-language { display: flex; align-items: center; gap: var(--thy-space-2); }
+.app-context__label, .app-language__label { font-size: var(--thy-font-size-0); color: var(--thy-color-text-muted); }
+.app-context__select, .app-language__select { inline-size: auto; max-inline-size: 16rem; }
+.app-user { display: inline-flex; align-items: center; gap: var(--thy-space-2); }
+.app-user__name { font-weight: var(--thy-font-weight-strong); }
+.app-footer { margin: 0; color: var(--thy-color-text-muted); font-size: var(--thy-font-size-0); }
+
+.app-page { display: grid; gap: var(--thy-space-5); }
+.app-page__header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--thy-space-4); }
+.app-page__title { margin: 0; font-size: var(--thy-font-size-5); line-height: var(--thy-line-height-tight); }
+.app-page__title:focus { outline: none; }
+.app-page__title:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); outline-offset: var(--thy-focus-offset); }
+.app-page__description { margin-block: var(--thy-space-2) 0; color: var(--thy-color-text-muted); max-inline-size: var(--thy-measure); }
+.app-page__actions, .app-actions { display: flex; flex-wrap: wrap; gap: var(--thy-space-2); align-items: center; }
+
+.app-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--thy-space-3); }
+.app-stat { padding: var(--thy-space-4); background: var(--thy-color-surface); border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-2);
+  display: grid; gap: var(--thy-space-1); }
+.app-stat__value { font-size: var(--thy-font-size-5); font-weight: var(--thy-font-weight-strong); }
+.app-stat__label { color: var(--thy-color-text-muted); }
+
+.app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: var(--thy-space-4); align-items: start; }
+.app-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--thy-space-4); }
+.app-subheading { font-size: var(--thy-font-size-2); margin-block: var(--thy-space-4) var(--thy-space-2); }
+.app-muted { color: var(--thy-color-text-muted); }
+.app-list { margin: 0; padding-inline-start: var(--thy-space-5); display: grid; gap: var(--thy-space-2); }
+.app-list__item { line-height: var(--thy-line-height); }
+.app-tags { display: inline-flex; flex-wrap: wrap; gap: var(--thy-space-1); margin-inline-start: var(--thy-space-2); }
+.app-tree { margin: 0; padding-inline-start: var(--thy-space-5); }
+.app-toolbar { display: flex; flex-wrap: wrap; gap: var(--thy-space-4); align-items: flex-end; }
+.app-check { display: inline-flex; align-items: center; gap: var(--thy-space-2); min-block-size: var(--thy-control-block-size); }
+.app-segmented { display: inline-flex; flex-wrap: wrap; gap: var(--thy-space-1); }
+
+.app-notes { display: grid; gap: var(--thy-space-2); margin-block-start: var(--thy-space-3); }
+.app-notice { padding: var(--thy-space-3) var(--thy-space-4); border-radius: var(--thy-radius-1); border-inline-start: 4px solid var(--thy-tone-info-fg);
+  background: var(--thy-tone-info-bg); color: var(--thy-color-text); }
+.app-notice > :first-child { margin-block-start: 0; }
+.app-notice > :last-child { margin-block-end: 0; }
+.app-notice--warning { border-inline-start-color: var(--thy-tone-warning-fg); background: var(--thy-tone-warning-bg); }
+.app-notice--danger { border-inline-start-color: var(--thy-tone-danger-fg); background: var(--thy-tone-danger-bg); }
+
+.app-dl { margin: 0; display: grid; gap: var(--thy-space-2); }
+.app-dl__row { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr; gap: var(--thy-space-3); }
+.app-dl dt { color: var(--thy-color-text-muted); }
+.app-dl dd { margin: 0; overflow-wrap: anywhere; }
+.app-id, .app-token { font-family: var(--thy-font-family-mono); font-size: var(--thy-font-size-0); overflow-wrap: anywhere; }
+.app-token { display: block; padding: var(--thy-space-3); background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1); user-select: all; }
+
+/* Campaign Calendar: a table of weeks; each day cell lists its publications. */
+.app-cal__title { margin-block: 0 var(--thy-space-2); font-size: var(--thy-font-size-3); }
+.app-cal { inline-size: 100%; border-collapse: collapse; table-layout: fixed; min-inline-size: 42rem; }
+.app-cal th { padding: var(--thy-space-2); text-align: start; font-size: var(--thy-font-size-0); color: var(--thy-color-text-muted); border-block-end: 1px solid var(--thy-color-border); }
+.app-cal__day { vertical-align: top; padding: var(--thy-space-2); border: 1px solid var(--thy-color-border-subtle); }
+.app-cal--month .app-cal__day { block-size: 7rem; }
+.app-cal--week .app-cal__day { block-size: 14rem; }
+.app-cal__day--outside { background: var(--thy-color-bg); color: var(--thy-color-text-muted); }
+.app-cal__day--today { box-shadow: inset 0 0 0 2px var(--thy-color-accent); }
+.app-cal__date { font-weight: var(--thy-font-weight-strong); margin-block-end: var(--thy-space-1); }
+.app-cal__items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--thy-space-1); }
+.app-cal__item { font-size: var(--thy-font-size-0); overflow-wrap: anywhere; }
+.app-cal__link { display: inline; }

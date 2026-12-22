@@ -138,7 +138,10 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
   const navigate = deps.navigate ?? ((url) => { globalThis.location.assign(url); });
   const replaceUrl = deps.replaceUrl ?? ((url) => { globalThis.history?.replaceState(null, '', url); });
   const storage = (): TransientStorage => deps.transientStorage ?? globalThis.sessionStorage;
-  const httpOptions = deps.fetch ? { [oauth.customFetch]: deps.fetch } : {};
+  // Plain http is accepted only for an issuer on a loopback host (the development sign-in provider),
+  // as loadRuntimeConfig already enforces; oauth4webapi refuses it otherwise.
+  const loopbackHttp = issuer.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(issuer.hostname);
+  const httpOptions = { ...(deps.fetch ? { [oauth.customFetch]: deps.fetch } : {}), ...(loopbackHttp ? { [oauth.allowInsecureRequests]: true } : {}) };
   const scopes = ['openid', ...(config.scopes ?? ['profile', 'email', 'offline_access'])].filter((s, i, a) => a.indexOf(s) === i);
 
   let as: oauth.AuthorizationServer | undefined;
