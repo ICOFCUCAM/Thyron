@@ -1,0 +1,94 @@
+/* THYRON staff console: layout on top of @thyron/ui. Design tokens only,
+   logical properties only (right to left works without overrides). */
+
+.ga-brand { display: inline-flex; align-items: baseline; gap: var(--thy-space-2); }
+.ga-brand__product { font-size: var(--thy-font-size-1); color: var(--thy-color-text-muted); font-weight: var(--thy-font-weight-regular); }
+
+.ga-header-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--thy-space-3); }
+.ga-header-actions .thy-field { margin-block-end: 0; }
+.ga-user { display: inline-flex; align-items: center; gap: var(--thy-space-2); padding-block-end: var(--thy-space-2); }
+.ga-user__name { font-weight: var(--thy-font-weight-strong); }
+
+.ga-staff-banner {
+  margin-block-end: var(--thy-space-5);
+  padding-block: var(--thy-space-3);
+  padding-inline: var(--thy-space-4);
+  border-inline-start: var(--thy-space-1) solid var(--thy-tone-warning-fg);
+  background: var(--thy-tone-warning-bg);
+  color: var(--thy-tone-warning-fg);
+  border-radius: var(--thy-radius-1);
+}
+
+.ga-live {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+.ga-centered { display: grid; place-items: center; min-block-size: 80vb; padding: var(--thy-space-5); }
+.ga-centered__card { max-inline-size: 36rem; padding: var(--thy-space-5); display: flex; flex-direction: column; gap: var(--thy-space-3); }
+.ga-centered__title { margin: 0; font-size: var(--thy-font-size-4); }
+.ga-startup-error { margin: var(--thy-space-6); font-family: var(--thy-font-family); }
+
+.ga-page { display: flex; flex-direction: column; gap: var(--thy-space-5); }
+.ga-page-header { display: flex; flex-direction: column; gap: var(--thy-space-2); }
+.ga-page-title { margin: 0; font-size: var(--thy-font-size-5); line-height: var(--thy-line-height-tight); }
+.ga-page-title:focus { outline: none; }
+.ga-page-title:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); outline-offset: var(--thy-focus-offset); }
+.ga-page-intro { margin: 0; color: var(--thy-color-text-muted); max-inline-size: var(--thy-measure); }
+
+.ga-actions { display: flex; flex-wrap: wrap; gap: var(--thy-space-2); align-items: center; }
+
+.ga-section { display: flex; flex-direction: column; gap: var(--thy-space-3); }
+.ga-section__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--thy-space-3); }
+.ga-section__title { margin: 0; font-size: var(--thy-font-size-3); }
+.ga-subtitle { margin-block: var(--thy-space-3) var(--thy-space-1); font-size: var(--thy-font-size-1); }
+
+.ga-grid { display: grid; gap: var(--thy-space-4); grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+.ga-card--wide { grid-column: 1 / -1; }
+
+.ga-counts { display: flex; flex-wrap: wrap; gap: var(--thy-space-3); margin: 0 0 var(--thy-space-3); padding: 0; list-style: none; }
+.ga-counts li { display: inline-flex; align-items: center; gap: var(--thy-space-1); }
+.ga-counts__n { font-weight: var(--thy-font-weight-strong); font-variant-numeric: tabular-nums; }
+.ga-list { margin: 0; padding-inline-start: var(--thy-space-4); display: flex; flex-direction: column; gap: var(--thy-space-1); }
+
+.ga-muted { color: var(--thy-color-text-muted); }
+.ga-code { font-family: var(--thy-font-family-mono); font-size: 0.92em; overflow-wrap: anywhere; }
+.ga-you { color: var(--thy-tone-info-fg); }
+
+.ga-facts { display: grid; grid-template-columns: minmax(10rem, max-content) 1fr; gap: var(--thy-space-2) var(--thy-space-4); margin: 0; }
+.ga-facts__row { display: contents; }
+.ga-facts dt { font-weight: var(--thy-font-weight-strong); }
+.ga-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.ga-callout { padding-block: var(--thy-space-3); padding-inline: var(--thy-space-4); border-radius: var(--thy-radius-1); border-inline-start: var(--thy-space-1) solid; }
+.ga-callout p { margin-block: var(--thy-space-1) 0; }
+.ga-callout ul { margin-block: var(--thy-space-2); }
+.ga-callout__title { margin: 0; font-size: var(--thy-font-size-2); }
+.ga-callout--warning { background: var(--thy-tone-warning-bg); color: var(--thy-tone-warning-fg); }
+.ga-callout--pending { background: var(--thy-tone-info-bg); color: var(--thy-tone-info-fg); }
+.ga-callout--info { background: var(--thy-tone-info-bg); color: var(--thy-tone-info-fg); }
+.ga-activation { display: flex; flex-direction: column; gap: var(--thy-space-3); align-items: flex-start; }
+
+.ga-load-error { padding: var(--thy-space-4); border: 1px solid var(--thy-color-danger); border-radius: var(--thy-radius-1); }
+.ga-load-error__title { margin-block-start: 0; font-weight: var(--thy-font-weight-strong); }
+.ga-problem-detail { margin-block: var(--thy-space-2); }
+.ga-problem-detail__label { font-weight: var(--thy-font-weight-strong); }
+
+.ga-tree, .ga-tree__group { list-style: none; margin: 0; padding-inline-start: 0; }
+.ga-tree__group { padding-inline-start: var(--thy-space-5); border-inline-start: 1px solid var(--thy-color-border-subtle); margin-inline-start: var(--thy-space-2); }
+.ga-tree__item { padding-block: var(--thy-space-1); }
+.ga-tree__label { display: inline-flex; flex-wrap: wrap; gap: var(--thy-space-2); align-items: baseline; }
+
+.ga-profiles { display: flex; flex-direction: column; gap: var(--thy-space-4); }
+.ga-profile { display: flex; flex-direction: column; gap: var(--thy-space-3); padding: var(--thy-space-4); border: 1px solid var(--thy-color-border); border-radius: var(--thy-radius-2); background: var(--thy-color-surface); }
+.ga-profile__head { display: flex; flex-wrap: wrap; gap: var(--thy-space-2); align-items: center; }
+.ga-profile__title { margin: 0; font-size: var(--thy-font-size-2); flex: 1 1 20rem; }
+
+.ga-json { margin: 0; padding: var(--thy-space-3); max-block-size: 24rem; overflow: auto; background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1);
+  font-family: var(--thy-font-family-mono); font-size: var(--thy-font-size-0); text-align: start; }
+.ga-details summary { cursor: pointer; color: var(--thy-color-link); }
+
+.ga-fieldset { border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-1); padding: var(--thy-space-3); margin: 0 0 var(--thy-space-4); }
+.ga-fieldset legend { font-weight: var(--thy-font-weight-strong); padding-inline: var(--thy-space-1); }
+
+.ga-footer { margin: 0; color: var(--thy-color-text-muted); font-size: var(--thy-font-size-0); }

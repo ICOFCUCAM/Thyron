@@ -12,7 +12,8 @@
     "packages/release-tools",
     "packages/web-core",
     "packages/ui",
-    "services/core-api"
+    "services/core-api",
+    "apps/global-admin"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
