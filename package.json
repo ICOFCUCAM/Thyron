@@ -12,6 +12,7 @@
     "packages/release-tools",
     "packages/web-core",
     "packages/ui",
+    "apps/client-portal",
     "services/core-api"
   ],
   "scripts": {

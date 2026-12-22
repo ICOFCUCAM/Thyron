@@ -8,7 +8,10 @@ import { expect, type Page } from '@playwright/test';
  */
 export async function signInAs(page: Page, appUrl: string, sub: string, opts: { startPath?: string; signInName?: RegExp } = {}) {
   await page.goto(new URL(opts.startPath ?? '/', appUrl).toString());
-  await page.getByRole('button', { name: opts.signInName ?? /sign in/i }).click();
+  // Applications mark their sign-in button with data-synthetic="sign-in" (its name is in the user's language).
+  const button = opts.signInName ? page.getByRole('button', { name: opts.signInName })
+    : page.locator('[data-synthetic="sign-in"]').or(page.getByRole('button', { name: /sign in/i }));
+  await button.first().click();
   await page.waitForURL((u) => u.pathname === '/authorize');
   await expect(page.getByRole('heading', { name: 'Choose a test user' })).toBeVisible();
   await page.locator(`button[data-sub="${sub.replace(/["\\]/g, '\\$&')}"]`).click();

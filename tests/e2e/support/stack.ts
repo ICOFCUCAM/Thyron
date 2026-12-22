@@ -4,25 +4,29 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { FAKE_PLATFORM_TOKEN, FAKE_VAULT_MOUNT, FAKE_VAULT_TOKEN, startFakes } from './fakes';
 import { startStaticServer } from './static-server';
 
 /**
  * The end-to-end stack: a fresh PostgreSQL database with every migration and
- * the shared test fixtures, the development sign-in provider, core-api (the
- * built service, as deployed) and a static server for the app under test.
+ * the shared test fixtures (and the suite's own, fixtures/e2e-extra.sql), the
+ * development sign-in provider, core-api (the built service, as deployed) with
+ * its workers, a fake credential vault and social platform (support/fakes.ts),
+ * and a static server for the app under test.
  * Every server listens on 127.0.0.1 only.
  *
  * Environment:
  *   PGHOST, PGPORT, PGUSER, PGPASSWORD  a PostgreSQL 16 superuser (as for database/scripts/reset-db.sh)
  *   THYRON_E2E_DB         database to create (default thyron_e2e; must start with thyron_e2e)
  *   THYRON_E2E_KEEP_DB=1  keep the database after the run
- *   THYRON_E2E_APP_DIR    built app to serve (default tests/e2e/fixtures/placeholder)
+ *   THYRON_E2E_APP_DIR    built app to serve, relative to the repository root (default tests/e2e/fixtures/placeholder)
  *   THYRON_E2E_WEB_SERVER nginx (infra/web, as deployed) or node (a mirror of it); default nginx when installed
  */
 export const REPO = resolve(__dirname, '../../..');
 export const CLIENT_ID = 'thyron-e2e';
 export const AUDIENCE = 'thyron-api';
 const APP_LOGIN = { user: 'thyron_e2e_app', password: 'e2e-local-only' };
+const WORKER_LOGIN = { user: 'thyron_e2e_worker', password: 'e2e-local-only' };
 
 export interface StackInfo {
   appUrl: string;
@@ -58,10 +62,10 @@ async function freePort(): Promise<number> {
   });
 }
 
-function databaseUrl(database: string): string {
+function databaseUrl(database: string, login = APP_LOGIN): string {
   const host = process.env.PGHOST ?? '127.0.0.1';
   const port = process.env.PGPORT ?? '5432';
-  const auth = `${APP_LOGIN.user}:${APP_LOGIN.password}`;
+  const auth = `${login.user}:${login.password}`;
   // A socket directory goes in the query string (node-postgres reads ?host=).
   return host.startsWith('/')
     ? `postgres://${auth}@localhost:${port}/${database}?host=${encodeURIComponent(host)}`
@@ -120,14 +124,26 @@ export async function startStack(): Promise<Stack> {
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${APP_LOGIN.user}') THEN
         CREATE ROLE ${APP_LOGIN.user} LOGIN PASSWORD '${APP_LOGIN.password}' IN ROLE thyron_app;
       END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${WORKER_LOGIN.user}') THEN
+        CREATE ROLE ${WORKER_LOGIN.user} LOGIN PASSWORD '${WORKER_LOGIN.password}' IN ROLE thyron_worker;
+      END IF;
     END $$;`);
+    psql(database, readFileSync(join(REPO, 'tests/e2e/fixtures/e2e-extra.sql'), 'utf8'));
+
+    // Fake credential vault and social platform; the seeded account's token is in the vault.
+    const fakes = await startFakes();
+    cleanups.push(() => fakes.close());
+    fakes.putSecret('accounts/a0000000-0000-0000-0000-00000000ac01/e2e', { access_token: FAKE_PLATFORM_TOKEN });
 
     const appPort = await freePort();
     const appOrigin = `http://127.0.0.1:${appPort}`;
 
     // 2. Development sign-in provider, in this process, with the app's callback registered.
     const devIdp = await import(pathToFileURL(join(REPO, 'tools/dev-idp/src/idp.mjs')).href);
-    const users = JSON.parse(readFileSync(join(REPO, 'tools/dev-idp/users.json'), 'utf8')).users;
+    const users = [
+      ...JSON.parse(readFileSync(join(REPO, 'tools/dev-idp/users.json'), 'utf8')).users,
+      ...JSON.parse(readFileSync(join(REPO, 'tests/e2e/fixtures/users.json'), 'utf8')).users,
+    ];
     const idp = await devIdp.startDevIdp({
       users, audience: AUDIENCE, env: { ...process.env, THYRON_DEV_IDP: '1' },
       clients: [{ client_id: CLIENT_ID, redirect_uris: [`${appOrigin}/auth/callback`], post_logout_redirect_uris: [`${appOrigin}/`] }],
@@ -145,8 +161,14 @@ export async function startStack(): Promise<Stack> {
       env: {
         PATH: process.env.PATH ?? '', NODE_ENV: 'test', PORT: String(apiPort), LOG_LEVEL: 'warn',
         DATABASE_URL: databaseUrl(database), OIDC_ISSUER: idp.issuer, OIDC_JWKS_URI: idp.jwksUri, OIDC_AUDIENCE: AUDIENCE,
-        OIDC_ALGORITHMS: 'RS256', REQUIRE_MFA: 'true', CREDENTIAL_VAULT: 'memory', AI_PROVIDER: 'none',
-        WEB_ALLOWED_ORIGINS: appOrigin,
+        OIDC_ALGORITHMS: 'RS256', REQUIRE_MFA: 'true', AI_PROVIDER: 'none',
+        WEB_ALLOWED_ORIGINS: appOrigin, WORKER_DATABASE_URL: databaseUrl(database, WORKER_LOGIN),
+        CREDENTIAL_VAULT: 'kv', VAULT_ADDR: fakes.url, VAULT_TOKEN: FAKE_VAULT_TOKEN, VAULT_KV_MOUNT: FAKE_VAULT_MOUNT,
+        PUBLISHING_INTERVAL_MS: '1000', MONITORING_INTERVAL_MS: '1000', DATA_EXPORT_INTERVAL_MS: '1000',
+        CONNECTOR_FACEBOOK_AUTHORIZE_URL: `${fakes.url}/platform/authorize`, CONNECTOR_FACEBOOK_TOKEN_URL: `${fakes.url}/platform/token`,
+        CONNECTOR_FACEBOOK_CLIENT_ID: 'thyron-e2e', CONNECTOR_FACEBOOK_CLIENT_SECRET: 'e2e-local-only',
+        CONNECTOR_FACEBOOK_PUBLISH_URL: `${fakes.url}/platform/posts`, CONNECTOR_FACEBOOK_PUBLISH_URL_FIELD: 'url',
+        CONNECTOR_FACEBOOK_LOOKUP_URL: `${fakes.url}/platform/posts?key={key}`, CONNECTOR_FACEBOOK_DELETE_URL: `${fakes.url}/platform/posts/{id}`,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -156,7 +178,7 @@ export async function startStack(): Promise<Stack> {
     await waitFor(`${apiUrl}/health/ready`, api, 'core-api');
 
     // 4. The app under test, with its per-deployment runtime configuration.
-    const root = resolve(process.env.THYRON_E2E_APP_DIR ?? join(REPO, 'tests/e2e/fixtures/placeholder'));
+    const root = resolve(REPO, process.env.THYRON_E2E_APP_DIR ?? 'tests/e2e/fixtures/placeholder');
     if (!existsSync(join(root, 'index.html'))) throw new Error(`no index.html in ${root}`);
     const config = { apiBaseUrl: `${apiUrl}/api/v1`, issuer: idp.issuer, clientId: CLIENT_ID, audience: AUDIENCE };
     const choice = process.env.THYRON_E2E_WEB_SERVER ?? (haveNginx() ? 'nginx' : 'node');
