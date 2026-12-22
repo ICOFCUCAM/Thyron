@@ -286,8 +286,9 @@ S['PlatformRateLimitUpdate'] = obj({'window_seconds': T('int', minimum=1, maximu
 CTYPES = ('policy_article', 'public_statement', 'press_release', 'infographic', 'educational_video', 'short_video', 'public_announcement',
           'event_notice', 'fact_sheet', 'faq', 'public_information', 'report')
 S['ContentAsset'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'content_type': E(*CTYPES), 'responsible_organisation_id': T('uuid'),
-    'status': RO(E('draft', 'in_review', 'approved', 'published', 'withdrawn', 'archived')), 'created_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts')),
-    'current_version': RO(ref('ContentVersion'))}, ['id', 'workspace_id', 'content_type', 'responsible_organisation_id', 'status'])
+    'status': RO(E('draft', 'in_review', 'approved', 'published', 'withdrawn', 'archived', description='Changes only through the editorial workflow (migration 0018)')),
+    'status_reason': RO(NUL(T('text'))), 'status_changed_at': RO(NUL(T('ts'))), 'status_changed_by': RO(NUL(T('uuid'))),
+    'created_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts')), 'current_version': RO(ref('ContentVersion'))}, ['id', 'workspace_id', 'content_type', 'responsible_organisation_id', 'status'])
 S['ContentCreate'] = obj({'workspace_id': T('uuid'), 'content_type': E(*CTYPES), 'responsible_organisation_id': T('uuid'), 'language': T('lang'),
     'title': T('text', maxLength=500), 'body': T('text', maxLength=200000), 'ai_generated': T('bool'), 'ai_task_id': T('uuid'),
     'disclosure_label': T('text', description='Required when ai_generated is true')},
@@ -309,15 +310,30 @@ S['ContentSource'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'source_
     'added_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts'))}, ['id', 'version_id', 'verification_status'])
 S['ContentSourceCreate'] = obj({'version_id': T('uuid'), 'source_url': T('text', format='uri'), 'source_title': T('text'), 'publisher': T('text'),
     'retrieved_at': T('ts')}, ['version_id'], 'At least one of source_url and source_title is required.')
-S['ReviewRequestCreate'] = obj({'version_id': T('uuid'), 'note': T('text')}, ['version_id'])
-S['ReviewRequest'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'requested_by': T('uuid'), 'status': E('open', 'decided', 'cancelled'), 'created_at': T('ts')},
-    ['id', 'version_id', 'requested_by', 'status'])
+S['ReviewRequestCreate'] = obj({'version_id': T('uuid', description='The item\'s latest version'), 'note': T('text', maxLength=2000)}, ['version_id'])
+S['ReviewRequest'] = obj({'id': RO(T('uuid')), 'asset_id': RO(T('uuid')), 'version_id': T('uuid'), 'requested_by': RO(T('uuid')), 'note': NUL(T('text')),
+    'status': RO(E('open', 'decided', 'cancelled')), 'created_at': RO(T('ts')), 'decided_at': RO(NUL(T('ts'))), 'cancelled_by': RO(NUL(T('uuid'))),
+    'cancelled_at': RO(NUL(T('ts')))}, ['id', 'asset_id', 'version_id', 'requested_by', 'status'], 'One open review at a time for an item; while it is open the item is in_review.')
 S['ApprovalCreate'] = obj({'version_id': T('uuid'), 'version_sha256': T('sha', description='content_sha256 of the version the reviewer read; refused if it differs'),
-    'decision': E('approved', 'rejected', 'changes_requested'), 'reviewer_comment': T('text')}, ['version_id', 'version_sha256', 'decision'],
-    'Records a decision. The reviewer must not be the author of the version (two-person rule) and must hold `approval.decide` in the workspace.')
-S['Approval'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'version_sha256': T('sha'), 'reviewer_id': T('uuid'),
+    'decision': E('approved', 'rejected', 'changes_requested'), 'reviewer_comment': T('text', maxLength=2000, description='Required (5 characters or more) unless approved')},
+    ['version_id', 'version_sha256', 'decision'],
+    'Records a decision on the open review of the version. The reviewer must hold `approval.decide` in the workspace and must not be the author of the version, '
+    'nor, for an AI draft, the person who asked for it (two-person rule). An approval needs every source of the version verified.')
+S['Approval'] = obj({'id': RO(T('uuid')), 'review_request_id': NUL(T('uuid')), 'version_id': T('uuid'), 'version_sha256': T('sha'), 'reviewer_id': T('uuid'),
     'decision': E('approved', 'rejected', 'changes_requested'), 'reviewer_comment': NUL(T('text')), 'created_at': T('ts')},
     ['id', 'version_id', 'version_sha256', 'reviewer_id', 'decision', 'created_at'], 'Append-only.')
+S['EditorialNotice'] = obj({'reason': T('text', minLength=5, maxLength=1000), 'public_notice': T('text', minLength=5, maxLength=1000,
+    description='Shown to the public with the corrected or withdrawn content')}, ['reason', 'public_notice'])
+S['Correction'] = obj({'id': RO(T('uuid')), 'asset_id': RO(T('uuid')), 'reason': T('text'), 'public_notice': T('text'),
+    'from_status': RO(E('approved', 'published')), 'status': RO(E('open', 'closed', 'abandoned')), 'opened_by': RO(T('uuid')),
+    'closed_approval_id': RO(NUL(T('uuid'))), 'closed_at': RO(NUL(T('ts'))), 'created_at': RO(T('ts'))},
+    ['id', 'asset_id', 'reason', 'public_notice', 'from_status', 'status', 'opened_by'], 'Closed by the next approval of the item; abandoned if it is withdrawn.')
+S['Withdrawal'] = obj({'id': RO(T('uuid')), 'asset_id': RO(T('uuid')), 'reason': T('text'), 'public_notice': T('text'),
+    'from_status': RO(E('approved', 'published', 'draft', 'in_review')), 'withdrawn_by': RO(T('uuid')), 'jobs_cancelled': RO(T('int', minimum=0)),
+    'created_at': RO(T('ts'))}, ['id', 'asset_id', 'reason', 'public_notice', 'from_status', 'withdrawn_by', 'jobs_cancelled'], 'Append-only; one per item.')
+S['ContentArchive'] = obj({'reason': T('text', minLength=5, maxLength=1000)}, ['reason'])
+S['ContentStatusChange'] = obj({'id': T('int'), 'from_status': T('text'), 'to_status': T('text'), 'reason': NUL(T('text')), 'changed_by': NUL(T('uuid')),
+    'created_at': T('ts')}, ['id', 'from_status', 'to_status', 'created_at'], 'Append-only.')
 
 # ---------------------------------------------------------------- ai
 TASK_STATUS = ('created', 'validating', 'queued', 'executing', 'review_required', 'approved', 'rejected', 'completed', 'failed', 'cancelled')
@@ -888,11 +904,38 @@ op('post', '/content/{contentId}/sources', 'addContentSource', 'Add source', 'Co
    body='ContentSourceCreate', resp='ContentSource', status='201', source=M6C, desc='A source starts pending, whoever adds it.')
 op('patch', '/content/{contentId}/sources/{sourceId}', 'decideContentSource', 'Verify, dispute or reject a source', 'Content', CW, module='comms_ops',
    body='ContentSourceDecision', resp='ContentSource', source='editor (M6)', desc='A person\'s decision, recorded with who and when. Emits `content.source.decided`.')
-op('post', '/content/{contentId}/review-requests', 'requestReview', 'Request approval', 'Content', ['content_creator'], module='comms_ops', body='ReviewRequestCreate',
-   resp='ReviewRequest', status='201', desc='Separates "request review" from "decide" (R-18).', source='editor (R-18)')
-op('post', '/content/{contentId}/approvals', 'decideApproval', 'Record an editorial decision', 'Content', ['editorial_manager'], module='comms_ops',
-   body='ApprovalCreate', resp='Approval', status='201',
-   desc='F lists this path as "Request approval"; under R-18 it records the reviewer\'s decision (C section 3.5). Refused with 403 `editorial.two_person_rule` if the reviewer wrote the version, and with 422 `editorial.version_mismatch` if the hash differs.')
+M7 = 'editor (M7, ADR-0030)'
+DEC = ['editorial_manager']
+op('post', '/content/{contentId}/review-requests', 'requestReview', 'Request approval', 'Content', CW, module='comms_ops', body='ReviewRequestCreate',
+   resp='ReviewRequest', status='201', source='editor (R-18; M7: F names content_creator only, workspace managers added)',
+   desc='Separates "request review" from "decide" (R-18). Only on the latest version of a draft; refused with 409 `editorial.not_draft`, '
+        '`editorial.not_latest_version` or `editorial.empty_version`. The item moves to in_review. Emits `content.review.requested`.')
+op('get', '/content/{contentId}/review-requests', 'listReviewRequests', 'Review requests of an item', 'Content', CR, module='comms_ops',
+   resp='ReviewRequest', source=M7)
+op('post', '/content/{contentId}/review-requests/{requestId}/cancel', 'cancelReviewRequest', 'Cancel a review request', 'Content', CW, module='comms_ops',
+   resp='ReviewRequest', source=M7, desc='The requester or a workspace manager; the item returns to draft. Emits `content.review.cancelled`.')
+op('post', '/content/{contentId}/approvals', 'decideApproval', 'Record an editorial decision', 'Content', DEC, module='comms_ops',
+   body='ApprovalCreate', resp='Approval', status='201', source='editor (R-18, M7)',
+   desc='F lists this path as "Request approval"; under R-18 it records the reviewer\'s decision (C section 3.5) on the open review of the version. '
+        'Refused with 403 `editorial.two_person_rule` if the reviewer wrote the version or asked for its AI draft, 409 `editorial.version_mismatch` if the hash '
+        'differs, 409 `editorial.sources_not_verified` while a source is not verified and 409 `editorial.no_open_request` without an open review. An approval '
+        'moves the item to approved and closes an open correction; any other decision returns it to draft. Emits `content.approved` or `content.rejected`.')
+op('get', '/content/{contentId}/approvals', 'listApprovals', 'Editorial decisions on an item', 'Content', CR, module='comms_ops', resp='Approval', source=M7)
+op('post', '/content/{contentId}/corrections', 'openCorrection', 'Correct approved or published content', 'Content', CW, module='comms_ops',
+   body='EditorialNotice', resp='Correction', status='201', source=M7,
+   desc='Reopens the item as a draft; a new version then goes through review, and its approval closes the correction. Refused with 409 '
+        '`editorial.not_correctable` unless the item is approved or published. Emits `content.correction.opened`.')
+op('get', '/content/{contentId}/corrections', 'listCorrections', 'Corrections of an item', 'Content', CR, module='comms_ops', resp='Correction', source=M7)
+op('post', '/content/{contentId}/withdrawal', 'withdrawContent', 'Withdraw content', 'Content', DEC, module='comms_ops',
+   body='EditorialNotice', resp='Withdrawal', status='201', source=M7,
+   desc='Final. Cancels the item\'s queued publishing jobs, ends its open review and correction, and moves it to withdrawn. Approved, published or '
+        'corrected content only (409 `editorial.not_withdrawable`); a draft is archived instead. Emits `content.withdrawn`.')
+op('get', '/content/{contentId}/withdrawal', 'getWithdrawal', 'The withdrawal of an item', 'Content', CR, module='comms_ops', resp='Withdrawal', source=M7)
+op('post', '/content/{contentId}/archive', 'archiveContent', 'Archive content', 'Content', CW, module='comms_ops', body='ContentArchive',
+   resp='ContentAsset', source=M7, desc='A draft, an approved item never published, or withdrawn content. Final (409 `content.status_transition` otherwise). '
+        'Emits `content.archived`.')
+op('get', '/content/{contentId}/history', 'getContentHistory', 'Status history of an item', 'Content', CR, module='comms_ops',
+   resp='ContentStatusChange', source=M7, desc='Every change of status, oldest first, with who made it and why.')
 # AI
 AW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator']
 AR = AW + ['publishing_operator', 'auditor']

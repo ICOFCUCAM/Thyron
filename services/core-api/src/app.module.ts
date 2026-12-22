@@ -6,6 +6,7 @@ import { AiController } from './ai/ai.controller';
 import { AnthropicProvider, LLM_PROVIDER, type LlmProvider } from './ai/gateway';
 import { AI_SETTINGS, AiRunner, WORKER_POOL } from './ai/runner';
 import { ContentController } from './content/content.controller';
+import { EditorialController } from './content/editorial.controller';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Logger } from '@thyron/observability';
 import type { Pool } from 'pg';
@@ -52,7 +53,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
-        AccountsController, AiController, ContentController],
+        AccountsController, AiController, ContentController, EditorialController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },

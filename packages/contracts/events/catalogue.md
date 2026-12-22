@@ -78,6 +78,12 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `content.approved` | F | editorial | publishing, notifications, compliance | `approval_id`, `version_id`, `version_sha256`, `reviewer_id` |
 | `content.rejected` | F | editorial | notifications, content | `approval_id`, `version_id`, `decision`, `reviewer_id` |
 | `content.source.decided` | Proposed (M6) | content | ai-orchestrator, compliance | `source_id`, `verification_status` |
+| `content.review.cancelled` | Proposed (M7) | editorial | notifications | `review_request_id`, `asset_id`, `cancelled_by` |
+| `content.correction.opened` | Proposed (M7) | editorial | notifications, publishing | `correction_id`, `asset_id`, `from_status`, `public_notice` |
+| `content.withdrawn` | Proposed (M7) | editorial | publishing (take down where supported), notifications, compliance | `withdrawal_id`, `asset_id`, `from_status`, `jobs_cancelled`, `public_notice` |
+| `content.archived` | Proposed (M7) | editorial | analytics | `asset_id`, `from_status` |
+
+Implemented in M7 ([ADR-0030](../../../docs/spec/adr/0030-editorial-governance.md)): the core API emits `content.review.requested`, `content.approved` and `content.rejected` (for `rejected` and `changes_requested`) and the four proposed events above as the deciding person, with `asset_id` added to each payload. `content.rejected` is F's name for every decision that is not an approval.
 
 ## AI
 

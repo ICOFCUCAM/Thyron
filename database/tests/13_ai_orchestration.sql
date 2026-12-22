@@ -29,7 +29,10 @@ SELECT test.ok((SELECT version_number = 1 FROM content.versions WHERE asset_id =
 SELECT test.fails($$INSERT INTO content.versions (tenant_id, workspace_id, asset_id, version_number, body, language, ai_generated)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'a0000000-0000-0000-0000-0000000006c1', 1, 'x', 'en', true)$$,
   '23514', 'AI-assisted text is always disclosed');
-SELECT test.fails($$UPDATE content.assets SET content_type = 'report' WHERE id = 'a0000000-0000-0000-0000-0000000006c1'$$, '23514', 'an item''s type never changes');
+SELECT test.fails($$UPDATE content.assets SET status = 'approved' WHERE id = 'a0000000-0000-0000-0000-0000000006c1'$$, '42501', 'nobody writes an item''s status directly (migration 0018)');
+RESET ROLE;
+SELECT test.fails($$UPDATE content.assets SET content_type = 'report' WHERE id = 'a0000000-0000-0000-0000-0000000006c1'$$, '23514', 'an item''s type never changes, even for the owner');
+SET LOCAL ROLE thyron_app;
 INSERT INTO ids SELECT 'v1', id FROM content.versions WHERE asset_id = 'a0000000-0000-0000-0000-0000000006c1';
 
 -- ---------------------------------------------------------------- asking for AI work

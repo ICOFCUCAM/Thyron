@@ -34,7 +34,8 @@ const SourceCreate = z.strictObject({ version_id: z.guid(), source_url: url.opti
   .refine((s) => s.source_url !== undefined || s.source_title !== undefined, { message: 'give source_url or source_title', path: ['source_url'] });
 const SourceDecision = z.strictObject({ verification_status: z.enum(['verified', 'disputed', 'rejected', 'pending']), note: z.string().trim().min(1).max(2000).optional() });
 
-const ASSET = 'a.id, a.workspace_id, a.content_type, a.responsible_organisation_id, a.status, a.created_by, a.created_at';
+const ASSET = `a.id, a.workspace_id, a.content_type, a.responsible_organisation_id, a.status, a.status_reason, a.status_changed_at, a.status_changed_by,
+  a.created_by, a.created_at`;
 const VERSION = 'v.id, v.asset_id, v.version_number, v.title, v.body, v.language, v.ai_generated, v.ai_task_id, v.disclosure_label, v.created_by, v.content_sha256, v.created_at';
 const SOURCE = `s.id, s.version_id, s.source_url, s.source_title, s.publisher, s.retrieved_at, s.verification_status, s.verified_by, s.verified_at,
   s.verification_note, s.ai_task_id, s.added_by, s.created_at`;
@@ -55,8 +56,8 @@ function uuidParam(field: string, v: string) {
  * The content studio (specification 03 §5; F-008). Content items and their
  * versions: every change is a new, immutable version, numbered by the
  * database; AI-assisted text is always disclosed and tied to its task. Sources
- * start pending; only people verify them. Review requests and editorial
- * approval follow in M7: nothing here publishes.
+ * start pending; only people verify them. Review, decisions, corrections and
+ * withdrawal are in EditorialController (M7): nothing here publishes.
  */
 @Controller('api/v1/content')
 export class ContentController {

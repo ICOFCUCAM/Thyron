@@ -5154,13 +5154,17 @@ paths:
     post:
       operationId: requestReview
       summary: Request approval
-      description: Separates "request review" from "decide" (R-18).
+      description: Separates "request review" from "decide" (R-18). Only on the latest version of a draft; refused with 409 `editorial.not_draft`,
+        `editorial.not_latest_version` or `editorial.empty_version`. The item moves to in_review. Emits `content.review.requested`.
       tags:
       - Content
       x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
       - content_creator
       x-thyron-module: comms_ops
-      x-thyron-source: editor (R-18)
+      x-thyron-source: 'editor (R-18; M7: F names content_creator only, workspace managers added)'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -5208,18 +5212,127 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listReviewRequests
+      summary: Review requests of an item
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewRequestEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/review-requests/{requestId}/cancel:
+    post:
+      operationId: cancelReviewRequest
+      summary: Cancel a review request
+      description: The requester or a workspace manager; the item returns to draft. Emits `content.review.cancelled`.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewRequestEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /content/{contentId}/approvals:
     post:
       operationId: decideApproval
       summary: Record an editorial decision
-      description: F lists this path as "Request approval"; under R-18 it records the reviewer's decision (C section 3.5). Refused with 403 `editorial.two_person_rule`
-        if the reviewer wrote the version, and with 422 `editorial.version_mismatch` if the hash differs.
+      description: F lists this path as "Request approval"; under R-18 it records the reviewer's decision (C section 3.5) on the open review of
+        the version. Refused with 403 `editorial.two_person_rule` if the reviewer wrote the version or asked for its AI draft, 409 `editorial.version_mismatch`
+        if the hash differs, 409 `editorial.sources_not_verified` while a source is not verified and 409 `editorial.no_open_request` without an
+        open review. An approval moves the item to approved and closes an open correction; any other decision returns it to draft. Emits `content.approved`
+        or `content.rejected`.
       tags:
       - Content
       x-thyron-roles:
       - editorial_manager
       x-thyron-module: comms_ops
-      x-thyron-source: F
+      x-thyron-source: editor (R-18, M7)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/WorkspaceId'
@@ -5265,6 +5378,384 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listApprovals
+      summary: Editorial decisions on an item
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/corrections:
+    post:
+      operationId: openCorrection
+      summary: Correct approved or published content
+      description: Reopens the item as a draft; a new version then goes through review, and its approval closes the correction. Refused with 409
+        `editorial.not_correctable` unless the item is approved or published. Emits `content.correction.opened`.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorialNotice'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorrectionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listCorrections
+      summary: Corrections of an item
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorrectionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/withdrawal:
+    post:
+      operationId: withdrawContent
+      summary: Withdraw content
+      description: Final. Cancels the item's queued publishing jobs, ends its open review and correction, and moves it to withdrawn. Approved,
+        published or corrected content only (409 `editorial.not_withdrawable`); a draft is archived instead. Emits `content.withdrawn`.
+      tags:
+      - Content
+      x-thyron-roles:
+      - editorial_manager
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorialNotice'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WithdrawalEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: getWithdrawal
+      summary: The withdrawal of an item
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WithdrawalEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/archive:
+    post:
+      operationId: archiveContent
+      summary: Archive content
+      description: A draft, an approved item never published, or withdrawn content. Final (409 `content.status_transition` otherwise). Emits `content.archived`.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentArchive'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentAssetEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/history:
+    get:
+      operationId: getContentHistory
+      summary: Status history of an item
+      description: Every change of status, oldest first, with who made it and why.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M7, ADR-0030)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentStatusChangeEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /ai/tasks:
@@ -11442,6 +11933,24 @@ components:
           - published
           - withdrawn
           - archived
+          description: Changes only through the editorial workflow (migration 0018)
+          readOnly: true
+        status_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        status_changed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        status_changed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
           readOnly: true
         created_by:
           type:
@@ -11721,8 +12230,10 @@ components:
         version_id:
           type: string
           format: uuid
+          description: The item's latest version
         note:
           type: string
+          maxLength: 2000
       required:
       - version_id
       additionalProperties: false
@@ -11733,26 +12244,57 @@ components:
           type: string
           format: uuid
           readOnly: true
+        asset_id:
+          type: string
+          format: uuid
+          readOnly: true
         version_id:
           type: string
           format: uuid
         requested_by:
           type: string
           format: uuid
+          readOnly: true
+        note:
+          type:
+          - string
+          - 'null'
         status:
           type: string
           enum:
           - open
           - decided
           - cancelled
+          readOnly: true
         created_at:
           type: string
           format: date-time
+          readOnly: true
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        cancelled_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        cancelled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
       required:
       - id
+      - asset_id
       - version_id
       - requested_by
       - status
+      description: One open review at a time for an item; while it is open the item is in_review.
       additionalProperties: false
     ApprovalCreate:
       type: object
@@ -11772,12 +12314,15 @@ components:
           - changes_requested
         reviewer_comment:
           type: string
+          maxLength: 2000
+          description: Required (5 characters or more) unless approved
       required:
       - version_id
       - version_sha256
       - decision
-      description: Records a decision. The reviewer must not be the author of the version (two-person rule) and must hold `approval.decide` in
-        the workspace.
+      description: Records a decision on the open review of the version. The reviewer must hold `approval.decide` in the workspace and must not
+        be the author of the version, nor, for an AI draft, the person who asked for it (two-person rule). An approval needs every source of the
+        version verified.
       additionalProperties: false
     Approval:
       type: object
@@ -11786,6 +12331,11 @@ components:
           type: string
           format: uuid
           readOnly: true
+        review_request_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         version_id:
           type: string
           format: uuid
@@ -11814,6 +12364,163 @@ components:
       - version_sha256
       - reviewer_id
       - decision
+      - created_at
+      description: Append-only.
+      additionalProperties: false
+    EditorialNotice:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 1000
+        public_notice:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: Shown to the public with the corrected or withdrawn content
+      required:
+      - reason
+      - public_notice
+      additionalProperties: false
+    Correction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_id:
+          type: string
+          format: uuid
+          readOnly: true
+        reason:
+          type: string
+        public_notice:
+          type: string
+        from_status:
+          type: string
+          enum:
+          - approved
+          - published
+          readOnly: true
+        status:
+          type: string
+          enum:
+          - open
+          - closed
+          - abandoned
+          readOnly: true
+        opened_by:
+          type: string
+          format: uuid
+          readOnly: true
+        closed_approval_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - asset_id
+      - reason
+      - public_notice
+      - from_status
+      - status
+      - opened_by
+      description: Closed by the next approval of the item; abandoned if it is withdrawn.
+      additionalProperties: false
+    Withdrawal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_id:
+          type: string
+          format: uuid
+          readOnly: true
+        reason:
+          type: string
+        public_notice:
+          type: string
+        from_status:
+          type: string
+          enum:
+          - approved
+          - published
+          - draft
+          - in_review
+          readOnly: true
+        withdrawn_by:
+          type: string
+          format: uuid
+          readOnly: true
+        jobs_cancelled:
+          type: integer
+          minimum: 0
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - asset_id
+      - reason
+      - public_notice
+      - from_status
+      - withdrawn_by
+      - jobs_cancelled
+      description: Append-only; one per item.
+      additionalProperties: false
+    ContentArchive:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 1000
+      required:
+      - reason
+      additionalProperties: false
+    ContentStatusChange:
+      type: object
+      properties:
+        id:
+          type: integer
+        from_status:
+          type: string
+        to_status:
+          type: string
+        reason:
+          type:
+          - string
+          - 'null'
+        changed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - from_status
+      - to_status
       - created_at
       description: Append-only.
       additionalProperties: false
@@ -15853,6 +16560,39 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/Approval'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CorrectionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Correction'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WithdrawalEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Withdrawal'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContentStatusChangeEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContentStatusChange'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
