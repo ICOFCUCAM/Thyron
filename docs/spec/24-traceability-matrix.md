@@ -9,7 +9,7 @@
 | Status | Draft for owner approval |
 | Classification | Confidential — internal |
 | Owner | THYRON product owner |
-| Last updated | 2026-12-21 |
+| Last updated | 2026-12-22 |
 
 ---
 
@@ -49,12 +49,15 @@ Status values:
 
 | Requirement | Source | Specified in | Implemented in | Proven by | Status |
 |---|---|---|---|---|---|
-| No publication without human approval of the exact version | A, C §7.5 | [09 §1](09-governance-compliance.md) | `editorial.check_approval`, `publishing.check_job` (0005) | S-004; `02_publishing_controls.sql` | Enforced |
-| Two-person rule for approvals | C | [08](08-security.md) | `editorial.check_approval` | `02_publishing_controls.sql` | Enforced |
+| No publication without human approval of the exact version | A, C §7.5 | [09 §1](09-governance-compliance.md), [ADR-0030](adr/0030-editorial-governance.md) | `editorial.check_approval`, `publishing.check_job` (0005); only the approved latest version of an approved or published item (0018) | S-004; `02_publishing_controls.sql`, `14_editorial_governance.sql` | Enforced |
+| Two-person rule for approvals | C | [08](08-security.md), [ADR-0030](adr/0030-editorial-governance.md) | `editorial.check_approval`: neither the author nor, for an AI draft, its requester decides (0018) | `02_publishing_controls.sql`, `14_editorial_governance.sql`; `editorial.test.ts` | Enforced |
 | AI agents never publish | A, C, F | [03](03-ai-agent-system.md) | `global.ai_agents.may_publish CHECK = false` (0002); no token access | `02_publishing_controls.sql` | Enforced |
 | AI-generated content is disclosed | A §7 B | [09](09-governance-compliance.md) | CHECK on `content.versions`, `media_assets`; the worker's versions always marked AI-generated and tied to their task (0017) | `02_publishing_controls.sql`, `13_ai_orchestration.sql`; F-008 | Enforced |
 | AI tools fixed by THYRON and checked at every step; a tool the model asks for and its agent lacks is refused and logged, whatever the material says | S-005, S-010; 08 §6 | [ADR-0029](adr/0029-ai-orchestration-and-content-studio.md), [08 §6](08-security.md) | Migration 0017 (`record_step`, `tool_permitted`, worker-only version and sub-task rules); untrusted material in marked blocks; schema-checked output | `13_ai_orchestration.sql`; core-api `ai.test.ts` | Enforced |
 | AI budgets and kill switches: task and monthly token budgets; customer suspension, agent and task-type switches stop new and running work; execution only in the country's AI processing regions | 08 §6; 03 §3 | [ADR-0029](adr/0029-ai-orchestration-and-content-studio.md) | Migration 0017 (`check_task`, `stopped_reason`, `set_ai_suspension`, `record_step`) | `13_ai_orchestration.sql`; core-api `ai.test.ts` | Enforced |
+| Editorial decisions only by a person holding `approval.decide`, answering an open review of the item's latest version, on the exact text (SHA-256), with every source verified and a reason for any refusal | C §3.5; F-009; 09 §1 B | [ADR-0018](adr/0018-approvals-record-decisions-review-requests-are-separate.md), [ADR-0030](adr/0030-editorial-governance.md) | `editorial.check_review_request`, `editorial.check_approval`, `identity.actor_has_permission`, `content.sources_open` (0018) | F-009; `14_editorial_governance.sql`; `editorial.test.ts` | Enforced |
+| A content item's status changes only through the editorial workflow, each change recorded with who and why | 09 §1 B (provenance) | [ADR-0030](adr/0030-editorial-governance.md) | `content.move_item`, `content.status_by_move_only`, append-only `content.status_history` (0018) | `14_editorial_governance.sql`, `13_ai_orchestration.sql`; `editorial.test.ts` | Enforced |
+| Correction and withdrawal procedures: a reason and a public notice; a correction reopens content for review; a withdrawal, by `approval.decide`, is final and cancels queued publishing | A §7 B; 09 §1 B | [ADR-0030](adr/0030-editorial-governance.md) | `editorial.corrections`, `editorial.withdrawals` and their triggers (0018) | `14_editorial_governance.sql`; `editorial.test.ts` | Enforced |
 | Paid political or advocacy content carries sponsor disclosure | C, E | [09 §3](09-governance-compliance.md) | CHECK on `publishing.campaigns` | `02_publishing_controls.sql` | Enforced |
 | Emergency stop for publishing | Editor (23) | [23](23-operations.md) | `publishing_suspended` on tenant and account (0003, 0005) | `02_publishing_controls.sql` | Enforced |
 | Lawful authorisation for intelligence work | E §15 | [19](19-intelligence-modules.md), [09](09-governance-compliance.md) | `intelligence.check_collection_task`, CHECKs on cases and authorisations (0006) | I-001–I-007 | Enforced |
@@ -101,8 +104,8 @@ Status values:
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
 | Architecture principles (section 2) | 12 | 6 | 6 | 0 |
-| Safeguards (section 3) | 29 | 26 | 3 | 0 |
+| Safeguards (section 3) | 32 | 29 | 3 | 0 |
 | Commercial (section 4) | 12 | 7 | 4 | 1 |
-| **Total** | **53** | **39** | **13** | **1** |
+| **Total** | **56** | **42** | **13** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

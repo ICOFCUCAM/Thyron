@@ -33,6 +33,8 @@ Because THYRON serves institutional and political clients, governance must be bu
 - Correction and withdrawal procedures.
 - Disclosure of AI-generated media where appropriate.
 
+**Implemented in M7 (editor).** Source verification, human approval, correction and withdrawal are enforced in the database ([ADR-0030](adr/0030-editorial-governance.md), migration 0018). An approval needs every source verified and comes from a person holding `approval.decide`, never the author, on the exact text. Content provenance is the immutable version history, the append-only status history and the decisions with their reviews. A correction reopens approved or published content for review, with a reason and a public notice. A withdrawal is final and stops queued publishing. Disclosure of AI-generated text has been enforced since M6; for media it follows with the media agents.
+
 ### C. Political advertising controls
 
 - Distinguish organic communications from paid political advertising.

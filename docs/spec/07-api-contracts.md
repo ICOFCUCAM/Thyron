@@ -250,6 +250,8 @@ C path: `POST /api/v1/content/{id}/approvals`
 
 The server must confirm the reviewer has appropriate authority and that the exact content version being approved has not changed.
 
+**Implemented in M7 (editor).** `services/core-api` serves this path under ADR-0018 with the body `version_id`, `version_sha256` (the hash of the text the reviewer read), `decision` and `reviewer_comment`, rather than C's version number, so that the server can compare the text read with the text stored. The database checks the authority (`approval.decide` in the workspace, never the author or the requester of an AI draft), the hash, the open review of that version and the verified sources ([ADR-0030](adr/0030-editorial-governance.md)). The editorial API also serves review requests (ask, list, cancel), decisions (list), corrections, withdrawal, archive and the status history of an item.
+
 
 ### 3.6 Publishing request
 
