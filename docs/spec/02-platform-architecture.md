@@ -205,7 +205,7 @@ THYRON is a configurable, multi-country platform rather than software designed f
 | Global Platform Headquarters | Owns the core platform, software, AI orchestration, security standards and product updates |
 | Norway | Independent national environment |
 | Uganda | Independent national environment |
-| Cameroon | Independent national environment |
+| Ghana | Independent national environment |
 | Other nations | Configurable national environment |
 
 Each nation should be able to select:
@@ -310,11 +310,11 @@ flowchart TD
   GP[Global Platform] --> NCE[National Configuration Engine]
   NCE --> NO[Country Norway]
   NCE --> UG[Country Uganda]
-  NCE --> CM[Country Cameroon]
+  NCE --> GH[Country Ghana]
   NCE --> OC[Other Countries]
   NO --> M1[Selected Modules]
   UG --> M2[Selected Modules]
-  CM --> M3[Selected Modules]
+  GH --> M3[Selected Modules]
   OC --> M4[Selected Modules]
   M1 --> W[Independent Client Workspaces]
   M2 --> W
@@ -330,9 +330,9 @@ flowchart TD
 
 Every country has its own configuration package.
 
-| Configuration | Norway | Uganda | Cameroon |
+| Configuration | Norway | Uganda | Ghana |
 |---|---|---|---|
-| Primary language | Norwegian | English | English/French |
+| Primary language | Norwegian | English | English |
 | Additional languages | Selected by client | Selected by client | Selected by client |
 | Legal framework | Country-specific | Country-specific | Country-specific |
 | Platform availability | Verified locally | Verified locally | Verified locally |
