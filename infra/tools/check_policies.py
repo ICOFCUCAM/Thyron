@@ -26,6 +26,17 @@ Kubernetes invariants (checked on every rendered overlay):
       accepts ingress only from the ingress controller namespace and has no
       egress beyond DNS; web-config names https API and issuer URLs and a
       client id; core-api's WEB_ALLOWED_ORIGINS lists bare https origins only
+  K11 on-premises (M14, NFR-PO-05) assumes no cloud service: no Service of
+      type LoadBalancer, no cloud-provider annotations, no cloud secret store,
+      no image from a cloud registry; every Ingress names its ingress class
+  K12 customer-operated overlays (private, hybrid Plane B, on-premises) give
+      THYRON no standing access: no RoleBinding or ClusterRoleBinding to a
+      User or Group, no service account or binding for vendor access, and
+      the site declaration (ConfigMap thyron-site, where present) says
+      VENDOR_STANDING_ACCESS "false"
+  K13 the site declaration: required on-premises; a sovereign edition must
+      declare customer-managed keys held in the customer's key management
+      (kmip or vault) and a dedicated or private technical mode
 
 Terraform invariants (checked on the source):
   T1  every deployment stack exports deployment_registration from the
@@ -282,6 +293,9 @@ def check_overlay(r, overlay, docs):
     # K10
     check_web(r, where, by_kind)
 
+    # K11, K12, K13
+    check_sovereign(r, overlay, where, docs, by_kind)
+
     # K9
     if overlay == "hybrid-plane-b":
         for n in by_kind.get("NetworkPolicy", []):
@@ -289,6 +303,79 @@ def check_overlay(r, overlay, docs):
                 for peer in rule.get("from") or [{}]:
                     if "ipBlock" in peer or peer == {}:
                         r.fail("K9", f"{where} {name_of(n)}", "Plane B admits ingress from an address range or from anywhere")
+
+
+# Overlays the customer (or its in-country partner) operates; overlays with no cloud service assumed.
+CUSTOMER_OPERATED = {"private", "hybrid-plane-b", "on-premises"}
+NO_CLOUD = {"on-premises"}
+CLOUD_ANNOTATION = re.compile(r"(alb\.ingress\.kubernetes\.io|\bgce\b|appgw|amazonaws\.com|\baws\b|eks\.|azure|\baks\b|cloud\.google\.com|\bgke\b|gcp|oci\.oraclecloud|service\.beta\.kubernetes\.io/(aws|azure|gcp|oci|do-|alibaba))", re.I)
+CLOUD_REGISTRY = re.compile(r"(\.amazonaws\.com/|(^|/)([a-z0-9-]+\.)?gcr\.io/|-docker\.pkg\.dev/|\.azurecr\.io/|\.ocir\.io/)")
+CLOUD_SECRET_PROVIDERS = {"aws", "gcpsm", "azurekv", "alibaba", "ibm", "oracle", "yandexcertificatemanager", "yandexlockbox"}
+VENDOR_ACCESS = re.compile(r"(thyron[-_.]?(support|staff|vendor|operator|admin|access)|vendor)", re.I)
+SITE_MODES_FOR_SOVEREIGN = {"dedicated_cloud", "private"}
+CUSTOMER_KEY_MANAGEMENT = {"kmip", "vault"}
+
+
+def annotations_of(doc):
+    out = dict(((doc.get("metadata") or {}).get("annotations") or {}))
+    pod = pod_spec(doc) if doc.get("kind") in WORKLOAD_KINDS else None
+    if pod is not None:
+        tmpl = (doc.get("spec") or {}).get("template") or {}
+        out.update(((tmpl.get("metadata") or {}).get("annotations") or {}))
+    return out
+
+
+def check_sovereign(r, overlay, where, docs, by_kind):
+    if overlay in NO_CLOUD:
+        for d in docs:
+            w = f"{where} {name_of(d)}"
+            for k, v in annotations_of(d).items():
+                if CLOUD_ANNOTATION.search(str(k)) or CLOUD_ANNOTATION.search(str(v)):
+                    r.fail("K11", w, f"cloud-provider annotation {k}")
+            if d.get("kind") == "Service" and (d.get("spec") or {}).get("type") == "LoadBalancer":
+                r.fail("K11", w, "Service of type LoadBalancer assumes a cloud load balancer; use the site's ingress controller")
+            if d.get("kind") in WORKLOAD_KINDS:
+                pod = pod_spec(d) or {}
+                for c in (pod.get("initContainers") or []) + (pod.get("containers") or []):
+                    if CLOUD_REGISTRY.search(c.get("image", "")):
+                        r.fail("K11", w, f"image {c.get('image')} comes from a cloud registry; load images from the bundle into the site's registry")
+        for s in by_kind.get("SecretStore", []) + by_kind.get("ClusterSecretStore", []):
+            provider = set(((s.get("spec") or {}).get("provider") or {}).keys())
+            if provider & CLOUD_SECRET_PROVIDERS:
+                r.fail("K11", f"{where} {name_of(s)}", f"secret store uses a cloud service ({', '.join(sorted(provider & CLOUD_SECRET_PROVIDERS))})")
+        for i in by_kind.get("Ingress", []):
+            if not (i.get("spec") or {}).get("ingressClassName"):
+                r.fail("K11", f"{where} {name_of(i)}", "Ingress must name the site's ingress class (spec.ingressClassName)")
+    if overlay in CUSTOMER_OPERATED:
+        for b in by_kind.get("RoleBinding", []) + by_kind.get("ClusterRoleBinding", []):
+            w = f"{where} {name_of(b)}"
+            for sub in b.get("subjects") or []:
+                if sub.get("kind") in ("User", "Group"):
+                    r.fail("K12", w, f"binds {sub.get('kind')} {sub.get('name')}: people's access is granted just in time by the customer, never in the manifests")
+                if VENDOR_ACCESS.search(str(sub.get("name", ""))):
+                    r.fail("K12", w, f"binds {sub.get('name')}, which looks like vendor access")
+            if VENDOR_ACCESS.search(b["metadata"].get("name", "")):
+                r.fail("K12", w, "binding for vendor access")
+        for sa in by_kind.get("ServiceAccount", []):
+            labels = sa["metadata"].get("labels") or {}
+            if VENDOR_ACCESS.search(sa["metadata"].get("name", "")) or labels.get("thyron.io/access") == "vendor":
+                r.fail("K12", f"{where} {name_of(sa)}", "service account for vendor access: THYRON has no standing access to a customer-operated site")
+    site = next((c for c in by_kind.get("ConfigMap", []) if c["metadata"].get("name") == "thyron-site"), None)
+    if site is None:
+        if overlay in NO_CLOUD:
+            r.fail("K13", where, "no site declaration (ConfigMap thyron-site)")
+        return
+    data = site.get("data") or {}
+    sw = f"{where} ConfigMap/thyron-site"
+    if overlay in CUSTOMER_OPERATED and str(data.get("VENDOR_STANDING_ACCESS")) != "false":
+        r.fail("K12", sw, 'VENDOR_STANDING_ACCESS must be "false" in a customer-operated site')
+    if data.get("EDITION") == "sovereign":
+        if str(data.get("CUSTOMER_MANAGED_KEYS")) != "true":
+            r.fail("K13", sw, 'a sovereign site must declare CUSTOMER_MANAGED_KEYS "true"')
+        if data.get("KEY_MANAGEMENT") not in CUSTOMER_KEY_MANAGEMENT:
+            r.fail("K13", sw, f"a sovereign site's KEY_MANAGEMENT must be one of {', '.join(sorted(CUSTOMER_KEY_MANAGEMENT))} (the customer's own)")
+        if data.get("TECHNICAL_MODE") not in SITE_MODES_FOR_SOVEREIGN:
+            r.fail("K13", sw, "a sovereign site is dedicated or private (ADR-0035)")
 
 
 INGRESS_ROLES = {"ingress", "link-gateway"}

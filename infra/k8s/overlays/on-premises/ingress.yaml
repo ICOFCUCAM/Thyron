@@ -1,0 +1,29 @@
+# One host for the web application and the API, through the customer's own
+# ingress controller (its class named here; no cloud load-balancer
+# annotations). TLS uses a certificate the customer issues into the Secret
+# named below, from its own CA or certificate manager.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: thyron
+  namespace: thyron
+  labels:
+    app.kubernetes.io/part-of: thyron
+    thyron.io/phase: app
+spec:
+  ingressClassName: site-ingress
+  tls:
+    - hosts: [thyron.site.example.invalid]
+      secretName: thyron-tls
+  rules:
+    - host: thyron.site.example.invalid
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: core-api, port: { name: http } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { name: http } }

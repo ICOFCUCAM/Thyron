@@ -1,0 +1,42 @@
+# Site services on private addresses. The base allows HTTPS to public
+# addresses only, so an on-premises site names its own services here.
+# Replace the documentation ranges with the site's.
+#
+# Workers reach the site's inference server (and nothing else in its namespace).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-inference
+  namespace: thyron
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: worker
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              thyron.io/role: inference
+      ports:
+        - { protocol: TCP, port: 8443 }
+---
+# The API and workers reach the site's identity provider, secret store, key
+# manager and S3-compatible object storage.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-site-services
+  namespace: thyron
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [core-api, worker]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: 203.0.113.0/26 }
+      ports:
+        - { protocol: TCP, port: 443 }

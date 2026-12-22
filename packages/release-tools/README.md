@@ -15,7 +15,7 @@ node packages/release-tools/dist/cli.js <command>     # or: npx thyron-release <
 | Command | Does |
 |---|---|
 | `keygen --private FILE --public FILE` | Ed25519 key pair; the private key is written with mode 0600 and never overwritten. Keep it on the offline signing host. |
-| `trust --keys FILE --public FILE --purposes release,licence [--valid-from TS] [--valid-until TS]` | Adds a public key to a trusted-keys file. |
+| `trust --keys FILE --public FILE --purposes release,licence [--valid-from TS] [--valid-until TS]` | Adds a public key to a trusted-keys file. Purposes: `release`, `licence`, `revocation`, `model_pack`. |
 | `retire --keys FILE --key-id ID [--at TS]` | Ends a key's window: signatures dated from then on are refused; earlier ones still verify. |
 | `revoke --keys FILE --key-id ID` | Refuses every signature by the key (compromise). |
 
@@ -105,6 +105,42 @@ produced from the platform's licence records by
 A fully disconnected site that never takes an update cannot learn of a
 cancellation: there, `refresh_by` bounds how long it runs, and the contract is
 the remedy.
+
+## Model packs (M14)
+
+A sovereign site runs AI on an inference server inside its country
+(core-api `AI_PROVIDER=self_hosted`; services/core-api/docs/self-hosted-ai.md).
+A model pack manifest records which model that is, so the site can verify
+offline that the weights it serves are the ones that were evaluated and
+approved. THYRON names no model: the manifest is written for whichever model
+the customer and THYRON approve, and its name is an opaque string.
+
+`model-pack sign --in pack.json SIGNER --out pack.signed.json [--weights DIR]`
+checks the manifest and signs it with a key trusted for the purpose
+`model_pack`; with `--weights`, the weights files and their digest are taken
+from the directory. It refuses a pack whose evaluation did not pass.
+`model-pack verify --pack pack.signed.json --trusted-keys FILE [--weights DIR] [--model NAME] [--at TS]`
+checks the signature, that the pack is not signed in the future, that its
+evaluation passed, that `--model` (the deployment's `AI_MODEL`) is the pack's
+model, and that every weights file in `--weights` matches, with none missing
+or added.
+
+```json
+{ "format": "thyron.model-pack/1",
+  "model": { "name": "<the AI_MODEL value>", "version": "<publisher's revision>", "publisher": "..." },
+  "weights": { "digest": "sha256:<SHA-256 of the canonical JSON of files>",
+               "files": [ { "path": "weights/part-1.bin", "size": 123, "sha256": "..." } ] },
+  "licence": { "name": "<SPDX id or name>", "text_reference": "LICENCE.txt", "restrictions": ["..."], "reviewed_by": "..." },
+  "evaluation": { "record": "<evaluation report reference>", "performed_by": "...", "performed_at": "2026-12-01T00:00:00Z",
+                  "suites": [ { "name": "...", "result": "...", "passed": true } ], "passed": true },
+  "approved_by": [ { "name": "...", "role": "...", "approved_at": "2026-12-02T00:00:00Z" } ],
+  "serving": { "runtime": "...", "accelerator_memory_gib": 48, "context_tokens": 32768, "quantisation": "..." },
+  "created_at": "2026-12-02T00:00:00Z" }
+```
+
+The signed file is `{ "format": "thyron.model-pack-file/1", "pack": {...}, "signature": {...} }`.
+Who holds the `model_pack` key is the deployment's decision: THYRON's AI
+governance, the customer's, or both (two packs, two trusted keys).
 
 ## Where signing keys are held
 

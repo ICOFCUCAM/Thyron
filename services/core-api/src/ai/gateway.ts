@@ -17,6 +17,8 @@ export interface GenerateRequest<S extends z.ZodType> {
   user: string;
   schema: S;
   maxTokens: number;
+  /** Cancels the call (worker shutdown). Providers that cannot cancel ignore it. */
+  signal?: AbortSignal;
 }
 
 export type GenerateResult<T> =
@@ -29,6 +31,8 @@ export interface LlmProvider {
   /** Where the provider processes the request, in the national environments' region vocabulary. */
   readonly region: string;
   generate<S extends z.ZodType>(r: GenerateRequest<S>): Promise<GenerateResult<z.infer<S>>>;
+  /** Releases connections at shutdown, where the provider holds any. */
+  close?(): void;
 }
 
 export const LLM_PROVIDER = Symbol('LLM_PROVIDER');

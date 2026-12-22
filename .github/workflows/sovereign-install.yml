@@ -1,0 +1,38 @@
+name: sovereign-install
+
+# The sovereign installation kit (M14): planning, refusals, rendering and an
+# installation against a fake executor, with the real thyron-release CLI.
+on:
+  push:
+    paths: ['tools/sovereign-install/**', 'packages/release-tools/**', 'infra/k8s/**', 'infra/tools/**', '.github/workflows/sovereign-install.yml']
+  pull_request:
+    paths: ['tools/sovereign-install/**', 'packages/release-tools/**', 'infra/k8s/**', 'infra/tools/**', '.github/workflows/sovereign-install.yml']
+
+permissions:
+  contents: read
+
+env:
+  KUBECONFORM_VERSION: 0.6.7
+
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Install PyYAML and kubeconform
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+          curl -fsSLo kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          tar -xzf kubeconform.tar.gz kubeconform
+          sudo install -m 0755 kubeconform /usr/local/bin/kubeconform
+      - name: Installer tests (rendered output checked with kubeconform)
+        run: python3 -I tools/sovereign-install/test_sovereign_install.py

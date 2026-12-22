@@ -1,0 +1,133 @@
+# On-premises reference (NFR-PO-05, the "second provider" option): THYRON on
+# the customer's own Kubernetes, with no cloud service assumed. The customer
+# (or its certified in-country partner) applies it with its own credentials;
+# nothing here gives THYRON access. Requirements and the values to replace are
+# in README.md beside this file. tools/sovereign-install renders this overlay
+# from a site description and replaces the placeholders itself.
+#
+# Placeholders: host names end in .invalid; address ranges are documentation
+# ranges (198.51.100.0/24 and 203.0.113.0/24, RFC 5737).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - secret-store-account.yaml
+  - site.yaml
+  - ingress.yaml
+  - networkpolicies.yaml
+images:
+  # Images are loaded from the signed release bundle into the site's own registry.
+  - name: registry.example.invalid/thyron/core-api
+    newName: registry.site.example.invalid/thyron/core-api
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/migrate
+    newName: registry.site.example.invalid/thyron/migrate
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/web
+    newName: registry.site.example.invalid/thyron/web
+    newTag: 0.1.0
+patches:
+  # PostgreSQL 16: customer-provided at an address range, or in-cluster in a
+  # namespace labelled thyron.io/role=database. The connection comes from the
+  # secrets (DATABASE_URL, WORKER_DATABASE_URL, PG* for the migration login).
+  - target: { kind: NetworkPolicy, name: allow-database }
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock: { cidr: 198.51.100.0/27 }
+          - namespaceSelector:
+              matchLabels:
+                thyron.io/role: database
+  # Evidence volume: a storage class the customer provides with write-once
+  # semantics (README.md, "Object storage").
+  - target: { kind: PersistentVolumeClaim, name: evidence-store }
+    patch: |-
+      - op: replace
+        path: /spec/storageClassName
+        value: site-evidence-worm
+  # Secrets: the customer's own secret store through the External Secrets
+  # interface (HashiCorp Vault or compatible here; any provider the operator
+  # supports that runs on site). THYRON holds no credential for it. Without the
+  # operator, the customer creates the Secrets itself (README.md, "Secrets").
+  - target: { kind: SecretStore, name: thyron }
+    patch: |-
+      - op: replace
+        path: /spec/provider
+        value:
+          vault:
+            server: https://vault.site.example.invalid
+            path: thyron
+            version: v2
+            caProvider:
+              type: ConfigMap
+              name: site-ca
+              key: ca.pem
+            auth:
+              kubernetes:
+                mountPath: kubernetes
+                role: thyron-external-secrets
+                serviceAccountRef:
+                  name: external-secrets-reader
+  - target: { kind: ConfigMap, name: core-api-config }
+    patch: |-
+      - op: replace
+        path: /data/OIDC_ISSUER
+        value: https://identity.site.example.invalid/
+      - op: replace
+        path: /data/OIDC_JWKS_URI
+        value: https://identity.site.example.invalid/.well-known/jwks.json
+      - op: replace
+        path: /data/VAULT_ADDR
+        value: https://vault.site.example.invalid
+      - op: replace
+        path: /data/OAUTH_REDIRECT_URIS
+        value: https://thyron.site.example.invalid/accounts/callback
+      - op: replace
+        path: /data/WEB_ALLOWED_ORIGINS
+        value: https://thyron.site.example.invalid
+  # AI on the site's own inference server (services/core-api/docs/self-hosted-ai.md).
+  # The model name is the approved model pack's; the location is the registration's.
+  - target: { kind: ConfigMap, name: worker-config }
+    patch: |-
+      - op: replace
+        path: /data/AI_PROVIDER
+        value: self_hosted
+      - op: add
+        path: /data/AI_MODEL
+        value: site-approved-model
+      - op: add
+        path: /data/AI_PROVIDER_REGION
+        value: site-dc1
+      - op: add
+        path: /data/AI_REGISTERED_LOCATIONS
+        value: site-dc1
+      - op: add
+        path: /data/AI_SELF_HOSTED_ENDPOINT
+        value: https://inference.thyron-inference.svc:8443/v1/chat/completions
+      - op: add
+        path: /data/AI_SELF_HOSTED_AUTH
+        value: bearer
+      - op: add
+        path: /data/AI_SELF_HOSTED_CA_FILE
+        value: /etc/thyron/site-ca/ca.pem
+  # Workers trust the site's private CA for the inference server.
+  - target: { kind: Deployment, name: worker }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value: { name: site-ca, mountPath: /etc/thyron/site-ca, readOnly: true }
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: site-ca
+          configMap:
+            name: site-ca
+  - target: { kind: ConfigMap, name: web-config }
+    patch: |-
+      - op: replace
+        path: /data/THYRON_API_BASE_URL
+        value: https://thyron.site.example.invalid/api/v1
+      - op: replace
+        path: /data/THYRON_OIDC_ISSUER
+        value: https://identity.site.example.invalid/

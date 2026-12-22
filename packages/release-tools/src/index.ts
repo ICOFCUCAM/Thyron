@@ -6,3 +6,4 @@ export * from './licence';
 export * from './site';
 export * from './signer';
 export * from './revocation';
+export * from './model-pack';

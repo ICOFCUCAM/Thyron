@@ -46,10 +46,28 @@ const schema = z.object({
   // AI orchestration (M6, ADR-0029). 'none' turns the AI worker off; tasks then wait in the queue.
   // The provider's API key is read from its own variable (ANTHROPIC_API_KEY) by the provider's SDK,
   // server-side only, and is never part of this configuration.
-  AI_PROVIDER: z.enum(['none', 'anthropic']).default('none'),
-  AI_MODEL: z.string().regex(/^[a-z0-9][a-z0-9._-]{1,100}$/).optional(),
+  // 'self_hosted' (M14) is an inference server the customer runs in its own country or premises (src/ai/self-hosted.ts).
+  AI_PROVIDER: z.enum(['none', 'anthropic', 'self_hosted']).default('none'),
+  // An opaque name chosen at deployment and passed to the provider as given; no model is named in code.
+  // The Anthropic provider keeps its stricter form (checked below); a self-hosted server's names may hold / : @ +.
+  AI_MODEL: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$/, 'must be a model name without spaces (letters, digits and . _ : / @ + -)').optional(),
   // Where the provider processes requests, in the national environments' region vocabulary (ai_processing_regions).
   AI_PROVIDER_REGION: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/).optional(),
+  // The AI processing locations of this deployment's registration (commercial.deployment_registrations), comma-separated.
+  // When given, start-up refuses an AI_PROVIDER_REGION outside them; required for self_hosted. The database checks
+  // each task again against the country's regions and the customer's live registrations.
+  AI_REGISTERED_LOCATIONS: z.string().default('')
+    .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
+    .pipe(z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/, 'must be location labels such as the registration lists')).max(50)),
+  // Self-hosted inference server (AI_PROVIDER=self_hosted). Its bearer token, if it needs one, is read from
+  // AI_SELF_HOSTED_TOKEN (from the secret store, workers only) and is never part of this configuration.
+  AI_SELF_HOSTED_ENDPOINT: z.string().url().optional(),
+  AI_SELF_HOSTED_CA_FILE: z.string().min(1).optional(),
+  AI_SELF_HOSTED_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).default(120000),
+  AI_SELF_HOSTED_MAX_TOKENS: z.coerce.number().int().min(256).max(200000).default(8000),
+  AI_SELF_HOSTED_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+  AI_SELF_HOSTED_STRUCTURED_OUTPUT: z.enum(['json_schema', 'json_object', 'none']).default('json_schema'),
+  AI_SELF_HOSTED_AUTH: z.enum(['none', 'bearer']).default('none'),
   AI_INFERENCE_GEO: z.string().regex(/^[a-z]{2,10}$/).optional(),
   AI_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
   AI_FALLBACKS: bool.default(true),
@@ -94,6 +112,25 @@ const schema = z.object({
     for (const k of ['AI_MODEL', 'AI_PROVIDER_REGION', 'WORKER_DATABASE_URL'] as const) {
       if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required when an AI provider is configured' });
     }
+    if (c.AI_PROVIDER_REGION !== undefined && c.AI_REGISTERED_LOCATIONS.length > 0 && !c.AI_REGISTERED_LOCATIONS.includes(c.AI_PROVIDER_REGION)) {
+      ctx.addIssue({ code: 'custom', path: ['AI_PROVIDER_REGION'], message: 'is not one of the AI processing locations of the deployment registration (AI_REGISTERED_LOCATIONS)' });
+    }
+  }
+  if (c.AI_PROVIDER === 'anthropic' && c.AI_MODEL !== undefined && !/^[a-z0-9][a-z0-9._-]{1,100}$/.test(c.AI_MODEL)) {
+    ctx.addIssue({ code: 'custom', path: ['AI_MODEL'], message: 'is not a valid model name for this provider' });
+  }
+  if (c.AI_PROVIDER === 'self_hosted') {
+    if (c.AI_SELF_HOSTED_ENDPOINT === undefined) ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'required when AI_PROVIDER is self_hosted' });
+    if (c.AI_REGISTERED_LOCATIONS.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['AI_REGISTERED_LOCATIONS'], message: 'required when AI_PROVIDER is self_hosted: the registration\'s AI processing locations' });
+    }
+    const e = c.AI_SELF_HOSTED_ENDPOINT;
+    if (e !== undefined) {
+      const u = new URL(e);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'must be an http(s) URL' });
+      if (u.username || u.password) ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'must not carry credentials; use AI_SELF_HOSTED_TOKEN' });
+      if (c.NODE_ENV === 'production' && u.protocol !== 'https:') ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'must use https in production' });
+    }
   }
   if (c.NODE_ENV === 'production') {
     if (c.CREDENTIAL_VAULT !== 'kv') ctx.addIssue({ code: 'custom', path: ['CREDENTIAL_VAULT'], message: 'must be kv in production' });
@@ -124,6 +161,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   // Checked for presence only: the key itself never enters the configuration.
   if (r.success && r.data.AI_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
     issues.push({ code: 'custom', path: ['ANTHROPIC_API_KEY'], message: 'required when AI_PROVIDER is anthropic', input: undefined } as never);
+  }
+  if (r.success && r.data.AI_PROVIDER === 'self_hosted' && r.data.AI_SELF_HOSTED_AUTH === 'bearer' && !env.AI_SELF_HOSTED_TOKEN) {
+    issues.push({ code: 'custom', path: ['AI_SELF_HOSTED_TOKEN'], message: 'required when AI_SELF_HOSTED_AUTH is bearer', input: undefined } as never);
   }
   if (!r.success || issues.length > 0) {
     const fields = issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');

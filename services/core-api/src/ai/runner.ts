@@ -36,6 +36,8 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   private timer: NodeJS.Timeout | null = null;
   /** Runs are serialised: a drain asked for while one runs starts after it. */
   private chain: Promise<number> = Promise.resolve(0);
+  /** Aborted at shutdown: a model call still running is cancelled and its task fails with a reason. */
+  private readonly stopping = new AbortController();
 
   constructor(@Optional() @Inject(WORKER_POOL) private readonly pool: Pool | null,
               @Optional() @Inject(LLM_PROVIDER) private readonly llm: LlmProvider | null,
@@ -58,11 +60,13 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.stopping.abort();
     await this.chain.catch(() => undefined);
   }
 
   /** The workers' pool is ended once every worker has stopped (onModuleDestroy runs first, on all of them). */
   async beforeApplicationShutdown() {
+    this.llm?.close?.();
     await this.pool?.end();
   }
 
@@ -71,7 +75,8 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
     if (!this.enabled) return Promise.resolve(0);
     this.chain = this.chain.catch(() => 0).then(async () => {
       let n = 0;
-      while (n < max && (await this.runNext())) n++;
+      // No new task is taken once shutdown has begun.
+      while (n < max && !this.stopping.signal.aborted && (await this.runNext())) n++;
       return n;
     });
     return this.chain;
@@ -205,7 +210,7 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
     for (let attempt = 1; attempt <= 2; attempt++) {
       const left = await this.tx(this.ctxOf(t), async (c) => Number((await this.step(c, t, 'budget.check', null, null, 0, 0, 'ok', {})).rows[0].left));
       if (left <= 0) throw new TaskFailed('the task\'s token budget is spent');
-      res = await this.llm!.generate({ system, user, schema, maxTokens: Math.min(16000, left) }) as GenerateResult<Record<string, unknown>>;
+      res = await this.llm!.generate({ system, user, schema, maxTokens: Math.min(16000, left), signal: this.stopping.signal }) as GenerateResult<Record<string, unknown>>;
       const r = res;
       const outcome = r.ok ? 'ok' : r.reason === 'refused' ? 'blocked_by_policy' : 'error';
       await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'model.generate', null, r.model, r.inputTokens, r.outputTokens, outcome,

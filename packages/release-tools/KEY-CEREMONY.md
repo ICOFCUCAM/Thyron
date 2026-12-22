@@ -13,6 +13,7 @@ recorded ceremony (ADR-0035).
 |---|---|---|---|
 | Release key | `release` | HSM, signing host A | 2 years, then rotated |
 | Licence key | `licence`, `revocation` | HSM, signing host A | 2 years, then rotated |
+| Model pack key (M14) | `model_pack` | HSM of whoever approves models for the site (THYRON AI governance or the customer) | 2 years, then rotated |
 | Standby keys (one per purpose) | as above | a second HSM, held apart | trusted from issue; used when a primary key is retired or compromised |
 
 - Keys are generated inside the HSM as Ed25519 keys and marked non-exportable.

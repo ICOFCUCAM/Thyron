@@ -1,0 +1,67 @@
+{
+  "format": "thyron.site-description/1",
+  "site": "Example institution, primary data centre (placeholder values)",
+  "jurisdiction": "TL",
+  "deployment_model": "customer_operated",
+  "technical_mode": "private",
+  "registration": {
+    "data_storage_locations": ["tl-dc1"],
+    "processing_locations": ["tl-dc1"],
+    "backup_locations": ["tl-dc2"],
+    "access_locations": ["TL"],
+    "ai_processing_locations": ["tl-dc1"],
+    "customer_managed_keys": true
+  },
+  "location_jurisdictions": { "tl-dc1": "TL", "tl-dc2": "TL" },
+  "observed": {
+    "vendor_access_grants": []
+  },
+  "legal": {
+    "operator_entity": "Example institution ICT directorate",
+    "operator_incorporated_in": "TL",
+    "foreign_parent_jurisdictions": []
+  },
+  "installation": {
+    "format": "thyron.installation/1",
+    "edition": "sovereign",
+    "operator": "Example institution platform team",
+    "hostname": "thyron.institution.example.invalid",
+    "ingress_class": "site-ingress",
+    "tls_secret": "thyron-tls",
+    "registry": "registry.institution.example.invalid/thyron",
+    "identity": {
+      "issuer": "https://identity.institution.example.invalid/",
+      "jwks_uri": "https://identity.institution.example.invalid/.well-known/jwks.json",
+      "web_client_id": "thyron-web"
+    },
+    "credential_vault": "https://vault.institution.example.invalid",
+    "database": { "mode": "external", "cidrs": ["198.51.100.0/27"] },
+    "object_storage": { "endpoint": "https://s3.institution.example.invalid", "object_lock": true, "evidence_storage_class": "site-evidence-worm" },
+    "site_service_cidrs": ["203.0.113.0/26"],
+    "secrets": "external_secrets",
+    "secret_store": { "vault_server": "https://vault.institution.example.invalid", "path": "thyron", "role": "thyron-external-secrets" },
+    "key_management": {
+      "type": "kmip",
+      "endpoint": "kmip.institution.example.invalid:5696",
+      "keys": [
+        { "purpose": "database", "reference": "kmip:thyron-database", "custodian": "customer" },
+        { "purpose": "object_storage", "reference": "kmip:thyron-objects", "custodian": "customer" },
+        { "purpose": "vault", "reference": "kmip:thyron-vault", "custodian": "customer" },
+        { "purpose": "backups", "reference": "kmip:thyron-backups", "custodian": "customer" }
+      ]
+    },
+    "vendor_access": { "standing": false },
+    "ai": {
+      "endpoint": "https://inference.thyron-inference.svc:8443/v1/chat/completions",
+      "model": "site-approved-model",
+      "location": "tl-dc1",
+      "auth": "bearer"
+    },
+    "first_administrator": {
+      "email": "platform.owner@institution.example.invalid",
+      "legal_name": "Example institution",
+      "tenant_type": "government",
+      "national_environment_id": "00000000-0000-0000-0000-000000000000"
+    }
+  }
+}
