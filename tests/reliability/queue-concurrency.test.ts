@@ -149,7 +149,7 @@ describe('500 queued tasks, 100 concurrent workers', () => {
   // fix (not made here: production code is out of scope): lock the item row
   // in record_receipt, or move it only when it is still 'approved' (UPDATE …
   // WHERE status = 'approved'). Unskip once fixed.
-  it.skip('jobs of one item for many accounts complete at once under concurrent workers (RELIABILITY GAP)', async () => {
+  it('jobs of one item for many accounts complete at once under concurrent workers (fixed by migration 0026)', async () => {
     const item = await approvedItem(h, 'One notice for many accounts.');
     const acknowledged: string[] = [];
     for (let i = 0; i < TASKS / 50; i++) acknowledged.push(...await queue(h, item, `rel-many-${i}-000`, accounts.slice(i * 50, i * 50 + 50)));

@@ -185,7 +185,7 @@ describe('platform API outage (NFR-AV-07)', () => {
   // branch is never reached. During an outage a job spends its five attempts
   // within seconds. Expected fix (not made here): apply GREATEST/LEAST only
   // when p_retry_after_seconds IS NOT NULL. Unskip once fixed.
-  it.skip('without a Retry-After the waits grow 1, 2, 4, 8 minutes (RELIABILITY GAP)', async () => {
+  it('without a Retry-After the waits grow 1, 2, 4, 8 minutes (fixed by migration 0026)', async () => {
     const { waits } = await refusedFiveTimes('rel-outage-503-2', fb[7]!);
     expect(waits.map((w) => Math.round(w / 60))).toEqual([1, 2, 4, 8]);
   });

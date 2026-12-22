@@ -2,10 +2,10 @@ name: node
 
 on:
   push:
-    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**',
+    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**',
             'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
   pull_request:
-    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**',
+    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**',
             'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
 
 permissions:
@@ -47,3 +47,7 @@ jobs:
         run: npm test
       - name: Integration tests (API against PostgreSQL)
         run: npm run test:integration
+      - name: Reliability tests (concurrent workers, faults, redelivery)
+        run: npx tsc -p tests/reliability/tsconfig.json && npx jest -c tests/reliability/jest.config.js --runInBand
+      - name: Load test scripts compile (k6 runs against staging, see tests/load/README.md)
+        run: npx tsc -p tests/load/tsconfig.json && for f in tests/load/*.js tests/load/lib/*.js; do node --check "$f"; done
