@@ -12,8 +12,9 @@ import { canonicalJson, isObject, isTimestamp, sha256Hex } from './canonical';
  * the window in which its signatures are accepted, which is how keys rotate.
  */
 
-export type Purpose = 'release' | 'licence' | 'revocation';
-export const PURPOSES: readonly Purpose[] = ['release', 'licence', 'revocation'];
+/** `deletion`: signed deletion certificates after a customer's exit (NFR-PO-04). */
+export type Purpose = 'release' | 'licence' | 'revocation' | 'deletion';
+export const PURPOSES: readonly Purpose[] = ['release', 'licence', 'revocation', 'deletion'];
 
 export const TRUSTED_KEYS_FORMAT = 'thyron.trusted-keys/1';
 export const SIGNATURE_FORMAT = 'thyron.signature/1';

@@ -382,7 +382,8 @@ describe('S-001: cross-tenant access through every route of the contract', () =>
   });
 
   it('refuses a forged X-Workspace-Id of another tenant, and a token naming another tenant', async () => {
-    const gets = ops.filter((o) => o.method === 'get' && o.params.length === 0 && !o.staff && isImplemented(o)).map((o) => o.path);
+    // `signed_in` routes read no tenant context at all (a former owner's deletion certificates, matched by their sign-in subject; tenant-deletion.test.ts).
+    const gets = ops.filter((o) => o.method === 'get' && o.params.length === 0 && !o.staff && isImplemented(o) && !o.roles.includes('signed_in')).map((o) => o.path);
     const cases: [string, Record<string, string>][] = [
       ['attacker naming a tenant A workspace', { Authorization: `Bearer ${await attacker()}`, 'X-Workspace-Id': W_A1 }],
       ['attacker naming a tenant B workspace', { Authorization: `Bearer ${await attacker()}`, 'X-Workspace-Id': W_B1 }],

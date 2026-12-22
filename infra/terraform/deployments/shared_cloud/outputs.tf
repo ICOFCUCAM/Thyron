@@ -28,6 +28,11 @@ output "evidence_bucket" {
   value = module.data_plane.evidence_bucket
 }
 
+output "evidence_store_settings" {
+  description = "core-api settings for object-locked evidence storage (EVIDENCE_STORE=s3), for the Kubernetes overlay."
+  value       = module.data_plane.evidence_store_settings
+}
+
 output "data_subnet_cidrs" {
   description = "For the Kubernetes overlay's database egress rule."
   value       = module.data_plane.data_subnet_cidrs

@@ -21,7 +21,21 @@ data:
   OAUTH_REDIRECT_URIS: https://app.example.invalid/accounts/callback
   # Web application origins allowed to call the API from a browser (CORS); the web component's address.
   WEB_ALLOWED_ORIGINS: https://app.example.invalid
-  EVIDENCE_STORE_DIR: /var/lib/thyron/evidence
+  # Evidence and data export files on object-locked storage (ADR-0033, ADR-0035; required in production):
+  # a versioned bucket with object lock, written in compliance mode and encrypted with the deployment key.
+  # Terraform's evidence_store_settings output gives the bucket, region and key; the API's pod identity
+  # grants the S3 access (no keys in this ConfigMap). The retention periods are the deployment's legal
+  # decision (specification 22 §4, the jurisdiction profile and the contract): overlays must set both,
+  # and the API refuses to start with these placeholders.
+  EVIDENCE_STORE: s3
+  EVIDENCE_S3_BUCKET: evidence.example.invalid
+  EVIDENCE_S3_REGION: region.example.invalid
+  EVIDENCE_S3_KMS_KEY_ID: key.example.invalid
+  EVIDENCE_RETENTION_DAYS: set-by-overlay
+  DATA_EXPORT_RETENTION_DAYS: set-by-overlay
+  # Deletion after exit (NFR-PO-04): the worker's round and the most rows one batch deletes from one table.
+  TENANT_DELETION_INTERVAL_MS: "3600000"
+  TENANT_DELETION_BATCH_SIZE: "1000"
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4318
   # The API does not run AI tasks; the worker Deployment does (see worker-config).
   AI_PROVIDER: none

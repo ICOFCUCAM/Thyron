@@ -122,7 +122,9 @@ describe('S-002: expired or invalid authentication is refused on every route', (
 });
 
 describe('S-003: revoked access ends at once', () => {
-  const lists = () => live.filter((o) => o.method === 'get' && o.params.length === 0 && !o.staff && !o.roles.includes('any_authenticated'));
+  // Routes for any signed-in person (`signed_in`) need no membership by design: a former owner's deletion certificates (tenant-deletion.test.ts).
+  const lists = () => live.filter((o) => o.method === 'get' && o.params.length === 0 && !o.staff && !o.roles.includes('any_authenticated')
+    && !o.roles.includes('signed_in'));
 
   it('a revoked member\'s unexpired token reaches nothing, and a suspended member cannot restore itself', async () => {
     const token = await h.token('idp|leaver');   // issued before the revocation, valid for five minutes

@@ -54,6 +54,21 @@ output "evidence_bucket" {
   value = module.object_storage.evidence_bucket
 }
 
+output "evidence_kms_key_id" {
+  description = "The deployment key the API names for server-side encryption of evidence objects (EVIDENCE_S3_KMS_KEY_ID)."
+  value       = module.kms.key_arn
+}
+
+output "evidence_store_settings" {
+  description = "core-api settings for object-locked evidence storage, for the overlay's core-api-config and worker-config. The retention periods (EVIDENCE_RETENTION_DAYS, DATA_EXPORT_RETENTION_DAYS) are the deployment's legal decision and are not set here."
+  value = {
+    EVIDENCE_STORE         = "s3"
+    EVIDENCE_S3_BUCKET     = module.object_storage.evidence_bucket
+    EVIDENCE_S3_REGION     = module.network.region
+    EVIDENCE_S3_KMS_KEY_ID = module.kms.key_arn
+  }
+}
+
 output "prometheus_remote_write_url" {
   value = module.observability.prometheus_remote_write_url
 }
