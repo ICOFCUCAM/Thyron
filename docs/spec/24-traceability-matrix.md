@@ -59,7 +59,10 @@ Status values:
 | A content item's status changes only through the editorial workflow, each change recorded with who and why | 09 §1 B (provenance) | [ADR-0030](adr/0030-editorial-governance.md) | `content.move_item`, `content.status_by_move_only`, append-only `content.status_history` (0018) | `14_editorial_governance.sql`, `13_ai_orchestration.sql`; `editorial.test.ts` | Enforced |
 | Correction and withdrawal procedures: a reason and a public notice; a correction reopens content for review; a withdrawal, by `approval.decide`, is final and cancels queued publishing | A §7 B; 09 §1 B | [ADR-0030](adr/0030-editorial-governance.md) | `editorial.corrections`, `editorial.withdrawals` and their triggers (0018) | `14_editorial_governance.sql`; `editorial.test.ts` | Enforced |
 | Paid political or advocacy content carries sponsor disclosure | C, E | [09 §3](09-governance-compliance.md) | CHECK on `publishing.campaigns` | `02_publishing_controls.sql` | Enforced |
-| Emergency stop for publishing | Editor (23) | [23](23-operations.md) | `publishing_suspended` on tenant and account (0003, 0005) | `02_publishing_controls.sql` | Enforced |
+| Emergency stop for publishing | Editor (23) | [23](23-operations.md) | `publishing_suspended` on tenant and account (0003, 0005); queued jobs held at each attempt (0019) | `02_publishing_controls.sql`, `15_publishing_engine.sql`; `publishing.test.ts` | Enforced |
+| Publishing jobs enter a controlled queue: queued only by `publishing.create`, moved only by the worker's functions, the gate checked again at each attempt and the platform's and customer's rate limits respected | F-010; 04 §8.1 | [ADR-0031](adr/0031-publishing-engine.md) | Migration 0019 (`check_job_request`, `check_job_change`, `gate_reason`, `rate_ok`, `next_job`, `start_attempt`) | F-010; `15_publishing_engine.sql`; core-api `publishing.test.ts` | Enforced |
+| No duplicate publication: one committed attempt at a time with the job's idempotency key; an ambiguous result reconciled against the platform before any retry | 04 §8.1; A scale | [ADR-0031](adr/0031-publishing-engine.md) | Migration 0019 (`finish_attempt`, `reconcile`, `publishing.reconciliations`); connector `findPublication` | `15_publishing_engine.sql`; core-api `publishing.test.ts` (unit and integration) | Enforced |
+| The platform's result recorded once; a withdrawn item's posts taken down where the platform allows | F-011; 09 §1 B | [ADR-0031](adr/0031-publishing-engine.md), [ADR-0030](adr/0030-editorial-governance.md) | Migration 0019 (`record_receipt`, `check_receipt_change`, `record_takedown`, `follow_withdrawal`) | F-011; `15_publishing_engine.sql`; core-api `publishing.test.ts` | Enforced |
 | Lawful authorisation for intelligence work | E §15 | [19](19-intelligence-modules.md), [09](09-governance-compliance.md) | `intelligence.check_collection_task`, CHECKs on cases and authorisations (0006) | I-001–I-007 | Enforced |
 | Human review of consequential findings | E §15 | [19](19-intelligence-modules.md) | CHECK on `intelligence.findings` | I-008, I-012 | Enforced |
 | Need-to-know case access | E | [19](19-intelligence-modules.md), [08](08-security.md) | Restrictive policies with `has_case_access` (0008) | I-009 | Enforced |
@@ -104,8 +107,8 @@ Status values:
 | Area | Requirements | Enforced and tested | Specified only | Open |
 |---|---:|---:|---:|---:|
 | Architecture principles (section 2) | 12 | 6 | 6 | 0 |
-| Safeguards (section 3) | 32 | 29 | 3 | 0 |
+| Safeguards (section 3) | 35 | 32 | 3 | 0 |
 | Commercial (section 4) | 12 | 7 | 4 | 1 |
-| **Total** | **56** | **42** | **13** | **1** |
+| **Total** | **59** | **45** | **13** | **1** |
 
 Rows whose status is split (for example "Enforced (gate) / Specified") are counted as specified until the application part passes. The specified-only rows are delivered in milestones M1–M12 ([12 §3](12-roadmap.md)). Each row moves to Enforced when its test passes in CI.

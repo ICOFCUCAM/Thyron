@@ -62,3 +62,4 @@ ADR-0020 records R-20, as migration 0008 cites.
 | [ADR-0028](0028-account-control-plane-and-credential-vault.md) | Account control plane: lifecycle rules in the database, platform tokens only in a credential vault, connectors from official developer registrations (M5) | — | Accepted (D-16) |
 | [ADR-0029](0029-ai-orchestration-and-content-studio.md) | AI orchestration and content studio: work from a catalogue, tools and budgets enforced in the database, untrusted material kept apart, every AI result reviewed by a person (M6) | R-07, R-16 | Accepted (D-17) |
 | [ADR-0030](0030-editorial-governance.md) | Editorial governance: a status that only the workflow changes, decisions by authority on the exact text, and final withdrawal (M7) | R-18 | Accepted (D-18) |
+| [ADR-0031](0031-publishing-engine.md) | Publishing engine: a database queue moved only by the worker's functions, one attempt at a time, and ambiguous results reconciled before any retry (M8) | — | Proposed |

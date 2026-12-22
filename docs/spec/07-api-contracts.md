@@ -283,6 +283,8 @@ Response:
 
 The server must independently verify that the approved version, intended accounts, client authorisation and publishing policy all match.
 
+**Implemented in M8 (editor).** `services/core-api` serves this path ([ADR-0031](adr/0031-publishing-engine.md)) with a required `Idempotency-Key` header and the response `{"job_ids": [...], "status": "queued", "account_count": n}` (one job per account; F's contract lists `job_ids` rather than C's single `job_id`). The database checks the approval, accounts, module and kill switches when the job is queued and again at each attempt; the publishing worker calls the platform, reconciles ambiguous results by the idempotency key before any retry, and records the receipt. `GET /publishing/jobs/{id}` returns the job with its attempts, reconciliations and receipt; `POST /publishing/jobs/{id}/cancel` cancels only a queued job.
+
 
 ### 3.7 Analytics
 

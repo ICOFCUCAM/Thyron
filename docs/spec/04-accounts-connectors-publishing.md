@@ -216,6 +216,16 @@ The system uses:
 
 The system must not automatically retry an ambiguous publishing operation in a way that creates duplicate public posts. Use idempotency keys, and reconcile uncertain results against the platform before retrying.
 
+**Implemented in M8 (editor).** [ADR-0031](adr/0031-publishing-engine.md) and migration 0019 implement steps 1 to 8:
+
+- The request, the approval and account checks, and the platform policy (module, kill switches, rate limits) are checked when the job is queued and again when each attempt starts.
+- The queue is in the database, and only the publishing worker's functions move it.
+- Each attempt is committed before the platform is called and carries the job's idempotency key.
+- A result whose outcome is unknown is `ambiguous`. It is retried only after a lookup at the platform finds no post.
+- The receipt is recorded once, and the request and the receipt are audited and announced as events.
+
+The connector interface in section 6 is implemented as `publishContent`, `findPublication` (the publication status, by idempotency key) and `deletePublication` (takedown after a withdrawal). `getAccountMetrics` follows with analytics (M9).
+
 ### 8.2 Publishing capacity (source A)
 
 For illustration, suppose the network publishes 3 pieces of content per account per day:

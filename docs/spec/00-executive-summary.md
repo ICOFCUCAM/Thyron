@@ -68,10 +68,10 @@ The build is organised around the owner's four foundational decisions (D-11; [12
 | Deliverable | State | Where |
 |---|---|---|
 | Specification set: 26 documents, an appendix and the ADRs | Written; reconciled across six source documents (A–F); 21 conflicts recorded and resolved or proposed | [README](README.md) |
-| Database: 18 migrations and 17 schemas, covering identity, tenancy, commercial, accounts, content, AI, editorial, publishing, intelligence, evidence, incidents, analytics, compliance, audit and the outbox | **Implemented and tested.** 504 automated checks pass on PostgreSQL 16; CI runs them on every change | [database/](../../database/README.md) |
+| Database: 19 migrations and 17 schemas, covering identity, tenancy, commercial, accounts, content, AI, editorial, publishing, intelligence, evidence, incidents, analytics, compliance, audit and the outbox | **Implemented and tested.** 563 automated checks pass on PostgreSQL 16; CI runs them on every change | [database/](../../database/README.md) |
 | API contract (OpenAPI 3.1) and event envelope schema | Machine-readable contract for implementation | [packages/contracts/](../../packages/contracts/) |
 | Brand and name clearance | Identity defined; a trademark search is still required before launch | [BRAND](../BRAND.md), [NAME-CLEARANCE](../NAME-CLEARANCE.md) |
-| Application code: core API | **M1–M4 implemented and tested:** sign-in and memberships, the global control plane, the national configuration engine, tenant management with invitations, membership authority and the module entitlement engine; unit, integration and contract tests in CI. Web application and workers not started; next milestone M5 in [12](12-roadmap.md) | [services/core-api](../../services/core-api/) |
+| Application code: core API | **M1–M8 implemented and tested:** sign-in and memberships, the global control plane, the national configuration engine, tenant management with invitations, membership authority and the module entitlement engine, the account control plane, AI orchestration and the content studio with the AI worker, editorial governance, and the publishing engine with its worker; unit, integration and contract tests in CI. Web application not started; next milestone M9 in [12](12-roadmap.md) | [services/core-api](../../services/core-api/) |
 
 ## 5. Safeguards the database itself enforces
 
@@ -81,6 +81,7 @@ These controls do not depend on the application behaving correctly. Each one is 
 |---|---|
 | One tenant can never read or write another tenant's rows, even when the application forgets to set the context | `database/tests/01_tenant_isolation.sql` |
 | Nothing is published unless a second person has approved that exact text, on a verified official account, with the module licensed | `02_publishing_controls.sql` |
+| A post is never published twice: a publishing attempt whose result is unknown is checked at the platform before any retry | `15_publishing_engine.sql` |
 | Collection on individuals needs an active legal authorisation that covers the module, the purpose and the dates, recorded and verified by two different people | `04_intelligence_controls.sql` |
 | Findings that could affect a person need a second reviewer before release; case files are need-to-know | `04_intelligence_controls.sql` |
 | Evidence cannot be altered, and every handling is logged in a hash chain | `04_intelligence_controls.sql` |

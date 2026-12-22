@@ -106,6 +106,11 @@ Implemented in M6 ([ADR-0029](../../../docs/spec/adr/0029-ai-orchestration-and-c
 | `publishing.job.started` | F | publishing workers | analytics | `job_id`, `attempt_no` |
 | `publishing.job.completed` | F | publishing workers | analytics, notifications, compliance | `job_id`, `account_id`, `version_id`, `external_post_id`, `published_at` |
 | `publishing.job.failed` | F | publishing workers | notifications, operations | `job_id`, `attempt_no`, `outcome` (`failed` or `ambiguous`), `error_code` |
+| `publishing.job.cancelled` | Proposed (M8) | publishing | publishing workers, notifications | `job_id`, `cancelled_by`, `reason` |
+| `publishing.post.removed` | Proposed (M8) | publishing workers | compliance, notifications | `job_id`, `receipt_id`, `external_post_id`, `result` |
+| `publishing.post.removal_failed` | Proposed (M8) | publishing workers | notifications, operations | `job_id`, `receipt_id`, `external_post_id`, `result` (`unsupported` or `failed`) |
+
+Implemented in M8 ([ADR-0031](../../../docs/spec/adr/0031-publishing-engine.md)): the core API emits `publishing.job.created` as the requester, once per job, and `publishing.job.cancelled`. The publishing worker emits `publishing.job.started`, `.completed` and `.failed` and the two takedown events as actor `service` (`publishing-worker`). `publishing.job.failed` adds `will_retry`: true when the job was queued again after a retryable failure or is waiting for reconciliation.
 
 ## Analytics and compliance
 
