@@ -1,0 +1,8 @@
+/* Layout of the gallery page only; components bring their own styles. */
+.gallery-grid { display: grid; gap: var(--thy-space-5); }
+.gallery-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-3); margin-block: var(--thy-space-2); }
+.gallery-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--thy-space-3); }
+.gallery-toolbar .thy-input { inline-size: auto; }
+.gallery-formats { display: grid; grid-template-columns: max-content 1fr; gap: var(--thy-space-2) var(--thy-space-4); margin: 0; }
+.gallery-formats dt { font-weight: var(--thy-font-weight-strong); }
+.gallery-formats dd { margin: 0; }

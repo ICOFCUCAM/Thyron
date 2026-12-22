@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAuth, parseRuntimeConfig, safeReturnPath, type AuthDeps, type RuntimeConfig } from '../src/index.js';
+import { createAuth, loadRuntimeConfig, parseRuntimeConfig, safeReturnPath, type AuthDeps, type RuntimeConfig } from '../src/index.js';
 
 const ISSUER = 'https://id.example.test';
 const ORIGIN = 'https://app.example.test';
@@ -75,6 +75,12 @@ async function signedIn(idp: Idp, deps: Partial<AuthDeps> = {}) {
 }
 
 describe('runtime configuration', () => {
+  it('is loaded from /config.json by default', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify(config), { headers: { 'Content-Type': 'application/json' } }));
+    await expect(loadRuntimeConfig(undefined, f as unknown as typeof fetch)).resolves.toMatchObject({ clientId: 'portal' });
+    expect(f).toHaveBeenCalledWith('/config.json', expect.anything());
+  });
+
   it('accepts a valid configuration and refuses secrets, http and missing fields', () => {
     expect(parseRuntimeConfig({ ...config, scopes: ['profile'] })).toMatchObject({ issuer: ISSUER, scopes: ['profile'] });
     expect(parseRuntimeConfig({ issuer: 'http://localhost:8080/realms/dev', clientId: 'x', apiBaseUrl: 'http://127.0.0.1:3000/api/v1' }).issuer).toContain('localhost');

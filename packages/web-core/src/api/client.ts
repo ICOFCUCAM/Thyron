@@ -116,7 +116,7 @@ async function readProblem(res: Response, requestId: string): Promise<ApiError> 
   if (isJson(res)) {
     try { body = await res.json(); } catch { body = undefined; }
   }
-  return problemToError(body, res.status, res.headers.get('X-Request-Id') ?? requestId, retryAfter(res));
+  return problemToError(body, res.status, res.headers.get('X-Request-Id') ?? requestId, retryAfter(res), res.headers.get('WWW-Authenticate') ?? undefined);
 }
 
 export interface ApiClient {
@@ -148,7 +148,10 @@ interface LooseOptions extends CommonRequestOptions {
  * - retries only requests that are safe to repeat: GET, and requests that
  *   carry an `Idempotency-Key` (the server returns the first result);
  * - sends `Idempotency-Key` where the contract requires it;
- * - sends the bearer token and an `X-Request-Id`, and never logs either.
+ * - sends the bearer token and an `X-Request-Id`, and never logs either;
+ * - sends no request header beyond those the API allows through CORS
+ *   (Authorization, Content-Type, Idempotency-Key, X-Request-Id,
+ *   X-Workspace-Id) and the CORS-safelisted Accept.
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const base = options.baseUrl.replace(/\/+$/, '');
@@ -228,7 +231,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         attempt--; // a renewal is not a retry of the server's work
         continue;
       }
-      if (err.code === 'auth.mfa_required') options.onMfaRequired?.(err);
+      if (err.mfaRequired) options.onMfaRequired?.(err);
       const wait = err.retryAfterSeconds;
       if (retryable && RETRYABLE_STATUS.has(res.status) && attempt < policy.attempts && (wait === undefined || wait <= MAX_RETRY_AFTER_SECONDS)) {
         log.warn?.(event('api.retry', { status: res.status, code: err.code }));

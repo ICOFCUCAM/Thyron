@@ -1,0 +1,124 @@
+/*
+ * THYRON design system: PROVISIONAL THEME.
+ *
+ * The owner has not yet decided the colour palette and typography
+ * (docs/BRAND.md, open decisions). Until then this neutral, institutional
+ * theme stands in. It is provisional and will be replaced.
+ *
+ * How to replace it without touching components: write a new theme file that
+ * sets the same custom properties (every --thy-color-* and --thy-font-*
+ * listed below), load it instead of this one, and run the contrast test
+ * (packages/ui/test/contrast.test.ts) against it. Components read only these
+ * semantic properties, never a raw colour.
+ *
+ * Light and dark come from `light-dark()`: the page follows the operating
+ * system unless an ancestor sets data-theme="light" or data-theme="dark".
+ * High contrast applies with prefers-contrast: more, or data-contrast="more"
+ * (data-contrast="standard" opts out).
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Typography: system fonts that cover Latin, Arabic and other scripts until the owner chooses a typeface. */
+  --thy-font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+  --thy-font-family-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono", monospace;
+
+  /* Surfaces and text */
+  --thy-color-bg: light-dark(#ffffff, #121418);
+  --thy-color-surface: light-dark(#f4f5f7, #1b1e24);
+  --thy-color-surface-raised: light-dark(#ffffff, #23272e);
+  --thy-color-text: light-dark(#1a1d23, #eceef1);
+  --thy-color-text-muted: light-dark(#4b5260, #b3b9c4);
+  --thy-color-border: light-dark(#7d8491, #7c8492);
+  --thy-color-border-subtle: light-dark(#d5d9df, #353a43);
+
+  /* Action and focus */
+  --thy-color-accent: light-dark(#1f4f8f, #8db4ec);
+  --thy-color-accent-hover: light-dark(#183f73, #a9c7f2);
+  --thy-color-on-accent: light-dark(#ffffff, #0d1b2e);
+  --thy-color-link: light-dark(#1f4f8f, #9cc0f2);
+  --thy-color-focus: light-dark(#0b4fc4, #7fb0ff);
+  --thy-color-danger: light-dark(#a3191d, #f19a9a);
+  --thy-color-danger-hover: light-dark(#83140f, #f5b5b5);
+  --thy-color-on-danger: light-dark(#ffffff, #2a0a0a);
+  --thy-color-error-text: light-dark(#a3191d, #f5a3a3);
+  --thy-color-backdrop: light-dark(rgb(16 20 26 / 0.55), rgb(0 0 0 / 0.7));
+
+  /* Status tones (badges, toasts): foreground on its own background */
+  --thy-tone-neutral-bg: light-dark(#eceef1, #2c3038);
+  --thy-tone-neutral-fg: light-dark(#2e333b, #dfe2e7);
+  --thy-tone-info-bg: light-dark(#e3ecf8, #18304f);
+  --thy-tone-info-fg: light-dark(#1d4477, #bcd5f6);
+  --thy-tone-success-bg: light-dark(#e2f2e6, #163a22);
+  --thy-tone-success-fg: light-dark(#1b5e2b, #b4e2c0);
+  --thy-tone-warning-bg: light-dark(#fbf0d9, #3d2f0d);
+  --thy-tone-warning-fg: light-dark(#6b4a00, #f3d999);
+  --thy-tone-danger-bg: light-dark(#fbe4e4, #451818);
+  --thy-tone-danger-fg: light-dark(#8a1c1c, #f6c0c0);
+}
+
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
+/* High contrast (explicit choice) */
+[data-contrast="more"] {
+  --thy-color-bg: light-dark(#ffffff, #000000);
+  --thy-color-surface: light-dark(#ffffff, #000000);
+  --thy-color-surface-raised: light-dark(#ffffff, #000000);
+  --thy-color-text: light-dark(#000000, #ffffff);
+  --thy-color-text-muted: light-dark(#1f1f1f, #e6e6e6);
+  --thy-color-border: light-dark(#000000, #ffffff);
+  --thy-color-border-subtle: light-dark(#3d3d3d, #c2c2c2);
+  --thy-color-accent: light-dark(#002a61, #cfe2ff);
+  --thy-color-accent-hover: light-dark(#001a3d, #ffffff);
+  --thy-color-on-accent: light-dark(#ffffff, #000000);
+  --thy-color-link: light-dark(#002a61, #cfe2ff);
+  --thy-color-focus: light-dark(#000000, #ffffff);
+  --thy-color-danger: light-dark(#6e0000, #ffc9c9);
+  --thy-color-danger-hover: light-dark(#4a0000, #ffffff);
+  --thy-color-on-danger: light-dark(#ffffff, #000000);
+  --thy-color-error-text: light-dark(#6e0000, #ffc9c9);
+  --thy-tone-neutral-bg: light-dark(#ffffff, #000000);
+  --thy-tone-neutral-fg: light-dark(#000000, #ffffff);
+  --thy-tone-info-bg: light-dark(#ffffff, #000000);
+  --thy-tone-info-fg: light-dark(#002a61, #cfe2ff);
+  --thy-tone-success-bg: light-dark(#ffffff, #000000);
+  --thy-tone-success-fg: light-dark(#003d12, #c4f5d0);
+  --thy-tone-warning-bg: light-dark(#ffffff, #000000);
+  --thy-tone-warning-fg: light-dark(#4a3200, #ffe8a8);
+  --thy-tone-danger-bg: light-dark(#ffffff, #000000);
+  --thy-tone-danger-fg: light-dark(#6e0000, #ffc9c9);
+}
+
+/* High contrast (operating system preference); must equal the block above (the contrast test checks it). */
+@media (prefers-contrast: more) {
+  :root:not([data-contrast="standard"]) {
+    --thy-color-bg: light-dark(#ffffff, #000000);
+    --thy-color-surface: light-dark(#ffffff, #000000);
+    --thy-color-surface-raised: light-dark(#ffffff, #000000);
+    --thy-color-text: light-dark(#000000, #ffffff);
+    --thy-color-text-muted: light-dark(#1f1f1f, #e6e6e6);
+    --thy-color-border: light-dark(#000000, #ffffff);
+    --thy-color-border-subtle: light-dark(#3d3d3d, #c2c2c2);
+    --thy-color-accent: light-dark(#002a61, #cfe2ff);
+    --thy-color-accent-hover: light-dark(#001a3d, #ffffff);
+    --thy-color-on-accent: light-dark(#ffffff, #000000);
+    --thy-color-link: light-dark(#002a61, #cfe2ff);
+    --thy-color-focus: light-dark(#000000, #ffffff);
+    --thy-color-danger: light-dark(#6e0000, #ffc9c9);
+    --thy-color-danger-hover: light-dark(#4a0000, #ffffff);
+    --thy-color-on-danger: light-dark(#ffffff, #000000);
+    --thy-color-error-text: light-dark(#6e0000, #ffc9c9);
+    --thy-tone-neutral-bg: light-dark(#ffffff, #000000);
+    --thy-tone-neutral-fg: light-dark(#000000, #ffffff);
+    --thy-tone-info-bg: light-dark(#ffffff, #000000);
+    --thy-tone-info-fg: light-dark(#002a61, #cfe2ff);
+    --thy-tone-success-bg: light-dark(#ffffff, #000000);
+    --thy-tone-success-fg: light-dark(#003d12, #c4f5d0);
+    --thy-tone-warning-bg: light-dark(#ffffff, #000000);
+    --thy-tone-warning-fg: light-dark(#4a3200, #ffe8a8);
+    --thy-tone-danger-bg: light-dark(#ffffff, #000000);
+    --thy-tone-danger-fg: light-dark(#6e0000, #ffc9c9);
+  }
+}

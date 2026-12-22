@@ -36,6 +36,8 @@ export class ApiError extends Error {
   readonly fieldErrors: readonly FieldError[];
   /** Seconds the server asked us to wait (429 / 503 with Retry-After). */
   readonly retryAfterSeconds: number | undefined;
+  /** The `WWW-Authenticate` challenge of a 401, if the server sent one (RFC 9470 step-up). */
+  readonly authenticateChallenge: string | undefined;
 
   constructor(init: {
     code: string;
@@ -47,6 +49,7 @@ export class ApiError extends Error {
     requestId?: string | undefined;
     fieldErrors?: readonly FieldError[];
     retryAfterSeconds?: number | undefined;
+    authenticateChallenge?: string | undefined;
     cause?: unknown;
   }) {
     super(init.detail ? `${init.title}: ${init.detail}` : init.title, init.cause === undefined ? undefined : { cause: init.cause });
@@ -59,6 +62,16 @@ export class ApiError extends Error {
     this.requestId = init.requestId;
     this.fieldErrors = init.fieldErrors ?? [];
     this.retryAfterSeconds = init.retryAfterSeconds;
+    this.authenticateChallenge = init.authenticateChallenge;
+  }
+
+  /**
+   * The server wants a sign-in with multi-factor authentication
+   * (`auth.mfa_required`, or the RFC 9470 `insufficient_user_authentication`
+   * challenge). Ask the user to sign in again: `auth.signIn({ stepUp: true })`.
+   */
+  get mfaRequired(): boolean {
+    return this.code === 'auth.mfa_required' || /error="insufficient_user_authentication"/.test(this.authenticateChallenge ?? '');
   }
 
   /** The message for one field, by JSON Pointer (`/reason`) or by name (`reason`). */
@@ -79,6 +92,11 @@ export function isApiError(e: unknown): e is ApiError {
   return e instanceof ApiError;
 }
 
+/** Whether an error asks for a multi-factor sign-in (step-up). */
+export function isMfaRequired(e: unknown): e is ApiError {
+  return e instanceof ApiError && e.mfaRequired;
+}
+
 function asFieldErrors(v: unknown): FieldError[] {
   if (!Array.isArray(v)) return [];
   const out: FieldError[] = [];
@@ -92,7 +110,7 @@ function asFieldErrors(v: unknown): FieldError[] {
 }
 
 /** Builds an ApiError from a parsed problem document, tolerating missing members. */
-export function problemToError(body: unknown, status: number, requestId: string | undefined, retryAfterSeconds?: number): ApiError {
+export function problemToError(body: unknown, status: number, requestId: string | undefined, retryAfterSeconds?: number, authenticateChallenge?: string): ApiError {
   const p = (body && typeof body === 'object' ? body : {}) as Partial<Record<keyof Problem, unknown>>;
   const code = typeof p.code === 'string' && /^[a-z][a-z0-9_.]*$/.test(p.code) ? p.code : CLIENT_ERROR_CODES.http;
   return new ApiError({
@@ -105,5 +123,6 @@ export function problemToError(body: unknown, status: number, requestId: string 
     requestId: typeof p.request_id === 'string' ? p.request_id : requestId,
     fieldErrors: asFieldErrors(p.errors),
     retryAfterSeconds,
+    authenticateChallenge,
   });
 }

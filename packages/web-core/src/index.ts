@@ -4,7 +4,7 @@
 // API client, typed from packages/contracts/openapi/thyron-api-v1.yaml
 export { createApiClient, operationInfo } from './api/client.js';
 export type { ApiClient, ApiClientOptions, ApiLogEvent, ApiLogger, RetryPolicy } from './api/client.js';
-export { ApiError, CLIENT_ERROR_CODES, isApiError, problemToError } from './api/errors.js';
+export { ApiError, CLIENT_ERROR_CODES, isApiError, isMfaRequired, problemToError } from './api/errors.js';
 export type { FieldError, Problem } from './api/errors.js';
 export type { ApiResponse, CommonRequestOptions, ItemOf, Meta, Method, Operation, Page, PaginatedPaths, PathsWith, RequestOptions, ResponseData } from './api/types.js';
 export type { OperationInfo } from './api/operation-info.js';
@@ -13,7 +13,7 @@ export type { StatusValue } from './api/generated/operations.js';
 export type { components, operations, paths } from './api/generated/schema.js';
 
 // Runtime configuration and sign-in
-export { loadRuntimeConfig, parseRuntimeConfig, RuntimeConfigError } from './config/runtime-config.js';
+export { loadRuntimeConfig, parseRuntimeConfig, RUNTIME_CONFIG_PATH, RuntimeConfigError } from './config/runtime-config.js';
 export type { RuntimeConfig } from './config/runtime-config.js';
 export { createAuth, safeReturnPath } from './auth/oidc.js';
 export type { Auth, AuthDeps, AuthError, AuthState, AuthStatus, AuthUser, SignInOptions, TransientStorage } from './auth/oidc.js';

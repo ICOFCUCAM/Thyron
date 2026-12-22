@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApiClient, operationInfo, type ApiClientOptions, type ApiLogEvent } from '../src/index.js';
+import { ApiError, createApiClient, isMfaRequired, operationInfo, type ApiClientOptions, type ApiLogEvent } from '../src/index.js';
 
 const BASE = 'https://api.example.test/api/v1';
 const TOKEN = 'eyJhbGciOiJSUzI1NiJ9.secret-token-value.signature';
@@ -106,11 +106,24 @@ describe('problem details', () => {
     await expect(client.get('/identity/me')).rejects.toMatchObject({ code: 'client.network_error', status: 0 });
   });
 
-  it('auth.mfa_required calls the step-up hook', async () => {
+  it('auth.mfa_required is a typed step-up error with its WWW-Authenticate challenge, and calls the hook', async () => {
     const onMfaRequired = vi.fn();
-    const { client } = setup([problem(401, 'auth.mfa_required')], { onMfaRequired });
-    await expect(client.get('/identity/me')).rejects.toMatchObject({ code: 'auth.mfa_required' });
-    expect(onMfaRequired).toHaveBeenCalledOnce();
+    const challenge = 'Bearer realm="thyron", error="insufficient_user_authentication", error_description="multi-factor authentication required"';
+    const { client } = setup([problem(401, 'auth.mfa_required', {}, { 'WWW-Authenticate': challenge }), problem(401, 'other.code', {}, { 'WWW-Authenticate': challenge })], { onMfaRequired });
+    const e = await client.get('/identity/me').catch((x: unknown) => x);
+    expect(isMfaRequired(e)).toBe(true);
+    expect(e).toMatchObject({ code: 'auth.mfa_required', mfaRequired: true, authenticateChallenge: challenge });
+    expect(isMfaRequired(await client.get('/identity/me').catch((x: unknown) => x))).toBe(true);
+    expect(onMfaRequired).toHaveBeenCalledTimes(2);
+    expect(isMfaRequired(new ApiError({ code: 'auth.token_invalid', status: 401, title: 'x' }))).toBe(false);
+  });
+
+  it('sends only the headers the API allows through CORS (and the safelisted Accept)', async () => {
+    const { client, calls } = setup([envelope({}), envelope({})], { getWorkspaceId: () => 'ws' });
+    await client.post('/publishing/jobs', { body: {} as never });
+    await client.get('/content/{contentId}', { path: { contentId: 'c' } });
+    const allowed = new Set(['authorization', 'content-type', 'idempotency-key', 'x-request-id', 'x-workspace-id', 'accept']);
+    for (const c of calls) for (const [name] of c.headers) expect(allowed.has(name), name).toBe(true);
   });
 });
 

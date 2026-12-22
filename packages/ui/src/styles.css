@@ -1,0 +1,4 @@
+/* Development entry (gallery and tests): the same sheets dist/styles.css joins. */
+@import "./tokens/tokens.css";
+@import "./themes/provisional.css";
+@import "./components/components.css";

@@ -70,8 +70,11 @@ export function parseRuntimeConfig(input: unknown): RuntimeConfig {
   return cfg;
 }
 
+/** Where the deployment serves the runtime configuration, next to the application. */
+export const RUNTIME_CONFIG_PATH = '/config.json';
+
 /** Loads and checks the runtime configuration served with the application. */
-export async function loadRuntimeConfig(url: string, fetchImpl: typeof fetch = (...a) => globalThis.fetch(...a)): Promise<RuntimeConfig> {
+export async function loadRuntimeConfig(url: string = RUNTIME_CONFIG_PATH, fetchImpl: typeof fetch = (...a) => globalThis.fetch(...a)): Promise<RuntimeConfig> {
   const res = await fetchImpl(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
   if (!res.ok) throw new RuntimeConfigError([`${url} answered ${res.status}`]);
   return parseRuntimeConfig(await res.json());
