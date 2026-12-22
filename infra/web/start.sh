@@ -44,7 +44,11 @@ url_msg="must be an https URL (http only on a loopback host) without credentials
 check THYRON_API_BASE_URL "$THYRON_API_BASE_URL" "$URL_RE" "$url_msg"
 check THYRON_OIDC_ISSUER "$THYRON_OIDC_ISSUER" "$URL_RE" "$url_msg"
 check THYRON_OIDC_CLIENT_ID "$THYRON_OIDC_CLIENT_ID" '^[A-Za-z0-9._:-]{1,128}$' "must be 1-128 letters, digits or . _ : -"
-[ -z "${THYRON_OIDC_AUDIENCE:-}" ] || check THYRON_OIDC_AUDIENCE "$THYRON_OIDC_AUDIENCE" '^[A-Za-z0-9._:/-]{1,256}$' "must be 1-256 letters, digits or . _ : / -"
+# BusyBox grep (the image's) refuses repeat counts above 255, so the length is checked apart.
+if [ -n "${THYRON_OIDC_AUDIENCE:-}" ]; then
+  [ "${#THYRON_OIDC_AUDIENCE}" -le 256 ] || fail "THYRON_OIDC_AUDIENCE must be 1-256 letters, digits or . _ : / -"
+  check THYRON_OIDC_AUDIENCE "$THYRON_OIDC_AUDIENCE" '^[A-Za-z0-9._:/-]+$' "must be 1-256 letters, digits or . _ : / -"
+fi
 [ -z "${THYRON_OIDC_SCOPES:-}" ] || check THYRON_OIDC_SCOPES "$THYRON_OIDC_SCOPES" '^[A-Za-z0-9._:/-]+( [A-Za-z0-9._:/-]+)*$' "must be scope tokens separated by single spaces"
 [ -z "${THYRON_OIDC_REDIRECT_URI:-}" ] || check THYRON_OIDC_REDIRECT_URI "$THYRON_OIDC_REDIRECT_URI" "$URL_RE" "$url_msg"
 [ -z "${THYRON_OIDC_POST_LOGOUT_REDIRECT_URI:-}" ] || check THYRON_OIDC_POST_LOGOUT_REDIRECT_URI "$THYRON_OIDC_POST_LOGOUT_REDIRECT_URI" "$URL_RE" "$url_msg"

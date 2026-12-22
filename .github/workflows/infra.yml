@@ -2,11 +2,11 @@ name: infra
 
 on:
   push:
-    paths: ['infra/**', 'tests/e2e/fixtures/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
+    paths: ['infra/**', 'tests/e2e/fixtures/**', 'tools/dev-idp/*.json', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
             'services/core-api/Dockerfile.dockerignore', 'services/hybrid-link/Dockerfile', 'services/hybrid-link/Dockerfile.dockerignore',
             'database/migrations/**', '.github/workflows/infra.yml']
   pull_request:
-    paths: ['infra/**', 'tests/e2e/fixtures/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
+    paths: ['infra/**', 'tests/e2e/fixtures/**', 'tools/dev-idp/*.json', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
             'services/core-api/Dockerfile.dockerignore', 'services/hybrid-link/Dockerfile', 'services/hybrid-link/Dockerfile.dockerignore',
             'database/migrations/**', '.github/workflows/infra.yml']
 
@@ -93,7 +93,9 @@ jobs:
       - name: Shell scripts
         run: |
           bash -n infra/migrate/migrate.sh infra/tools/rollout.sh
-          sh -n infra/web/start.sh
+          sh -n infra/web/start.sh infra/test-site/core/start.sh
+      - name: Test site sign-in realms are current (infra/test-site)
+        run: python3 -I infra/test-site/id/make_realms.py --check
           shellcheck -S warning infra/migrate/migrate.sh infra/tools/rollout.sh infra/web/start.sh
 
   migrations:

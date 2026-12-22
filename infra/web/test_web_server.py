@@ -167,6 +167,16 @@ class StartupRefusals(unittest.TestCase):
         self.refused({"THYRON_CSP_CONNECT_EXTRA": "https://ok.example 'unsafe-inline'"}, "THYRON_CSP_CONNECT_EXTRA")
         self.refused({"THYRON_OIDC_ISSUER": "https://user:pw@id.example"}, "THYRON_OIDC_ISSUER")
 
+    def test_audience_length_and_characters(self):
+        self.refused({"THYRON_OIDC_AUDIENCE": "a" * 257}, "THYRON_OIDC_AUDIENCE")
+        self.refused({"THYRON_OIDC_AUDIENCE": 'api","x":"y'}, "THYRON_OIDC_AUDIENCE")
+        site = Site({"THYRON_OIDC_AUDIENCE": "a" * 256})
+        try:
+            r = site.run_check()
+            self.assertEqual(r.returncode, 0, r.stderr)
+        finally:
+            site.stop()
+
     def test_loopback_http_for_local_development(self):
         site = Site({"THYRON_API_BASE_URL": "http://127.0.0.1:8080/api/v1", "THYRON_OIDC_ISSUER": "http://127.0.0.1:9410"})
         try:

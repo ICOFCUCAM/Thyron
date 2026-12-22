@@ -1,0 +1,3 @@
+# Build context: the repository root; only the realm files are sent.
+*
+!infra/test-site/id/realms/

@@ -1,0 +1,404 @@
+{
+  "realm": "thyron",
+  "displayName": "THYRON (test site)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 10,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "passwordPolicy": "length(12) and notUsername",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "fr",
+    "ar",
+    "es",
+    "ja"
+  ],
+  "defaultLocale": "en",
+  "browserFlow": "thyron browser",
+  "authenticationFlows": [
+    {
+      "alias": "thyron browser",
+      "description": "Session cookie, or password and one-time code",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "authenticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "flowAlias": "thyron forms",
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "authenticatorFlow": true,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "thyron forms",
+      "description": "Password and one-time code",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-password-form",
+          "authenticatorConfig": "thyron-pwd",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "authenticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "authenticatorConfig": "thyron-otp",
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "authenticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "thyron-pwd",
+      "config": {
+        "default.reference.value": "pwd",
+        "default.reference.maxAge": "36000"
+      }
+    },
+    {
+      "alias": "thyron-otp",
+      "config": {
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "36000"
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "thyron-client-portal",
+      "name": "thyron-client-portal",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "${THYRON_TEST_CLIENT_URL}/auth/callback"
+      ],
+      "webOrigins": [
+        "${THYRON_TEST_CLIENT_URL}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${THYRON_TEST_CLIENT_URL}/"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "thyron-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "thyron-agency-portal",
+      "name": "thyron-agency-portal",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "${THYRON_TEST_AGENCY_URL}/auth/callback"
+      ],
+      "webOrigins": [
+        "${THYRON_TEST_AGENCY_URL}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${THYRON_TEST_AGENCY_URL}/"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "thyron-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "idp|author",
+      "username": "author",
+      "email": "author@a.test",
+      "emailVerified": true,
+      "firstName": "Author",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {
+        "locale": [
+          "en-GH"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|reviewer",
+      "username": "reviewer",
+      "email": "reviewer@a.test",
+      "emailVerified": true,
+      "firstName": "Reviewer",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {
+        "locale": [
+          "en-GB"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|investigator",
+      "username": "investigator",
+      "email": "investigator@a.test",
+      "emailVerified": true,
+      "firstName": "Investigator",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {
+        "locale": [
+          "es-MX"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|custodian",
+      "username": "custodian",
+      "email": "custodian@a.test",
+      "emailVerified": true,
+      "firstName": "Custodian",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {
+        "locale": [
+          "ar-EG"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|b-user",
+      "username": "b-user",
+      "email": "user@b.test",
+      "emailVerified": true,
+      "firstName": "User",
+      "lastName": "B",
+      "enabled": true,
+      "attributes": {
+        "locale": [
+          "ja-JP"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|agency-owner",
+      "username": "agency-owner",
+      "email": "owner@a.test",
+      "emailVerified": true,
+      "firstName": "Owner",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {
+        "locale": [
+          "en-GH"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|publisher",
+      "username": "publisher",
+      "email": "publisher@a.test",
+      "emailVerified": true,
+      "firstName": "Publisher",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+# THYRON hosted test site (`infra/test-site`)
+
+**A test site, with synthetic data only. Never for real people, real data or customers.**
+
+The whole platform, hosted so it can be tried in a browser: the client portal, the
+agency portal and the staff console, against the real API and database, signing in
+through a real identity provider with a password and a one-time code. It runs on any
+host that builds a Dockerfile from this repository; it was set up for DeployPro.
+
+Production does not use anything here. It runs the hardened services in `infra/k8s`
+(separate API, workers and migration job, managed PostgreSQL, object-locked evidence
+storage, a credential vault and the deployment's own identity provider).
+
+## The five services
+
+| Service | Dockerfile | Port | Keep on a volume |
+|---|---|---|---|
+| Core: PostgreSQL 16, every migration, the synthetic data, core-api and its workers | `core/Dockerfile` | 8080 | `/var/lib/thyron-test` |
+| Sign-in (Keycloak 26), realms `thyron` (customers) and `thyron-staff` | `id/Dockerfile` | 8080 | `/opt/keycloak/data/h2` |
+| Client portal | `web/client-portal.Dockerfile` | 8080 | none |
+| Agency portal | `web/agency-portal.Dockerfile` | 8080 | none |
+| Staff console | `web/global-admin.Dockerfile` | 8080 | none |
+
+Build every image from the repository root (`docker build -f infra/test-site/<file> .`).
+
+### Settings
+
+Each service needs to know the others' public addresses, so give every service a
+fixed address (for DeployPro, a domain per project: a deployment's own address
+changes with every deployment).
+
+Core (`core/start.sh`):
+
+| Setting | Example |
+|---|---|
+| `THYRON_TEST_ID_URL` | `https://thyron-id.deploypro.us` |
+| `THYRON_TEST_CLIENT_URL`, `THYRON_TEST_AGENCY_URL`, `THYRON_TEST_ADMIN_URL` | `https://thyron-client.deploypro.us`, … (allowed to call the API) |
+
+Sign-in (`id/Dockerfile`):
+
+| Setting | |
+|---|---|
+| `KC_HOSTNAME` | its own address, `https://thyron-id.deploypro.us` |
+| `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD` | Keycloak administrator (secret) |
+| `THYRON_TEST_INITIAL_PASSWORD` | every test user's first, temporary password (secret, at least 12 characters) |
+| `THYRON_TEST_CLIENT_URL`, `THYRON_TEST_AGENCY_URL`, `THYRON_TEST_ADMIN_URL` | the applications (sign-in redirects) |
+
+Each web application (`infra/web/start.sh`, as in production):
+
+| Setting | Client portal | Agency portal | Staff console |
+|---|---|---|---|
+| `THYRON_API_BASE_URL` | `<core>/api/v1` | `<core>/api/v1` | `<core>/api/v1` |
+| `THYRON_OIDC_ISSUER` | `<id>/realms/thyron` | `<id>/realms/thyron` | `<id>/realms/thyron-staff` |
+| `THYRON_OIDC_CLIENT_ID` | `thyron-client-portal` | `thyron-agency-portal` | `thyron-global-admin` |
+| `THYRON_OIDC_AUDIENCE` | `thyron-api` | `thyron-api` | `thyron-global-admin` |
+
+## Test users
+
+The same synthetic people as the end-to-end suite (`tools/dev-idp/users.json`,
+`tests/e2e/fixtures/users.json`, `tools/dev-idp/staff-users.json`), with the same
+subjects, so they match the sample data. Usernames:
+
+- customers (client and agency portal): `author`, `reviewer`, `investigator`, `custodian`,
+  `b-user` (tenant B), `agency-owner` (agency portal), `publisher`;
+- staff (staff console): `super-a`, `super-b`, `operator`, `commercial`, `national-gh`.
+
+First sign-in: the temporary password (`THYRON_TEST_INITIAL_PASSWORD`), then an
+authenticator app (scan the code) and a new password. The applications then ask once
+to "sign in again with your second factor": Keycloak does not count setting up the
+authenticator as using it. Every later sign-in is password and one-time code.
+
+## How it is put together
+
+- `id/make_realms.py` writes `id/realms/*.json` from the test users
+  (`python3 -I infra/test-site/id/make_realms.py`; `--check` fails if they are stale).
+  The realms use a sign-in flow of password then one-time code, each step labelled with
+  its RFC 8176 method, so access tokens carry `amr: ["pwd", "otp"]`, as core-api
+  requires (`REQUIRE_MFA=true`). No password is in the files: Keycloak reads them from
+  its environment at the first start, and the realms are imported once.
+- The users keep their fixture subjects (`idp|author`, `staff|super-a`) as their
+  Keycloak ids. Keycloak warns that such ids are not UUIDs; the image pins Keycloak
+  26.4.5, so check the import again before moving to another version.
+- `core/start.sh` initialises the database on the first start (migrations, then the
+  shared fixtures and the end-to-end fixtures), generates the three database logins'
+  passwords (kept on the volume, readable by root only), and applies new migrations on
+  later starts. PostgreSQL listens on its socket only. core-api runs with
+  `NODE_ENV=test`: an in-memory credential store and evidence on the volume, which
+  production refuses; AI is off.
+- The web images build the application from source, then serve it exactly as
+  `infra/web/Dockerfile` does.
+
+To start over with fresh data, delete the volumes and redeploy.

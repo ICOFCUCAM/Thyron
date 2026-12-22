@@ -1,0 +1,23 @@
+# Build context: the repository root. Only what the image needs is sent.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages/observability/
+!packages/audit-sdk/
+!services/core-api/
+!database/migrations/
+!database/tests/fixtures/helpers.sql
+!database/tests/fixtures/seed.sql
+!tests/e2e/fixtures/e2e-extra.sql
+!tests/e2e/fixtures/agency-portal/seed.sql
+!tests/e2e/fixtures/staff/staff.sql
+!infra/test-site/core/start.sh
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.log
+services/core-api/test
+packages/*/test

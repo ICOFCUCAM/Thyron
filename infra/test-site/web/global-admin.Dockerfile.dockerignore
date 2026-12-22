@@ -1,0 +1,10 @@
+# Build context: the repository root, without installed or built files.
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.log
+.git
+reference
+tests/e2e/test-results
