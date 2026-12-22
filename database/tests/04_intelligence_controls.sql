@@ -22,35 +22,31 @@ SELECT test.fails($$INSERT INTO intelligence.legal_authorisations (tenant_id, wo
 
 SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002',
                      '11111111-0000-0000-0000-000000000003');
+-- Tasks are created as drafts; the licence and authorisation are checked when collection is activated.
 SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition,
-  targets_individuals, ends_at, status, created_by)
-  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'x', '{}', true,
-          now() + interval '1 day', 'active', '11111111-0000-0000-0000-000000000003')$$,
-  '42501', 'collection on individuals without an authorisation is refused');
-SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition,
-  targets_individuals, authorisation_id, ends_at, status, created_by)
-  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'x', '{}', true,
-          'a0000000-0000-0000-0000-0000000f0002', now() + interval '1 day', 'active', '11111111-0000-0000-0000-000000000003')$$,
+  targets_individuals, ends_at, created_by)
+  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'Case 2026-17 collection', '{"subjects": ["Suspect 1"]}', true,
+          now() + interval '1 day', '11111111-0000-0000-0000-000000000003')$$,
+  '23514', 'collection on individuals without an authorisation is refused');
+INSERT INTO intelligence.collection_tasks (id, tenant_id, workspace_id, module_code, purpose, query_definition, targets_individuals, authorisation_id, ends_at, created_by)
+  VALUES ('a0000000-0000-0000-0000-0000000d0401', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'Case 2026-17 collection', '{"subjects": ["Suspect 1"]}', true, 'a0000000-0000-0000-0000-0000000f0002', now() + interval '1 day', '11111111-0000-0000-0000-000000000003');
+INSERT INTO intelligence.collection_tasks (id, tenant_id, workspace_id, module_code, purpose, query_definition, targets_individuals, authorisation_id, ends_at, created_by)
+  VALUES ('a0000000-0000-0000-0000-0000000d0402', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'Case 2026-17 collection', '{"subjects": ["Suspect 1"]}', true, 'a0000000-0000-0000-0000-0000000f0001', now() + interval '365 days', '11111111-0000-0000-0000-000000000003');
+INSERT INTO intelligence.collection_tasks (id, tenant_id, workspace_id, module_code, purpose, query_definition, targets_individuals, authorisation_id, ends_at, created_by)
+  VALUES ('a0000000-0000-0000-0000-0000000d0403', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'Case 2026-17 collection', '{"topics": ["flood"]}', false, NULL, now() + interval '1 day', '11111111-0000-0000-0000-000000000003');
+INSERT INTO intelligence.collection_tasks (id, tenant_id, workspace_id, module_code, purpose, query_definition, targets_individuals, authorisation_id, ends_at, created_by)
+  VALUES ('a0000000-0000-0000-0000-0000000d0404', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'media_monitoring', 'Case 2026-17 collection', '{"topics": ["flood"]}', false, NULL, now() + interval '1 day', '11111111-0000-0000-0000-000000000003');
+INSERT INTO intelligence.collection_tasks (id, tenant_id, workspace_id, module_code, purpose, query_definition, targets_individuals, authorisation_id, ends_at, created_by)
+  VALUES ('a0000000-0000-0000-0000-0000000d0405', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'Case 2026-17 collection', '{"subjects": ["Suspect 1"]}', true, 'a0000000-0000-0000-0000-0000000f0001', now() + interval '30 days', '11111111-0000-0000-0000-000000000003');
+SELECT test.fails($$UPDATE intelligence.collection_tasks SET status = 'active' WHERE id = 'a0000000-0000-0000-0000-0000000d0401'$$,
   '42501', 'an authorisation that does not permit individuals cannot be used for them');
-SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition,
-  targets_individuals, authorisation_id, ends_at, status, created_by)
-  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'x', '{}', true,
-          'a0000000-0000-0000-0000-0000000f0001', now() + interval '365 days', 'active', '11111111-0000-0000-0000-000000000003')$$,
+SELECT test.fails($$UPDATE intelligence.collection_tasks SET status = 'active' WHERE id = 'a0000000-0000-0000-0000-0000000d0402'$$,
   '23514', 'collection cannot run past the end of its authorisation');
-SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition,
-  ends_at, status, created_by)
-  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'x', '{}',
-          now() + interval '1 day', 'active', '11111111-0000-0000-0000-000000000003')$$,
+SELECT test.fails($$UPDATE intelligence.collection_tasks SET status = 'active' WHERE id = 'a0000000-0000-0000-0000-0000000d0403'$$,
   '42501', 'a module that requires legal authorisation refuses collection without one');
-SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition,
-  ends_at, status, created_by)
-  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'media_monitoring', 'x', '{}',
-          now() + interval '1 day', 'active', '11111111-0000-0000-0000-000000000003')$$,
+SELECT test.fails($$UPDATE intelligence.collection_tasks SET status = 'active' WHERE id = 'a0000000-0000-0000-0000-0000000d0404'$$,
   '42501', 'an unlicensed intelligence module is refused');
-SELECT test.succeeds($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition,
-  targets_individuals, authorisation_id, ends_at, status, created_by)
-  VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', 'crime_intel', 'Case 2026-17', '{}', true,
-          'a0000000-0000-0000-0000-0000000f0001', now() + interval '30 days', 'active', '11111111-0000-0000-0000-000000000003')$$,
+SELECT test.succeeds($$UPDATE intelligence.collection_tasks SET status = 'active' WHERE id = 'a0000000-0000-0000-0000-0000000d0405'$$,
   'an authorised, licensed collection task within its period is accepted');
 
 -- Cases: the investigator opens one and is its lead.

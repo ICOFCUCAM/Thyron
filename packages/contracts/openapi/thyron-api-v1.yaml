@@ -6784,6 +6784,8 @@ paths:
     post:
       operationId: generateReport
       summary: Generate report
+      description: Queued for the monitoring worker, which builds it from the workspace's own data. A type outside the catalogue is refused with
+        400.
       tags:
       - Analytics
       x-thyron-roles:
@@ -6828,6 +6830,52 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /analytics/reports/{reportId}:
+    get:
+      operationId: getReport
+      summary: Read a report, with its data when ready
+      tags:
+      - Analytics
+      x-thyron-roles:
+      - analyst
+      - client_admin
+      x-thyron-module: analytics
+      x-thyron-source: editor (ADR-0032)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /commercial/contracts:
@@ -7420,7 +7468,7 @@ paths:
     post:
       operationId: verifyLegalAuthorisation
       summary: Verify (activate) or reject an authorisation
-      description: The verifier must not be the person who recorded it (403 `intelligence.same_person`).
+      description: The verifier must not be the person who recorded it (403 `intelligence.same_person`). A rejection gives its reason in `note`.
       tags:
       - Intelligence
       x-thyron-roles:
@@ -7472,10 +7520,214 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /intelligence/legal-authorisations/{authorisationId}/revocation:
+    post:
+      operationId: revokeLegalAuthorisation
+      summary: Revoke an active authorisation
+      description: 'Every collection task relying on it stops at once. An authorisation is never edited: a renewal is a new authorisation.'
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - authorisation_officer
+      - compliance_officer
+      x-thyron-source: editor (ADR-0032)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: authorisationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalAuthorisationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/sources:
+    post:
+      operationId: registerSource
+      summary: Register a source with its access terms
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: 19 section 11.1
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listSources
+      summary: List sources
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      - case_investigator
+      - analyst
+      - compliance_officer
+      x-thyron-source: 19 section 11.1
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/sources/{sourceId}:
+    patch:
+      operationId: updateSource
+      summary: Update, pause or retire a source
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: editor (ADR-0032)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /intelligence/collection-tasks:
     post:
       operationId: createCollectionTask
       summary: Create collection task (draft)
+      description: A query outside the closed vocabulary, or naming subjects without targets_individuals, is refused with 422 `intelligence.query_invalid`.
       tags:
       - Intelligence
       x-thyron-roles:
@@ -7519,8 +7771,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -7558,6 +7808,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CollectionTaskListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/collection-tasks/{taskId}:
+    get:
+      operationId: getCollectionTask
+      summary: Read collection task
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - compliance_officer
+      - auditor
+      x-thyron-source: editor (ADR-0032)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionTaskEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -13341,19 +13637,26 @@ components:
           format: uuid
         report_type:
           type: string
-          example: monthly_communications
+          enum:
+          - communications_summary
+          - publishing_activity
+          - monitoring_summary
         title:
           type: string
+          maxLength: 200
         period_start:
           type: string
           format: date-time
+          description: 'Default: 30 days before period_end'
         period_end:
           type: string
           format: date-time
+          description: 'Default: now'
       required:
       - workspace_id
       - report_type
       - title
+      description: A report from the fixed catalogue (ADR-0032), covering at most 366 days. There is no voter, persuasion or person report (I-018).
       additionalProperties: false
     Report:
       type: object
@@ -13367,8 +13670,18 @@ components:
           format: uuid
         report_type:
           type: string
+          enum:
+          - communications_summary
+          - publishing_activity
+          - monitoring_summary
         title:
           type: string
+        period_start:
+          type: string
+          format: date-time
+        period_end:
+          type: string
+          format: date-time
         storage_ref:
           type:
           - string
@@ -13378,7 +13691,7 @@ components:
           - string
           - 'null'
           format: uri
-          description: Short-lived signed URL when status is ready
+          description: Short-lived signed URL when an export is stored (not yet produced; the data is in `data`)
         status:
           type: string
           enum:
@@ -13386,12 +13699,28 @@ components:
           - generating
           - ready
           - failed
+        error:
+          type:
+          - string
+          - 'null'
         requested_by:
           type: string
           format: uuid
         created_at:
           type: string
           format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        data:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+          description: 'Read operation only: the aggregates, by status, platform, module, language, severity and day. No content text, observation
+            or person appears in it (F-012).'
       required:
       - id
       - workspace_id
@@ -14520,6 +14849,10 @@ components:
         document_ref:
           type: string
           description: Vault or records-system reference to the authorising document
+        volume_threshold:
+          type: integer
+          minimum: 1
+          description: 'Person-level collection: observations a day above which alert ALR-09 is raised (I-015)'
       required:
       - workspace_id
       - reference
@@ -14583,6 +14916,42 @@ components:
           - 'null'
           format: uuid
           readOnly: true
+        verified_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        verification_note:
+          type:
+          - string
+          - 'null'
+        volume_threshold:
+          type:
+          - integer
+          - 'null'
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        expired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
         document_ref:
           type: string
         created_at:
@@ -14611,9 +14980,194 @@ components:
           - reject
         note:
           type: string
+          minLength: 5
+          maxLength: 2000
+          description: Required to reject
       required:
       - decision
       additionalProperties: false
+    Revocation:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+      required:
+      - reason
+      additionalProperties: false
+    SourceCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        source_type:
+          type: string
+          enum:
+          - public_web
+          - news_media
+          - official_platform_api
+          - public_social_post
+          - licensed_feed
+          - partner_feed
+          - internal_report
+          - citizen_submission
+        name:
+          type: string
+          maxLength: 200
+        access_terms:
+          type: string
+          minLength: 5
+          maxLength: 2000
+          description: The terms under which THYRON may read the source
+        reliability:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+      required:
+      - workspace_id
+      - source_type
+      - name
+      - access_terms
+      - reliability
+      additionalProperties: false
+    SourceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        access_terms:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        reliability:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+          - retired
+      description: A retired source is final; its type and workspace never change.
+      additionalProperties: false
+    Source:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        source_type:
+          type: string
+          enum:
+          - public_web
+          - news_media
+          - official_platform_api
+          - public_social_post
+          - licensed_feed
+          - partner_feed
+          - internal_report
+          - citizen_submission
+        name:
+          type: string
+        access_terms:
+          type: string
+        reliability:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+          - retired
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - workspace_id
+      - source_type
+      - name
+      - access_terms
+      - reliability
+      - status
+      additionalProperties: false
+    CollectionQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        topics:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          minItems: 1
+          maxItems: 100
+        keywords:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          minItems: 1
+          maxItems: 100
+        languages:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          minItems: 1
+          maxItems: 100
+        regions:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          minItems: 1
+          maxItems: 100
+        subjects:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          minItems: 1
+          maxItems: 100
+          description: 'Named subjects: only when targets_individuals is true, under a person-level authorisation'
+      description: The closed query vocabulary (ADR-0032; I-018). Nothing else can be asked for, so no voter or persuasion profile can be.
     CollectionTaskCreate:
       type: object
       properties:
@@ -14629,9 +15183,10 @@ components:
           - media_monitoring
         purpose:
           type: string
+          minLength: 5
+          maxLength: 2000
         query_definition:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/CollectionQuery'
         targets_individuals:
           type: boolean
         authorisation_id:
@@ -14699,6 +15254,41 @@ components:
           type: string
           format: date-time
           readOnly: true
+        activated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        activated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        stopped_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        stopped_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        stop_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        ended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
       required:
       - id
       - workspace_id
@@ -14708,6 +15298,8 @@ components:
       - starts_at
       - ends_at
       - status
+      description: Its purpose, query and period never change; a task that needs others is a new task. The worker pauses it when its authorisation
+        expires, stops it when the authorisation is revoked and ends it when its period is over.
       additionalProperties: false
     Alert:
       type: object
@@ -14746,6 +15338,16 @@ components:
           - rule
           - ai_agent
           - analyst
+        rule_code:
+          type:
+          - string
+          - 'null'
+          example: ALR-09
+        collection_task_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         status:
           type: string
           enum:
@@ -14759,6 +15361,20 @@ components:
           - string
           - 'null'
           format: uuid
+        note:
+          type:
+          - string
+          - 'null'
+        triaged_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        triaged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         created_at:
           type: string
           format: date-time
@@ -14771,6 +15387,7 @@ components:
       - generated_by
       - status
       - created_at
+      description: Raised only by the monitoring worker's rules or an AI agent's proposal; people triage it. Its finding never changes.
       additionalProperties: false
     AlertUpdate:
       type: object
@@ -14785,8 +15402,12 @@ components:
         assigned_to:
           type: string
           format: uuid
+          description: A member of the alert's workspace
         note:
           type: string
+          maxLength: 2000
+          description: Required to dismiss
+      description: 'An alert does not go back: open, then acknowledged or escalated, then dismissed or closed.'
       additionalProperties: false
     CaseCreate:
       type: object
@@ -16978,6 +17599,30 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LegalAuthorisation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SourceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Source'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SourceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

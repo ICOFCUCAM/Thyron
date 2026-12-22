@@ -13,6 +13,8 @@ VALUES ('c2000000-0000-0000-0000-00000000c001', 'c2000000-0000-0000-0000-0000000
 INSERT INTO identity.users (id, external_identity_id, email) VALUES
   ('33333333-0000-0000-0000-000000000001', 'idp|q-press', 'press@q.test'),
   ('33333333-0000-0000-0000-000000000002', 'idp|q-compliance', 'compliance@q.test');
+INSERT INTO identity.memberships (tenant_id, user_id, workspace_id, role_code) VALUES
+  ('c2000000-0000-0000-0000-000000000000', '33333333-0000-0000-0000-000000000001', 'c2000000-0000-0000-0000-00000000c001', 'client_admin');
 INSERT INTO commercial.contracts (id, tenant_id, reference, contract_type, status, approval_authority, approved_by, signed_at)
 VALUES ('c2000000-0000-0000-0000-0000000c0001', 'c2000000-0000-0000-0000-000000000000', 'Q-1', 'enterprise', 'active',
         'commercial_and_legal', 'Commercial and legal', now());
@@ -69,12 +71,12 @@ UPDATE intelligence.own_mention_terms SET status = 'approved', approved_by = '33
 SELECT test.ok(security.module_enabled('own_mention_monitoring'), 'the add-on is enabled');
 SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition, ends_at, status, created_by)
   VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring', 'Coverage',
-          '{"term_ids": ["c2000000-0000-0000-0000-0000000f0001"], "keywords": ["opponent"]}', now() + interval '7 days', 'active',
+          '{"term_ids": ["c2000000-0000-0000-0000-0000000f0001"], "keywords": ["opponent"]}', now() + interval '7 days', 'draft',
           '33333333-0000-0000-0000-000000000001')$$,
   '23514', 'free-text searches (for example for an opponent) are refused');
 SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition, ends_at, status, created_by)
   VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring', 'Coverage',
-          '{"term_ids": ["c2000000-0000-0000-0000-0000000f0002"]}', now() + interval '7 days', 'active', '33333333-0000-0000-0000-000000000001')$$,
+          '{"term_ids": ["c2000000-0000-0000-0000-0000000f0002"]}', now() + interval '7 days', 'draft', '33333333-0000-0000-0000-000000000001')$$,
   '42501', 'an unapproved term cannot be searched');
 SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition, targets_individuals, authorisation_id, ends_at, status, created_by)
   VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring', 'Coverage',
@@ -82,9 +84,11 @@ SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, worksp
   '42501', 'the add-on can never target individuals');
 SELECT test.succeeds($$INSERT INTO intelligence.collection_tasks (id, tenant_id, workspace_id, module_code, purpose, query_definition, ends_at, status, created_by)
   VALUES ('c2000000-0000-0000-0000-0000000d0001', 'c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring',
-          'Coverage of our announcements', '{"term_ids": ["c2000000-0000-0000-0000-0000000f0001"]}', now() + interval '7 days', 'active',
+          'Coverage of our announcements', '{"term_ids": ["c2000000-0000-0000-0000-0000000f0001"]}', now() + interval '7 days', 'draft',
           '33333333-0000-0000-0000-000000000001')$$,
-  'monitoring of the organisation''s own approved name is accepted');
+  'a draft task on the organisation''s own approved name is created');
+SELECT test.succeeds($$UPDATE intelligence.collection_tasks SET status = 'active' WHERE id = 'c2000000-0000-0000-0000-0000000d0001'$$,
+  'monitoring of the organisation''s own approved name is activated');
 -- Owner instruction (0012): coverage of the organisation's own communications.
 RESET ROLE;
 INSERT INTO content.assets (id, tenant_id, workspace_id, content_type, responsible_organisation_id, status) VALUES
@@ -108,10 +112,12 @@ SELECT test.succeeds($$INSERT INTO intelligence.own_mention_terms (id, tenant_id
   'the organisation''s own published press release can be added');
 UPDATE intelligence.own_mention_terms SET status = 'approved', approved_by = '33333333-0000-0000-0000-000000000002', approved_at = now()
  WHERE id = 'c2000000-0000-0000-0000-0000000f0003';
-SELECT test.succeeds($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition, ends_at, status, created_by)
-  VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring',
-          'Coverage of our budget statement', '{"term_ids": ["c2000000-0000-0000-0000-0000000f0003"]}', now() + interval '7 days', 'active',
-          '33333333-0000-0000-0000-000000000001')$$,
+INSERT INTO intelligence.collection_tasks (id, tenant_id, workspace_id, module_code, purpose, query_definition, ends_at, created_by) VALUES
+  ('c2000000-0000-0000-0000-0000000d0002', 'c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring',
+   'Coverage of our budget statement', '{"term_ids": ["c2000000-0000-0000-0000-0000000f0003"]}', now() + interval '7 days', '33333333-0000-0000-0000-000000000001'),
+  ('c2000000-0000-0000-0000-0000000d0003', 'c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring',
+   'Coverage of our next statement', '{"term_ids": ["c2000000-0000-0000-0000-0000000f0003"]}', now() + interval '7 days', '33333333-0000-0000-0000-000000000001');
+SELECT test.succeeds($$UPDATE intelligence.collection_tasks SET status = 'active' WHERE id = 'c2000000-0000-0000-0000-0000000d0002'$$,
   'coverage of the organisation''s own communication can be monitored');
 RESET ROLE;
 
@@ -122,8 +128,6 @@ UPDATE commercial.platform_addon_approvals SET revoked_at = now(), revoked_by = 
 RESET ROLE;
 SELECT test.as_actor('thyron_app', 'c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', '33333333-0000-0000-0000-000000000001');
 SELECT test.ok(NOT security.module_enabled('own_mention_monitoring'), 'after the admin switches it off, the add-on is disabled immediately');
-SELECT test.fails($$INSERT INTO intelligence.collection_tasks (tenant_id, workspace_id, module_code, purpose, query_definition, ends_at, status, created_by)
-  VALUES ('c2000000-0000-0000-0000-000000000000', 'c2000000-0000-0000-0000-00000000c001', 'own_mention_monitoring', 'Coverage',
-          '{"term_ids": ["c2000000-0000-0000-0000-0000000f0001"]}', now() + interval '7 days', 'active', '33333333-0000-0000-0000-000000000001')$$,
+SELECT test.fails($$UPDATE intelligence.collection_tasks SET status = 'active' WHERE id = 'c2000000-0000-0000-0000-0000000d0003'$$,
   '42501', 'and no new collection can start');
 ROLLBACK;

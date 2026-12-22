@@ -417,11 +417,18 @@ S['AccountMetrics'] = obj({'account_id': T('uuid'), 'period': ref('Period'),
     'Availability depends on platform API permissions; absent metrics are null, never zero.')
 S['ContentMetrics'] = obj({'asset_id': T('uuid'), 'period': ref('Period'), 'publications': T('int'), 'impressions': NUL(T('int')),
     'engagements': NUL(T('int')), 'last_updated': T('ts')}, ['asset_id', 'period', 'last_updated'])
-S['ReportCreate'] = obj({'workspace_id': T('uuid'), 'report_type': T('text', example='monthly_communications'), 'title': T('text'),
-    'period_start': T('ts'), 'period_end': T('ts')}, ['workspace_id', 'report_type', 'title'])
-S['Report'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'report_type': T('text'), 'title': T('text'), 'storage_ref': NUL(T('text')),
-    'download_url': NUL(T('text', format='uri', description='Short-lived signed URL when status is ready')),
-    'status': E('requested', 'generating', 'ready', 'failed'), 'requested_by': T('uuid'), 'created_at': T('ts')},
+REPORT_TYPES = ('communications_summary', 'publishing_activity', 'monitoring_summary')
+S['ReportCreate'] = obj({'workspace_id': T('uuid'), 'report_type': E(*REPORT_TYPES), 'title': T('text', maxLength=200),
+    'period_start': T('ts', description='Default: 30 days before period_end'), 'period_end': T('ts', description='Default: now')},
+    ['workspace_id', 'report_type', 'title'],
+    'A report from the fixed catalogue (ADR-0032), covering at most 366 days. There is no voter, persuasion or person report (I-018).')
+S['Report'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'report_type': E(*REPORT_TYPES), 'title': T('text'),
+    'period_start': T('ts'), 'period_end': T('ts'), 'storage_ref': NUL(T('text')),
+    'download_url': NUL(T('text', format='uri', description='Short-lived signed URL when an export is stored (not yet produced; the data is in `data`)')),
+    'status': E('requested', 'generating', 'ready', 'failed'), 'error': NUL(T('text')), 'requested_by': T('uuid'), 'created_at': T('ts'),
+    'finished_at': NUL(T('ts')),
+    'data': NUL(T('json', description='Read operation only: the aggregates, by status, platform, module, language, severity and day. No content text, '
+                                       'observation or person appears in it (F-012).'))},
     ['id', 'workspace_id', 'report_type', 'title', 'status'])
 
 # ---------------------------------------------------------------- commercial
@@ -527,28 +534,54 @@ MODS_INTEL = ('psi', 'threat_detection', 'crime_intel', 'media_monitoring')
 S['LegalAuthorisationCreate'] = obj({'workspace_id': T('uuid'), 'reference': T('text', example='WARRANT-2027-014'), 'legal_basis': T('text'),
     'issuing_authority': T('text'), 'purpose': T('text'), 'permitted_modules': {'type': 'array', 'items': T('text'), 'minItems': 1},
     'permits_individuals': T('bool'), 'subject_scope': T('text'), 'valid_from': T('date'), 'valid_until': T('date'),
-    'document_ref': T('text', description='Vault or records-system reference to the authorising document')},
+    'document_ref': T('text', description='Vault or records-system reference to the authorising document'),
+    'volume_threshold': T('int', minimum=1, description='Person-level collection: observations a day above which alert ALR-09 is raised (I-015)')},
     ['workspace_id', 'reference', 'legal_basis', 'issuing_authority', 'purpose', 'permitted_modules', 'subject_scope', 'valid_from', 'valid_until', 'document_ref'],
     'Recorded with status `pending`; a second person activates it through the verify operation.')
 S['LegalAuthorisation'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'reference': T('text'), 'legal_basis': T('text'), 'issuing_authority': T('text'),
     'purpose': T('text'), 'permitted_modules': T('texts'), 'permits_individuals': T('bool'), 'subject_scope': T('text'),
     'valid_from': T('date'), 'valid_until': T('date'), 'status': RO(E('pending', 'active', 'expired', 'revoked')), 'recorded_by': RO(T('uuid')),
-    'verified_by': RO(NUL(T('uuid'))), 'document_ref': T('text'), 'created_at': RO(T('ts'))},
+    'verified_by': RO(NUL(T('uuid'))), 'verified_at': RO(NUL(T('ts'))), 'verification_note': NUL(T('text')), 'volume_threshold': NUL(T('int')),
+    'revoked_by': RO(NUL(T('uuid'))), 'revoked_at': RO(NUL(T('ts'))), 'revoke_reason': NUL(T('text')), 'expired_at': RO(NUL(T('ts'))),
+    'document_ref': T('text'), 'created_at': RO(T('ts'))},
     ['id', 'reference', 'legal_basis', 'purpose', 'permitted_modules', 'permits_individuals', 'valid_from', 'valid_until', 'status', 'recorded_by'])
-S['Verification'] = obj({'decision': E('activate', 'reject'), 'note': T('text')}, ['decision'])
-S['CollectionTaskCreate'] = obj({'workspace_id': T('uuid'), 'module_code': E(*MODS_INTEL), 'purpose': T('text'), 'query_definition': T('json'),
+S['Verification'] = obj({'decision': E('activate', 'reject'), 'note': T('text', minLength=5, maxLength=2000, description='Required to reject')}, ['decision'])
+S['Revocation'] = obj({'reason': T('text', minLength=5, maxLength=2000)}, ['reason'])
+SOURCE_TYPES = ('public_web', 'news_media', 'official_platform_api', 'public_social_post', 'licensed_feed', 'partner_feed', 'internal_report', 'citizen_submission')
+S['SourceCreate'] = obj({'workspace_id': T('uuid'), 'source_type': E(*SOURCE_TYPES), 'name': T('text', maxLength=200),
+    'access_terms': T('text', minLength=5, maxLength=2000, description='The terms under which THYRON may read the source'),
+    'reliability': E('A', 'B', 'C', 'D', 'E', 'F')}, ['workspace_id', 'source_type', 'name', 'access_terms', 'reliability'])
+S['SourceUpdate'] = obj({'name': T('text', maxLength=200), 'access_terms': T('text', minLength=5, maxLength=2000), 'reliability': E('A', 'B', 'C', 'D', 'E', 'F'),
+    'status': E('active', 'paused', 'retired')}, (), 'A retired source is final; its type and workspace never change.')
+S['Source'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'source_type': E(*SOURCE_TYPES), 'name': T('text'), 'access_terms': T('text'),
+    'reliability': E('A', 'B', 'C', 'D', 'E', 'F'), 'status': E('active', 'paused', 'retired'), 'created_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts')),
+    'updated_at': RO(T('ts'))}, ['id', 'workspace_id', 'source_type', 'name', 'access_terms', 'reliability', 'status'])
+QTERMS = {'type': 'array', 'items': T('text', maxLength=200), 'minItems': 1, 'maxItems': 100}
+S['CollectionQuery'] = {'type': 'object', 'additionalProperties': False,
+    'properties': {'topics': QTERMS, 'keywords': QTERMS, 'languages': QTERMS, 'regions': QTERMS,
+                   'subjects': dict(QTERMS, description='Named subjects: only when targets_individuals is true, under a person-level authorisation')},
+    'description': 'The closed query vocabulary (ADR-0032; I-018). Nothing else can be asked for, so no voter or persuasion profile can be.'}
+S['CollectionTaskCreate'] = obj({'workspace_id': T('uuid'), 'module_code': E(*MODS_INTEL), 'purpose': T('text', minLength=5, maxLength=2000), 'query_definition': ref('CollectionQuery'),
     'targets_individuals': T('bool'), 'authorisation_id': T('uuid', description='Required when targets_individuals is true or the module requires legal authorisation'),
     'starts_at': T('ts'), 'ends_at': T('ts')}, ['workspace_id', 'module_code', 'purpose', 'query_definition', 'ends_at'],
     'Created as `draft`; collection starts only on activate, which re-checks licence and authorisation.')
 S['CollectionTask'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'module_code': T('text'), 'purpose': T('text'), 'query_definition': T('json'),
     'targets_individuals': T('bool'), 'authorisation_id': NUL(T('uuid')), 'starts_at': T('ts'), 'ends_at': T('ts'),
-    'status': RO(E('draft', 'active', 'paused', 'ended', 'stopped')), 'created_by': RO(T('uuid')), 'created_at': RO(T('ts'))},
-    ['id', 'workspace_id', 'module_code', 'purpose', 'targets_individuals', 'starts_at', 'ends_at', 'status'])
+    'status': RO(E('draft', 'active', 'paused', 'ended', 'stopped')), 'created_by': RO(T('uuid')), 'created_at': RO(T('ts')),
+    'activated_by': RO(NUL(T('uuid'))), 'activated_at': RO(NUL(T('ts'))), 'stopped_by': RO(NUL(T('uuid'))), 'stopped_at': RO(NUL(T('ts'))),
+    'stop_reason': RO(NUL(T('text'))), 'ended_at': RO(NUL(T('ts')))},
+    ['id', 'workspace_id', 'module_code', 'purpose', 'targets_individuals', 'starts_at', 'ends_at', 'status'],
+    'Its purpose, query and period never change; a task that needs others is a new task. The worker pauses it when its authorisation expires, '
+    'stops it when the authorisation is revoked and ends it when its period is over.')
 S['Alert'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'module_code': T('text'), 'severity': E('info', 'low', 'medium', 'high', 'critical'),
     'title': T('text'), 'observation_id': NUL(T('uuid')), 'indicator_id': NUL(T('uuid')), 'generated_by': E('rule', 'ai_agent', 'analyst'),
-    'status': E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': NUL(T('uuid')), 'created_at': T('ts')},
-    ['id', 'workspace_id', 'module_code', 'severity', 'title', 'generated_by', 'status', 'created_at'])
-S['AlertUpdate'] = obj({'status': E('acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': T('uuid'), 'note': T('text')})
+    'rule_code': NUL(T('text', example='ALR-09')), 'collection_task_id': NUL(T('uuid')),
+    'status': E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': NUL(T('uuid')), 'note': NUL(T('text')),
+    'triaged_by': NUL(T('uuid')), 'triaged_at': NUL(T('ts')), 'created_at': T('ts')},
+    ['id', 'workspace_id', 'module_code', 'severity', 'title', 'generated_by', 'status', 'created_at'],
+    'Raised only by the monitoring worker\'s rules or an AI agent\'s proposal; people triage it. Its finding never changes.')
+S['AlertUpdate'] = obj({'status': E('acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': T('uuid', description='A member of the alert\'s workspace'),
+    'note': T('text', maxLength=2000, description='Required to dismiss')}, (), 'An alert does not go back: open, then acknowledged or escalated, then dismissed or closed.')
 CASE_TYPES = ('threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety', 'compliance', 'other')
 S['CaseCreate'] = obj({'workspace_id': T('uuid'), 'case_number': T('text'), 'case_type': E(*CASE_TYPES), 'title': T('text'),
     'classification': E('internal', 'restricted', 'confidential', 'secret'),
@@ -997,7 +1030,10 @@ op('get', '/analytics/accounts/{accountId}', 'getAccountMetrics', 'Metrics for o
    resp='AccountMetrics', query=[period], source='C section 3.7')
 op('get', '/analytics/content', 'listContentMetrics', 'Content metrics', 'Analytics', ['analyst', 'editorial_manager'], module='analytics', lst=True, resp='ContentMetrics', query=[period])
 op('get', '/analytics/reports', 'listReports', 'Reports', 'Analytics', ['analyst', 'client_admin'], module='analytics', lst=True, resp='Report')
-op('post', '/analytics/reports', 'generateReport', 'Generate report', 'Analytics', ['analyst'], module='analytics', body='ReportCreate', resp='Report', status='202', idem=True)
+op('post', '/analytics/reports', 'generateReport', 'Generate report', 'Analytics', ['analyst'], module='analytics', body='ReportCreate', resp='Report', status='202', idem=True,
+   desc='Queued for the monitoring worker, which builds it from the workspace\'s own data. A type outside the catalogue is refused with 400.')
+op('get', '/analytics/reports/{reportId}', 'getReport', 'Read a report, with its data when ready', 'Analytics', ['analyst', 'client_admin'], module='analytics',
+   resp='Report', source='editor (ADR-0032)')
 # Commercial
 CR = ['tenant_owner', 'contract_manager', 'licence_admin']
 op('get', '/commercial/contracts', 'listContracts', 'List contracts', 'Commercial', CR, lst=True, resp='Contract', ws=False, source='editor (R-10)')
@@ -1024,12 +1060,25 @@ op('get', '/intelligence/legal-authorisations/{authorisationId}', 'getLegalAutho
    ['authorisation_officer', 'compliance_officer', 'auditor', 'case_investigator'], resp='LegalAuthorisation', source='editor (R-11)')
 op('post', '/intelligence/legal-authorisations/{authorisationId}/verification', 'verifyLegalAuthorisation', 'Verify (activate) or reject an authorisation', 'Intelligence',
    ['authorisation_officer', 'compliance_officer'], body='Verification', resp='LegalAuthorisation',
-   desc='The verifier must not be the person who recorded it (403 `intelligence.same_person`).', source='editor (R-11)')
+   desc='The verifier must not be the person who recorded it (403 `intelligence.same_person`). A rejection gives its reason in `note`.', source='editor (R-11)')
+op('post', '/intelligence/legal-authorisations/{authorisationId}/revocation', 'revokeLegalAuthorisation', 'Revoke an active authorisation', 'Intelligence',
+   ['authorisation_officer', 'compliance_officer'], body='Revocation', resp='LegalAuthorisation',
+   desc='Every collection task relying on it stops at once. An authorisation is never edited: a renewal is a new authorisation.', source='editor (ADR-0032)')
+op('post', '/intelligence/sources', 'registerSource', 'Register a source with its access terms', 'Intelligence', ['client_admin', 'tenant_owner'], body='SourceCreate',
+   resp='Source', status='201', source='19 section 11.1')
+op('get', '/intelligence/sources', 'listSources', 'List sources', 'Intelligence', ['client_admin', 'tenant_owner', 'case_investigator', 'analyst', 'compliance_officer'],
+   lst=True, resp='Source', source='19 section 11.1')
+op('patch', '/intelligence/sources/{sourceId}', 'updateSource', 'Update, pause or retire a source', 'Intelligence', ['client_admin', 'tenant_owner'], body='SourceUpdate',
+   resp='Source', source='editor (ADR-0032)')
 INT = ['case_investigator']
 op('post', '/intelligence/collection-tasks', 'createCollectionTask', 'Create collection task (draft)', 'Intelligence', INT, module=['psi', 'threat_detection', 'crime_intel', 'media_monitoring'],
-   body='CollectionTaskCreate', resp='CollectionTask', status='201', source='editor (R-11)')
+   body='CollectionTaskCreate', resp='CollectionTask', status='201', errors=('400', '401', '403', '409', '422', '429'),
+   desc='A query outside the closed vocabulary, or naming subjects without targets_individuals, is refused with 422 `intelligence.query_invalid`.',
+   source='editor (R-11)')
 op('get', '/intelligence/collection-tasks', 'listCollectionTasks', 'List collection tasks', 'Intelligence', INT + ['compliance_officer', 'auditor'], lst=True,
    resp='CollectionTask', source='editor (R-11)')
+op('get', '/intelligence/collection-tasks/{taskId}', 'getCollectionTask', 'Read collection task', 'Intelligence', INT + ['compliance_officer', 'auditor'],
+   resp='CollectionTask', source='editor (ADR-0032)')
 op('post', '/intelligence/collection-tasks/{taskId}/activation', 'activateCollectionTask', 'Start collection', 'Intelligence', INT, resp='CollectionTask',
    desc='Re-checks licence and legal authorisation (module, individuals, period). Refused with 403 `intelligence.authorisation_required` or 422 `intelligence.outside_authorisation`.',
    errors=('401', '403', '404', '409', '422', '429'), source='editor (R-11)')

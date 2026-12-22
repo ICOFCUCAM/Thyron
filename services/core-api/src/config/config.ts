@@ -54,6 +54,10 @@ const schema = z.object({
   /** Publishing worker (M8): how often it looks for due jobs, and whether a new job wakes it at once. */
   PUBLISHING_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
   PUBLISHING_RUN_ON_REQUEST: bool.default(true),
+  /** Monitoring worker (M9): how often it looks for requested reports, whether a request wakes it, and how often the retention and expiry round runs. */
+  MONITORING_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
+  MONITORING_RUN_ON_REQUEST: bool.default(true),
+  MONITORING_MAINTENANCE_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
   // The AI worker's own database login, a member of thyron_worker only.
   WORKER_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
 }).superRefine((c, ctx) => {

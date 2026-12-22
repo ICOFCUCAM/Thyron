@@ -3,6 +3,8 @@ import { ApiProblem } from './problem';
 interface PgError { code?: string; routine?: string; message?: string; constraint?: string; hint?: string }
 
 const PROBLEM_CODE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+/** Rule refusals about the request's own content (422), not the state of the record (409). */
+const UNPROCESSABLE = new Set(['intelligence.outside_authorisation', 'intelligence.query_invalid', 'intelligence.period_too_long', 'analytics.period_invalid']);
 
 /**
  * Maps database refusals to problems. The database is the last line of
@@ -19,7 +21,7 @@ export function problemFromDatabase(e: unknown): ApiProblem | null {
   const ours = err.routine === 'exec_stmt_raise' ? err.message : undefined;
   const code = ours && err.hint && PROBLEM_CODE.test(err.hint) ? err.hint : undefined;
   switch (err.code) {
-    case '23514': return new ApiProblem(409, code ?? 'rule.violated', 'A platform rule refused the change', ours ?? `constraint ${err.constraint ?? ''}`.trim());
+    case '23514': return new ApiProblem(code && UNPROCESSABLE.has(code) ? 422 : 409, code ?? 'rule.violated', 'A platform rule refused the change', ours ?? `constraint ${err.constraint ?? ''}`.trim());
     case '23505': return new ApiProblem(409, 'request.conflict', 'It already exists', err.constraint ? `duplicate (${err.constraint})` : undefined);
     case '23503': return new ApiProblem(422, 'request.reference_invalid', 'A referenced record does not exist');
     case '23502':

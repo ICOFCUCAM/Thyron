@@ -9,6 +9,9 @@ import { ContentController } from './content/content.controller';
 import { EditorialController } from './content/editorial.controller';
 import { CampaignsController, PublishingController } from './publishing/publishing.controller';
 import { PUBLISHING_SETTINGS, PublishingRunner } from './publishing/runner';
+import { AnalyticsController } from './analytics/analytics.controller';
+import { IntelligenceController } from './intelligence/intelligence.controller';
+import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Logger } from '@thyron/observability';
 import type { Pool } from 'pg';
@@ -39,7 +42,7 @@ export interface AppDeps {
   /** Account control plane (M5): the credential vault and the platform connectors. Defaults: from configuration. */
   vault?: CredentialVault;
   connectors?: ConnectorRegistry;
-  /** AI orchestration (M6) and publishing (M8): the workers' pool (a thyron_worker login) and the LLM provider. Without the pool, both workers are off. */
+  /** AI orchestration (M6), publishing (M8) and monitoring (M9): the workers' pool (a thyron_worker login) and the LLM provider. Without the pool, both workers are off. */
   workerPool?: Pool | null;
   llm?: LlmProvider | null;
 }
@@ -55,7 +58,8 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
-        AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController],
+        AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
+        AnalyticsController, IntelligenceController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -73,6 +77,8 @@ export class AppModule {
         AiRunner,
         { provide: PUBLISHING_SETTINGS, useValue: { runOnRequest: deps.config.PUBLISHING_RUN_ON_REQUEST } },
         PublishingRunner,
+        { provide: MONITORING_SETTINGS, useValue: { runOnRequest: deps.config.MONITORING_RUN_ON_REQUEST, maintenanceIntervalMs: deps.config.MONITORING_MAINTENANCE_INTERVAL_MS } },
+        MonitoringRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },
