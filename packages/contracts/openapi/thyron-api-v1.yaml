@@ -1722,6 +1722,281 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/deployment-registrations:
+    get:
+      operationId: listDeploymentRegistrationsForAdmin
+      summary: List deployment registrations
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M10) (C-009)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer's records
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - planned
+          - provisioning
+          - active
+          - decommissioning
+          - decommissioned
+          - cancelled
+        description: Only registrations in this status
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentRegistrationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: registerDeploymentRegistration
+      summary: Register where a customer deployment keeps data
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M10) (C-009)
+      security:
+      - staffBearer: []
+      description: |-
+        Checked against the customer's national configuration, licence and edition and the platform deployment (migration 0023). Emits `deployment.registered`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeploymentRegistrationCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentRegistrationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/deployment-registrations/{registrationId}:
+    get:
+      operationId: getDeploymentRegistrationForAdmin
+      summary: Read a deployment registration
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M10)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: registrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentRegistrationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateDeploymentRegistration
+      summary: Move a registration through its lifecycle or change its locations
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M10) (C-009)
+      security:
+      - staffBearer: []
+      description: |-
+        Checked against the customer's national configuration, licence and edition and the platform deployment (migration 0023). Every change gives its reason and is logged with the values it replaced. Emits `deployment.status_changed` or `deployment.changed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: registrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeploymentRegistrationUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentRegistrationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/deployment-registrations/{registrationId}/changes:
+    get:
+      operationId: listDeploymentRegistrationChangesForAdmin
+      summary: A registration's change log
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M10)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: registrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentRegistrationChangeListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /global/language-packs:
     get:
       operationId: listLanguagePacks
@@ -7055,6 +7330,97 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /commercial/deployment-registrations:
+    get:
+      operationId: listDeploymentRegistrations
+      summary: Where the customer's deployments keep data
+      description: 'Read only: THYRON commercial administration registers deployments.'
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      - licence_admin
+      - compliance_officer
+      x-thyron-source: editor (M10, C-009)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentRegistrationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /commercial/deployment-registrations/{registrationId}/changes:
+    get:
+      operationId: listDeploymentRegistrationChanges
+      summary: A deployment registration's change log
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      - licence_admin
+      - compliance_officer
+      x-thyron-source: editor (M10, C-009)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: registrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentRegistrationChangeListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /commercial/usage:
     get:
       operationId: getUsageStatus
@@ -10393,13 +10759,16 @@ paths:
   /compliance/data-exports:
     post:
       operationId: requestDataExport
-      summary: Request full data export
-      description: Portability and exit (E section 17; NFR-PO-01..03).
+      summary: Request a full data export
+      description: Portability at any time, or on termination with the open exit case (NFR-PO-01..03). One export at a time (`409 compliance.export_in_progress`);
+        due within 30 days. The export worker reads every table holding the customer's data, across all workspaces, from one snapshot, leaves
+        credential material out and delivers JSON Lines files and the evidence originals with a hashed manifest. Emits `compliance.data_export.requested`,
+        then `compliance.data_export.delivered` or `compliance.data_export.failed`.
       tags:
       - Compliance
       x-thyron-roles:
       - tenant_owner
-      x-thyron-source: editor (E section 17)
+      x-thyron-source: editor (M10; E section 17; C-010)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -10439,15 +10808,55 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /compliance/data-exports/{exportId}:
     get:
-      operationId: getDataExport
-      summary: Data export status
+      operationId: listDataExports
+      summary: List data exports
       tags:
       - Compliance
       x-thyron-roles:
       - tenant_owner
-      x-thyron-source: editor (E section 17)
+      - compliance_officer
+      x-thyron-source: editor (M10; E section 17; C-010)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/data-exports/{exportId}:
+    get:
+      operationId: getDataExport
+      summary: Data export status and manifest
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: editor (M10; E section 17; C-010)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - name: exportId
@@ -10480,6 +10889,108 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/data-exports/{exportId}/file:
+    get:
+      operationId: getDataExportFile
+      summary: Download one file of a delivered export
+      description: Re-read from the write-once store and checked against the manifest's hash (`409 compliance.export_integrity_failure` if it
+        no longer matches). Audited.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: editor (M10; E section 17; C-010)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: exportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^(tables/[a-z_]+\.[a-z][a-z0-9_]*\.jsonl|files/evidence/[0-9a-f-]{36})$
+        description: A file named in the manifest
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportFileEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/data-exports/{exportId}/confirmation:
+    post:
+      operationId: confirmDataExport
+      summary: Confirm receipt of a delivered export
+      description: Once. After an exit, starts the 30-day deletion period (NFR-PO-04). Emits `compliance.data_export.confirmed`.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: editor (M10; E section 17; C-010)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: exportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 components:
@@ -17770,6 +18281,182 @@ components:
           - csv+files
           - sql_dump
       additionalProperties: false
+    DataExportManifest:
+      type: object
+      properties:
+        format:
+          type: string
+          const: thyron.data-export/1
+        export_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        requested_by:
+          type: string
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+        produced_at:
+          type: string
+          format: date-time
+        termination_related:
+          type: boolean
+        exit_case_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        tables:
+          type: array
+          items:
+            type: object
+            properties:
+              table:
+                type: string
+                description: schema.table
+              file:
+                type: string
+                description: tables/<schema>.<table>.jsonl
+              rows:
+                type: integer
+              bytes:
+                type: integer
+              sha256:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+              ref:
+                type: string
+              excluded_columns:
+                type: array
+                items:
+                  type: string
+                description: Credential columns left out
+            required:
+            - table
+            - file
+            - rows
+            - bytes
+            - sha256
+            additionalProperties: false
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                - evidence
+              evidence_id:
+                type: string
+                format: uuid
+              evidence_number:
+                type: string
+              file:
+                type: string
+                description: files/evidence/<id>
+              bytes:
+                type: integer
+              sha256:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+                description: The hash the evidence item was registered with
+              ref:
+                type: string
+            required:
+            - kind
+            - evidence_id
+            - file
+            - bytes
+            - sha256
+            additionalProperties: false
+        exclusions:
+          type: array
+          items:
+            type: object
+            properties:
+              table:
+                type: string
+              column:
+                type:
+                - string
+                - 'null'
+              reason:
+                type: string
+            required:
+            - table
+            - column
+            - reason
+            additionalProperties: false
+        skipped_files:
+          type: array
+          items:
+            type: object
+            properties:
+              evidence_id:
+                type: string
+                format: uuid
+              reason:
+                type: string
+            required:
+            - evidence_id
+            - reason
+            additionalProperties: false
+        legal_holds:
+          type: array
+          description: Holds in force when the export was produced; held data survives the deletion after an exit
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              scope:
+                type: object
+                additionalProperties: true
+              reason:
+                type: string
+              placed_at:
+                type: string
+                format: date-time
+            required:
+            - id
+            - scope
+            - reason
+            - placed_at
+            additionalProperties: false
+        totals:
+          type: object
+          properties:
+            tables:
+              type: integer
+            rows:
+              type: integer
+            files:
+              type: integer
+            bytes:
+              type: integer
+          required:
+          - tables
+          - rows
+          - files
+          - bytes
+          additionalProperties: false
+        hashing:
+          type: string
+      required:
+      - format
+      - export_id
+      - tenant_id
+      - tables
+      - files
+      - exclusions
+      - totals
+      description: 'Its hash (manifest_sha256) is the SHA-256 of its canonical JSON: keys sorted at every level, no whitespace, UTF-8.'
+      additionalProperties: false
     DataExport:
       type: object
       properties:
@@ -17820,6 +18507,418 @@ components:
       - format
       - status
       - requested_at
+      additionalProperties: false
+    DataExportFile:
+      type: object
+      properties:
+        export_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - table
+          - evidence
+        bytes:
+          type: integer
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        content_base64:
+          type: string
+          contentEncoding: base64
+      required:
+      - export_id
+      - name
+      - kind
+      - bytes
+      - sha256
+      - content_base64
+      additionalProperties: false
+    DeploymentRegistration:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        licence_id:
+          type: string
+          format: uuid
+        deployment_model:
+          type: string
+          enum:
+          - vendor_operated
+          - customer_operated
+          - hybrid
+        technical_mode:
+          type: string
+          enum:
+          - shared_cloud
+          - dedicated_cloud
+          - private
+          - hybrid
+        global_deployment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - planned
+          - provisioning
+          - active
+          - decommissioning
+          - decommissioned
+          - cancelled
+        data_storage_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        processing_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        backup_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        access_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        ai_processing_locations:
+          type: array
+          minItems: 0
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+          description: Required once one of the customer's modules uses AI; checked against the national AI processing regions
+        customer_managed_keys:
+          type: boolean
+        vendor_access:
+          type: string
+          enum:
+          - standing
+          - just_in_time
+          - none
+          description: THYRON's access to the environment holding customer data; never standing for customer-operated, hybrid or sovereign deployments
+        cloud_plane_data:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9_]{1,63}$
+          description: 'Hybrid only, and required there: the data classes the THYRON cloud plane holds'
+        transfer_mechanism:
+          type:
+          - string
+          - 'null'
+          minLength: 5
+          maxLength: 500
+          description: The documented mechanism for locations outside the country's regions where transfers need safeguards
+        registered_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        registered_at:
+          type: string
+          format: date-time
+        status_changed_at:
+          type: string
+          format: date-time
+        activated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decommissioned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - tenant_id
+      - licence_id
+      - deployment_model
+      - technical_mode
+      - status
+      - data_storage_locations
+      - processing_locations
+      - backup_locations
+      - access_locations
+      - ai_processing_locations
+      - customer_managed_keys
+      - vendor_access
+      description: Where a customer's deployment keeps and processes data (C-009). Never deleted; its customer, licence, model and mode never
+        change.
+      additionalProperties: false
+    DeploymentRegistrationCreate:
+      type: object
+      properties:
+        licence_id:
+          type: string
+          format: uuid
+        deployment_model:
+          type: string
+          enum:
+          - vendor_operated
+          - customer_operated
+          - hybrid
+        technical_mode:
+          type: string
+          enum:
+          - shared_cloud
+          - dedicated_cloud
+          - private
+          - hybrid
+        global_deployment_id:
+          type: string
+          format: uuid
+        data_storage_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        processing_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        backup_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        access_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        ai_processing_locations:
+          type: array
+          minItems: 0
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+          description: Required once one of the customer's modules uses AI; checked against the national AI processing regions
+        customer_managed_keys:
+          type: boolean
+          default: false
+        vendor_access:
+          type: string
+          enum:
+          - standing
+          - just_in_time
+          - none
+          description: THYRON's access to the environment holding customer data; never standing for customer-operated, hybrid or sovereign deployments
+          default: just_in_time
+        cloud_plane_data:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9_]{1,63}$
+          description: 'Hybrid only, and required there: the data classes the THYRON cloud plane holds'
+        transfer_mechanism:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: The documented mechanism for locations outside the country's regions where transfers need safeguards
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - licence_id
+      - deployment_model
+      - technical_mode
+      - data_storage_locations
+      - processing_locations
+      - backup_locations
+      - access_locations
+      description: Registered as planned.
+      additionalProperties: false
+    DeploymentRegistrationUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - provisioning
+          - active
+          - decommissioning
+          - decommissioned
+          - cancelled
+        global_deployment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        data_storage_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        processing_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        backup_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        access_locations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+        ai_processing_locations:
+          type: array
+          minItems: 0
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$
+          description: Required once one of the customer's modules uses AI; checked against the national AI processing regions
+        customer_managed_keys:
+          type: boolean
+        vendor_access:
+          type: string
+          enum:
+          - standing
+          - just_in_time
+          - none
+          description: THYRON's access to the environment holding customer data; never standing for customer-operated, hybrid or sovereign deployments
+        cloud_plane_data:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9_]{1,63}$
+          description: 'Hybrid only, and required there: the data classes the THYRON cloud plane holds'
+        transfer_mechanism:
+          type:
+          - string
+          - 'null'
+          minLength: 5
+          maxLength: 500
+          description: The documented mechanism for locations outside the country's regions where transfers need safeguards
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      description: Name at least one change. planned → provisioning → active → decommissioning → decommissioned; cancelled before it goes live.
+      additionalProperties: false
+    DeploymentRegistrationChange:
+      type: object
+      properties:
+        id:
+          type: integer
+        registration_id:
+          type: string
+          format: uuid
+        change_type:
+          type: string
+          enum:
+          - registered
+          - status_changed
+          - changed
+        from_status:
+          type:
+          - string
+          - 'null'
+        to_status:
+          type: string
+        changed_fields:
+          type: array
+          items:
+            type: string
+        previous:
+          type: object
+          additionalProperties: true
+          description: The values the change replaced
+        reason:
+          type: string
+        actor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The THYRON commercial administrator
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - registration_id
+      - change_type
+      - to_status
+      - changed_fields
+      - previous
+      - reason
+      - occurred_at
+      description: Written by the database; append-only.
       additionalProperties: false
     CountryListEnvelope:
       type: object
@@ -18088,6 +19187,43 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/ModuleEntitlement'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeploymentRegistrationListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeploymentRegistration'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeploymentRegistrationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DeploymentRegistration'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeploymentRegistrationChangeListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeploymentRegistrationChange'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
@@ -19336,6 +20472,30 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/DataExport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DataExportListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataExport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DataExportFileEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DataExportFile'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

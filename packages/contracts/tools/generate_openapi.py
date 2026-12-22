@@ -750,6 +750,83 @@ S['RetentionPolicy'] = obj({'id': T('uuid'), 'data_class': E(*DATA_CLASSES), 're
     'legal_basis': T('text'), 'approved_by': T('uuid'), 'effective_from': T('date'), 'created_at': T('ts'),
     'in_force': T('bool', description='The latest policy of its class in effect today')},
     ['id', 'data_class', 'retention_days', 'action', 'legal_basis', 'approved_by', 'effective_from', 'in_force'])
+S['DataExportCreate'] = obj({'termination_related': T('bool', default=False, description='An export on termination; names the open exit compliance case'),
+    'exit_case_id': T('uuid', description='The customer\'s open `exit` compliance case; required exactly when termination_related'),
+    'scope': T('text', default='full', description='Always `full`: every table holding the customer\'s data, across all workspaces'),
+    'format': E('jsonl+files', 'csv+files', 'sql_dump', default='jsonl+files',
+                description='Only `jsonl+files` is produced; the others are refused with `422 compliance.export_format_unsupported`')})
+EXPORT_FILE = obj({'file': T('text'), 'bytes': T('int'), 'sha256': T('sha'), 'ref': T('text', description='Write-once store reference')}, ['file', 'bytes', 'sha256'])
+S['DataExportManifest'] = obj({'format': T('text', const='thyron.data-export/1'), 'export_id': T('uuid'), 'tenant_id': T('uuid'), 'requested_by': T('uuid'),
+    'requested_at': T('ts'), 'produced_at': T('ts'), 'termination_related': T('bool'), 'exit_case_id': NUL(T('uuid')),
+    'tables': {'type': 'array', 'items': obj({'table': T('text', description='schema.table'), 'file': T('text', description='tables/<schema>.<table>.jsonl'),
+        'rows': T('int'), 'bytes': T('int'), 'sha256': T('sha'), 'ref': T('text'), 'excluded_columns': T('texts', description='Credential columns left out')},
+        ['table', 'file', 'rows', 'bytes', 'sha256'])},
+    'files': {'type': 'array', 'items': obj({'kind': E('evidence'), 'evidence_id': T('uuid'), 'evidence_number': T('text'), 'file': T('text', description='files/evidence/<id>'),
+        'bytes': T('int'), 'sha256': T('sha', description='The hash the evidence item was registered with'), 'ref': T('text')}, ['kind', 'evidence_id', 'file', 'bytes', 'sha256'])},
+    'exclusions': {'type': 'array', 'items': obj({'table': T('text'), 'column': NUL(T('text')), 'reason': T('text')}, ['table', 'column', 'reason'])},
+    'skipped_files': {'type': 'array', 'items': obj({'evidence_id': T('uuid'), 'reason': T('text')}, ['evidence_id', 'reason'])},
+    'legal_holds': {'type': 'array', 'description': 'Holds in force when the export was produced; held data survives the deletion after an exit',
+        'items': obj({'id': T('uuid'), 'scope': T('json'), 'reason': T('text'), 'placed_at': T('ts')}, ['id', 'scope', 'reason', 'placed_at'])},
+    'totals': obj({'tables': T('int'), 'rows': T('int'), 'files': T('int'), 'bytes': T('int')}, ['tables', 'rows', 'files', 'bytes']),
+    'hashing': T('text')},
+    ['format', 'export_id', 'tenant_id', 'tables', 'files', 'exclusions', 'totals'],
+    'Its hash (manifest_sha256) is the SHA-256 of its canonical JSON: keys sorted at every level, no whitespace, UTF-8.')
+S['DataExport'] = obj({'id': T('uuid'), 'requested_by': T('uuid'), 'termination_related': T('bool'), 'exit_case_id': NUL(T('uuid')), 'scope': T('text'),
+    'format': E('jsonl+files', 'csv+files', 'sql_dump'), 'status': E('requested', 'in_progress', 'delivered', 'failed'), 'requested_at': T('ts'),
+    'due_at': T('ts', description='30 days after the request (NFR-PO-03)'), 'started_at': NUL(T('ts')), 'delivered_at': NUL(T('ts')), 'failed_at': NUL(T('ts')),
+    'failure_reason': NUL(T('text')), 'manifest_sha256': NUL(T('sha')), 'table_count': NUL(T('int')), 'file_count': NUL(T('int')), 'row_count': NUL(T('int')),
+    'total_bytes': NUL(T('int')), 'confirmed_at': NUL(T('ts')), 'confirmed_by': NUL(T('uuid')),
+    'deletion_due_at': NUL(T('ts', description='After an exit: 30 days after receipt was confirmed (NFR-PO-04)')), 'overdue': T('bool'),
+    'manifest': NUL(ref('DataExportManifest'))}, ['id', 'requested_by', 'termination_related', 'format', 'status', 'requested_at', 'due_at'])
+S['DataExportFile'] = obj({'export_id': T('uuid'), 'name': T('text'), 'kind': E('table', 'evidence'), 'bytes': T('int'), 'sha256': T('sha'),
+    'content_base64': T('text', contentEncoding='base64')}, ['export_id', 'name', 'kind', 'bytes', 'sha256', 'content_base64'])
+LOCATIONS = {'type': 'array', 'minItems': 1, 'maxItems': 20, 'uniqueItems': True, 'items': T('text', pattern=r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$')}
+AI_LOCATIONS = dict(LOCATIONS, minItems=0, description='Required once one of the customer\'s modules uses AI; checked against the national AI processing regions')
+REG_STATUS = E('planned', 'provisioning', 'active', 'decommissioning', 'decommissioned', 'cancelled')
+VENDOR = E('standing', 'just_in_time', 'none', description='THYRON\'s access to the environment holding customer data; never standing for customer-operated, hybrid or sovereign deployments')
+CLOUD_PLANE = {'type': 'array', 'maxItems': 30, 'items': T('text', pattern=r'^[a-z][a-z0-9_]{1,63}$'),
+    'description': 'Hybrid only, and required there: the data classes the THYRON cloud plane holds'}
+TRANSFER = T('text', minLength=5, maxLength=500, description='The documented mechanism for locations outside the country\'s regions where transfers need safeguards')
+S['DeploymentRegistration'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'licence_id': T('uuid'),
+    'deployment_model': E('vendor_operated', 'customer_operated', 'hybrid'), 'technical_mode': E('shared_cloud', 'dedicated_cloud', 'private', 'hybrid'),
+    'global_deployment_id': NUL(T('uuid')), 'status': REG_STATUS, 'data_storage_locations': LOCATIONS, 'processing_locations': LOCATIONS,
+    'backup_locations': LOCATIONS, 'access_locations': LOCATIONS, 'ai_processing_locations': AI_LOCATIONS, 'customer_managed_keys': T('bool'),
+    'vendor_access': VENDOR, 'cloud_plane_data': CLOUD_PLANE, 'transfer_mechanism': NUL(TRANSFER), 'registered_by': NUL(T('uuid')), 'registered_at': T('ts'),
+    'status_changed_at': T('ts'), 'activated_at': NUL(T('ts')), 'decommissioned_at': NUL(T('ts')), 'updated_at': T('ts')},
+    ['id', 'tenant_id', 'licence_id', 'deployment_model', 'technical_mode', 'status', 'data_storage_locations', 'processing_locations', 'backup_locations',
+     'access_locations', 'ai_processing_locations', 'customer_managed_keys', 'vendor_access'],
+    'Where a customer\'s deployment keeps and processes data (C-009). Never deleted; its customer, licence, model and mode never change.')
+S['DeploymentRegistrationCreate'] = obj({'licence_id': T('uuid'), 'deployment_model': E('vendor_operated', 'customer_operated', 'hybrid'),
+    'technical_mode': E('shared_cloud', 'dedicated_cloud', 'private', 'hybrid'), 'global_deployment_id': T('uuid'),
+    'data_storage_locations': LOCATIONS, 'processing_locations': LOCATIONS, 'backup_locations': LOCATIONS, 'access_locations': LOCATIONS,
+    'ai_processing_locations': AI_LOCATIONS, 'customer_managed_keys': T('bool', default=False), 'vendor_access': dict(VENDOR, default='just_in_time'),
+    'cloud_plane_data': CLOUD_PLANE, 'transfer_mechanism': TRANSFER, 'reason': T('text', minLength=5, maxLength=500)},
+    ['licence_id', 'deployment_model', 'technical_mode', 'data_storage_locations', 'processing_locations', 'backup_locations', 'access_locations'],
+    'Registered as planned.')
+S['DeploymentRegistrationUpdate'] = obj({'status': E('provisioning', 'active', 'decommissioning', 'decommissioned', 'cancelled'),
+    'global_deployment_id': NUL(T('uuid')), 'data_storage_locations': LOCATIONS, 'processing_locations': LOCATIONS, 'backup_locations': LOCATIONS,
+    'access_locations': LOCATIONS, 'ai_processing_locations': AI_LOCATIONS, 'customer_managed_keys': T('bool'), 'vendor_access': VENDOR,
+    'cloud_plane_data': CLOUD_PLANE, 'transfer_mechanism': NUL(TRANSFER), 'reason': T('text', minLength=5, maxLength=500)}, ['reason'],
+    'Name at least one change. planned → provisioning → active → decommissioning → decommissioned; cancelled before it goes live.')
+S['DeploymentRegistrationChange'] = obj({'id': T('int'), 'registration_id': T('uuid'), 'change_type': E('registered', 'status_changed', 'changed'),
+    'from_status': NUL(T('text')), 'to_status': T('text'), 'changed_fields': T('texts'), 'previous': T('json', description='The values the change replaced'),
+    'reason': T('text'), 'actor_id': NUL(T('uuid', description='The THYRON commercial administrator')), 'occurred_at': T('ts')},
+    ['id', 'registration_id', 'change_type', 'to_status', 'changed_fields', 'previous', 'reason', 'occurred_at'], 'Written by the database; append-only.')
+S['LegalHoldCreate'] = obj({'scope': {'$ref': '#/components/schemas/LegalHoldScope'}, 'reason': T('text', minLength=5, maxLength=2000)}, ['scope', 'reason'],
+    'Held data is kept from retention deletion and evidence disposal until the hold is released.')
+S['LegalHold'] = obj({'id': T('uuid'), 'scope': {'$ref': '#/components/schemas/LegalHoldScope'}, 'reason': T('text'), 'placed_by': T('uuid'), 'placed_at': T('ts'),
+    'released_by': NUL(T('uuid')), 'released_at': NUL(T('ts')), 'release_reason': NUL(T('text'))}, ['id', 'scope', 'reason', 'placed_by', 'placed_at'],
+    'Never changed except by its release, which is final.')
+DATA_CLASSES = ('identity_accounts', 'draft_content', 'published_content', 'ai_execution_logs', 'ai_usage', 'editorial_approvals', 'publishing_records',
+    'monitoring_events', 'observations', 'intelligence_cases', 'evidence', 'legal_authorisations', 'audit_events', 'commercial_records')
+S['RetentionPolicyCreate'] = obj({'data_class': E(*DATA_CLASSES), 'retention_days': T('int', minimum=1, maximum=36500),
+    'action': E('delete', 'anonymise', 'archive', default='delete'), 'legal_basis': T('text', minLength=3, maxLength=500),
+    'effective_from': T('date', description='Today or later, never retroactive')}, ['data_class', 'retention_days', 'legal_basis', 'effective_from'],
+    'Approved by the caller. A policy never changes: a later one supersedes it. The worker\'s round applies `observations` today.')
+S['RetentionPolicy'] = obj({'id': T('uuid'), 'data_class': E(*DATA_CLASSES), 'retention_days': T('int'), 'action': E('delete', 'anonymise', 'archive'),
+    'legal_basis': T('text'), 'approved_by': T('uuid'), 'effective_from': T('date'), 'created_at': T('ts'),
+    'in_force': T('bool', description='The latest policy of its class in effect today')},
+    ['id', 'data_class', 'retention_days', 'action', 'legal_basis', 'approved_by', 'effective_from', 'in_force'])
 S['DataExportCreate'] = obj({'termination_related': T('bool'), 'scope': T('text', default='full'), 'format': E('jsonl+files', 'csv+files', 'sql_dump')})
 S['DataExport'] = obj({'id': T('uuid'), 'requested_by': T('uuid'), 'termination_related': T('bool'), 'scope': T('text'), 'format': E('jsonl+files', 'csv+files', 'sql_dump'),
     'status': E('requested', 'in_progress', 'delivered', 'failed'), 'manifest_sha256': NUL(T('sha')), 'requested_at': T('ts'), 'delivered_at': NUL(T('ts')),
@@ -885,6 +962,20 @@ op('post', '/global/entitlements', 'activateModule', 'Activate a module for a cu
    status='201', ws=False, staff=True, source=M4 + ' (F-004)', desc=CA_NOTE)
 op('post', '/global/entitlements/{entitlementId}/switch', 'switchModuleEntitlement', 'Deactivate or reactivate a module', 'Global', CA, body='ModuleSwitch',
    resp='ModuleEntitlement', ws=False, staff=True, source=M4 + ' (F-005)', desc=CA_NOTE)
+M10 = 'editor (M10)'
+REG_NOTE = 'Checked against the customer\'s national configuration, licence and edition and the platform deployment (migration 0023).'
+op('get', '/global/deployment-registrations', 'listDeploymentRegistrationsForAdmin', 'List deployment registrations', 'Global', CA, lst=True,
+   resp='DeploymentRegistration', ws=False, staff=True, source=M10 + ' (C-009)', query=TQ + [q('status', REG_STATUS, 'Only registrations in this status')], desc=CA_NOTE)
+op('post', '/global/deployment-registrations', 'registerDeploymentRegistration', 'Register where a customer deployment keeps data', 'Global', CA,
+   body='DeploymentRegistrationCreate', resp='DeploymentRegistration', status='201', ws=False, staff=True, source=M10 + ' (C-009)',
+   desc=REG_NOTE + ' Emits `deployment.registered`.')
+op('get', '/global/deployment-registrations/{registrationId}', 'getDeploymentRegistrationForAdmin', 'Read a deployment registration', 'Global', CA,
+   resp='DeploymentRegistration', ws=False, staff=True, source=M10, desc=CA_NOTE)
+op('patch', '/global/deployment-registrations/{registrationId}', 'updateDeploymentRegistration', 'Move a registration through its lifecycle or change its locations',
+   'Global', CA, body='DeploymentRegistrationUpdate', resp='DeploymentRegistration', ws=False, staff=True, source=M10 + ' (C-009)',
+   desc=REG_NOTE + ' Every change gives its reason and is logged with the values it replaced. Emits `deployment.status_changed` or `deployment.changed`.')
+op('get', '/global/deployment-registrations/{registrationId}/changes', 'listDeploymentRegistrationChangesForAdmin', 'A registration\'s change log', 'Global', CA,
+   lst=True, resp='DeploymentRegistrationChange', ws=False, staff=True, source=M10, desc=CA_NOTE)
 op('get', '/global/language-packs', 'listLanguagePacks', 'List language packs', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'],
    lst=True, resp='LanguagePack', ws=False, errors=('400', '401', '429'), source='editor (M3)', desc='Customers see packs that are not withdrawn; staff see all.')
 op('get', '/global/agents', 'listAiAgents', 'List AI agents and their allowed tools', 'Global', ['any_authenticated'], lst=True, resp='AiAgent', ws=False,
@@ -1135,6 +1226,11 @@ op('get', '/commercial/contracts/{contractId}', 'getContract', 'Read contract', 
 op('get', '/commercial/licences', 'listLicences', 'List licences', 'Commercial', CR, lst=True, resp='Licence', ws=False, source='editor (R-10)')
 op('get', '/commercial/entitlements', 'listModuleEntitlements', 'List module entitlements', 'Commercial', CR + ['client_admin'], lst=True, resp='ModuleEntitlement',
    ws=False, source='editor (R-10)')
+REG_READERS = ['tenant_owner', 'contract_manager', 'licence_admin', 'compliance_officer']
+op('get', '/commercial/deployment-registrations', 'listDeploymentRegistrations', 'Where the customer\'s deployments keep data', 'Commercial', REG_READERS, lst=True,
+   resp='DeploymentRegistration', ws=False, source='editor (M10, C-009)', desc='Read only: THYRON commercial administration registers deployments.')
+op('get', '/commercial/deployment-registrations/{registrationId}/changes', 'listDeploymentRegistrationChanges', 'A deployment registration\'s change log', 'Commercial',
+   REG_READERS, lst=True, resp='DeploymentRegistrationChange', ws=False, source='editor (M10, C-009)')
 op('get', '/commercial/usage', 'getUsageStatus', 'Usage against contracted limits', 'Commercial', CR, lst=True, resp='UsageStatus', ws=False, source='editor (R-10)')
 op('get', '/commercial/milestones', 'listMilestones', 'Programme milestones', 'Commercial', CR, lst=True, resp='Milestone', ws=False, source='editor (R-10)')
 op('post', '/commercial/milestones/{milestoneId}/acceptance', 'acceptMilestone', 'Record customer acceptance of a milestone', 'Commercial', ['tenant_owner', 'contract_manager'],
@@ -1287,9 +1383,24 @@ op('post', '/compliance/retention-policies', 'approveRetentionPolicy', 'Approve 
    resp='RetentionPolicy', status='201', ws=False, source=S34)
 op('get', '/compliance/retention-policies', 'listRetentionPolicies', 'List retention policies', 'Compliance', CR, lst=True, resp='RetentionPolicy', ws=False,
    source=S34, query=[q('data_class', E(*DATA_CLASSES), 'Filter')])
-op('post', '/compliance/data-exports', 'requestDataExport', 'Request full data export', 'Compliance', ['tenant_owner'], body='DataExportCreate', resp='DataExport', status='202',
-   idem=True, ws=False, desc='Portability and exit (E section 17; NFR-PO-01..03).', source='editor (E section 17)')
-op('get', '/compliance/data-exports/{exportId}', 'getDataExport', 'Data export status', 'Compliance', ['tenant_owner'], resp='DataExport', ws=False, source='editor (E section 17)')
+DE = 'editor (M10; E section 17; C-010)'
+op('post', '/compliance/data-exports', 'requestDataExport', 'Request a full data export', 'Compliance', ['tenant_owner'], body='DataExportCreate', resp='DataExport',
+   status='202', idem=True, ws=False, source=DE,
+   desc='Portability at any time, or on termination with the open exit case (NFR-PO-01..03). One export at a time (`409 compliance.export_in_progress`); due within 30 days. '
+        'The export worker reads every table holding the customer\'s data, across all workspaces, from one snapshot, leaves credential material out and delivers '
+        'JSON Lines files and the evidence originals with a hashed manifest. Emits `compliance.data_export.requested`, then `compliance.data_export.delivered` or '
+        '`compliance.data_export.failed`.')
+op('get', '/compliance/data-exports', 'listDataExports', 'List data exports', 'Compliance', ['tenant_owner', 'compliance_officer'], lst=True, resp='DataExport',
+   ws=False, source=DE)
+op('get', '/compliance/data-exports/{exportId}', 'getDataExport', 'Data export status and manifest', 'Compliance', ['tenant_owner', 'compliance_officer'],
+   resp='DataExport', ws=False, source=DE)
+op('get', '/compliance/data-exports/{exportId}/file', 'getDataExportFile', 'Download one file of a delivered export', 'Compliance', ['tenant_owner'],
+   resp='DataExportFile', ws=False, source=DE, errors=('400', '401', '403', '404', '409', '413', '429'),
+   query=[dict(q('name', T('text', pattern=r'^(tables/[a-z_]+\.[a-z][a-z0-9_]*\.jsonl|files/evidence/[0-9a-f-]{36})$'), 'A file named in the manifest'), required=True)],
+   desc='Re-read from the write-once store and checked against the manifest\'s hash (`409 compliance.export_integrity_failure` if it no longer matches). Audited.')
+op('post', '/compliance/data-exports/{exportId}/confirmation', 'confirmDataExport', 'Confirm receipt of a delivered export', 'Compliance', ['tenant_owner'],
+   resp='DataExport', ws=False, source=DE,
+   desc='Once. After an exit, starts the 30-day deletion period (NFR-PO-04). Emits `compliance.data_export.confirmed`.')
 
 # ---------------------------------------------------------------- document
 doc = OrderedDict()

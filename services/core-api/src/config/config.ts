@@ -58,6 +58,10 @@ const schema = z.object({
   MONITORING_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
   MONITORING_RUN_ON_REQUEST: bool.default(true),
   MONITORING_MAINTENANCE_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
+  /** Tenant data exports (M10): how often the export worker looks for requests, whether a request starts it at once, and rows read per page. */
+  DATA_EXPORT_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  DATA_EXPORT_RUN_ON_REQUEST: bool.default(true),
+  DATA_EXPORT_PAGE_SIZE: z.coerce.number().int().min(10).max(5000).default(1000),
   /**
    * Evidence (M9 part 2, ADR-0033): where evidence objects are kept, write-once.
    * 'filesystem' keeps each object read-only under EVIDENCE_STORE_DIR, named by
