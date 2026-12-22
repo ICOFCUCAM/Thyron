@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { buildBundle, verifyBundle, type BundleComponent } from './bundle';
 import { tryParseJson } from './canonical';
 import { generateSigningKey, keyIdOf, loadPrivateKey, parseTrustedKeys, PURPOSES, TRUSTED_KEYS_FORMAT, type Purpose, type TrustedKey, type TrustedKeys } from './keys';
-import { issueLicence, verifyLicence, type Licence } from './licence';
+import { issueLicence, LICENCE_GRACE_DAYS, verifyLicence, type Licence } from './licence';
 import { formatSiteReport, verifySite, type KitChecks } from './site';
 import { createPublicKey } from 'node:crypto';
 
@@ -171,7 +171,8 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
             licensedEntity: typeof opt.entity === 'string' ? opt.entity : undefined,
             module: typeof opt.module === 'string' ? opt.module : undefined,
           });
-          const until = r.validUntil === null ? 'perpetual, never expires' : r.validUntil ? `valid until ${r.validUntil} (exclusive), ${r.daysRemaining} days left` : '';
+          const until = r.validUntil === null ? 'perpetual, never expires'
+            : r.validUntil ? (r.inGrace ? `IN GRACE: ${r.warnings.join('; ')}; ${r.daysRemaining} days left` : `valid until ${r.validUntil} (exclusive), then ${LICENCE_GRACE_DAYS} days' grace until ${r.graceUntil}; ${r.daysRemaining} days left in all`) : '';
           emit(r, r.valid ? `VALID licence ${r.licence!.licence_id} for ${r.licence!.licensed_entity}: ${r.licence!.licence_model}, ${r.licence!.edition}; ${until}` : `INVALID licence:\n  - ${r.reasons.join('\n  - ')}`);
           return r.valid ? 0 : 1;
         }
@@ -187,7 +188,7 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
           if (typeof opt.licence === 'string') {
             const text = await fs.readFile(opt.licence, 'utf8').catch(() => { throw new UsageError('cannot read the licence file'); });
             const r = verifyLicence(text, { trustedKeys: trusted, at, runningVersion: typeof opt['running-version'] === 'string' ? opt['running-version'] : kit.bundle?.version });
-            kit.licence = { valid: r.valid, reasons: r.reasons, deploymentModel: r.licence?.deployment_model, jurisdictions: r.licence?.jurisdictions };
+            kit.licence = { valid: r.valid, reasons: r.reasons, warnings: r.warnings, deploymentModel: r.licence?.deployment_model, jurisdictions: r.licence?.jurisdictions };
           }
         }
         const r = verifySite(site, kit, at);

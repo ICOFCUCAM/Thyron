@@ -46,7 +46,7 @@ export const LEGAL_NOTICE =
 /** Results of checks the kit ran itself (release bundle and licence), passed in by the caller. */
 export interface KitChecks {
   bundle?: { valid: boolean; problems: string[]; version?: string };
-  licence?: { valid: boolean; reasons: string[]; deploymentModel?: string; jurisdictions?: string[] };
+  licence?: { valid: boolean; reasons: string[]; warnings?: string[]; deploymentModel?: string; jurisdictions?: string[] };
 }
 
 const ROLES = ['data_storage', 'processing', 'backup', 'access', 'ai_processing', 'logs'] as const;
@@ -268,6 +268,7 @@ function run(s: Record<string, unknown>, kit: KitChecks, at: Date, report: SiteR
   } else add('technical', 'review', 'human', 'release bundle', 'not verified by this run; pass --bundle and --trusted-keys');
   if (kit.licence) {
     if (!kit.licence.valid) add('technical', 'fail', 'verified', 'licence file', kit.licence.reasons.join('; '));
+    else if (kit.licence.warnings?.length) add('technical', 'review', 'verified', 'licence file', kit.licence.warnings.join('; '));
     else {
       add('technical', 'pass', 'verified', 'licence file', 'valid offline, without a call home');
       if (kit.licence.jurisdictions && !kit.licence.jurisdictions.some((j) => j === J || j === country))

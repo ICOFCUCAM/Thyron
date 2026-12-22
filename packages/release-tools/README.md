@@ -71,7 +71,9 @@ file is `{ "format": "thyron.licence-file/1", "licence": {...}, "signature": {..
 
 - A subscription is valid on UTC days `term_start <= day < term_end`, where
   `term_end = term_start + term_months` (12, 36 or 60), as in the database.
-  The specification defines no grace period after `term_end`, so none applies.
+  After `term_end` a 30-day grace period follows (owner's decision, ADR-0035):
+  the licence still verifies, with `inGrace: true` and a warning to renew, until
+  `term_end + 30 days` (exclusive). `verify-site` marks a licence in grace for review.
 - A perpetual licence never expires; it is valid from `term_start` for running
   versions inside `licensed_version_scope` (for example `>=2.0.0 <3.0.0` or
   `^2.0.0`; a pre-release such as `3.0.0-rc.1` is outside `<3.0.0`).

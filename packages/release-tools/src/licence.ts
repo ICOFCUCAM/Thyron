@@ -11,10 +11,10 @@ import { isValidRange, isValidVersion, satisfies } from './semver';
  * Validity, as the database's security.module_enabled() reads it:
  *  - subscription: valid on day d when term_start <= d < term_end, and
  *    term_end = term_start + term_months (12, 36 or 60), as the
- *    licence_term_rules constraint requires. The specification defines no
- *    grace period after term_end (spec 10 §2 mentions an "offline grace
- *    period" only for the online licence check of hybrid deployments, with no
- *    length), so none is applied.
+ *    licence_term_rules constraint requires. After term_end a grace period
+ *    of LICENCE_GRACE_DAYS (30) days follows, by the owner's decision: the
+ *    licence is still valid, but marked in grace with a warning, until
+ *    term_end + 30 days (exclusive).
  *  - perpetual: never expires (spec 10 §6.3, spec 11 §17); valid from
  *    term_start, and only for running versions inside licensed_version_scope.
  * Days are UTC calendar days.
@@ -129,17 +129,27 @@ export interface LicenceCheckOptions {
   module?: string;
 }
 
+/** Days a subscription stays valid after term_end, by the owner's decision (ADR-0035). */
+export const LICENCE_GRACE_DAYS = 30;
+
 export interface LicenceCheck {
   valid: boolean;
   reasons: string[];
+  /** Problems that do not make the licence invalid, such as running in the grace period. */
+  warnings: string[];
+  /** True when a subscription is past term_end but inside its grace period. */
+  inGrace?: boolean;
+  /** The first day on which a subscription is no longer valid even in grace; null for a perpetual licence. */
+  graceUntil?: string | null;
   licence?: Licence;
   keyId?: string;
-  /** The first day on which a subscription is no longer valid; null for a perpetual licence. */
+  /** term_end, the first day of the grace period; null for a perpetual licence. */
   validUntil?: string | null;
   daysRemaining?: number | null;
 }
 
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (d: string, n: number) => dayOf(new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 /**
@@ -150,33 +160,41 @@ export function verifyLicence(file: unknown, opts: LicenceCheckOptions): Licence
   try {
     return check(typeof file === 'string' ? tryParseJson(file) : file, opts);
   } catch (e) {
-    return { valid: false, reasons: [`the licence could not be checked: ${(e as Error).message}`] };
+    return { valid: false, reasons: [`the licence could not be checked: ${(e as Error).message}`], warnings: [] };
   }
 }
 
 function check(f: unknown, opts: LicenceCheckOptions): LicenceCheck {
-  if (!isObject(f)) return { valid: false, reasons: ['the licence file is not a JSON object'] };
-  if (f.format !== LICENCE_FILE_FORMAT) return { valid: false, reasons: [`the licence file format must be ${LICENCE_FILE_FORMAT}`] };
+  if (!isObject(f)) return { valid: false, reasons: ['the licence file is not a JSON object'], warnings: [] };
+  if (f.format !== LICENCE_FILE_FORMAT) return { valid: false, reasons: [`the licence file format must be ${LICENCE_FILE_FORMAT}`], warnings: [] };
   const reasons = checkLicenceShape(f.licence);
   let hash: string;
   try {
     hash = canonicalHash(f.licence);
   } catch (e) {
-    return { valid: false, reasons: [...reasons, `the licence cannot be hashed: ${(e as Error).message}`] };
+    return { valid: false, reasons: [...reasons, `the licence cannot be hashed: ${(e as Error).message}`], warnings: [] };
   }
   const sig = verifySignature(f.signature, hash, 'licence', opts.trustedKeys);
   reasons.push(...sig.problems);
-  if (!isObject(f.licence) || reasons.length) return { valid: false, reasons, keyId: sig.keyId };
+  if (!isObject(f.licence) || reasons.length) return { valid: false, reasons, warnings: [], keyId: sig.keyId };
 
   const l = f.licence as unknown as Licence;
   const at = opts.at ?? new Date();
   const today = dayOf(at);
   if (sig.signedAt && Date.parse(sig.signedAt) > at.getTime()) reasons.push(`the licence is signed in the future (${sig.signedAt})`);
   if (today < l.term_start) reasons.push(`the licence starts on ${l.term_start}`);
+  const warnings: string[] = [];
   let validUntil: string | null = null;
+  let graceUntil: string | null = null;
+  let inGrace = false;
   if (l.licence_model === 'subscription') {
     validUntil = l.term_end!;
-    if (today >= l.term_end!) reasons.push(`the subscription ended on ${l.term_end} (no grace period is defined)`);
+    graceUntil = addDays(l.term_end!, LICENCE_GRACE_DAYS);
+    if (today >= graceUntil) reasons.push(`the subscription ended on ${l.term_end} and its ${LICENCE_GRACE_DAYS}-day grace period ended on ${graceUntil}`);
+    else if (today >= l.term_end!) {
+      inGrace = true;
+      warnings.push(`the subscription ended on ${l.term_end}; it runs in its ${LICENCE_GRACE_DAYS}-day grace period until ${graceUntil} (exclusive): renew it`);
+    }
   }
   if (l.licensed_version_scope !== undefined) {
     if (opts.runningVersion === undefined) reasons.push('the running version is needed to check licensed_version_scope');
@@ -186,7 +204,7 @@ function check(f: unknown, opts: LicenceCheckOptions): LicenceCheck {
   if (opts.licensedEntity !== undefined && opts.licensedEntity !== l.licensed_entity) reasons.push(`the licence is for ${l.licensed_entity}, not ${opts.licensedEntity}`);
   if (opts.module !== undefined && !l.modules.includes(opts.module)) reasons.push(`the licence does not include module ${opts.module}`);
   return {
-    valid: reasons.length === 0, reasons, licence: l, keyId: sig.keyId, validUntil,
-    daysRemaining: validUntil === null ? null : Math.max(0, daysBetween(today, validUntil)),
+    valid: reasons.length === 0, reasons, warnings, inGrace, licence: l, keyId: sig.keyId, validUntil, graceUntil,
+    daysRemaining: graceUntil === null ? null : Math.max(0, daysBetween(today, graceUntil)),
   };
 }

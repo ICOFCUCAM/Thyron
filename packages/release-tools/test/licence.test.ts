@@ -81,10 +81,14 @@ describe('perpetual licences', () => {
 
 describe('subscription licences', () => {
   const file = issue(subscription);
-  it('are valid from term_start up to, not including, term_end, with no grace period', () => {
-    expect(verifyLicence(file, { trustedKeys, at: new Date('2026-12-01T00:00:00Z') })).toMatchObject({ valid: true, validUntil: '2027-12-01', daysRemaining: 365 });
-    expect(verifyLicence(file, { trustedKeys, at: new Date('2027-11-30T23:59:59Z') })).toMatchObject({ valid: true, daysRemaining: 1 });
-    expect(verifyLicence(file, { trustedKeys, at: new Date('2027-12-01T00:00:00Z') }).reasons).toEqual(['the subscription ended on 2027-12-01 (no grace period is defined)']);
+  it('are valid from term_start up to term_end, then for 30 days of grace with a warning, then not at all', () => {
+    expect(verifyLicence(file, { trustedKeys, at: new Date('2026-12-01T00:00:00Z') })).toMatchObject({ valid: true, inGrace: false, warnings: [], validUntil: '2027-12-01', graceUntil: '2027-12-31', daysRemaining: 395 });
+    expect(verifyLicence(file, { trustedKeys, at: new Date('2027-11-30T23:59:59Z') })).toMatchObject({ valid: true, inGrace: false, daysRemaining: 31 });
+    const first = verifyLicence(file, { trustedKeys, at: new Date('2027-12-01T00:00:00Z') });
+    expect(first).toMatchObject({ valid: true, inGrace: true, reasons: [], daysRemaining: 30 });
+    expect(first.warnings).toEqual(['the subscription ended on 2027-12-01; it runs in its 30-day grace period until 2027-12-31 (exclusive): renew it']);
+    expect(verifyLicence(file, { trustedKeys, at: new Date('2027-12-30T23:59:59Z') })).toMatchObject({ valid: true, inGrace: true, daysRemaining: 1 });
+    expect(verifyLicence(file, { trustedKeys, at: new Date('2027-12-31T00:00:00Z') }).reasons).toEqual(['the subscription ended on 2027-12-01 and its 30-day grace period ended on 2027-12-31']);
     expect(verifyLicence(file, { trustedKeys, at: new Date('2026-11-30T12:00:00Z') }).valid).toBe(false);
   });
   it('check a version scope when they have one', () => {
@@ -151,5 +155,13 @@ describe('tampering and keys', () => {
   });
   it('accept the file as text', () => {
     expect(verifyLicence(JSON.stringify(issue(subscription)), { trustedKeys, at }).valid).toBe(true);
+  });
+});
+
+describe('a licence in its grace period', () => {
+  it('is valid, flagged in grace, with one warning', () => {
+    const r = verifyLicence(issue(subscription), { trustedKeys, at: new Date('2027-12-10T00:00:00Z') });
+    expect(r).toMatchObject({ valid: true, inGrace: true });
+    expect(r.warnings).toHaveLength(1);
   });
 });
