@@ -1,0 +1,6 @@
+{
+  "_comment": "Test users the end-to-end suite adds to tools/dev-idp/users.json; their subjects match fixtures/e2e-extra.sql. Synthetic people only; no passwords.",
+  "users": [
+    { "sub": "idp|publisher", "name": "Publisher A", "email": "publisher@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, publishing operator" }
+  ]
+}

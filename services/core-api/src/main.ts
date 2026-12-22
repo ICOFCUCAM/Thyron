@@ -18,9 +18,10 @@ async function main() {
   const staff = platformEnabled(config);
   const staffPool = staff ? new Pool({ connectionString: config.PLATFORM_DATABASE_URL, max: 5, application_name: 'thyron-global-admin' }) : null;
   staffPool?.on('error', (err) => logger.error({ err }, 'idle staff database client error'));
-  // The AI worker runs where an AI provider and its worker login are configured (M6).
-  const workerPool = config.AI_PROVIDER !== 'none' && config.WORKER_DATABASE_URL
-    ? new Pool({ connectionString: config.WORKER_DATABASE_URL, max: 3, application_name: 'thyron-ai-worker' }) : null;
+  // The workers (publishing, monitoring and reports, data exports; and AI where a provider is
+  // configured, M6) run with their own login where it is configured. The AI worker also needs a provider.
+  const workerPool = config.WORKER_DATABASE_URL
+    ? new Pool({ connectionString: config.WORKER_DATABASE_URL, max: 3, application_name: 'thyron-worker' }) : null;
   workerPool?.on('error', (err) => logger.error({ err }, 'idle worker database client error'));
   const app = await createApp({
     config, logger, pool, verifier: new TokenVerifier(config),

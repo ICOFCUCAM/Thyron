@@ -1,0 +1,65 @@
+import { resolveLocale, type LanguagePack, type LocaleContext, type NationalLocaleSettings } from '@thyron/web-core';
+import { ThyronProvider, useAuth } from '@thyron/ui';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { collect, useQuery } from '../lib/async.js';
+import { catalogueLanguages, platformPackSettings, preSessionSettings, type LocaleSource } from '../lib/locale.js';
+import { loadPreferences, savePreferences, type Preferences } from '../lib/preferences.js';
+import { appCatalogues } from '../messages/index.js';
+import { useRuntime } from './context.js';
+
+export interface LocaleControl {
+  locale: LocaleContext;
+  settings: NationalLocaleSettings;
+  source: LocaleSource;
+  packs: readonly LanguagePack[];
+  preferences: Preferences;
+  setLanguage: (code: string) => void;
+  setTimeZone: (zone: string) => void;
+}
+
+const LocaleControlContext = createContext<LocaleControl | null>(null);
+
+export function useLocaleControl(): LocaleControl {
+  const v = useContext(LocaleControlContext);
+  if (!v) throw new Error('useLocaleControl needs <LocaleRoot>');
+  return v;
+}
+
+const AVAILABLE = catalogueLanguages(appCatalogues);
+
+/**
+ * The session's locale: the language and time zone the user chose, within
+ * what is offered (see lib/locale.ts for where the offer comes from), the
+ * direction from the language pack, and the formatters of @thyron/ui.
+ */
+export function LocaleRoot({ children }: { children: ReactNode }) {
+  const { api } = useRuntime();
+  const { state } = useAuth();
+  const signedIn = state.status === 'signed_in' || state.status === 'renewing';
+  const subject = state.user?.subject ?? null;
+  const packs = useQuery((signal) => collect(api.paginate('/global/language-packs', { signal })), [signedIn], signedIn);
+  const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences(subject));
+  useEffect(() => { setPreferences((prev) => ({ ...prev, ...loadPreferences(subject) })); }, [subject]);
+
+  const source: LocaleSource = signedIn && packs.data ? 'platform_packs' : 'pre_session';
+  const settings = useMemo(() => (source === 'platform_packs' ? platformPackSettings(packs.data!, AVAILABLE) : preSessionSettings(AVAILABLE)), [source, packs.data]);
+  const locale = useMemo(() => resolveLocale({
+    environment: settings,
+    languagePacks: packs.data ?? [],
+    userLanguage: preferences.language ?? null,
+    userTimeZone: preferences.timeZone && settings.timeZones.includes(preferences.timeZone) ? preferences.timeZone : null,
+  }), [settings, packs.data, preferences]);
+
+  const update = useCallback((p: Preferences) => { setPreferences(p); savePreferences(subject, p); }, [subject]);
+  const control = useMemo<LocaleControl>(() => ({
+    locale, settings, source, packs: packs.data ?? [], preferences,
+    setLanguage: (code) => update({ ...preferences, language: code }),
+    setTimeZone: (zone) => update({ ...preferences, timeZone: zone }),
+  }), [locale, settings, source, packs.data, preferences, update]);
+
+  return (
+    <LocaleControlContext.Provider value={control}>
+      <ThyronProvider locale={locale} catalogues={appCatalogues}>{children}</ThyronProvider>
+    </LocaleControlContext.Provider>
+  );
+}
