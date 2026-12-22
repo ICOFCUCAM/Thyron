@@ -641,8 +641,13 @@ S['Finding'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'statement': T('text'
 S['FindingReview'] = obj({'decision': E('submit', 'release', 'withdraw'), 'note': T('text', minLength=5, maxLength=2000, description='Required to withdraw')}, ['decision'],
     'submit: the author sends a draft for review. release: a second person with contribute access to the open case (403 `intelligence.same_person` for the '
     'author of a consequential finding); the database records the reviewer. withdraw: with a reason, from any state but withdrawn. Findings are never deleted.')
-S['EvidenceUpload'] = obj({'upload_ref': T('text', description='worm://evidence/{tenant}/{sha256}'), 'sha256': T('sha'), 'size_bytes': T('int', minimum=1)},
-    ['upload_ref', 'sha256', 'size_bytes'], 'The object is stored write-once, named by its hash.')
+S['EvidenceUpload'] = obj({'upload_ref': T('text', description='worm://evidence/{tenant}/{sha256}'), 'sha256': T('sha'), 'size_bytes': T('int', minimum=1),
+    'version_id': NUL(T('text', description='The object version the store assigned (object-locked storage); null on the development file store')),
+    'retain_until': NUL(T('ts', description='End of the compliance-mode object lock; null on the development file store')),
+    'legal_hold': T('bool', description='Written under an object legal hold, because a legal hold in force covers the case')},
+    ['upload_ref', 'sha256', 'size_bytes', 'version_id', 'retain_until', 'legal_hold'],
+    'The object is stored write-once, named by its hash (ADR-0033, ADR-0035). On object-locked storage it is kept in compliance mode for the evidence '
+    'retention period; it can be neither overwritten nor deleted through the API.')
 S['EvidenceCreate'] = obj({'evidence_number': T('text', minLength=1, maxLength=100), 'description': T('text', minLength=3, maxLength=2000), 'source_id': T('uuid'),
     'observation_id': T('uuid'), 'upload_ref': T('text', description='From POST /intelligence/cases/{caseId}/evidence-uploads'),
     'sha256': T('sha', description='Hash computed by the submitter; must equal the stored object\'s (422 `evidence.hash_mismatch`)'),
@@ -650,7 +655,9 @@ S['EvidenceCreate'] = obj({'evidence_number': T('text', minLength=1, maxLength=1
     ['evidence_number', 'description', 'upload_ref', 'sha256', 'acquired_at', 'acquisition_method'],
     'The evidence number is the natural key: a retry with the same number, case and hash returns the item.')
 S['EvidenceItem'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'evidence_number': T('text'), 'description': T('text'), 'source_id': NUL(T('uuid')),
-    'observation_id': NUL(T('uuid')), 'storage_ref': T('text'), 'sha256': T('sha'), 'size_bytes': T('text', description='Bytes, as a decimal string (64-bit)'),
+    'observation_id': NUL(T('uuid')), 'storage_ref': T('text'),
+    'storage_version_id': NUL(T('text', description='The object version registered; every read re-hashes this version. Named in the registration custody event')),
+    'sha256': T('sha'), 'size_bytes': T('text', description='Bytes, as a decimal string (64-bit)'),
     'acquired_at': T('ts'), 'acquired_by': T('uuid'), 'acquisition_method': T('text'), 'registered_by': NUL(T('uuid')), 'created_at': T('ts')},
     ['id', 'case_id', 'evidence_number', 'description', 'storage_ref', 'sha256', 'size_bytes', 'acquired_at', 'acquired_by', 'acquisition_method'],
     'Immutable. Registration is recorded as its first custody event.')
@@ -851,6 +858,42 @@ S['DataExport'] = obj({'id': T('uuid'), 'requested_by': T('uuid'), 'termination_
 S['LegalHoldCreate'] = obj({'scope': T('json', description='Object types and ids, or a case'), 'reason': T('text')}, ['scope', 'reason'])
 S['LegalHold'] = obj({'id': T('uuid'), 'scope': T('json'), 'reason': T('text'), 'placed_by': T('uuid'), 'placed_at': T('ts'), 'released_by': NUL(T('uuid')),
     'released_at': NUL(T('ts'))}, ['id', 'scope', 'reason', 'placed_by', 'placed_at'])
+
+
+# Deletion after exit (M14; NFR-PO-04; specification 22 §9; ADR-0035)
+DEL_STATUS = ('scheduled', 'blocked', 'executing', 'executed', 'completed')
+S['TenantDeletionSchedule'] = obj({'export_id': T('uuid', description='The customer\'s exit export, delivered and confirmed by its owner'),
+    'execute_after': T('ts', description='Default: when the 30-day clock ends. Later only with contract_reference (422 `compliance.contract_reference_required`); '
+                                         'never earlier (422 `compliance.deletion_too_early`)'),
+    'contract_reference': T('text', minLength=2, maxLength=200, description='The contract clause that sets a later deletion'),
+    'reason': T('text', minLength=5, maxLength=500)}, ['export_id', 'reason'])
+S['HoldRef'] = obj({'id': T('uuid'), 'placed_at': T('ts'), 'released_at': NUL(T('ts')), 'scope': T('texts', description='The kinds of thing the hold names')}, ['id'])
+S['TenantDeletion'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'export_id': T('uuid'), 'export_manifest_sha256': T('sha'), 'export_confirmed_at': T('ts'),
+    'status': E(*DEL_STATUS), 'deletion_due_at': T('ts'), 'execute_after': T('ts'), 'contract_reference': NUL(T('text')), 'schedule_reason': T('text'),
+    'scheduled_by': T('uuid'), 'scheduled_at': T('ts'), 'blocked_at': NUL(T('ts')), 'blocking_holds': {'type': 'array', 'items': ref('HoldRef')},
+    'started_at': NUL(T('ts')), 'executed_at': NUL(T('ts')), 'executed_by': NUL(T('text')), 'holds_at_execution': {'type': 'array', 'items': ref('HoldRef')},
+    'key_outcome': E('pending', 'scheduled_for_destruction', 'destroyed', 'not_applicable'), 'key_id': NUL(T('text')), 'key_destroy_at': NUL(T('ts')),
+    'key_evidence': NUL(T('text')), 'key_recorded_by': NUL(T('uuid')), 'key_recorded_at': NUL(T('ts')), 'certificate_sha256': NUL(T('sha')),
+    'completed_by': NUL(T('uuid')), 'completed_at': NUL(T('ts')),
+    'tables': {'type': 'array', 'items': ref('TenantDeletionTable'), 'description': 'In GET /global/tenant-deletions/{deletionId} only'},
+    'objects': {'type': 'array', 'items': ref('TenantDeletionObject'), 'description': 'In GET /global/tenant-deletions/{deletionId} only'}},
+    ['id', 'tenant_id', 'export_id', 'status', 'deletion_due_at', 'execute_after', 'scheduled_by', 'scheduled_at', 'key_outcome'],
+    'Refused while a legal hold is in force (409 `compliance.legal_hold_in_force`, naming the holds); a hold placed while it runs blocks it until released.')
+S['TenantDeletionTable'] = obj({'table_name': T('text'), 'disposition': E('delete', 'retain', 'anonymise', 'partial'), 'reason': T('text'), 'ord': T('int'),
+    'rows_before': T('text', description='Decimal string'), 'rows_after': NUL(T('text')), 'deleted_rows': T('text'), 'anonymised_rows': T('text'), 'done': T('bool')},
+    ['table_name', 'disposition', 'reason', 'rows_before'])
+S['TenantDeletionObject'] = obj({'ref': T('text'), 'sha256': T('sha'), 'purpose': E('evidence', 'export'), 'evidence_id': NUL(T('uuid')), 'version_id': NUL(T('text')),
+    'state': NUL(E('absent', 'retained_under_object_lock', 'awaiting_lifecycle_expiry', 'object_legal_hold')), 'size_bytes': NUL(T('text')),
+    'retain_until': NUL(T('ts')), 'checked_at': NUL(T('ts'))}, ['ref', 'sha256', 'purpose'],
+    'Objects under object lock cannot be deleted before retain_until; the bucket\'s lifecycle rule deletes them when it ends.')
+S['KeyDestruction'] = obj({'outcome': E('scheduled_for_destruction', 'destroyed', 'not_applicable'),
+    'key_id': T('text', minLength=1, maxLength=2048, description='The per-tenant data key (required unless not_applicable)'),
+    'destroy_at': T('ts', description='When the key service destroys a key scheduled for destruction (required then, in the future)'),
+    'evidence': T('text', minLength=5, maxLength=2000, description='What the person did with the key service and its evidence (request id, second officer)')},
+    ['outcome', 'evidence'], 'Records a step a person performs with the key service; the platform cannot verify it (422 `compliance.key_step_invalid`).')
+S['DeletionCertificate'] = obj({'deletion_id': T('uuid'), 'tenant_id': T('uuid'), 'certificate': T('json', description='Format `thyron.deletion-certificate/1`'),
+    'certificate_sha256': T('sha', description='SHA-256 of `text`'), 'text': T('text', description='The canonical JSON (keys sorted, no whitespace, UTF-8) that was hashed; '
+    'sign it offline with `thyron-release certificate sign`'), 'completed_at': T('ts')}, ['deletion_id', 'certificate', 'certificate_sha256', 'text'])
 
 # ---------------------------------------------------------------- operations
 paths = OrderedDict()
@@ -1423,6 +1466,32 @@ op('get', '/compliance/data-exports/{exportId}/file', 'getDataExportFile', 'Down
 op('post', '/compliance/data-exports/{exportId}/confirmation', 'confirmDataExport', 'Confirm receipt of a delivered export', 'Compliance', ['tenant_owner'],
    resp='DataExport', ws=False, source=DE,
    desc='Once. After an exit, starts the 30-day deletion period (NFR-PO-04). Emits `compliance.data_export.confirmed`.')
+
+
+TD = 'editor (M14; NFR-PO-04; spec 22 §9; ADR-0035)'
+op('post', '/global/tenants/{tenantId}/deletion', 'scheduleTenantDeletion', 'Schedule the deletion of a terminated customer\'s data', 'Global',
+   ['platform_super_admin'], body='TenantDeletionSchedule', resp='TenantDeletion', status='201', ws=False, staff=True, source=TD,
+   desc='Once per customer (`409 compliance.deletion_scheduled`), for a terminated customer (`409 compliance.tenant_not_terminated`) whose exit export was '
+        'confirmed (`409 compliance.export_not_confirmed`). Refused while a legal hold is in force (`409 compliance.legal_hold_in_force`, naming the holds). '
+        'The deletion worker executes it in bounded batches. Emits `compliance.tenant_deletion.scheduled`.')
+op('get', '/global/tenant-deletions', 'listTenantDeletions', 'List deletions after exit', 'Global', ['platform_super_admin', 'platform_operator'], lst=True,
+   resp='TenantDeletion', ws=False, staff=True, source=TD, query=[q('status', E(*DEL_STATUS), 'Filter')])
+op('get', '/global/tenant-deletions/{deletionId}', 'getTenantDeletion', 'A deletion with its tables and stored objects', 'Global',
+   ['platform_super_admin', 'platform_operator'], resp='TenantDeletion', ws=False, staff=True, source=TD,
+   desc='Table names, row counts, object hashes and dates; never customer content.')
+op('post', '/global/tenant-deletions/{deletionId}/key-destruction', 'recordKeyDestruction', 'Record the cryptographic-erasure step', 'Global',
+   ['platform_super_admin'], body='KeyDestruction', resp='TenantDeletion', ws=False, staff=True, source=TD,
+   desc='After execution and before the certificate (`409 compliance.deletion_not_executed`). Emits `compliance.tenant_deletion.key_destruction_recorded`.')
+op('post', '/global/tenant-deletions/{deletionId}/certificate', 'issueDeletionCertificate', 'Issue the deletion certificate', 'Global',
+   ['platform_super_admin'], resp='DeletionCertificate', status='201', ws=False, staff=True, source=TD,
+   desc='Built from what the database recorded and checked by it again (`422 compliance.certificate_invalid`); needs the key step '
+        '(`409 compliance.key_step_required`). Final: the deletion is completed and never changes. Emits `compliance.tenant_deletion.completed`.')
+op('get', '/global/tenant-deletions/{deletionId}/certificate', 'getDeletionCertificate', 'The deletion certificate', 'Global',
+   ['platform_super_admin', 'platform_operator'], resp='DeletionCertificate', ws=False, staff=True, source=TD)
+op('get', '/compliance/deletion-certificates', 'listMyDeletionCertificates', 'Deletion certificates of customers you owned', 'Compliance', ['signed_in'],
+   resp='DeletionCertificate', lst=True, ws=False, source=TD, errors=('401', '429'),
+   desc='For the people who owned the customer when its deletion started (matched by their sign-in subject, kept as a hash when their records were '
+        'anonymised), for as long as the customer\'s tombstone remains. Nobody else sees them. A person has at most a few: one page.')
 
 # ---------------------------------------------------------------- document
 doc = OrderedDict()

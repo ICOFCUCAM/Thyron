@@ -152,6 +152,8 @@ CREATE TABLE compliance.tenant_deletions (
     id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id          uuid NOT NULL UNIQUE REFERENCES organisation.tenants(id),
     export_id          uuid NOT NULL,
+    export_manifest_sha256 char(64) NOT NULL CHECK (export_manifest_sha256 ~ '^[0-9a-f]{64}$'),
+    export_confirmed_at timestamptz NOT NULL,
     status             text NOT NULL CHECK (status IN ('scheduled', 'blocked', 'executing', 'executed', 'completed')),
     deletion_due_at    timestamptz NOT NULL,
     execute_after      timestamptz NOT NULL,
@@ -242,10 +244,10 @@ BEGIN
 END $$;
 -- The certificate text is the customer's: staff read it through the issuing function's result and the certificate route.
 REVOKE SELECT ON compliance.tenant_deletions FROM thyron_app;
-GRANT SELECT (id, tenant_id, export_id, status, deletion_due_at, execute_after, scheduled_at, blocked_at, started_at, executed_at, key_outcome,
+GRANT SELECT (id, tenant_id, export_id, export_manifest_sha256, export_confirmed_at, status, deletion_due_at, execute_after, scheduled_at, blocked_at, started_at, executed_at, key_outcome,
               certificate_sha256, completed_at) ON compliance.tenant_deletions TO thyron_app;
 REVOKE SELECT ON compliance.tenant_deletions FROM thyron_platform_admin;
-GRANT SELECT (id, tenant_id, export_id, status, deletion_due_at, execute_after, contract_reference, schedule_reason, scheduled_by, scheduled_at,
+GRANT SELECT (id, tenant_id, export_id, export_manifest_sha256, export_confirmed_at, status, deletion_due_at, execute_after, contract_reference, schedule_reason, scheduled_by, scheduled_at,
               blocked_at, blocking_holds, started_at, executed_at, executed_by, holds_at_execution, key_outcome, key_id, key_destroy_at, key_evidence,
               key_recorded_by, key_recorded_at, certificate, certificate_sha256, completed_by, completed_at) ON compliance.tenant_deletions TO thyron_platform_admin;
 
@@ -260,7 +262,7 @@ BEGIN
     IF OLD.status = 'completed' THEN
       RAISE EXCEPTION 'a completed deletion and its certificate never change' USING ERRCODE = 'check_violation', HINT = 'compliance.immutable';
     END IF;
-    IF NEW.tenant_id <> OLD.tenant_id OR NEW.export_id <> OLD.export_id OR NEW.deletion_due_at <> OLD.deletion_due_at
+    IF NEW.tenant_id <> OLD.tenant_id OR NEW.export_id <> OLD.export_id OR NEW.export_manifest_sha256 <> OLD.export_manifest_sha256 OR NEW.deletion_due_at <> OLD.deletion_due_at
        OR NEW.scheduled_by <> OLD.scheduled_by OR NEW.scheduled_at <> OLD.scheduled_at OR NEW.schedule_reason <> OLD.schedule_reason THEN
       RAISE EXCEPTION 'a deletion''s schedule never changes' USING ERRCODE = 'check_violation', HINT = 'compliance.immutable';
     END IF;
@@ -370,6 +372,56 @@ END
 $$;
 REVOKE ALL ON FUNCTION compliance.running_deletion(uuid, uuid) FROM PUBLIC;
 
+-- Stops a running deletion when a legal hold has been placed since it
+-- started: it is blocked, with the holds, until they are released, and then
+-- resumes where it stopped. Returns the holds (empty: nothing to stop).
+CREATE OR REPLACE FUNCTION compliance.block_tenant_deletion(p_deletion uuid, p_tenant uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE holds jsonb;
+BEGIN
+  IF NOT security.worker_session() THEN
+    RAISE EXCEPTION 'deletions are run by the worker' USING ERRCODE = 'insufficient_privilege', HINT = 'compliance.not_permitted';
+  END IF;
+  holds := compliance.holds_in_force(p_tenant);
+  IF holds <> '[]'::jsonb THEN
+    PERFORM compliance.deletion_context(p_tenant);
+    UPDATE compliance.tenant_deletions x SET status = 'blocked', blocked_at = now(), blocking_holds = holds, batch_xid = NULL
+     WHERE x.id = p_deletion AND x.status = 'executing';
+    PERFORM compliance.deletion_context(NULL);
+  END IF;
+  RETURN holds;
+END
+$$;
+REVOKE ALL ON FUNCTION compliance.block_tenant_deletion(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION compliance.block_tenant_deletion(uuid, uuid) TO thyron_worker;
+
+-- The worker announces a deletion's steps as platform events (no tenant):
+-- the customer's outbox is itself deleted, and stays empty.
+CREATE POLICY tenant_deletion_announcements ON events.outbox FOR INSERT TO thyron_owner
+  WITH CHECK (tenant_id IS NULL AND event_type LIKE 'compliance.tenant\_deletion.%' AND aggregate_type = 'tenant_deletion');
+CREATE OR REPLACE FUNCTION compliance.announce_tenant_deletion(p_deletion uuid, p_tenant uuid, p_event text, p_payload jsonb, p_worker text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NOT security.worker_session() THEN
+    RAISE EXCEPTION 'deletions are run by the worker' USING ERRCODE = 'insufficient_privilege', HINT = 'compliance.not_permitted';
+  END IF;
+  IF p_event NOT IN ('compliance.tenant_deletion.blocked', 'compliance.tenant_deletion.started', 'compliance.tenant_deletion.executed') THEN
+    RAISE EXCEPTION 'not an event of the deletion worker' USING ERRCODE = 'check_violation', HINT = 'compliance.deletion_invalid';
+  END IF;
+  PERFORM compliance.deletion_context(p_tenant);
+  IF NOT EXISTS (SELECT 1 FROM compliance.tenant_deletions x WHERE x.id = p_deletion) THEN
+    PERFORM compliance.deletion_context(NULL);
+    RAISE EXCEPTION 'no such deletion' USING ERRCODE = 'check_violation', HINT = 'compliance.deletion_invalid';
+  END IF;
+  PERFORM compliance.deletion_context(NULL);
+  INSERT INTO events.outbox (tenant_id, event_type, aggregate_type, aggregate_id, actor_type, actor_id, payload)
+  VALUES (NULL, p_event, 'tenant_deletion', p_deletion, 'service', p_worker,
+          jsonb_build_object('deletion_id', p_deletion, 'tenant_id', p_tenant) || COALESCE(p_payload, '{}'::jsonb));
+END
+$$;
+REVOKE ALL ON FUNCTION compliance.announce_tenant_deletion(uuid, uuid, text, jsonb, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION compliance.announce_tenant_deletion(uuid, uuid, text, jsonb, text) TO thyron_worker;
+
 -- True inside a deletion step of this transaction for the tenant (row-level security of the anonymisation).
 CREATE OR REPLACE FUNCTION compliance.deleting_tenant() RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -404,7 +456,7 @@ BEGIN
     RAISE EXCEPTION 'only a terminated customer''s data is deleted (the customer is %)', t.status USING ERRCODE = 'check_violation', HINT = 'compliance.tenant_not_terminated';
   END IF;
   PERFORM compliance.deletion_context(p_tenant);
-  SELECT r.id, r.termination_related, r.status, r.confirmed_at, r.deletion_due_at INTO x FROM commercial.data_export_requests r WHERE r.id = p_export AND r.tenant_id = p_tenant;
+  SELECT r.id, r.termination_related, r.status, r.confirmed_at, r.deletion_due_at, r.manifest_sha256 INTO x FROM commercial.data_export_requests r WHERE r.id = p_export AND r.tenant_id = p_tenant;
   IF x.id IS NULL OR NOT x.termination_related OR x.confirmed_at IS NULL OR x.deletion_due_at IS NULL THEN
     PERFORM compliance.deletion_context(NULL);
     RAISE EXCEPTION 'the deletion follows the customer''s exit export, delivered and confirmed by its owner' USING ERRCODE = 'check_violation', HINT = 'compliance.export_not_confirmed';
@@ -429,8 +481,9 @@ BEGIN
     PERFORM compliance.deletion_context(NULL);
     RAISE EXCEPTION 'the customer''s deletion is already scheduled' USING ERRCODE = 'check_violation', HINT = 'compliance.deletion_scheduled';
   END IF;
-  INSERT INTO compliance.tenant_deletions (tenant_id, export_id, status, deletion_due_at, execute_after, contract_reference, schedule_reason, scheduled_by)
-  VALUES (p_tenant, p_export, 'scheduled', due, at, NULLIF(btrim(p_contract_reference), ''), btrim(p_reason), actor) RETURNING tenant_deletions.id INTO id;
+  INSERT INTO compliance.tenant_deletions (tenant_id, export_id, export_manifest_sha256, export_confirmed_at, status, deletion_due_at, execute_after,
+                                           contract_reference, schedule_reason, scheduled_by)
+  VALUES (p_tenant, p_export, x.manifest_sha256, x.confirmed_at, 'scheduled', due, at, NULLIF(btrim(p_contract_reference), ''), btrim(p_reason), actor) RETURNING tenant_deletions.id INTO id;
   PERFORM compliance.deletion_context(NULL);
   RETURN id;
 END
@@ -459,13 +512,23 @@ BEGIN
   -- Each tenant's rows are visible only in its own context: look tenant by tenant.
   FOR t IN SELECT tn.id FROM organisation.tenants tn WHERE tn.status = 'terminated' ORDER BY tn.id LOOP
     PERFORM compliance.deletion_context(t.id);
+    -- Due, or running, or blocked by holds since released (a blocked deletion is not taken while its holds remain).
     SELECT * INTO d FROM compliance.tenant_deletions x
-     WHERE x.tenant_id = t.id AND (x.status = 'executing' OR (x.status IN ('scheduled', 'blocked') AND x.execute_after <= now()))
+     WHERE x.tenant_id = t.id AND (x.status = 'executing' OR (x.status = 'scheduled' AND x.execute_after <= now())
+                                   OR (x.status = 'blocked' AND compliance.holds_in_force(t.id) = '[]'::jsonb))
      FOR UPDATE SKIP LOCKED;
     EXIT WHEN d.id IS NOT NULL;
   END LOOP;
   IF d.id IS NULL THEN PERFORM compliance.deletion_context(NULL); RETURN; END IF;
-  IF d.status = 'executing' THEN
+  IF d.status = 'executing' OR (d.status = 'blocked' AND d.started_at IS NOT NULL) THEN
+    -- Left running by a stopped worker, or stopped by a hold placed while it ran and since released.
+    IF d.status = 'blocked' THEN
+      UPDATE compliance.tenant_deletions x SET status = 'executing', blocked_at = NULL, blocking_holds = '[]', executed_by = p_worker,
+             holds_at_execution = (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', h.id, 'placed_at', h.placed_at, 'released_at', h.released_at,
+                                     'scope', (SELECT jsonb_agg(k ORDER BY k) FROM jsonb_object_keys(h.scope) k)) ORDER BY h.placed_at, h.id), '[]')
+                                     FROM compliance.legal_holds h WHERE h.tenant_id = d.tenant_id)
+       WHERE x.id = d.id;
+    END IF;
     PERFORM compliance.deletion_context(NULL);
     RETURN QUERY SELECT d.id, d.tenant_id, 'resumed'::text, '[]'::jsonb;
     RETURN;
@@ -755,6 +818,7 @@ BEGIN
   END;
   IF jsonb_typeof(c) <> 'object' OR c ->> 'format' IS DISTINCT FROM 'thyron.deletion-certificate/1' OR c ->> 'deletion_id' IS DISTINCT FROM d.id::text
      OR c ->> 'tenant_id' IS DISTINCT FROM d.tenant_id::text OR c #>> '{export,export_id}' IS DISTINCT FROM d.export_id::text
+     OR c #>> '{export,manifest_sha256}' IS DISTINCT FROM d.export_manifest_sha256::text
      OR jsonb_typeof(c -> 'tables') <> 'array' OR jsonb_typeof(c -> 'objects') <> 'array'
      OR c #>> '{key_destruction,outcome}' IS DISTINCT FROM d.key_outcome OR c ->> 'issued_by' IS DISTINCT FROM actor::text THEN
     RAISE EXCEPTION 'the certificate does not describe this deletion' USING ERRCODE = 'check_violation', HINT = 'compliance.certificate_invalid';

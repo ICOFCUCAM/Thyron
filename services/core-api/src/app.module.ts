@@ -17,9 +17,11 @@ import { EVIDENCE_SETTINGS, EVIDENCE_STORE, type EvidenceStore } from './intelli
 import { evidenceStoreFromConfig } from './intelligence/evidence-backends';
 import { IntelligenceController } from './intelligence/intelligence.controller';
 import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
+import { TENANT_DELETION_SETTINGS, TenantDeletionRunner } from './portability/deletion.runner';
 import { DATA_EXPORT_SETTINGS, DataExportRunner } from './portability/export.runner';
 import { PortabilityController } from './portability/portability.controller';
 import { DeploymentRegistrationsController } from './portability/registrations.controller';
+import { TenantDeletionsController } from './portability/tenant-deletions.controller';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Logger } from '@thyron/observability';
 import type { Pool } from 'pg';
@@ -69,7 +71,8 @@ export class AppModule {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
-        AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController],
+        AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
+        TenantDeletionsController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -93,6 +96,8 @@ export class AppModule {
         MonitoringRunner,
         { provide: DATA_EXPORT_SETTINGS, useValue: { runOnRequest: deps.config.DATA_EXPORT_RUN_ON_REQUEST, pageSize: deps.config.DATA_EXPORT_PAGE_SIZE } },
         DataExportRunner,
+        { provide: TENANT_DELETION_SETTINGS, useValue: { batchSize: deps.config.TENANT_DELETION_BATCH_SIZE } },
+        TenantDeletionRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },

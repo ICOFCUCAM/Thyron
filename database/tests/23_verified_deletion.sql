@@ -231,6 +231,31 @@ SELECT test.ok((SELECT compliance.record_deletion_object(s.deletion_id, s.tenant
   'each object''s state in the store is recorded: under object lock until its date, retention ended, or absent');
 SELECT test.fails($$SELECT compliance.record_deletion_object(s.deletion_id, s.tenant_id, 'worm://evidence/a0000000-0000-0000-0000-000000000000/' || repeat('1', 64), true, NULL, 1, NULL, false) FROM step s$$,
   '23514', 'an object of another customer is not one of the deletion''s');
+-- A hold placed while it runs stops it; it resumes where it stopped once the hold is released.
+RESET ROLE;
+SET LOCAL session_replication_role = replica;
+INSERT INTO compliance.legal_holds (id, tenant_id, scope, reason, placed_by) VALUES
+  ('d2300000-0000-0000-0000-0000000b0003', 'd2300000-0000-0000-0000-000000000000', '{"case_id": "d2300000-0000-0000-0000-00000000ca01"}', 'Late court order',
+   '11111111-0000-0000-0000-000000002301');
+SET LOCAL session_replication_role = origin;
+SELECT test.as_actor('thyron_worker', NULL, NULL, NULL);
+SELECT test.fails($$SELECT * FROM step s, compliance.delete_tenant_batch(s.deletion_id, s.tenant_id, 2)$$, '23514',
+  'a batch is refused once a hold is in force [compliance.legal_hold_in_force]');
+SELECT test.ok((SELECT compliance.block_tenant_deletion(s.deletion_id, s.tenant_id) -> 0 ->> 'id' FROM step s) = 'd2300000-0000-0000-0000-0000000b0003',
+  'the worker then blocks the deletion with the hold');
+SELECT test.ok(NOT EXISTS (SELECT 1 FROM compliance.next_tenant_deletion('data-deletion-worker')), 'it is not taken while the hold remains');
+RESET ROLE;
+SELECT test.ok((SELECT status = 'blocked' AND started_at IS NOT NULL FROM compliance.tenant_deletions WHERE tenant_id = 'd2300000-0000-0000-0000-000000000000'), 'it is blocked');
+SET LOCAL session_replication_role = replica;
+UPDATE compliance.legal_holds SET released_at = now(), released_by = '11111111-0000-0000-0000-000000002301', release_reason = 'Order lifted'
+ WHERE id = 'd2300000-0000-0000-0000-0000000b0003';
+SET LOCAL session_replication_role = origin;
+SELECT test.as_actor('thyron_worker', NULL, NULL, NULL);
+SELECT test.ok((SELECT outcome FROM compliance.next_tenant_deletion('data-deletion-worker')) = 'resumed', 'released, it resumes where it stopped');
+RESET ROLE;
+SELECT test.ok((SELECT status = 'executing' AND jsonb_array_length(holds_at_execution) = 3 FROM compliance.tenant_deletions
+                 WHERE tenant_id = 'd2300000-0000-0000-0000-000000000000'), 'with every hold it ever had recorded');
+SELECT test.as_actor('thyron_worker', NULL, NULL, NULL);
 DO $$
 DECLARE r record; batches int := 0; total bigint := 0; tables text[] := '{}';
 BEGIN
@@ -289,7 +314,7 @@ CREATE TEMP TABLE cert (body text);
 GRANT ALL ON cert TO PUBLIC;
 INSERT INTO cert
 SELECT jsonb_build_object('format', 'thyron.deletion-certificate/1', 'deletion_id', d.id, 'tenant_id', d.tenant_id, 'issued_by', '99999999-0000-0000-0000-000000002301',
-         'export', jsonb_build_object('export_id', d.export_id),
+         'export', jsonb_build_object('export_id', d.export_id, 'manifest_sha256', d.export_manifest_sha256),
          'key_destruction', jsonb_build_object('outcome', 'scheduled_for_destruction'),
          'tables', (SELECT jsonb_agg(jsonb_build_object('table', t.table_name, 'disposition', t.disposition, 'rows_before', t.rows_before, 'rows_after', t.rows_after,
                       'deleted_rows', t.deleted_rows, 'anonymised_rows', t.anonymised_rows)) FROM compliance.tenant_deletion_tables t WHERE t.deletion_id = d.id),

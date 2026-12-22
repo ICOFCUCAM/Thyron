@@ -132,6 +132,12 @@ Implemented in M8 ([ADR-0031](../../../docs/spec/adr/0031-publishing-engine.md))
 | `compliance.data_export.delivered` | Implemented (M10) | compliance (export worker) | notifications, billing (exit) | `export_id`, `manifest_sha256`, `delivered_at`, `table_count`, `file_count`, `row_count`, `total_bytes`, `termination_related`, `exit_case_id` |
 | `compliance.data_export.failed` | Editor (M10) | compliance (export worker) | notifications, operations | `export_id`, `reason`, `termination_related` |
 | `compliance.data_export.confirmed` | Editor (M10) | compliance (core-api) | notifications, billing (exit), operations (deletion after exit) | `export_id`, `manifest_sha256`, `confirmed_at`, `termination_related`, `deletion_due_at` |
+| `compliance.tenant_deletion.scheduled` | Editor (M14) | compliance (core-api, staff) | operations, billing (exit) | `deletion_id`, `tenant_id`, `export_id`, `deletion_due_at`, `execute_after` |
+| `compliance.tenant_deletion.blocked` | Editor (M14) | compliance (deletion worker) | operations, legal | `deletion_id`, `tenant_id`, `legal_holds` (hold ids). Platform event (no tenant): the customer's outbox is itself deleted |
+| `compliance.tenant_deletion.started` | Editor (M14) | compliance (deletion worker) | operations | `deletion_id`, `tenant_id`. Platform event |
+| `compliance.tenant_deletion.executed` | Editor (M14) | compliance (deletion worker) | operations, key custodians (crypto-erasure step) | `deletion_id`, `tenant_id`, `executed_at`, `deleted_rows`, `objects`. Platform event |
+| `compliance.tenant_deletion.key_destruction_recorded` | Editor (M14) | compliance (core-api, staff) | operations | `deletion_id`, `tenant_id`, `outcome`, `destroy_at` |
+| `compliance.tenant_deletion.completed` | Editor (M14) | compliance (core-api, staff) | notifications (former owners), operations | `deletion_id`, `tenant_id`, `certificate_sha256`, `completed_at` |
 
 ## Intelligence and operations
 

@@ -68,6 +68,9 @@ const schema = z.object({
   DATA_EXPORT_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
   DATA_EXPORT_RUN_ON_REQUEST: bool.default(true),
   DATA_EXPORT_PAGE_SIZE: z.coerce.number().int().min(10).max(5000).default(1000),
+  /** Deletion after exit (M14; NFR-PO-04): how often the deletion worker looks for due deletions, and the most rows one batch deletes from one table. */
+  TENANT_DELETION_INTERVAL_MS: z.coerce.number().int().min(1000).max(86400000).default(3600000),
+  TENANT_DELETION_BATCH_SIZE: z.coerce.number().int().min(1).max(10000).default(1000),
   /**
    * Evidence (M9 part 2, M14; ADR-0033): where evidence objects and data
    * export files are kept, write-once. 'fs' keeps each object read-only under

@@ -11100,6 +11100,367 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/deletion:
+    post:
+      operationId: scheduleTenantDeletion
+      summary: Schedule the deletion of a terminated customer's data
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M14; NFR-PO-04; spec 22 §9; ADR-0035)
+      security:
+      - staffBearer: []
+      description: |-
+        Once per customer (`409 compliance.deletion_scheduled`), for a terminated customer (`409 compliance.tenant_not_terminated`) whose exit export was confirmed (`409 compliance.export_not_confirmed`). Refused while a legal hold is in force (`409 compliance.legal_hold_in_force`, naming the holds). The deletion worker executes it in bounded batches. Emits `compliance.tenant_deletion.scheduled`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantDeletionSchedule'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDeletionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenant-deletions:
+    get:
+      operationId: listTenantDeletions
+      summary: List deletions after exit
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M14; NFR-PO-04; spec 22 §9; ADR-0035)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - scheduled
+          - blocked
+          - executing
+          - executed
+          - completed
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDeletionListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenant-deletions/{deletionId}:
+    get:
+      operationId: getTenantDeletion
+      summary: A deletion with its tables and stored objects
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M14; NFR-PO-04; spec 22 §9; ADR-0035)
+      security:
+      - staffBearer: []
+      description: |-
+        Table names, row counts, object hashes and dates; never customer content.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deletionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDeletionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenant-deletions/{deletionId}/key-destruction:
+    post:
+      operationId: recordKeyDestruction
+      summary: Record the cryptographic-erasure step
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M14; NFR-PO-04; spec 22 §9; ADR-0035)
+      security:
+      - staffBearer: []
+      description: |-
+        After execution and before the certificate (`409 compliance.deletion_not_executed`). Emits `compliance.tenant_deletion.key_destruction_recorded`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deletionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeyDestruction'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDeletionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenant-deletions/{deletionId}/certificate:
+    post:
+      operationId: issueDeletionCertificate
+      summary: Issue the deletion certificate
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M14; NFR-PO-04; spec 22 §9; ADR-0035)
+      security:
+      - staffBearer: []
+      description: |-
+        Built from what the database recorded and checked by it again (`422 compliance.certificate_invalid`); needs the key step (`409 compliance.key_step_required`). Final: the deletion is completed and never changes. Emits `compliance.tenant_deletion.completed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deletionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionCertificateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: getDeletionCertificate
+      summary: The deletion certificate
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M14; NFR-PO-04; spec 22 §9; ADR-0035)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deletionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionCertificateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/deletion-certificates:
+    get:
+      operationId: listMyDeletionCertificates
+      summary: Deletion certificates of customers you owned
+      description: 'For the people who owned the customer when its deletion started (matched by their sign-in subject, kept as a hash when their
+        records were anonymised), for as long as the customer''s tombstone remains. Nobody else sees them. A person has at most a few: one page.'
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - signed_in
+      x-thyron-source: editor (M14; NFR-PO-04; spec 22 §9; ADR-0035)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionCertificateListEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
     bearerAuth:
@@ -17366,11 +17727,29 @@ components:
         size_bytes:
           type: integer
           minimum: 1
+        version_id:
+          type:
+          - string
+          - 'null'
+          description: The object version the store assigned (object-locked storage); null on the development file store
+        retain_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: End of the compliance-mode object lock; null on the development file store
+        legal_hold:
+          type: boolean
+          description: Written under an object legal hold, because a legal hold in force covers the case
       required:
       - upload_ref
       - sha256
       - size_bytes
-      description: The object is stored write-once, named by its hash.
+      - version_id
+      - retain_until
+      - legal_hold
+      description: The object is stored write-once, named by its hash (ADR-0033, ADR-0035). On object-locked storage it is kept in compliance
+        mode for the evidence retention period; it can be neither overwritten nor deleted through the API.
       additionalProperties: false
     EvidenceCreate:
       type: object
@@ -17441,6 +17820,11 @@ components:
           format: uuid
         storage_ref:
           type: string
+        storage_version_id:
+          type:
+          - string
+          - 'null'
+          description: The object version registered; every read re-hashes this version. Named in the registration custody event
         sha256:
           type: string
           pattern: ^[0-9a-f]{64}$
@@ -19191,6 +19575,337 @@ components:
       - occurred_at
       description: Written by the database; append-only.
       additionalProperties: false
+    TenantDeletionSchedule:
+      type: object
+      properties:
+        export_id:
+          type: string
+          format: uuid
+          description: The customer's exit export, delivered and confirmed by its owner
+        execute_after:
+          type: string
+          format: date-time
+          description: 'Default: when the 30-day clock ends. Later only with contract_reference (422 `compliance.contract_reference_required`);
+            never earlier (422 `compliance.deletion_too_early`)'
+        contract_reference:
+          type: string
+          minLength: 2
+          maxLength: 200
+          description: The contract clause that sets a later deletion
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - export_id
+      - reason
+      additionalProperties: false
+    HoldRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        placed_at:
+          type: string
+          format: date-time
+        released_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        scope:
+          type: array
+          items:
+            type: string
+          description: The kinds of thing the hold names
+      required:
+      - id
+      additionalProperties: false
+    TenantDeletion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        export_id:
+          type: string
+          format: uuid
+        export_manifest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        export_confirmed_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - scheduled
+          - blocked
+          - executing
+          - executed
+          - completed
+        deletion_due_at:
+          type: string
+          format: date-time
+        execute_after:
+          type: string
+          format: date-time
+        contract_reference:
+          type:
+          - string
+          - 'null'
+        schedule_reason:
+          type: string
+        scheduled_by:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+        blocked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        blocking_holds:
+          type: array
+          items:
+            $ref: '#/components/schemas/HoldRef'
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        executed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        executed_by:
+          type:
+          - string
+          - 'null'
+        holds_at_execution:
+          type: array
+          items:
+            $ref: '#/components/schemas/HoldRef'
+        key_outcome:
+          type: string
+          enum:
+          - pending
+          - scheduled_for_destruction
+          - destroyed
+          - not_applicable
+        key_id:
+          type:
+          - string
+          - 'null'
+        key_destroy_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        key_evidence:
+          type:
+          - string
+          - 'null'
+        key_recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        key_recorded_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        certificate_sha256:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9a-f]{64}$
+        completed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        completed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantDeletionTable'
+          description: In GET /global/tenant-deletions/{deletionId} only
+        objects:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantDeletionObject'
+          description: In GET /global/tenant-deletions/{deletionId} only
+      required:
+      - id
+      - tenant_id
+      - export_id
+      - status
+      - deletion_due_at
+      - execute_after
+      - scheduled_by
+      - scheduled_at
+      - key_outcome
+      description: Refused while a legal hold is in force (409 `compliance.legal_hold_in_force`, naming the holds); a hold placed while it runs
+        blocks it until released.
+      additionalProperties: false
+    TenantDeletionTable:
+      type: object
+      properties:
+        table_name:
+          type: string
+        disposition:
+          type: string
+          enum:
+          - delete
+          - retain
+          - anonymise
+          - partial
+        reason:
+          type: string
+        ord:
+          type: integer
+        rows_before:
+          type: string
+          description: Decimal string
+        rows_after:
+          type:
+          - string
+          - 'null'
+        deleted_rows:
+          type: string
+        anonymised_rows:
+          type: string
+        done:
+          type: boolean
+      required:
+      - table_name
+      - disposition
+      - reason
+      - rows_before
+      additionalProperties: false
+    TenantDeletionObject:
+      type: object
+      properties:
+        ref:
+          type: string
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        purpose:
+          type: string
+          enum:
+          - evidence
+          - export
+        evidence_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        version_id:
+          type:
+          - string
+          - 'null'
+        state:
+          type:
+          - string
+          - 'null'
+          enum:
+          - absent
+          - retained_under_object_lock
+          - awaiting_lifecycle_expiry
+          - object_legal_hold
+          - null
+        size_bytes:
+          type:
+          - string
+          - 'null'
+        retain_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - ref
+      - sha256
+      - purpose
+      description: Objects under object lock cannot be deleted before retain_until; the bucket's lifecycle rule deletes them when it ends.
+      additionalProperties: false
+    KeyDestruction:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - scheduled_for_destruction
+          - destroyed
+          - not_applicable
+        key_id:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: The per-tenant data key (required unless not_applicable)
+        destroy_at:
+          type: string
+          format: date-time
+          description: When the key service destroys a key scheduled for destruction (required then, in the future)
+        evidence:
+          type: string
+          minLength: 5
+          maxLength: 2000
+          description: What the person did with the key service and its evidence (request id, second officer)
+      required:
+      - outcome
+      - evidence
+      description: Records a step a person performs with the key service; the platform cannot verify it (422 `compliance.key_step_invalid`).
+      additionalProperties: false
+    DeletionCertificate:
+      type: object
+      properties:
+        deletion_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        certificate:
+          type: object
+          additionalProperties: true
+          description: Format `thyron.deletion-certificate/1`
+        certificate_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: SHA-256 of `text`
+        text:
+          type: string
+          description: The canonical JSON (keys sorted, no whitespace, UTF-8) that was hashed; sign it offline with `thyron-release certificate
+            sign`
+        completed_at:
+          type: string
+          format: date-time
+      required:
+      - deletion_id
+      - certificate
+      - certificate_sha256
+      - text
+      additionalProperties: false
     CountryListEnvelope:
       type: object
       properties:
@@ -20767,6 +21482,54 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/DataExportFile'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantDeletionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TenantDeletion'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantDeletionListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantDeletion'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeletionCertificateEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DeletionCertificate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeletionCertificateListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeletionCertificate'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
