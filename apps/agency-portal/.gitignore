@@ -1,0 +1,3 @@
+dist/
+# Local runtime configuration for `npm run dev` (each deployment serves its own).
+public/config.json

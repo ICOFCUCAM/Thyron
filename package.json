@@ -13,6 +13,7 @@
     "packages/web-core",
     "packages/ui",
     "apps/client-portal",
+    "apps/agency-portal",
     "services/core-api"
   ],
   "scripts": {
