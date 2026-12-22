@@ -19,6 +19,8 @@ data:
   VAULT_ADDR: https://vault.example.invalid
   VAULT_KV_MOUNT: thyron
   OAUTH_REDIRECT_URIS: https://app.example.invalid/accounts/callback
+  # Web application origins allowed to call the API from a browser (CORS); the web component's address.
+  WEB_ALLOWED_ORIGINS: https://app.example.invalid
   EVIDENCE_STORE_DIR: /var/lib/thyron/evidence
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4318
   # The API does not run AI tasks; the worker Deployment does (see worker-config).

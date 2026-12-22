@@ -11,6 +11,9 @@ images:
   - name: registry.example.invalid/thyron/migrate
     newName: 111111111111.dkr.ecr.us-east-1.amazonaws.com/thyron/migrate
     newTag: 0.1.0
+  - name: registry.example.invalid/thyron/web
+    newName: 111111111111.dkr.ecr.us-east-1.amazonaws.com/thyron/web
+    newTag: 0.1.0
 patches:
   # Database egress to the data-tier subnets (Terraform output data_subnet_cidrs).
   - target: { kind: NetworkPolicy, name: allow-database }
@@ -40,6 +43,9 @@ patches:
       - op: replace
         path: /data/OAUTH_REDIRECT_URIS
         value: https://app.dev.thyron.example.invalid/accounts/callback
+      - op: replace
+        path: /data/WEB_ALLOWED_ORIGINS
+        value: https://app.dev.thyron.example.invalid
   # Development runs smaller than the production sizing.
   - target: { kind: HorizontalPodAutoscaler, name: core-api }
     patch: |-
@@ -67,3 +73,12 @@ patches:
       - op: replace
         path: /data/LOG_LEVEL
         value: debug
+  # The web application's runtime configuration (infra/web): this deployment's API and identity provider.
+  - target: { kind: ConfigMap, name: web-config }
+    patch: |-
+      - op: replace
+        path: /data/THYRON_API_BASE_URL
+        value: https://api.dev.thyron.example.invalid/api/v1
+      - op: replace
+        path: /data/THYRON_OIDC_ISSUER
+        value: https://identity.dev.thyron.example.invalid/

@@ -32,16 +32,56 @@ infra/
       */example/             a root module to copy for each customer deployment
     environments/            THYRON's own shared cloud: dev, staging, prod
   k8s/
-    base/                    namespace, policies, API, workers, migration Job, external secrets
+    base/                    namespace, policies, API, workers, web application, migration Job, external secrets
     overlays/                shared-cloud-{dev,staging,prod}, dedicated-cloud, private,
                              hybrid-plane-a, hybrid-plane-b
   migrate/migrate.sh         migration runner used by the Job
   docker/migrate.Dockerfile  migration image (PostgreSQL 16 client and the migrations)
+  web/                       web application image: unprivileged nginx, runtime configuration, strict headers
   tools/                     policy checks, Kustomize renderer, registration helper, rollout
 ```
 
 The API image is built by `services/core-api/Dockerfile` from the repository
 root. Workers use the same image.
+
+## Web applications
+
+`infra/web/Dockerfile` packages one built web application (`--build-arg
+APP_DIST=apps/<app>/dist`) with an unprivileged nginx (user 101). The image
+holds nothing deployment-specific: at start, `infra/web/start.sh` reads
+
+| Variable | Meaning |
+|---|---|
+| `THYRON_API_BASE_URL` | the API, ending in `/api/v1` (required) |
+| `THYRON_OIDC_ISSUER` | the identity provider's issuer (required) |
+| `THYRON_OIDC_CLIENT_ID` | this application's public client id (required) |
+| `THYRON_OIDC_AUDIENCE`, `THYRON_OIDC_SCOPES`, `THYRON_OIDC_REDIRECT_URI`, `THYRON_OIDC_POST_LOGOUT_REDIRECT_URI`, `THYRON_OIDC_MFA_ACR_VALUES` | optional, as the identity provider needs |
+| `THYRON_CSP_CONNECT_EXTRA` | further origins the app may call (for example a token endpoint on another host) |
+
+checks them (https only, except loopback addresses for local development;
+no quotes, credentials or fragments), writes `/config.json` for the
+application (keys `apiBaseUrl`, `issuer`, `clientId` and the optional ones,
+as `@thyron/web-core` reads them) and builds the Content-Security-Policy
+from the same values, so one image serves every country, customer and
+identity provider.
+
+Headers on every response: `Content-Security-Policy` (`default-src 'self'`,
+scripts and styles from the application's own origin only, no inline script,
+`connect-src` limited to the application, the API and the identity
+provider, `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`),
+`Strict-Transport-Security` (two years, subdomains; preload is a per-domain
+decision), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer`, `Permissions-Policy` (camera, microphone,
+geolocation, payment and other device features off),
+`Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`
+`same-origin`. Caching: `/assets/*` (content-hashed build output) one year,
+immutable; `index.html` and client-side routes `no-cache`; `/config.json`
+`no-store`. Only `GET` and `HEAD` are served; `/healthz` answers probes.
+The root file system is read-only; only `/tmp` is written (rendered
+configuration and nginx's temporary files).
+
+The API allows browser calls only from the origins in `WEB_ALLOWED_ORIGINS`
+(core-api configuration, set by each overlay to the web address).
 
 ## Technical modes
 
@@ -161,6 +201,11 @@ The base runs in namespace `thyron`:
   3), rolling updates with `maxUnavailable: 0`, a disruption budget of 2,
   startup and liveness probes on `/health/live` and readiness on
   `/health/ready`.
+- **Web application** (`web`): the image above with `web-config` as its
+  environment (each overlay sets the API and issuer); 2 to 3 replicas
+  (spec 10, section 4), a disruption budget of 1, probes on `/healthz`,
+  ingress from the ingress controller's namespace only and no egress beyond
+  DNS, an `emptyDir` on `/tmp`.
 - **Workers** (`worker`): the same image, running the AI, publishing and
   monitoring runners; 2 to 10 replicas by CPU and memory. Only workers get
   the AI provider settings and key.
@@ -187,12 +232,14 @@ renderer and fails if they differ.
 | Validate | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> validate` for every directory with `.tf` files (CI) |
 | Contract refusals | `terraform -chdir=infra/terraform/modules/deployment-contract test` |
 | Manifests | `kubeconform -strict` on every rendered overlay, Kubernetes 1.31, with the CRD catalogue for External Secrets |
-| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K9, T1 to T7 in its header) |
+| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K10, T1 to T7 in its header) |
+| Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
 | Policy tests | `python3 -I infra/tools/test_check_policies.py` |
 | Migrations | `.github/workflows/infra.yml` runs the migration runner twice on PostgreSQL 16 as a non-superuser login |
 
 All of these run in `.github/workflows/infra.yml`, with image builds for the
-API and migration images.
+API, migration and web images (the web image is also started read-only and
+its headers and `/config.json` checked).
 
 ## Not built yet
 
@@ -214,9 +261,11 @@ API and migration images.
   Plane A currently runs the full API.
 - **Queue-depth autoscaling** for workers (spec 23, section 8) needs an
   external metrics adapter. Workers scale on CPU and memory.
-- **Web application** manifests: there is no web application in the
-  repository yet. The policy check already requires 2 to 3 replicas for a
-  Deployment named `web`.
+- **Further web applications.** The `web` component serves one
+  application; the agency portal and global administration need their own
+  copies (name, image, client id), global administration only on the
+  internal instance with the staff identity provider. The ingress (host
+  names, TLS certificates) for the web address is not defined here.
 - **Edge and in-cluster platform services:** WAF and API gateway, ingress
   controller, External Secrets Operator, OpenTelemetry collector, the AWS
   Load Balancer Controller and storage drivers are assumed, not installed.

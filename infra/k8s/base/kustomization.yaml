@@ -13,3 +13,4 @@ resources:
   - migrate-job.yaml
   - core-api.yaml
   - worker.yaml
+  - web.yaml

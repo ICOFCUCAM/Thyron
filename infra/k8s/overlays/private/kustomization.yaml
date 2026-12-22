@@ -13,6 +13,9 @@ images:
   - name: registry.example.invalid/thyron/migrate
     newName: registry.customer.example.invalid/thyron/migrate
     newTag: 0.1.0
+  - name: registry.example.invalid/thyron/web
+    newName: registry.customer.example.invalid/thyron/web
+    newTag: 0.1.0
 patches:
   - target: { kind: NetworkPolicy, name: allow-database }
     patch: |-
@@ -58,3 +61,15 @@ patches:
       - op: replace
         path: /data/OAUTH_REDIRECT_URIS
         value: https://thyron.customer.example.invalid/accounts/callback
+      - op: replace
+        path: /data/WEB_ALLOWED_ORIGINS
+        value: https://thyron.customer.example.invalid
+  # The web application's runtime configuration (infra/web): this deployment's API and identity provider.
+  - target: { kind: ConfigMap, name: web-config }
+    patch: |-
+      - op: replace
+        path: /data/THYRON_API_BASE_URL
+        value: https://thyron.customer.example.invalid/api/v1
+      - op: replace
+        path: /data/THYRON_OIDC_ISSUER
+        value: https://identity.customer.example.invalid/
