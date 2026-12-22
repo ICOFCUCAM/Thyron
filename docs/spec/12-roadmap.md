@@ -82,6 +82,22 @@ Notes:
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
+### 2.1 Proposed milestones M13–M15 (editor's proposal, awaiting the owner's decision)
+
+The source milestones end at M12, the first commercial deployment. THYRON is a global platform: the US is its first market, not its scope. These three milestones carry it from one market to many. They are a proposal and bind nothing until the owner approves them.
+
+| Milestone | Deliverable | Why |
+|---|---|---|
+| M13 | User applications | The platform today is an API with no screens. The applications of [05 §3.1](05-technical-architecture.md) (`global-admin`, `agency-portal`, `client-portal`, `web`) are needed before any customer can work in it, and NFR-AV-05 already measures a web application |
+| M14 | Multi-country and sovereign national deployment | A second and third launch country, each with its own national configuration, legal assessment and residency, and the first sovereign deployment run inside a country |
+| M15 | Global scale and partner ecosystem | Many countries on one operation: multi-region control plane, certified in-country partners, mobile access and independent assurance |
+
+| Milestone | Build | Specification | Acceptance | Decide first |
+|---|---|---|---|---|
+| **M13** User applications | One design system and the four web applications on the existing API; sign-in with MFA; every screen in the customer's language, including right-to-left scripts, with dates, numbers and currency formatted per national environment; accessibility to WCAG 2.2 AA; the editorial studio, publishing calendar, case and evidence views, incident console, analytics dashboards and administration screens; no logic in the browser that the API does not enforce | [05 §3.1](05-technical-architecture.md), [07](07-api-contracts.md), [20](20-non-functional-requirements.md) (NFR-AV-05, usability and accessibility) | End-to-end browser tests for the functional tests F-001–F-013; accessibility audit; synthetic checks for NFR-AV-05; the isolation suite repeated through the user interface | Brand and design approval; which application first (recommended: `client-portal`) |
+| **M14** Multi-country and sovereign national deployment | The next launch countries through the pilot kit and the per-country legal pack; the hybrid mutual-TLS gateway and Plane B agent; the self-hosted model pack for in-country AI; the installation kit for private and sovereign sites; evidence on object-locked storage; verified deletion after exit with a deletion certificate; a second cloud provider or a reference on-premises build; mapping to each country's certification scheme | [10 §6](10-deployment-infrastructure.md), [09](09-governance-compliance.md), [ADR-0035](adr/0035-hybrid-infrastructure-and-sovereign-delivery.md) "not built" list | Release gates per country; a sovereign deployment installed and verified on site with the on-site check; restore and exit drills per country | Which countries next; the first sovereign customer; the second provider |
+| **M15** Global scale and partner ecosystem | A control plane run from several regions, with each country's data staying in place; queue-based autoscaling; the certified-partner programme and in-country support; mobile access; signed images with provenance; recurring external penetration tests; readiness for ISO 27001 and SOC 2 (and country schemes found in M14) | [10 §6.4](10-deployment-infrastructure.md), [11](11-commercial-architecture.md), [23](23-operations.md) | Load tests at the multi-country target; independent audit evidence; partner certification records | The partner model and its commercial terms; which certifications first |
+
 ---
 
 ## 3. Milestone implementation map (editor's reorganisation)
