@@ -1,0 +1,11 @@
+{
+  "_comment": "THYRON staff test users for a second instance of the development sign-in provider, standing in for THYRON's own staff identity provider (audience thyron-global-admin; ADR-0025). Their subjects match tests/e2e/fixtures/staff/staff.sql (global.platform_operators). Synthetic people only; no passwords. Never load this file into the customer instance.",
+  "users": [
+    { "sub": "staff|super-a", "name": "Super Administrator A", "email": "super-a@staff.test", "email_verified": true, "amr": ["pwd", "hwk"], "locale": "en-GB", "zoneinfo": "Europe/London", "description": "THYRON platform super administrator (drafts rules)" },
+    { "sub": "staff|super-b", "name": "Super Administrator B", "email": "super-b@staff.test", "email_verified": true, "amr": ["pwd", "otp"], "locale": "fr-FR", "zoneinfo": "Africa/Accra", "description": "A second THYRON platform super administrator (approves rules)" },
+    { "sub": "staff|operator", "name": "Platform Operator", "email": "operator@staff.test", "email_verified": true, "amr": ["pwd", "otp"], "locale": "es-MX", "zoneinfo": "America/Mexico_City", "description": "THYRON platform operator (reads registries and monitoring)" },
+    { "sub": "staff|commercial", "name": "Commercial Administrator", "email": "commercial@staff.test", "email_verified": true, "amr": ["pwd", "hwk"], "locale": "en-GH", "zoneinfo": "Africa/Accra", "description": "THYRON commercial administrator (contracts, licences, registrations)" },
+    { "sub": "staff|national-gh", "name": "National Administrator (Ghana)", "email": "national-gh@staff.test", "email_verified": true, "amr": ["pwd", "otp"], "locale": "en-GH", "zoneinfo": "Africa/Accra", "description": "National administrator bound to the Ghana example environment" },
+    { "sub": "staff|super-no-mfa", "name": "Super Administrator without MFA", "email": "super-a@staff.test", "amr": ["pwd"], "description": "Signs in without a second factor (the API refuses: auth.mfa_required)" }
+  ]
+}

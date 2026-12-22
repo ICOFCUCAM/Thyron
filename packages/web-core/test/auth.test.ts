@@ -89,6 +89,26 @@ describe('runtime configuration', () => {
   });
 });
 
+describe('a development sign-in provider on this machine', () => {
+  it('may answer over plain http on a loopback host (tools/dev-idp); discovery then works', async () => {
+    const local = 'http://127.0.0.1:38085';
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ issuer: local, authorization_endpoint: `${local}/authorize`, token_endpoint: `${local}/token`, jwks_uri: `${local}/jwks` }),
+      { headers: { 'Content-Type': 'application/json' } }));
+    const navigated: string[] = [];
+    const auth = createAuth({ ...config, issuer: local }, { fetch: fetch as unknown as typeof globalThis.fetch, navigate: (u) => navigated.push(u), transientStorage: new MemoryStorage(), origin: 'http://127.0.0.1:41661' });
+    await auth.signIn();
+    expect(new URL(navigated[0]!).origin).toBe(local);
+  });
+
+  it('is refused over http anywhere else', async () => {
+    const remote = 'http://id.example.test';
+    const fetch = vi.fn(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }));
+    const auth = createAuth({ ...config, issuer: remote }, { fetch: fetch as unknown as typeof globalThis.fetch, navigate: () => {}, transientStorage: new MemoryStorage(), origin: ORIGIN });
+    await expect(auth.signIn()).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe('sign-in with PKCE', () => {
   let idp: Idp;
   beforeEach(() => { idp = fakeIdp(); });

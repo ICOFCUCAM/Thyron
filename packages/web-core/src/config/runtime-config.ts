@@ -32,6 +32,11 @@ export class RuntimeConfigError extends Error {
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+/** Whether a URL is plain http on this machine (development and tests only; see parseRuntimeConfig). */
+export function isLoopbackHttp(u: URL): boolean {
+  return u.protocol === 'http:' && LOOPBACK.has(u.hostname);
+}
+
 function checkUrl(name: string, v: unknown, problems: string[]): string | undefined {
   if (typeof v !== 'string' || v.length === 0) {
     problems.push(`${name} is required`);

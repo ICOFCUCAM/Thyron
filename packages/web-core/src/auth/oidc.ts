@@ -1,5 +1,5 @@
 import * as oauth from 'oauth4webapi';
-import type { RuntimeConfig } from '../config/runtime-config.js';
+import { isLoopbackHttp, type RuntimeConfig } from '../config/runtime-config.js';
 
 /** Authentication methods (RFC 8176 `amr`) that count as multi-factor, as the API counts them. */
 const MFA_AMR = new Set(['mfa', 'otp', 'hwk', 'swk', 'sc', 'fpt', 'face', 'iris', 'retina', 'vbm']);
@@ -138,9 +138,12 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
   const navigate = deps.navigate ?? ((url) => { globalThis.location.assign(url); });
   const replaceUrl = deps.replaceUrl ?? ((url) => { globalThis.history?.replaceState(null, '', url); });
   const storage = (): TransientStorage => deps.transientStorage ?? globalThis.sessionStorage;
-  // runtime-config accepts http only on a loopback host (a local stack); oauth4webapi refuses http unless told.
-  const loopbackHttp = issuer.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(issuer.hostname);
-  const httpOptions = { ...(deps.fetch ? { [oauth.customFetch]: deps.fetch } : {}), ...(loopbackHttp ? { [oauth.allowInsecureRequests]: true } : {}) };
+  // A development sign-in provider on this machine (tools/dev-idp) answers over plain http, which the
+  // runtime configuration accepts on loopback hosts only; oauth4webapi must be told so. Any other issuer uses https.
+  const httpOptions = {
+    ...(deps.fetch ? { [oauth.customFetch]: deps.fetch } : {}),
+    ...(isLoopbackHttp(issuer) ? { [oauth.allowInsecureRequests]: true } : {}),
+  };
   const scopes = ['openid', ...(config.scopes ?? ['profile', 'email', 'offline_access'])].filter((s, i, a) => a.indexOf(s) === i);
 
   let as: oauth.AuthorizationServer | undefined;

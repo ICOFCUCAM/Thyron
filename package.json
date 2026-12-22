@@ -14,7 +14,8 @@
     "packages/ui",
     "apps/client-portal",
     "apps/agency-portal",
-    "services/core-api"
+    "services/core-api",
+    "apps/global-admin"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
