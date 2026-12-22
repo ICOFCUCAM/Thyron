@@ -1,0 +1,6 @@
+body { font-family: system-ui, sans-serif; margin: 2rem; color: #1a1a1a; background: #ffffff; line-height: 1.5; }
+.product { font-weight: 700; letter-spacing: 0.08em; }
+button { font: inherit; padding: 0.5rem 1rem; color: #ffffff; background: #1d4ed8; border: 0; border-radius: 0.25rem; }
+button:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+[role="alert"] { color: #9b1c1c; }
+dt { font-weight: 600; }

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>THYRON end-to-end placeholder</title>
+  <link rel="stylesheet" href="/assets/placeholder-1.css">
+  <script type="module" src="/assets/placeholder-1.js"></script>
+</head>
+<body>
+  <!-- A stand-in for a THYRON web application while apps/ does not exist:
+       sign-in through the identity provider (authorisation code, PKCE S256),
+       then one API call across origins. No inline script or style. -->
+  <header><p class="product">THYRON</p></header>
+  <main id="main" aria-busy="true">
+    <h1 id="title">Loading</h1>
+    <p id="status" role="status"></p>
+    <p id="error" role="alert" hidden></p>
+    <button id="sign-in" type="button" hidden>Sign in</button>
+    <section id="dashboard" aria-labelledby="dashboard-title" hidden>
+      <h2 id="dashboard-title">Your access</h2>
+      <dl>
+        <dt>Name</dt><dd id="me-name"></dd>
+        <dt>Roles</dt><dd id="me-roles"></dd>
+        <dt>Workspace</dt><dd id="me-workspace"></dd>
+        <dt>Request</dt><dd id="me-request-id"></dd>
+      </dl>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "@thyron/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "THYRON end-to-end tests: browser, dev sign-in provider, core API and PostgreSQL",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "playwright test --trace off",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "synthetic": "node synthetic/dashboard-check.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "axe-core": "4.14.1"
+  }
+}

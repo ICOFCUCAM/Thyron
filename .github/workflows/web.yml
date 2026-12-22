@@ -1,0 +1,92 @@
+name: web
+
+# Web applications (M13): design system, web core, the applications, the
+# development sign-in provider and the end-to-end suite. Steps for packages
+# and applications that do not exist yet are skipped.
+on:
+  push:
+    paths: ['apps/**', 'packages/ui/**', 'packages/web-core/**', 'tests/e2e/**', 'tools/dev-idp/**', 'infra/web/**',
+            'services/core-api/src/**', 'package.json', 'package-lock.json', '.github/workflows/web.yml']
+  pull_request:
+    paths: ['apps/**', 'packages/ui/**', 'packages/web-core/**', 'tests/e2e/**', 'tools/dev-idp/**', 'infra/web/**',
+            'services/core-api/src/**', 'package.json', 'package-lock.json', '.github/workflows/web.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
+      - name: Install PostgreSQL client, nginx and envsubst (the e2e suite serves the app with infra/web)
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client nginx-light gettext-base
+          sudo systemctl stop nginx || true
+      - run: npm ci
+      - name: Find the web packages and applications present
+        id: present
+        run: |
+          set -euo pipefail
+          ws=""
+          for d in packages/web-core packages/ui apps/*/; do
+            d="${d%/}"
+            if [ -f "$d/package.json" ]; then ws="$ws -w $d"; echo "found $d"; fi
+          done
+          echo "workspaces=$ws" >> "$GITHUB_OUTPUT"
+          if [ -z "$ws" ]; then echo "no web packages or applications yet: their steps are skipped"; fi
+      - name: Type-check web packages and applications
+        if: steps.present.outputs.workspaces != ''
+        run: npm run typecheck ${{ steps.present.outputs.workspaces }} --if-present
+      - name: Unit tests of web packages and applications
+        if: steps.present.outputs.workspaces != ''
+        run: npm test ${{ steps.present.outputs.workspaces }} --if-present
+      - name: Build web packages and applications
+        if: steps.present.outputs.workspaces != ''
+        run: npm run build ${{ steps.present.outputs.workspaces }} --if-present
+      - name: Development sign-in provider tests
+        run: npm test --prefix tools/dev-idp
+      - name: Build the core API (the e2e stack runs the built service)
+        run: npm run build -w @thyron/observability -w @thyron/audit-sdk -w @thyron/core-api
+      - name: Install the e2e suite and Chromium
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Type-check the e2e suite
+        run: npx tsc -p tests/e2e/tsconfig.json
+      - name: End-to-end tests (PostgreSQL, dev sign-in provider, core API, nginx with infra/web)
+        working-directory: tests/e2e
+        env:
+          THYRON_E2E_WEB_SERVER: nginx
+        run: npx playwright test --trace off
+      - name: Keep the e2e logs and report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            tests/e2e/test-results/
+            tests/e2e/playwright-report/
+          retention-days: 7
