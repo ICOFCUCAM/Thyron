@@ -4,10 +4,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (implemented in M7; awaiting the owner's decision) |
+| Status | Accepted (owner decision D-18, 2026-12-22; implemented in M7) |
 | Date | 2026-12-22 |
 | Reconciliation item | R-18 (see [ADR-0018](0018-approvals-record-decisions-review-requests-are-separate.md)) |
-| Deciders | THYRON owner, on THYRON engineering's proposal |
+| Deciders | THYRON owner (D-18), on THYRON engineering's proposal |
 
 ## Context
 
