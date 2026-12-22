@@ -9,6 +9,7 @@
   "workspaces": [
     "packages/observability",
     "packages/audit-sdk",
+    "packages/release-tools",
     "services/core-api"
   ],
   "scripts": {

@@ -1,0 +1,21 @@
+{
+  "name": "@thyron/release-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Signed release bundles, offline licence files and the sovereignty verification kit (spec 10 §6.3-§6.4)",
+  "license": "UNLICENSED",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": { "thyron-release": "dist/cli.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "roots": ["<rootDir>/test"]
+  }
+}
