@@ -6,7 +6,7 @@ every release gate has evidence that it passed, and writes a release-readiness
 report (JSON and Markdown) that can be put into a signed release bundle.
 
     python3 -I tools/release-gates/release_gates.py \
-        --release 1.0.0 --jurisdictions US,CM --platforms meta,linkedin \
+        --release 1.0.0 --jurisdictions US,GH --platforms facebook,linkedin \
         [--scope scope.json] [--run all|none|SUITE,...] [--commit SHA] \
         [--evidence-dir release-evidence] [--out DIR] [--at ISO-TIME]
 
@@ -233,7 +233,7 @@ def parse_scope(jurisdictions_arg, platforms_arg, scope_file):
         raise ConfigError("name the launch jurisdictions (--jurisdictions or the scope file): a release is evaluated for its target jurisdictions")
     for j in jur:
         if not isinstance(j, str) or not JURISDICTION_RE.match(j):
-            raise ConfigError(f"bad jurisdiction code {j!r} (ISO 3166-1 alpha-2, optionally with a subdivision, e.g. CM or US-CA)")
+            raise ConfigError(f"bad jurisdiction code {j!r} (ISO 3166-1 alpha-2, optionally with a subdivision, e.g. GH or US-CA)")
     if len(set(jur)) != len(jur):
         raise ConfigError("a jurisdiction is listed twice")
     platforms = {}
@@ -682,7 +682,7 @@ def git(repo, *args):
 def build_context(argv):
     ap = argparse.ArgumentParser(description="THYRON release-gate runner")
     ap.add_argument("--release", required=True, help="release version, e.g. 1.0.0 or 1.0.0-rc.1")
-    ap.add_argument("--jurisdictions", help="launch jurisdictions, comma-separated ISO codes, e.g. US,CM")
+    ap.add_argument("--jurisdictions", help="launch jurisdictions, comma-separated ISO codes, e.g. US,GH")
     ap.add_argument("--platforms", help="platform codes offered in every launch jurisdiction, comma-separated")
     ap.add_argument("--scope", help="JSON file: {\"jurisdictions\": [...], \"platforms\": {\"<jurisdiction>\": [...]}}")
     ap.add_argument("--gates", default=os.path.join(HERE, "gates.json"))

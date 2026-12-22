@@ -45,7 +45,7 @@ the source, never computed in a rule:
 | `deployment_id` | `global.deployments.code` of the deployment (stable and unique; not the UUID) | The deployment's collector: Prometheus `external_labels` or the OpenTelemetry resource attribute `thyron.deployment_id` |
 | `region` | `global.deployments.region`, the cloud region code of the deployment's primary region | Collector, as above |
 | `deployment_mode` | `shared_cloud`, `dedicated_cloud`, `private` or `hybrid` | Collector, as above |
-| `national_environment` | ISO 3166-1 code of the national environment's country (`global.countries.iso_code` of `national.environments.country_id`), e.g. `US`, `CM` | The application, from the request's or job's tenant context. A shared-cloud deployment serving several countries emits one series per country. Never derived from a client header |
+| `national_environment` | ISO 3166-1 code of the national environment's country (`global.countries.iso_code` of `national.environments.country_id`), e.g. `US`, `GH` | The application, from the request's or job's tenant context. A shared-cloud deployment serving several countries emits one series per country. Never derived from a client header |
 | `tenant_id` | `organisation.tenants.id`, only on the few series that must name a customer (volume anomaly, AI budget, licences, exports). Never a customer name | The application or exporter |
 | `licence_id` | `commercial.licences.id` | Commercial exporter |
 

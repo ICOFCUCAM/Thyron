@@ -123,7 +123,7 @@ class RunnerTest(unittest.TestCase):
             f.write(content)
         return {"path": rel, "sha256": hashlib.sha256(content).hexdigest()}
 
-    def run_gates(self, *extra, jurisdictions="US,CM", platforms="facebook", commit=COMMIT, gates=None, evidence=None):
+    def run_gates(self, *extra, jurisdictions="US,GH", platforms="facebook", commit=COMMIT, gates=None, evidence=None):
         args = ["--release", RELEASE, "--gates", gates or self.write_config(), "--repo", REPO,
                 "--evidence-dir", evidence or self.evidence, "--out", self.out,
                 "--commit", commit, "--commit-date", COMMIT_DATE, "--at", AT]
@@ -168,7 +168,7 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(cfg["evidence"]["platform-permissions"]["per"], "platform_jurisdiction")
         # Nothing country-specific in the gate definitions.
         gates_text = text(os.path.join(HERE, "gates.json"))
-        self.assertNotRegex(gates_text, r'"(US|CM|GB|FR|NO)"')
+        self.assertNotRegex(gates_text, r'"(US|GH|GB|FR|NO)"')
 
     # -- missing evidence
     def test_gate_with_missing_evidence(self):
@@ -327,13 +327,13 @@ class RunnerTest(unittest.TestCase):
 
     def test_legal_gate_needs_one_record_per_jurisdiction(self):
         self.legal({"jurisdiction": "US"}, "legal-us")
-        _, rep = self.run_gates(jurisdictions="US,CM")
+        _, rep = self.run_gates(jurisdictions="US,GH")
         g = self.gate(rep, "G-L")
         self.assertEqual(g["status"], "missing_evidence")
         by_unit = {q["unit"]: q["status"] for q in g["requirements"]}
-        self.assertEqual(by_unit, {"US": "passed", "CM": "missing_evidence"})
-        self.legal({"jurisdiction": "CM"}, "legal-cm")
-        _, rep = self.run_gates(jurisdictions="US,CM")
+        self.assertEqual(by_unit, {"US": "passed", "GH": "missing_evidence"})
+        self.legal({"jurisdiction": "GH"}, "legal-gh")
+        _, rep = self.run_gates(jurisdictions="US,GH")
         self.assertEqual(self.gate(rep, "G-L")["status"], "passed", self.reasons(rep, "G-L"))
 
     def test_document_hash_mismatch(self):
@@ -360,12 +360,12 @@ class RunnerTest(unittest.TestCase):
 
     def test_platform_permissions_per_platform_and_country(self):
         scope = os.path.join(self.tmp, "scope.json")
-        save({"jurisdictions": ["US", "CM"], "platforms": {"US": ["facebook", "x"], "CM": ["facebook"]}}, scope)
-        self.permission("facebook", ["US", "CM"], "perm-facebook")
+        save({"jurisdictions": ["US", "GH"], "platforms": {"US": ["facebook", "x"], "GH": ["facebook"]}}, scope)
+        self.permission("facebook", ["US", "GH"], "perm-facebook")
         _, rep = self.run_gates("--scope", scope, jurisdictions=None, platforms=None)
         g = self.gate(rep, "G-P")
         self.assertEqual({q["unit"]: q["status"] for q in g["requirements"]},
-                         {"facebook:US": "passed", "x:US": "missing_evidence", "facebook:CM": "passed"})
+                         {"facebook:US": "passed", "x:US": "missing_evidence", "facebook:GH": "passed"})
         self.permission("x", ["US"], "perm-x")
         _, rep = self.run_gates("--scope", scope, jurisdictions=None, platforms=None)
         self.assertEqual(self.gate(rep, "G-P")["status"], "passed")

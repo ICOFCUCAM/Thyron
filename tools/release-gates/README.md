@@ -7,7 +7,7 @@ library only.
 ```sh
 # Evaluate recorded evidence for release 1.0.0 in two launch jurisdictions:
 python3 -I tools/release-gates/release_gates.py --release 1.0.0 \
-    --jurisdictions US,CM --platforms facebook,x,youtube
+    --jurisdictions US,GH --platforms facebook,x,youtube
 
 # Platforms that differ per jurisdiction: a scope file (templates/scope.example.json)
 python3 -I tools/release-gates/release_gates.py --release 1.0.0 \

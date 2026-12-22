@@ -48,14 +48,14 @@ One JSON file per record under `records/`. Templates are in
   "format": "thyron.release-evidence/1",
   "evidence": "legal-compliance-assessment",
   "release": "1.0.0",
-  "scope": { "jurisdiction": "CM" },
+  "scope": { "jurisdiction": "GH" },
   "outcome": "passed",
   "date": "2027-01-15",
-  "reference": "LEGAL-CM-2027-003",
+  "reference": "LEGAL-GH-2027-003",
   "approver": { "name": "Full Name", "role": "legal_counsel" },
   "prepared_by": { "name": "Other Name", "role": "compliance_officer" },
   "measurements": {},
-  "documents": [ { "path": "documents/legal-cm.pdf", "sha256": "<64 hex characters>" } ],
+  "documents": [ { "path": "documents/legal-gh.pdf", "sha256": "<64 hex characters>" } ],
   "notes": "Conditions or findings accepted, if any."
 }
 ```
@@ -65,7 +65,7 @@ One JSON file per record under `records/`. Templates are in
 | `format` | `thyron.release-evidence/1` |
 | `evidence` | An evidence id from `gates.json` (`architecture-review`, `security-assessment`, `platform-permissions`, `legal-compliance-assessment`, `load-test`, `dr-drill`, `monitoring-operational`) |
 | `release` | The release this record is for; must equal the folder's release |
-| `scope` | `{}` for release-wide evidence; `{"jurisdiction": "CM"}` or `{"jurisdictions": ["US", "CM"]}` for per-jurisdiction evidence; `{"platform": "facebook", "jurisdictions": [...]}` for platform permissions. Jurisdictions are ISO 3166-1 codes, optionally with a subdivision (`US-CA`); platforms are `global.platforms` codes |
+| `scope` | `{}` for release-wide evidence; `{"jurisdiction": "GH"}` or `{"jurisdictions": ["US", "GH"]}` for per-jurisdiction evidence; `{"platform": "facebook", "jurisdictions": [...]}` for platform permissions. Jurisdictions are ISO 3166-1 codes, optionally with a subdivision (`US-CA`); platforms are `global.platforms` codes |
 | `outcome` | `passed` or `failed`, as signed. A failed record makes the gate fail |
 | `date` | ISO date (or date-time, UTC) the approver signed or the test ran; not in the future |
 | `reference` | The report, ticket or document number |
