@@ -13,7 +13,8 @@ import { AnalyticsController } from './analytics/analytics.controller';
 import { CasesController } from './intelligence/cases.controller';
 import { IncidentsController } from './intelligence/incidents.controller';
 import { ComplianceController } from './compliance/compliance.controller';
-import { EVIDENCE_SETTINGS, EVIDENCE_STORE, evidenceStoreFromConfig, type EvidenceStore } from './intelligence/evidence-store';
+import { EVIDENCE_SETTINGS, EVIDENCE_STORE, type EvidenceStore } from './intelligence/evidence-store';
+import { evidenceStoreFromConfig } from './intelligence/evidence-backends';
 import { IntelligenceController } from './intelligence/intelligence.controller';
 import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
 import { DATA_EXPORT_SETTINGS, DataExportRunner } from './portability/export.runner';
@@ -79,7 +80,7 @@ export class AppModule {
         { provide: CREDENTIAL_VAULT, useValue: deps.vault ?? vaultFromConfig(deps.config) },
         { provide: CONNECTORS, useValue: deps.connectors ?? connectorsFromEnv(process.env, deps.config.NODE_ENV === 'production') },
         { provide: WORKER_POOL, useValue: deps.workerPool ?? null },
-        { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config.EVIDENCE_STORE_DIR) },
+        { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config) },
         { provide: EVIDENCE_SETTINGS, useValue: { maxBytes: deps.config.EVIDENCE_MAX_BYTES, exportMaxBytes: deps.config.EVIDENCE_EXPORT_MAX_BYTES } },
         { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : llmFromConfig(deps.config) },
         { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST } },

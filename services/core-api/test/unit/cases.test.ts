@@ -64,7 +64,7 @@ describe('write-once evidence store', () => {
     const dir = mkdtempSync(join(tmpdir(), 'thyron-store-'));
     const store = new FilesystemEvidenceStore(dir);
     const a = await store.put(TENANT, Buffer.from('one'));
-    expect(a).toEqual({ ref: `worm://evidence/${TENANT}/${sha256('one')}`, sha256: sha256('one'), size: 3 });
+    expect(a).toEqual({ ref: `worm://evidence/${TENANT}/${sha256('one')}`, sha256: sha256('one'), size: 3, versionId: null, retainUntil: null, retentionMode: null, legalHold: false });
     expect(statSync(join(dir, TENANT, a.sha256)).mode & 0o777).toBe(0o400);
     expect(await store.put(TENANT, Buffer.from('one'))).toEqual(a);
     expect((await store.get(TENANT, a.ref))!.toString()).toBe('one');
@@ -72,10 +72,11 @@ describe('write-once evidence store', () => {
     expect(parseRef(TENANT, 'worm://evidence/../../etc/passwd')).toBeNull();
     rmSync(dir, { recursive: true, force: true });
   });
-  it('is required in production', () => {
+  it('is object-locked storage in production', () => {
     const base = { NODE_ENV: 'production', DATABASE_URL: 'postgres://h/db', OIDC_ISSUER: 'https://idp.test/', OIDC_AUDIENCE: 'a', OIDC_JWKS_URI: 'https://idp.test/jwks',
       CREDENTIAL_VAULT: 'kv', VAULT_ADDR: 'https://vault', VAULT_TOKEN: 't' };
-    expect(() => loadConfig(base)).toThrow('EVIDENCE_STORE_DIR');
-    expect(loadConfig({ ...base, EVIDENCE_STORE_DIR: '/var/lib/thyron/evidence' }).EVIDENCE_MAX_BYTES).toBe(26214400);
+    expect(() => loadConfig(base)).toThrow('EVIDENCE_STORE: must be s3');
+    expect(() => loadConfig({ ...base, EVIDENCE_STORE_DIR: '/var/lib/thyron/evidence' })).toThrow('EVIDENCE_STORE: must be s3');
+    expect(loadConfig({ ...base, EVIDENCE_STORE: 's3', EVIDENCE_S3_BUCKET: 'evidence-bucket', EVIDENCE_S3_REGION: 'region-1', EVIDENCE_S3_KMS_KEY_ID: 'alias/evidence', EVIDENCE_RETENTION_DAYS: '2555', DATA_EXPORT_RETENTION_DAYS: '30' }).EVIDENCE_MAX_BYTES).toBe(26214400);
   });
 });

@@ -37,7 +37,7 @@ describe('WEB_ALLOWED_ORIGINS', () => {
     expect(() => loadConfig({ ...base, WEB_ALLOWED_ORIGINS: 'https://portal.example/app' })).toThrow(/WEB_ALLOWED_ORIGINS/);
     expect(() => loadConfig({ ...base, WEB_ALLOWED_ORIGINS: '*' })).toThrow(/WEB_ALLOWED_ORIGINS/);
     expect(() => loadConfig({ ...base, NODE_ENV: 'production', CREDENTIAL_VAULT: 'kv', VAULT_ADDR: 'https://v.test', VAULT_TOKEN: 't',
-      EVIDENCE_STORE_DIR: '/e', WEB_ALLOWED_ORIGINS: LOCAL })).toThrow(/WEB_ALLOWED_ORIGINS: must use https in production/);
+      EVIDENCE_STORE: 's3', EVIDENCE_S3_BUCKET: 'evidence-bucket', EVIDENCE_S3_REGION: 'region-1', EVIDENCE_S3_KMS_KEY_ID: 'alias/evidence', EVIDENCE_RETENTION_DAYS: '2555', DATA_EXPORT_RETENTION_DAYS: '30', WEB_ALLOWED_ORIGINS: LOCAL })).toThrow(/WEB_ALLOWED_ORIGINS: must use https in production/);
   });
 });
 
