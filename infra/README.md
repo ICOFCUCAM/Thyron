@@ -97,11 +97,15 @@ Hybrid follows specification 10, section 2:
 - **Plane A** (THYRON control plane) holds no customer data store. Its stack
   adds one PrivateLink endpoint service for the customer, which only the
   customer's Plane B account may connect to. The load balancer passes TLS
-  through to a gateway that requires a client certificate (mutual TLS).
+  through to the hybrid link gateway (`services/hybrid-link`, overlay file
+  `hybrid-plane-a/link-gateway.yaml`, namespace `thyron-link`, port 8443),
+  which requires a client certificate from THYRON's private link CA (mutual
+  TLS) and records heartbeats through the API with its own service account.
 - **Plane B** (customer private data plane) is a complete data plane in the
   customer's account: database, storage, Redis, cluster and workers, with
   customer-controlled keys. Its only path to Plane A is an interface endpoint
-  that Plane B workloads open outbound. PrivateLink carries connections in one
+  that the link agent (`hybrid-plane-b/link-agent.yaml`, no port, no ingress)
+  opens outbound; no other Plane B workload may reach it. PrivateLink carries connections in one
   direction only, there is no peering or transit gateway, and the Plane B
   overlay admits no ingress from address ranges.
 
@@ -232,7 +236,7 @@ renderer and fails if they differ.
 | Validate | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> validate` for every directory with `.tf` files (CI) |
 | Contract refusals | `terraform -chdir=infra/terraform/modules/deployment-contract test` |
 | Manifests | `kubeconform -strict` on every rendered overlay, Kubernetes 1.31, with the CRD catalogue for External Secrets |
-| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K10, T1 to T7 in its header) |
+| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K11, T1 to T7 in its header) |
 | Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
 | Policy tests | `python3 -I infra/tools/test_check_policies.py` |
 | Migrations | `.github/workflows/infra.yml` runs the migration runner twice on PostgreSQL 16 as a non-superuser login |
@@ -254,11 +258,15 @@ its headers and `/config.json` checked).
   the publishing and monitoring runners; the manifests turn off only the AI
   runner in the API (`AI_PROVIDER=none`). A setting that chooses which
   runners start would let the API and worker Deployments run one role each.
-- **Hybrid control-plane gateway and data-plane agent.** The mutual TLS
-  gateway behind the Plane A link service, the private CA that issues Plane B
-  client certificates, and the Plane B agent that carries metadata, licences
-  and updates are not built. The API has no control-plane-only mode, so
-  Plane A currently runs the full API.
+- **Hybrid link, remaining parts.** The gateway, the private CA and the
+  Plane B agent are built (`services/hybrid-link/README.md`). Not built: the
+  registration of the gateway pods with the link service's target group
+  (TargetGroupBinding or equivalent), the provisioning of the release volume
+  (`link-releases`, storage class `thyron-releases`), and the platform in
+  Plane B reading the cancellation list the agent writes. The address ranges
+  in `link-gateway-ingress` (Plane A) and `allow-control-plane-link`
+  (Plane B) are placeholders for the Terraform outputs. The API has no
+  control-plane-only mode, so Plane A currently runs the full API.
 - **Queue-depth autoscaling** for workers (spec 23, section 8) needs an
   external metrics adapter. Workers scale on CPU and memory.
 - **Further web applications.** The `web` component serves one

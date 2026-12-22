@@ -40,8 +40,8 @@ export const LIMITS = {
   clientDaysMax: 90,
   serverDaysDefault: 90,
   serverDaysMax: 397,
-  crlDaysDefault: 7,
-  crlDaysMax: 31,
+  crlDaysDefault: 30,
+  crlDaysMax: 92,
   /** At most two active client certificates per deployment: the current one and its replacement during rotation. */
   activePerDeployment: 2,
 } as const;

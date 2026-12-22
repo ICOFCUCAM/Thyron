@@ -26,6 +26,12 @@ Kubernetes invariants (checked on every rendered overlay):
       accepts ingress only from the ingress controller namespace and has no
       egress beyond DNS; web-config names https API and issuer URLs and a
       client id; core-api's WEB_ALLOWED_ORIGINS lists bare https origins only
+  K11 the hybrid link (M14): Plane A runs link-gateway in a namespace labelled
+      thyron.io/role=link-gateway, admitting ingress only on its TLS port 8443
+      and its metrics port 9464 (from the observability namespace only); Plane B
+      runs link-agent with no container ports, no Service and no ingress, its
+      egress limited to DNS and TCP 443 to address ranges other than 0.0.0.0/0;
+      the link's secrets are mounted only by the link workload they belong to
 
 Terraform invariants (checked on the source):
   T1  every deployment stack exports deployment_registration from the
@@ -69,8 +75,9 @@ DB_GENERATED = {"id", "registered_at"}
 ENVIRONMENTS = ["dev", "staging", "prod"]
 
 SECRET_NAME = re.compile(r"(PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL|DATABASE_URL|PGPASSWORD)", re.I)
-# Names that match SECRET_NAME but hold no secret (a selector, not a credential).
-NON_SECRET_KEYS = {"CREDENTIAL_VAULT"}
+# Names that match SECRET_NAME but hold no secret (a selector, or the path of a
+# file that the secret store mounts, not a credential).
+NON_SECRET_KEYS = {"CREDENTIAL_VAULT", "STAFF_CLIENT_SECRET_FILE"}
 SECRET_VALUE = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
@@ -282,6 +289,9 @@ def check_overlay(r, overlay, docs):
     # K10
     check_web(r, where, by_kind)
 
+    # K11
+    check_link(r, overlay, docs, by_kind)
+
     # K9
     if overlay == "hybrid-plane-b":
         for n in by_kind.get("NetworkPolicy", []):
@@ -363,6 +373,91 @@ def check_web(r, where, by_kind):
     for o in origins:
         if not BARE_HTTPS_ORIGIN.match(o):
             r.fail("K10", f"{where} ConfigMap/core-api-config", f"WEB_ALLOWED_ORIGINS entry {o} must be a bare https origin")
+
+
+LINK_GATEWAY_PORT = 8443
+LINK_METRICS_PORT = 9464
+LINK_SECRETS = {"link-agent-tls": "link-agent", "link-gateway-trust": "link-gateway", "link-gateway-staff": "link-gateway"}
+
+
+def app_name(d):
+    return (((d.get("spec") or {}).get("template") or {}).get("metadata") or {}).get("labels", {}).get("app.kubernetes.io/name")
+
+
+def policies_selecting(by_kind, app, namespace, kind):
+    out = []
+    for n in by_kind.get("NetworkPolicy", []):
+        if n["metadata"].get("namespace") != namespace or not selects(n, app):
+            continue
+        if kind in ((n.get("spec") or {}).get("policyTypes") or []):
+            out.append(n)
+    return out
+
+
+def check_link(r, overlay, docs, by_kind):
+    workloads = [d for d in docs if d.get("kind") in WORKLOAD_KINDS]
+    # Secrets of the link are mounted only by their own workload.
+    for d in workloads:
+        for v in (pod_spec(d) or {}).get("volumes") or []:
+            owner = LINK_SECRETS.get((v.get("secret") or {}).get("secretName"))
+            if owner and app_name(d) != owner:
+                r.fail("K11", f"overlay {overlay} {name_of(d)}", f"mounts {v['secret']['secretName']}, which only {owner} may hold")
+    where = f"overlay {overlay}"
+    if overlay == "hybrid-plane-a":
+        gw = [d for d in by_kind.get("Deployment", []) if d["metadata"]["name"] == "link-gateway"]
+        if not gw:
+            r.fail("K11", where, "no link-gateway Deployment")
+            return
+        g = gw[0]
+        ns = g["metadata"].get("namespace")
+        nsdoc = next((d for d in by_kind.get("Namespace", []) if d["metadata"]["name"] == ns), None)
+        if not nsdoc or (nsdoc["metadata"].get("labels") or {}).get("thyron.io/role") != "link-gateway":
+            r.fail("K11", f"{where} {name_of(g)}", "the gateway's namespace must be labelled thyron.io/role=link-gateway")
+        for c in (pod_spec(g) or {}).get("containers") or []:
+            ports = {p.get("containerPort") for p in c.get("ports") or []}
+            if ports - {LINK_GATEWAY_PORT, LINK_METRICS_PORT}:
+                r.fail("K11", f"{where} {name_of(g)}", f"the gateway exposes ports other than {LINK_GATEWAY_PORT} and {LINK_METRICS_PORT}")
+        ingress = policies_selecting(by_kind, "link-gateway", ns, "Ingress")
+        if not any((n.get("spec") or {}).get("ingress") for n in ingress):
+            r.fail("K11", f"{where} {name_of(g)}", "no NetworkPolicy admits the link to the gateway")
+        for n in ingress:
+            for rule in (n.get("spec") or {}).get("ingress") or []:
+                ports = [p.get("port") for p in rule.get("ports") or []]
+                if not ports or any(p not in (LINK_GATEWAY_PORT, LINK_METRICS_PORT) for p in ports):
+                    r.fail("K11", f"{where} {name_of(n)}", f"the gateway admits ingress on ports other than {LINK_GATEWAY_PORT} and {LINK_METRICS_PORT}")
+                if LINK_METRICS_PORT in ports:
+                    for peer in rule.get("from") or [{}]:
+                        role = ((peer.get("namespaceSelector") or {}).get("matchLabels") or {}).get("thyron.io/role")
+                        if set(peer) != {"namespaceSelector"} or role != "observability":
+                            r.fail("K11", f"{where} {name_of(n)}", "the gateway's metrics port admits something other than the observability namespace")
+    if overlay == "hybrid-plane-b":
+        agents = [d for d in workloads if d["metadata"]["name"] == "link-agent"]
+        if not agents:
+            r.fail("K11", where, "no link-agent workload")
+            return
+        a = agents[0]
+        ns = a["metadata"].get("namespace")
+        aw = f"{where} {name_of(a)}"
+        for c in (pod_spec(a) or {}).get("containers") or []:
+            if c.get("ports"):
+                r.fail("K11", aw, "the agent declares container ports; it listens on nothing")
+        for svc in by_kind.get("Service", []):
+            if ((svc.get("spec") or {}).get("selector") or {}).get("app.kubernetes.io/name") == "link-agent":
+                r.fail("K11", f"{where} {name_of(svc)}", "a Service selects the agent")
+        for n in policies_selecting(by_kind, "link-agent", ns, "Ingress"):
+            if (n.get("spec") or {}).get("ingress"):
+                r.fail("K11", f"{where} {name_of(n)}", "a NetworkPolicy admits ingress to the agent")
+        egress = policies_selecting(by_kind, "link-agent", ns, "Egress")
+        if not any((n.get("spec") or {}).get("egress") and not is_dns_only(n) for n in egress):
+            r.fail("K11", aw, "no NetworkPolicy lets the agent reach the control-plane endpoint")
+        for n in egress:
+            for rule in (n.get("spec") or {}).get("egress") or []:
+                ports = [p.get("port") for p in rule.get("ports") or []]
+                if ports and all(p == 53 for p in ports):
+                    continue
+                peers = rule.get("to") or [{}]
+                if ports != [443] or any(set(p) != {"ipBlock"} or p["ipBlock"].get("cidr") == "0.0.0.0/0" for p in peers):
+                    r.fail("K11", f"{where} {name_of(n)}", "the agent may reach more than DNS and TCP 443 on the control-plane endpoint's addresses")
 
 
 def check_kubernetes(r, rendered=None):

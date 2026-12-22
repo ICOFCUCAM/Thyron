@@ -3,10 +3,12 @@ name: infra
 on:
   push:
     paths: ['infra/**', 'tests/e2e/fixtures/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
-            'services/core-api/Dockerfile.dockerignore', 'database/migrations/**', '.github/workflows/infra.yml']
+            'services/core-api/Dockerfile.dockerignore', 'services/hybrid-link/Dockerfile', 'services/hybrid-link/Dockerfile.dockerignore',
+            'database/migrations/**', '.github/workflows/infra.yml']
   pull_request:
     paths: ['infra/**', 'tests/e2e/fixtures/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
-            'services/core-api/Dockerfile.dockerignore', 'database/migrations/**', '.github/workflows/infra.yml']
+            'services/core-api/Dockerfile.dockerignore', 'services/hybrid-link/Dockerfile', 'services/hybrid-link/Dockerfile.dockerignore',
+            'database/migrations/**', '.github/workflows/infra.yml']
 
 permissions:
   contents: read
@@ -133,11 +135,20 @@ jobs:
         run: docker build -f services/core-api/Dockerfile -t thyron/core-api:ci .
       - name: Build the migration image (not pushed)
         run: docker build -f infra/docker/migrate.Dockerfile -t thyron/migrate:ci .
+      - name: Build the hybrid link image (not pushed)
+        run: docker build -f services/hybrid-link/Dockerfile -t thyron/hybrid-link:ci .
       - name: Images run as non-root
         run: |
           set -euo pipefail
           test "$(docker image inspect -f '{{.Config.User}}' thyron/core-api:ci)" = "65532:65532"
           test "$(docker image inspect -f '{{.Config.User}}' thyron/migrate:ci)" = "999:999"
+          test "$(docker image inspect -f '{{.Config.User}}' thyron/hybrid-link:ci)" = "65532:65532"
+      - name: Hybrid link image runs read-only and never prints a key
+        run: |
+          set -euo pipefail
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            thyron/hybrid-link:ci key generate --key-out /tmp/k/tls.key --public-out /tmp/k/tls.pub | tee out.txt
+          ! grep -q 'PRIVATE KEY' out.txt
       - name: Build the web application image with the placeholder page (not pushed)
         run: docker build -f infra/web/Dockerfile --build-arg APP_DIST=tests/e2e/fixtures/placeholder -t thyron/web:ci .
       - name: Web image runs non-root on a read-only file system with its runtime configuration

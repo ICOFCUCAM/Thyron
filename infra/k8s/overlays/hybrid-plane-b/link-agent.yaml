@@ -1,0 +1,133 @@
+# Hybrid link, Plane B: the agent (services/hybrid-link, spec 10 section 2,
+# ADR-0035). It is the only workload that holds the link client certificate
+# and the only one allowed to reach the control-plane endpoint
+# (control-plane-link.yaml). It has no port, no Service and no ingress: it
+# only opens connections out to Plane A. One replica (StatefulSet): it keeps
+# the last verified cancellation list and the staged releases on its volume.
+# The customer's operators approve and install staged releases themselves.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: link-agent
+  namespace: thyron
+automountServiceAccountToken: false
+---
+# The client certificate and key (the key is generated in Plane B; README
+# "CA ceremony"), the link CA certificate and the release-tools trusted keys,
+# all from the customer's own secret store.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: link-agent-tls
+  namespace: thyron
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: thyron
+  target:
+    name: link-agent-tls
+    creationPolicy: Owner
+  data:
+    - secretKey: tls.crt
+      remoteRef: { key: thyron/link-agent, property: tls.crt }
+    - secretKey: tls.key
+      remoteRef: { key: thyron/link-agent, property: tls.key }
+    - secretKey: ca.pem
+      remoteRef: { key: thyron/link-agent, property: ca.pem }
+    - secretKey: trusted-keys.json
+      remoteRef: { key: thyron/release-trust, property: trusted-keys.json }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: link-agent-config
+  namespace: thyron
+data:
+  LINK_DEPLOYMENT: customer-hybrid-01
+  # The control-plane interface endpoint (Terraform output endpoint_dns_name of link-endpoint).
+  LINK_GATEWAY_URL: https://link.thyron.example.invalid
+  # The name in the gateway's certificate, when the endpoint's DNS name differs from it.
+  LINK_SERVER_NAME: link.thyron.example.invalid
+  LINK_CA_CERT_FILE: /etc/thyron-link/tls/ca.pem
+  LINK_TLS_CERT_FILE: /etc/thyron-link/tls/tls.crt
+  LINK_TLS_KEY_FILE: /etc/thyron-link/tls/tls.key
+  LINK_TRUSTED_KEYS_FILE: /etc/thyron-link/tls/trusted-keys.json
+  LINK_STATE_DIR: /var/lib/thyron-link
+  THYRON_PRODUCT_VERSION: 0.1.0
+  LINK_INTERVAL_SECONDS: "60"
+  LINK_RELEASE_INTERVAL_SECONDS: "21600"
+  LINK_MAX_BACKOFF_SECONDS: "900"
+  # Through the customer's HTTPS proxy instead of the endpoint, if its policy requires one:
+  # HTTPS_PROXY: http://proxy.customer.example.invalid:3128 (and allow egress to the proxy instead).
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: link-agent
+  namespace: thyron
+  labels:
+    app.kubernetes.io/name: link-agent
+    app.kubernetes.io/part-of: thyron
+    thyron.io/phase: app
+spec:
+  replicas: 1
+  serviceName: link-agent
+  podManagementPolicy: OrderedReady
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: link-agent
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: link-agent
+        app.kubernetes.io/part-of: thyron
+    spec:
+      serviceAccountName: link-agent
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: link-agent
+          image: registry.example.invalid/thyron/hybrid-link:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [agent]
+          envFrom:
+            - configMapRef:
+                name: link-agent-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            - { name: tls, mountPath: /etc/thyron-link/tls, readOnly: true }
+            - { name: state, mountPath: /var/lib/thyron-link }
+      volumes:
+        - name: tls
+          secret:
+            secretName: link-agent-tls
+            defaultMode: 0400
+  volumeClaimTemplates:
+    - metadata:
+        name: state
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: customer-standard
+        resources:
+          requests:
+            # The verified cancellation list, the agent's state and staged releases.
+            storage: 50Gi

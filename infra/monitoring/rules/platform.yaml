@@ -47,3 +47,50 @@ groups:
           summary: "Tenant {{ $labels.tenant_id }} has used {{ $value | humanizePercentage }} of its AI budget"
           description: "AI spend of the tenant for the current budget period is above 90% (specification 23 ALR-15). The customer administrator is notified in the product; AI tasks stop at the budget."
           runbook_url: docs/runbooks/ai-spend-near-budget.md
+
+  # Hybrid link (services/hybrid-link, M14): the Plane A gateway's series.
+  - name: thyron-hybrid-link-alerts
+    rules:
+      - alert: ThyronHybridLinkCertificateExpiring
+        expr: |
+          (min by (deployment_id) (thyron_link_client_certificate_expiry_timestamp_seconds) - time()) < 432000
+        for: 1h
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-team
+          alert_id: THY-MON-21
+        annotations:
+          summary: "The hybrid link certificate of {{ $labels.deployment_id }} expires in {{ $value | humanizeDuration }}"
+          description: "The Plane B agent of deployment {{ $labels.deployment_id }} last connected with a client certificate that expires within 5 days. Client certificates live 30 days and are rotated with a third of their life left (services/hybrid-link README, Rotation), so rotation has been missed. On expiry the gateway refuses the agent: heartbeats stop and cancellation lists and updates no longer reach the site."
+          runbook_url: docs/runbooks/hybrid-link-certificate-expiring.md
+
+      - alert: ThyronHybridLinkCrlExpiring
+        expr: |
+          (min by (deployment_id, region) (thyron_link_crl_next_update_timestamp_seconds) - time()) < 604800
+        for: 15m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: THY-MON-19
+        annotations:
+          summary: "The hybrid link CRL in {{ $labels.deployment_id }} expires in {{ $value | humanizeDuration }}"
+          description: "The certificate revocation list the hybrid link gateway applies reaches its nextUpdate within 7 days (CRLs are signed for 30 days at the CA ceremony). After it, the TLS handshake refuses every Plane B agent of every hybrid customer. A new CRL must be signed at the CA ceremony and published to the gateway's secret store."
+          runbook_url: docs/runbooks/hybrid-link-crl-expiring.md
+
+      - alert: ThyronHybridLocationDrift
+        expr: |
+          max by (deployment_id, kind) (thyron_link_location_drift) > 0
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: compliance
+          alert_id: THY-MON-20
+          notify: security
+          scope: deployment
+        annotations:
+          summary: "Hybrid deployment {{ $labels.deployment_id }} reports a {{ $labels.kind }} location outside its registration"
+          description: "The Plane B agent of {{ $labels.deployment_id }} reports a {{ $labels.kind }} location that is not among the deployment's registered locations (recorded in the link CA allow-list from commercial.deployment_registrations; NFR-DRS-01 to NFR-DRS-03). Security on-call is informed."
+          runbook_url: docs/runbooks/hybrid-location-drift.md

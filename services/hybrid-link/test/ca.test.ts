@@ -101,7 +101,7 @@ describe('link CA', () => {
     expect(crl.revokedSerials).toEqual([a.serial]);
     expect(ca.register.crl_number).toBe(2);
     expect(crl.nextUpdate.getTime() - crl.thisUpdate.getTime()).toBeGreaterThan(7 * DAY - 120_000);
-    await expect(makeCrl(ca, { days: 32 })).rejects.toThrow(/at most 31/);
+    await expect(makeCrl(ca, { days: 93 })).rejects.toThrow(/at most 92/);
     const list = makeAllowList(ca);
     expect(list.entries.map((e) => e.serial)).toEqual([b.serial]);
     expect(list.entries[0]).toMatchObject({ deployment_code: OTHER.code, deployment_id: OTHER.id });

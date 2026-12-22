@@ -123,8 +123,8 @@ async function caCommand(a: ReturnType<typeof args>) {
 async function gatewayCommand() {
   const tokenFile = optEnv('CONTROL_PLANE_TOKEN_FILE');
   const token = tokenFile ? fileTokenSource(tokenFile) : clientCredentialsTokenSource({
-    tokenUrl: env('STAFF_TOKEN_URL'), clientId: env('STAFF_CLIENT_ID'), clientSecretFile: env('STAFF_CLIENT_SECRET_FILE'),
-    audience: optEnv('STAFF_TOKEN_AUDIENCE'), scope: optEnv('STAFF_TOKEN_SCOPE'),
+    tokenUrl: env('STAFF_OAUTH_ENDPOINT'), clientId: env('STAFF_CLIENT_ID'), clientSecretFile: env('STAFF_CLIENT_SECRET_FILE'),
+    audience: optEnv('STAFF_AUDIENCE'), scope: optEnv('STAFF_SCOPE'),
   });
   const g = new Gateway({
     host: env('LINK_LISTEN_HOST', '0.0.0.0'), port: numEnv('LINK_PORT', 8443),

@@ -45,6 +45,8 @@ jobs:
       - run: npm run build
       - name: Unit tests
         run: npm test
+      - name: Hybrid link end to end on 127.0.0.1 (CA, gateway, agent; the agent process holds no listening socket)
+        run: npm test -w @thyron/hybrid-link -- test/e2e.test.ts
       - name: Integration tests (API against PostgreSQL)
         run: npm run test:integration
       - name: Reliability tests (concurrent workers, faults, redelivery)
