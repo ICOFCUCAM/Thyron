@@ -13,12 +13,12 @@ INSERT INTO global.countries (id, iso_code, name, status) VALUES
   ('c0000000-0000-0000-0000-000000001901', 'YY', 'Yland', 'supported'),
   ('c0000000-0000-0000-0000-000000001902', 'XQ', 'Xqland', 'supported');
 -- Yland: data in yy-1 and yy-2 only, AI in yy-ai, no transfers abroad, customer-managed keys required.
-INSERT INTO national.environments (id, country_id, name, default_language, data_region, processing_regions, ai_processing_regions,
+INSERT INTO national.environments (id, country_id, name, default_language, default_currency, data_region, processing_regions, ai_processing_regions,
                                    cross_border_transfers, security_requirements) VALUES
-  ('e0000000-0000-0000-0000-000000001901', 'c0000000-0000-0000-0000-000000001901', 'Yland national', 'en', 'yy-1', '{yy-1,yy-2}', '{yy-ai}',
+  ('e0000000-0000-0000-0000-000000001901', 'c0000000-0000-0000-0000-000000001901', 'Yland national', 'en', 'EUR', 'yy-1', '{yy-1,yy-2}', '{yy-ai}',
    'prohibited', '{"customer_managed_keys": true}'),
 -- Xqland: data in xq-1, transfers abroad with safeguards.
-  ('e0000000-0000-0000-0000-000000001902', 'c0000000-0000-0000-0000-000000001902', 'Xqland national', 'en', 'xq-1', '{xq-1}', '{xq-ai}',
+  ('e0000000-0000-0000-0000-000000001902', 'c0000000-0000-0000-0000-000000001902', 'Xqland national', 'en', 'EUR', 'xq-1', '{xq-1}', '{xq-ai}',
    'with_safeguards', '{}');
 INSERT INTO organisation.tenants (id, national_environment_id, tenant_type, edition, legal_name, status) VALUES
   ('a1900000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000001901', 'government', 'sovereign', 'Yland Interior', 'onboarding'),

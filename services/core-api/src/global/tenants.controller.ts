@@ -28,7 +28,7 @@ const ContractCreate = z.strictObject({ tenant_id: z.guid(), reference: z.string
   contract_type: z.enum(['master_services', 'programme', 'agency_partner', 'enterprise', 'pilot']),
   approval_authority: z.enum(['commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security']),
   status: z.enum(['draft', 'negotiation']).default('draft'), term_start: date.optional(), term_end: date.optional(),
-  currency: z.string().regex(/^[A-Z]{3}$/).default('USD'), total_contract_value_minor: z.number().int().min(0).optional() });
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(), total_contract_value_minor: z.number().int().min(0).optional() });
 const ContractUpdate = z.strictObject({ status: z.enum(['negotiation', 'signed', 'active', 'expired', 'terminated']).optional(),
   approved_by: z.string().trim().min(2).max(200).optional(), signed_at: z.iso.datetime({ offset: true }).optional(),
   term_start: date.optional(), term_end: date.optional(), total_contract_value_minor: z.number().int().min(0).optional(), reason });
@@ -161,7 +161,7 @@ export class TenantsController {
     const row = await this.db.tx(s, async (c) => {
       const r = (await c.query(`INSERT INTO commercial.contracts (tenant_id, reference, contract_type, approval_authority, status, term_start, term_end, currency, total_contract_value_minor)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${CONTRACT}`, [b.tenant_id, b.reference, b.contract_type, b.approval_authority, b.status,
-        b.term_start ?? null, b.term_end ?? null, b.currency, b.total_contract_value_minor ?? null])).rows[0];
+        b.term_start ?? null, b.term_end ?? null, b.currency ?? null, b.total_contract_value_minor ?? null])).rows[0];
       await auditStaff(c, req, s, { action: 'commercial.contract.created', objectType: 'contract', objectId: r.id, details: { tenant_id: r.tenant_id, reference: r.reference } });
       return r;
     });
