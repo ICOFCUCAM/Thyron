@@ -1557,6 +1557,113 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/licences/{licenceId}/terms:
+    get:
+      operationId: getLicenceTerms
+      summary: A licence's terms (11 §4.3)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M12)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). `data` is null while no terms are recorded.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicenceTermsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: recordLicenceTerms
+      summary: Record or replace a licence's terms (11 §4.3)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M12)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Emits `licence.entitlement.changed` with the changed fields when something changes; a terminated licence is `409 commercial.licence_terminated`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LicenceTermsRecord'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicenceTermsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /global/entitlements:
     get:
       operationId: listEntitlementsForAdmin
@@ -15298,6 +15405,170 @@ components:
       required:
       - status
       - reason
+      additionalProperties: false
+    LicenceTerms:
+      type: object
+      properties:
+        licence_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        jurisdictions:
+          type: array
+          items:
+            type: string
+          description: Permitted operating jurisdictions (codes of the national environment)
+        environments:
+          type: integer
+          minimum: 1
+        institutional_users:
+          type: integer
+          minimum: 1
+        connected_accounts:
+          type: integer
+          minimum: 0
+        api_requests_per_minute:
+          type: integer
+          minimum: 1
+        data_limits:
+          type: object
+          additionalProperties:
+            type: number
+        deployment_model:
+          type: string
+          enum:
+          - vendor_operated
+          - customer_operated
+          - hybrid
+        affiliates:
+          type: array
+          items:
+            type: string
+        subcontracting_rights:
+          type:
+          - string
+          - 'null'
+        partner_rights:
+          type:
+          - string
+          - 'null'
+        renewal_terms:
+          type:
+          - string
+          - 'null'
+        support_entitlement:
+          type: string
+        audit_rights:
+          type: string
+      required:
+      - licence_id
+      - tenant_id
+      - jurisdictions
+      - environments
+      - institutional_users
+      - deployment_model
+      - support_entitlement
+      - audit_rights
+      description: What a licence covers (specification 11 section 4.3), as its offline licence file carries it. Deployment registrations are
+        checked against its deployment model and number of environments.
+      additionalProperties: false
+    LicenceTermsEnvelope:
+      type: object
+      properties:
+        data:
+          oneOf:
+          - $ref: '#/components/schemas/LicenceTerms'
+          - type: 'null'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    LicenceTermsRecord:
+      type: object
+      properties:
+        jurisdictions:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+        environments:
+          type: integer
+          minimum: 1
+          maximum: 100
+        institutional_users:
+          type: integer
+          minimum: 1
+        connected_accounts:
+          type: integer
+          minimum: 0
+          description: Default 0
+        api_requests_per_minute:
+          type: integer
+          minimum: 1
+          description: Default 600
+        data_limits:
+          type: object
+          additionalProperties:
+            type: number
+        deployment_model:
+          type: string
+          enum:
+          - vendor_operated
+          - customer_operated
+          - hybrid
+        affiliates:
+          type: array
+          items:
+            type: string
+            minLength: 2
+            maxLength: 200
+          maxItems: 50
+        subcontracting_rights:
+          type:
+          - string
+          - 'null'
+          minLength: 2
+          maxLength: 2000
+        partner_rights:
+          type:
+          - string
+          - 'null'
+          minLength: 2
+          maxLength: 2000
+        renewal_terms:
+          type:
+          - string
+          - 'null'
+          minLength: 2
+          maxLength: 2000
+        support_entitlement:
+          type: string
+          minLength: 2
+          maxLength: 2000
+        audit_rights:
+          type: string
+          minLength: 2
+          maxLength: 2000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - jurisdictions
+      - environments
+      - institutional_users
+      - deployment_model
+      - support_entitlement
+      - audit_rights
+      - reason
+      description: Replaces the licence's terms; sending the same terms again changes nothing.
       additionalProperties: false
     ModuleActivation:
       type: object

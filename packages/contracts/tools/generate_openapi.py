@@ -457,6 +457,23 @@ S['LicenceCreate'] = obj({'contract_id': T('uuid'), 'licence_model': E('subscrip
     'term_start': T('date'), 'exclusive': T('bool'), 'transferable': T('bool')}, ['contract_id', 'licence_model', 'edition', 'licensed_entity', 'term_start'],
     'Issued only under a signed or active contract; the end date of a subscription is computed; the terms never change.')
 S['LicenceStatusChange'] = obj({'status': E('active', 'suspended', 'terminated'), 'reason': T('text', minLength=5, maxLength=500)}, ['status', 'reason'])
+LT = T('text', minLength=2, maxLength=2000)
+S['LicenceTerms'] = obj({'licence_id': T('uuid'), 'tenant_id': T('uuid'), 'jurisdictions': T('texts', description='Permitted operating jurisdictions (codes of the national environment)'),
+    'environments': T('int', minimum=1), 'institutional_users': T('int', minimum=1), 'connected_accounts': T('int', minimum=0), 'api_requests_per_minute': T('int', minimum=1),
+    'data_limits': {'type': 'object', 'additionalProperties': {'type': 'number'}}, 'deployment_model': E('vendor_operated', 'customer_operated', 'hybrid'),
+    'affiliates': T('texts'), 'subcontracting_rights': NUL(T('text')), 'partner_rights': NUL(T('text')), 'renewal_terms': NUL(T('text')),
+    'support_entitlement': T('text'), 'audit_rights': T('text')},
+    ['licence_id', 'tenant_id', 'jurisdictions', 'environments', 'institutional_users', 'deployment_model', 'support_entitlement', 'audit_rights'],
+    'What a licence covers (specification 11 section 4.3), as its offline licence file carries it. Deployment registrations are checked against its deployment model and number of environments.')
+S['LicenceTermsEnvelope'] = obj({'data': NUL(ref('LicenceTerms')), 'meta': ref('Meta')}, ['data', 'meta'])
+S['LicenceTermsRecord'] = obj({'jurisdictions': {'type': 'array', 'items': T('text', pattern='^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$'), 'minItems': 1, 'maxItems': 100, 'uniqueItems': True},
+    'environments': T('int', minimum=1, maximum=100), 'institutional_users': T('int', minimum=1), 'connected_accounts': T('int', minimum=0, description='Default 0'),
+    'api_requests_per_minute': T('int', minimum=1, description='Default 600'), 'data_limits': {'type': 'object', 'additionalProperties': {'type': 'number'}},
+    'deployment_model': E('vendor_operated', 'customer_operated', 'hybrid'), 'affiliates': {'type': 'array', 'items': T('text', minLength=2, maxLength=200), 'maxItems': 50},
+    'subcontracting_rights': NUL(LT), 'partner_rights': NUL(LT), 'renewal_terms': NUL(LT), 'support_entitlement': LT, 'audit_rights': LT,
+    'reason': T('text', minLength=5, maxLength=500)},
+    ['jurisdictions', 'environments', 'institutional_users', 'deployment_model', 'support_entitlement', 'audit_rights', 'reason'],
+    'Replaces the licence\'s terms; sending the same terms again changes nothing.')
 S['ModuleActivation'] = obj({'licence_id': T('uuid'), 'module_code': T('text'), 'workspace_id': T('uuid', description='Omit for the whole customer'),
     'limits': {'type': 'object', 'additionalProperties': {'type': 'number'}},
     'charge': obj({'amount_minor': T('int', minimum=1), 'currency': T('cur'), 'period': E('monthly', 'annual', 'one_off')}, ['amount_minor', 'currency', 'period']),
@@ -956,6 +973,11 @@ op('post', '/global/licences', 'issueLicence', 'Issue a licence under a signed c
    staff=True, source=M4, desc=CA_NOTE)
 op('patch', '/global/licences/{licenceId}', 'updateLicenceStatus', 'Suspend, restore or terminate a licence', 'Global', CA, body='LicenceStatusChange', resp='Licence', ws=False,
    staff=True, source=M4, desc=CA_NOTE)
+op('get', '/global/licences/{licenceId}/terms', 'getLicenceTerms', 'A licence\'s terms (11 §4.3)', 'Global', CA, resp='LicenceTerms', ws=False, staff=True,
+   source='editor (M12)', desc=CA_NOTE + ' `data` is null while no terms are recorded.')
+op('put', '/global/licences/{licenceId}/terms', 'recordLicenceTerms', 'Record or replace a licence\'s terms (11 §4.3)', 'Global', CA, body='LicenceTermsRecord', resp='LicenceTerms',
+   ws=False, staff=True, source='editor (M12)', errors=('400', '401', '403', '404', '409', '429'),
+   desc=CA_NOTE + ' Emits `licence.entitlement.changed` with the changed fields when something changes; a terminated licence is `409 commercial.licence_terminated`.')
 op('get', '/global/entitlements', 'listEntitlementsForAdmin', 'List module entitlements', 'Global', CA, lst=True, resp='ModuleEntitlement', ws=False, staff=True, source=M4,
    query=TQ, desc=CA_NOTE)
 op('post', '/global/entitlements', 'activateModule', 'Activate a module for a customer or one of its workspaces', 'Global', CA, body='ModuleActivation', resp='ModuleEntitlement',

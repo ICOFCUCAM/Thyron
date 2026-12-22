@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -7,7 +7,7 @@ import type { StaffPrincipal } from '../auth/staff';
 import { StaffDbService } from '../db/staff-db.service';
 import { envelope } from '../http/envelope';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
-import { Problems } from '../http/problem';
+import { ApiProblem, Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
 import { newInvitationToken } from '../organisation/customer-actions';
 import { auditStaff } from './staff-actions';
@@ -37,6 +37,16 @@ const LicenceCreate = z.strictObject({ contract_id: z.guid(), licence_model: z.e
   term_months: z.union([z.literal(12), z.literal(36), z.literal(60)]).optional(), term_start: date,
   exclusive: z.boolean().default(false), transferable: z.boolean().default(false) });
 const LicenceStatus = z.strictObject({ status: z.enum(['active', 'suspended', 'terminated']), reason });
+const longText = z.string().trim().min(2).max(2000);
+/** What a licence covers (specification 11 §4.3; commercial.licence_entitlements, migration 0004): also what its offline licence file carries. */
+const LicenceTerms = z.strictObject({
+  jurisdictions: z.array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/, 'must be a jurisdiction code')).min(1).max(100)
+    .refine((a) => new Set(a).size === a.length, 'lists each jurisdiction once'),
+  environments: z.number().int().min(1).max(100), institutional_users: z.number().int().min(1), connected_accounts: z.number().int().min(0).default(0),
+  api_requests_per_minute: z.number().int().min(1).default(600), data_limits: z.record(z.string(), z.number()).default({}),
+  deployment_model: z.enum(['vendor_operated', 'customer_operated', 'hybrid']), affiliates: z.array(z.string().trim().min(2).max(200)).max(50).default([]),
+  subcontracting_rights: longText.nullable().optional(), partner_rights: longText.nullable().optional(), renewal_terms: longText.nullable().optional(),
+  support_entitlement: longText, audit_rights: longText, reason });
 const EntitlementCreate = z.strictObject({ licence_id: z.guid(), module_code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), workspace_id: z.guid().optional(),
   limits: z.record(z.string(), z.number()).default({}),
   /** Add-on modules (billing class add_on, such as political own-mention monitoring) carry their charge (migration 0011). */
@@ -63,6 +73,8 @@ const CONTRACT = `id, tenant_id, reference, contract_type, status, approval_auth
   to_char(term_end, 'YYYY-MM-DD') AS term_end, currency, total_contract_value_minor, created_at`;
 const LICENCE = `id, tenant_id, contract_id, licence_model, edition, licensed_entity, licensed_version_scope, term_months, to_char(term_start, 'YYYY-MM-DD') AS term_start,
   to_char(term_end, 'YYYY-MM-DD') AS term_end, exclusive, transferable, status, created_at`;
+const TERMS = `licence_id, tenant_id, jurisdictions, environments, institutional_users, connected_accounts, api_requests_per_minute, data_limits, deployment_model,
+  affiliates, subcontracting_rights, partner_rights, renewal_terms, support_entitlement, audit_rights`;
 const ENTITLEMENT = 'id, tenant_id, licence_id, module_code, workspace_id, enabled, limits, activated_at, deactivated_at, charge_minor, charge_currency, charge_period';
 
 /**
@@ -208,6 +220,60 @@ export class TenantsController {
       const { row: r } = await patch(c, 'commercial.licences', id, { status: b.status }, ['status'], LICENCE);
       await auditStaff(c, req, s, { action: 'commercial.licence.status_changed', objectType: 'licence', objectId: id, reason: b.reason, details: { tenant_id: r.tenant_id, status: r.status },
         event: { type: 'licence.entitlement.changed', aggregateId: id, payload: { licence_id: id, tenant_id: r.tenant_id, changed_fields: ['status'], status: r.status } } });
+      return r;
+    });
+    return envelope(req, row);
+  }
+
+  /** The licence's terms (11 §4.3), or null when none are recorded yet. */
+  @Get('licences/:licenceId/terms')
+  @Staff('commercial_admin')
+  async licenceTerms(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('licenceId') id: string) {
+    uuidParam('licenceId', id);
+    const row = await this.db.tx(s, async (c) => {
+      if ((await c.query('SELECT 1 FROM commercial.licences WHERE id = $1', [id])).rowCount === 0) throw Problems.notFound();
+      return (await c.query(`SELECT ${TERMS} FROM commercial.licence_entitlements WHERE licence_id = $1`, [id])).rows[0] ?? null;
+    });
+    return envelope(req, row);
+  }
+
+  /**
+   * Records or replaces what a licence covers: jurisdictions, environments,
+   * users, connected accounts, API capacity, deployment model, affiliates,
+   * support and audit rights (11 §4.3). Deployment registrations are checked
+   * against its deployment model and number of environments (migration
+   * 0023). Sending the same terms again changes nothing.
+   */
+  @Put('licences/:licenceId/terms')
+  @Staff('commercial_admin')
+  async recordLicenceTerms(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('licenceId') id: string, @Body() body: unknown) {
+    uuidParam('licenceId', id);
+    const b = parseBody(LicenceTerms, body);
+    const row = await this.db.tx(s, async (c) => {
+      const licence = (await c.query('SELECT tenant_id, status FROM commercial.licences WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      if (!licence) throw Problems.notFound();
+      if (licence.status === 'terminated') throw new ApiProblem(409, 'commercial.licence_terminated', 'The licence is terminated', 'Issue a new licence.');
+      const before = (await c.query(`SELECT ${TERMS} FROM commercial.licence_entitlements WHERE licence_id = $1`, [id])).rows[0] ?? null;
+      const values = [id, licence.tenant_id, b.jurisdictions, b.environments, b.institutional_users, b.connected_accounts, b.api_requests_per_minute,
+        JSON.stringify(b.data_limits), b.deployment_model, b.affiliates, b.subcontracting_rights ?? null, b.partner_rights ?? null, b.renewal_terms ?? null,
+        b.support_entitlement, b.audit_rights];
+      const r = (await c.query(`INSERT INTO commercial.licence_entitlements (licence_id, tenant_id, jurisdictions, environments, institutional_users, connected_accounts,
+          api_requests_per_minute, data_limits, deployment_model, affiliates, subcontracting_rights, partner_rights, renewal_terms, support_entitlement, audit_rights)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14, $15)
+        ON CONFLICT (licence_id) DO UPDATE SET jurisdictions = EXCLUDED.jurisdictions, environments = EXCLUDED.environments,
+          institutional_users = EXCLUDED.institutional_users, connected_accounts = EXCLUDED.connected_accounts, api_requests_per_minute = EXCLUDED.api_requests_per_minute,
+          data_limits = EXCLUDED.data_limits, deployment_model = EXCLUDED.deployment_model, affiliates = EXCLUDED.affiliates,
+          subcontracting_rights = EXCLUDED.subcontracting_rights, partner_rights = EXCLUDED.partner_rights, renewal_terms = EXCLUDED.renewal_terms,
+          support_entitlement = EXCLUDED.support_entitlement, audit_rights = EXCLUDED.audit_rights
+        RETURNING ${TERMS}`, values)).rows[0];
+      const changed = before === null ? Object.keys(r).filter((k) => k !== 'licence_id' && k !== 'tenant_id')
+        : Object.keys(r).filter((k) => JSON.stringify(r[k]) !== JSON.stringify(before[k]));
+      if (changed.length > 0) {
+        await auditStaff(c, req, s, { action: 'commercial.licence.terms_recorded', objectType: 'licence', objectId: id, reason: b.reason,
+          details: { tenant_id: r.tenant_id, fields: changed },
+          event: { type: 'licence.entitlement.changed', aggregateId: id, payload: { licence_id: id, tenant_id: r.tenant_id, changed_fields: changed.map((k) => `terms.${k}`),
+            status: licence.status } } });
+      }
       return r;
     });
     return envelope(req, row);
