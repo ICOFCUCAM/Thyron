@@ -67,6 +67,57 @@ describe('the files', () => {
   });
 });
 
+// Milestone M14: Ghana prepared as the candidate second launch country
+// (docs/pilot/launch-gh.md, docs/pilot/backup-locations.md).
+describe('Ghana (M14)', () => {
+  const variant = () => read<NationalConfig>('countries/gh-backup-abroad.example.json');
+
+  it('uses the English (Ghana) language pack of migration 0029 as its default language', () => {
+    expect(gh().environment.default_language).toBe('en-GH');
+    expect(us().environment.default_language).toBe('en-US');
+  });
+
+  it('the prepared backup-abroad variant is a valid national configuration, and the default file is unchanged in residency', () => {
+    expect(validateNationalConfig(variant())).toEqual([]);
+    expect(validatePilot(ghPilot(), variant())).toEqual([]);
+    const residency = (c: NationalConfig) => (c.environment.configuration as { residency: Record<string, unknown> }).residency;
+    expect(residency(gh()).backup_region).toBeNull();
+    expect(residency(variant()).backup_region).toEqual(expect.any(String));
+    // The variant changes only the backup decision: same regions, transfer setting, rules and availability.
+    const strip = (c: NationalConfig) => {
+      const x = JSON.parse(JSON.stringify(c)) as Record<string, unknown> & { environment: { configuration: Record<string, unknown> } };
+      delete x.revision; delete x.change_reason;
+      delete x.environment.configuration.residency;
+      return canonical(x);
+    };
+    expect(strip(variant())).toEqual(strip(gh()));
+    for (const k of ['data_region', 'processing_regions', 'ai_processing_regions', 'cross_border_transfers'] as const) {
+      expect(variant().environment[k]).toEqual(gh().environment[k]);
+    }
+    // The backup region is not added to the environment's regions: it stays a transfer.
+    const backup = residency(variant()).backup_region as string;
+    expect([variant().environment.data_region, ...variant().environment.processing_regions]).not.toContain(backup);
+  });
+
+  it('the backup options have the consequences docs/pilot/backup-locations.md describes', () => {
+    const d = ghPilot().deployment;
+    // Option A (as in the example pilot): backups in the data region. The database's residency rule accepts it,
+    // but the Terraform contract refuses a vendor-operated deployment whose backups are all in its data locations.
+    expect(d.deployment_model).toBe('vendor_operated');
+    expect(d.backup_locations.every((x) => d.data_storage_locations.includes(x))).toBe(true);
+    expect(residencyProblem(gh().environment, d)).toBeNull();
+    // Option B: a second region abroad needs a documented transfer mechanism on the registration.
+    const backup = (variant().environment.configuration as { residency: { backup_region: string } }).residency.backup_region;
+    const abroad = { ...d, backup_locations: [backup] };
+    expect(residencyProblem(variant().environment, abroad)).toEqual({ code: 'commercial.transfer_mechanism_required', outside: [backup] });
+    expect(residencyProblem(variant().environment, { ...abroad, transfer_mechanism: 'Documented transfer mechanism, reference to counsel\'s record' })).toBeNull();
+    expect(validatePilot({ ...ghPilot(), deployment: { ...abroad, transfer_mechanism: 'Documented transfer mechanism' } }, variant())).toEqual([]);
+    // Were transfers prohibited, no mechanism would help.
+    expect(residencyProblem({ ...variant().environment, cross_border_transfers: 'prohibited' }, { ...abroad, transfer_mechanism: 'Documented transfer mechanism' }))
+      .toEqual({ code: 'commercial.residency_violation', outside: [backup] });
+  });
+});
+
 describe('planning', () => {
   it('environment: shared settings are patched; residency is fixed once active', () => {
     const want = us().environment;

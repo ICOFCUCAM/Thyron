@@ -1,0 +1,123 @@
+{
+  "format": "thyron.national-configuration/1",
+  "revision": "gh-backup-abroad-2026-12-22.1",
+  "change_reason": "Prepared variant of the Ghana national configuration: backups in a second region abroad under a documented transfer mechanism (docs/pilot/backup-locations.md, option B). Not the default; applying it needs the owner's decision and counsel's review",
+  "country": { "iso_code": "GH", "name": "Ghana", "status": "supported" },
+  "environment": {
+    "name": "Ghana national",
+    "default_language": "en-GH",
+    "additional_languages": [],
+    "time_zones": ["Africa/Accra"],
+    "default_currency": "GHS",
+    "data_region": "af-south-1",
+    "processing_regions": ["af-south-1"],
+    "ai_processing_regions": ["af-south-1"],
+    "cross_border_transfers": "with_safeguards",
+    "security_requirements": {
+      "session_timeout_minutes": 30,
+      "phishing_resistant_mfa": false,
+      "customer_managed_keys": false,
+      "ip_allowlist_required": true
+    },
+    "configuration": {
+      "legal_review": {
+        "status": "pending_counsel_review",
+        "notice": "The rules in this environment are placeholders. They are not legal advice and do not state that any requirement is met. Qualified counsel for Ghana must review and approve them before the environment is activated."
+      },
+      "residency": {
+        "primary_data_region": "af-south-1",
+        "backup_region": "eu-west-1",
+        "backup_transfer": {
+          "transfer_mechanism_required": true,
+          "transfer_mechanism": null,
+          "note": "The backup region is illustrative: the owner chooses it with counsel. Every deployment registration that keeps a backup there must record the documented transfer mechanism (transfer_mechanism); without it the database refuses the registration (commercial.transfer_mechanism_required). What the mechanism must be is for Ghanaian counsel (GH-2.4)."
+        },
+        "note": "Option B of docs/pilot/backup-locations.md. Data and processing stay in af-south-1; database and object-storage backups are copied to a second region outside the environment's regions, so the backup is a cross-border transfer under the with_safeguards setting. The backup region is deliberately not added to processing_regions: the database would then treat it as inside the environment and ask for no transfer mechanism."
+      },
+      "requirement_areas": ["election", "political_advertising", "privacy", "data_protection", "platform_rules", "accessibility", "records", "intelligence_law", "evidence"]
+    },
+    "activate_when_approved": true
+  },
+  "platform_deployments": [
+    { "code": "af-shared-1", "deployment_mode": "shared_cloud", "region": "af-south-1" }
+  ],
+  "jurisdictions": [
+    { "code": "GH", "name": "Ghana (national)", "level": "national" },
+    { "code": "GH-AA", "name": "Greater Accra", "level": "region", "parent": "GH" },
+    { "code": "GH-AH", "name": "Ashanti", "level": "region", "parent": "GH" },
+    { "code": "GH-NP", "name": "Northern", "level": "region", "parent": "GH" },
+    { "code": "GH-WP", "name": "Western", "level": "region", "parent": "GH" }
+  ],
+  "jurisdiction_profiles": [
+    { "jurisdiction": "GH", "profile_type": "data_protection", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Data protection: collection, access, retention, deletion and transfer of personal data",
+      "questions_for_counsel": ["Which national data protection requirements apply, and to which customer categories?", "May personal data be stored or backed up outside Ghana, and which safeguards would be needed?", "Is registration with or notification to an authority required?"],
+      "checks": [] } },
+    { "jurisdiction": "GH", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Privacy of communications and public-source monitoring",
+      "questions_for_counsel": ["Which limits apply to monitoring public sources for each customer category?"],
+      "checks": [] } },
+    { "jurisdiction": "GH", "profile_type": "election", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Election rules and election-period communications",
+      "questions_for_counsel": ["What limits apply to government and political communications during election periods?"],
+      "checks": [] } },
+    { "jurisdiction": "GH", "profile_type": "political_advertising", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Political advertising: sponsor, funding and disclosure records",
+      "questions_for_counsel": ["Which sponsor and disclosure records must be kept?"],
+      "checks": [] } },
+    { "jurisdiction": "GH", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Public records retention and archives for government customers",
+      "questions_for_counsel": ["Which retention obligations apply to a government customer's published communications?"],
+      "checks": [] } },
+    { "jurisdiction": "GH", "profile_type": "accessibility", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Accessibility of published content",
+      "questions_for_counsel": ["Which accessibility and language-of-publication requirements apply to government customers?"],
+      "checks": [] } },
+    { "jurisdiction": "GH", "profile_type": "platform_rules", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Platform rules: provider-specific political content and automation policies",
+      "questions_for_counsel": ["Which provider policies apply to each customer category in Ghana?"],
+      "checks": [] } },
+    { "jurisdiction": "GH", "profile_type": "intelligence_law", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Legal basis for public-source intelligence and crime-intelligence support",
+      "questions_for_counsel": ["What legal authorisation would a customer need for the intelligence modules?"],
+      "checks": [] } },
+    { "jurisdiction": "GH", "profile_type": "evidence", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Digital evidence: custody, integrity and court export",
+      "questions_for_counsel": ["Which custody records are expected for evidence exported for proceedings?"],
+      "checks": [] } },
+    { "jurisdiction": "GH-AA", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Regional records retention (Greater Accra)", "questions_for_counsel": ["Do regional or metropolitan, municipal and district assembly customers have their own retention obligations?"], "checks": [] } }
+  ],
+  "platform_availability": [
+    { "platform": "facebook",  "status": "unverified", "note": "To verify for Ghana: developer app review, Pages permissions and political content policy" },
+    { "platform": "instagram", "status": "unverified", "note": "To verify for Ghana: professional account permissions" },
+    { "platform": "x",         "status": "unverified", "note": "To verify for Ghana: API access tier and automation rules" },
+    { "platform": "linkedin",  "status": "unverified", "note": "To verify for Ghana: organisation page permissions" },
+    { "platform": "tiktok",    "status": "unavailable", "note": "Not offered at launch in this example; to verify before offering" },
+    { "platform": "youtube",   "status": "unverified", "note": "To verify for Ghana: Data API quota and channel permissions" }
+  ],
+  "service_availability": [
+    { "module": "platform_admin",   "status": "available" },
+    { "module": "comms_ops",        "status": "available" },
+    { "module": "analytics",        "status": "available" },
+    { "module": "governance",       "status": "available" },
+    { "module": "incident",         "status": "available" },
+    { "module": "integration",      "status": "restricted", "restriction_note": "API access only for integrations reviewed by THYRON" },
+    { "module": "media_monitoring", "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the privacy and intelligence-law profiles" },
+    { "module": "psi",              "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the privacy and intelligence-law profiles" },
+    { "module": "threat_detection", "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the intelligence-law profile" },
+    { "module": "evidence",         "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the evidence profile" },
+    { "module": "crime_intel",      "status": "unavailable", "restriction_note": "Needs an approved intelligence-law profile (migration 0014)" },
+    { "module": "own_mention_monitoring", "status": "unavailable", "restriction_note": "Political organisation add-on not offered in this example" }
+  ]
+}

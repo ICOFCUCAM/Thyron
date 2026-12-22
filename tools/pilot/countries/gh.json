@@ -1,11 +1,11 @@
 {
   "format": "thyron.national-configuration/1",
-  "revision": "gh-2026-12-22.1",
+  "revision": "gh-2026-12-22.2",
   "change_reason": "Worked example of a second national configuration (Ghana), applied from tools/pilot/countries/gh.json",
   "country": { "iso_code": "GH", "name": "Ghana", "status": "supported" },
   "environment": {
     "name": "Ghana national",
-    "default_language": "en",
+    "default_language": "en-GH",
     "additional_languages": [],
     "time_zones": ["Africa/Accra"],
     "default_currency": "GHS",
@@ -27,7 +27,7 @@
       "residency": {
         "primary_data_region": "af-south-1",
         "backup_region": null,
-        "note": "Hosting in an African region. Whether data may be held outside Ghana, and with which safeguards, is for counsel to confirm. A second backup location (specification 23 section 7) is an open infrastructure decision; any location outside the regions above needs a documented transfer mechanism on the deployment registration."
+        "note": "Hosting in an African region outside Ghana (af-south-1). Whether data may be held outside Ghana, and with which safeguards, is for counsel to confirm. A second backup location (specification 23 section 7) is an open decision for the owner with counsel (docs/pilot/backup-locations.md); any location outside the regions above needs a documented transfer mechanism on the deployment registration. Variant for a backup abroad: gh-backup-abroad.example.json."
       },
       "requirement_areas": ["election", "political_advertising", "privacy", "data_protection", "platform_rules", "accessibility", "records", "intelligence_law", "evidence"]
     },
