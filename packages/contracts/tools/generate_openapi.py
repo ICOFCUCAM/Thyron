@@ -383,13 +383,27 @@ S['PublishingRequestAccepted'] = obj({'job_ids': {'type': 'array', 'items': T('u
     ['job_ids', 'status', 'account_count'])
 S['PublishingJob'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'campaign_id': NUL(T('uuid')), 'version_id': T('uuid'), 'account_id': T('uuid'),
     'approval_id': T('uuid'), 'idempotency_key': T('text'), 'status': E('queued', 'started', 'completed', 'failed', 'ambiguous', 'cancelled'),
-    'scheduled_at': NUL(T('ts')), 'created_by': T('uuid'), 'created_at': T('ts'),
-    'attempts': {'type': 'array', 'items': ref('PublishingAttempt')}},
-    ['id', 'workspace_id', 'version_id', 'account_id', 'approval_id', 'status', 'created_at'])
-S['PublishingAttempt'] = obj({'attempt_no': T('int', minimum=1, maximum=10), 'started_at': T('ts'), 'finished_at': NUL(T('ts')),
-    'outcome': NUL(E('succeeded', 'failed', 'ambiguous')), 'error': NUL(T('text'))}, ['attempt_no', 'started_at'])
-S['PublishingReceipt'] = obj({'id': T('uuid'), 'job_id': T('uuid'), 'external_post_id': T('text'), 'published_at': T('ts'),
-    'withdrawn_at': NUL(T('ts')), 'withdrawn_by': NUL(T('uuid'))}, ['id', 'job_id', 'external_post_id', 'published_at'])
+    'scheduled_at': NUL(T('ts')), 'attempts_made': T('int', minimum=0, maximum=5),
+    'next_attempt_at': NUL(T('ts', description='When the next attempt or reconciliation is due')),
+    'last_error': NUL(T('text', description='Problem code of the last failure, e.g. `publishing.rate_limited`')),
+    'started_at': NUL(T('ts')), 'finished_at': NUL(T('ts')), 'cancelled_by': NUL(T('uuid')), 'cancelled_at': NUL(T('ts')),
+    'created_by': T('uuid'), 'created_at': T('ts'),
+    'attempts': {'type': 'array', 'items': ref('PublishingAttempt'), 'description': 'Returned by getPublishingJob'},
+    'reconciliations': {'type': 'array', 'items': ref('PublishingReconciliation'), 'description': 'Returned by getPublishingJob'},
+    'receipt': {'oneOf': [ref('PublishingReceipt'), {'type': 'null'}], 'description': 'Returned by getPublishingJob'}},
+    ['id', 'workspace_id', 'version_id', 'account_id', 'approval_id', 'status', 'attempts_made', 'created_at'],
+    'A job is `queued` until the worker starts an attempt. `ambiguous` means the platform\'s answer did not show whether the post was made: '
+    'the job is never retried until a reconciliation finds no such post (ADR-0031).')
+S['PublishingAttempt'] = obj({'attempt_no': T('int', minimum=1, maximum=5), 'started_at': T('ts'), 'finished_at': NUL(T('ts')),
+    'outcome': NUL(E('succeeded', 'failed', 'ambiguous')), 'error_code': NUL(T('text')), 'error': NUL(T('text')),
+    'retryable': NUL(T('bool', description='Whether the platform said the same request may succeed later'))}, ['attempt_no', 'started_at'])
+S['PublishingReconciliation'] = obj({'attempt_no': T('int', minimum=1, maximum=5), 'result': E('found', 'not_found', 'unknown'),
+    'external_post_id': NUL(T('text')), 'detail': NUL(T('text')), 'checked_at': T('ts')}, ['attempt_no', 'result', 'checked_at'],
+    'A lookup at the platform, by the job\'s idempotency key, after an ambiguous attempt.')
+S['PublishingReceipt'] = obj({'id': T('uuid'), 'job_id': T('uuid'), 'external_post_id': T('text'), 'external_url': NUL(T('text', format='uri')), 'published_at': T('ts'),
+    'takedown_status': E('none', 'pending', 'removed', 'unsupported', 'failed'), 'takedown_error': NUL(T('text')),
+    'withdrawn_at': NUL(T('ts')), 'withdrawn_by': NUL(T('uuid'))}, ['id', 'job_id', 'external_post_id', 'published_at', 'takedown_status'],
+    'The platform\'s result, recorded once and never changed (F-011). A withdrawal of the item sets `takedown_status` to `pending`.')
 S['CancelRequest'] = obj({'reason': T('text')}, ['reason'])
 
 # ---------------------------------------------------------------- analytics
@@ -964,12 +978,14 @@ op('get', '/publishing/campaigns', 'listCampaigns', 'List campaigns', 'Publishin
 op('post', '/publishing/jobs', 'createPublishingJobs', 'Create publishing job', 'Publishing', ['publishing_operator'], module='comms_ops', body='PublishingRequest',
    resp='PublishingRequestAccepted', status='202', idem=True,
    desc='The server verifies independently that the approval is an `approved` decision on this exact version, every account is verified, connected and in the workspace, '
-        'the module is licensed and no suspension is set. Any failure refuses the whole request.')
+        'the module is licensed, no suspension is set and a publishing connector is configured for each platform (409 `publishing.connector_not_configured`). '
+        'Any failure refuses the whole request. The same Idempotency-Key with the same request returns the same jobs; with a different request, 409 '
+        '`request.idempotency_conflict`. Emits `publishing.job.created` for each job; the worker emits `publishing.job.started`, `.completed` and `.failed`.')
 op('get', '/publishing/jobs', 'listPublishingJobs', 'List jobs', 'Publishing', ['publishing_operator', 'editorial_manager', 'analyst'], module='comms_ops', lst=True,
    resp='PublishingJob', query=[q('status', E('queued', 'started', 'completed', 'failed', 'ambiguous', 'cancelled'), 'Filter')])
 op('get', '/publishing/jobs/{jobId}', 'getPublishingJob', 'Job status', 'Publishing', ['publishing_operator', 'editorial_manager'], module='comms_ops', resp='PublishingJob')
 op('post', '/publishing/jobs/{jobId}/cancel', 'cancelPublishingJob', 'Cancel eligible job', 'Publishing', ['publishing_operator', 'editorial_manager'], module='comms_ops',
-   body='CancelRequest', resp='PublishingJob', desc='Only `queued` jobs can be cancelled; otherwise 409 `publishing.not_cancellable`.')
+   body='CancelRequest', resp='PublishingJob', desc='Only `queued` jobs can be cancelled; otherwise 409 `publishing.not_cancellable`. Emits `publishing.job.cancelled`.')
 op('get', '/publishing/jobs/{jobId}/receipts', 'listPublishingReceipts', 'Publication receipts', 'Publishing', ['publishing_operator', 'editorial_manager', 'auditor'],
    module='comms_ops', lst=True, resp='PublishingReceipt')
 # Analytics

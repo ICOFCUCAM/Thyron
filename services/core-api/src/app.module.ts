@@ -7,6 +7,8 @@ import { AnthropicProvider, LLM_PROVIDER, type LlmProvider } from './ai/gateway'
 import { AI_SETTINGS, AiRunner, WORKER_POOL } from './ai/runner';
 import { ContentController } from './content/content.controller';
 import { EditorialController } from './content/editorial.controller';
+import { CampaignsController, PublishingController } from './publishing/publishing.controller';
+import { PUBLISHING_SETTINGS, PublishingRunner } from './publishing/runner';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Logger } from '@thyron/observability';
 import type { Pool } from 'pg';
@@ -37,7 +39,7 @@ export interface AppDeps {
   /** Account control plane (M5): the credential vault and the platform connectors. Defaults: from configuration. */
   vault?: CredentialVault;
   connectors?: ConnectorRegistry;
-  /** AI orchestration (M6): the worker's pool (a thyron_worker login) and the LLM provider. Both, or neither (the worker is off). */
+  /** AI orchestration (M6) and publishing (M8): the workers' pool (a thyron_worker login) and the LLM provider. Without the pool, both workers are off. */
   workerPool?: Pool | null;
   llm?: LlmProvider | null;
 }
@@ -53,7 +55,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
-        AccountsController, AiController, ContentController, EditorialController],
+        AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -69,6 +71,8 @@ export class AppModule {
         DbService,
         StaffDbService,
         AiRunner,
+        { provide: PUBLISHING_SETTINGS, useValue: { runOnRequest: deps.config.PUBLISHING_RUN_ON_REQUEST } },
+        PublishingRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },

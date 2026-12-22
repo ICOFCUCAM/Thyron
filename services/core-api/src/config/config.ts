@@ -51,6 +51,9 @@ const schema = z.object({
   AI_RUNNER_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
   // Start the worker as soon as a task is asked for, rather than at its next interval.
   AI_RUN_ON_REQUEST: bool.default(true),
+  /** Publishing worker (M8): how often it looks for due jobs, and whether a new job wakes it at once. */
+  PUBLISHING_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
+  PUBLISHING_RUN_ON_REQUEST: bool.default(true),
   // The AI worker's own database login, a member of thyron_worker only.
   WORKER_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
 }).superRefine((c, ctx) => {

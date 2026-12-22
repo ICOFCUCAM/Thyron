@@ -6287,7 +6287,10 @@ paths:
       operationId: createPublishingJobs
       summary: Create publishing job
       description: The server verifies independently that the approval is an `approved` decision on this exact version, every account is verified,
-        connected and in the workspace, the module is licensed and no suspension is set. Any failure refuses the whole request.
+        connected and in the workspace, the module is licensed, no suspension is set and a publishing connector is configured for each platform
+        (409 `publishing.connector_not_configured`). Any failure refuses the whole request. The same Idempotency-Key with the same request returns
+        the same jobs; with a different request, 409 `request.idempotency_conflict`. Emits `publishing.job.created` for each job; the worker emits
+        `publishing.job.started`, `.completed` and `.failed`.
       tags:
       - Publishing
       x-thyron-roles:
@@ -6439,7 +6442,7 @@ paths:
     post:
       operationId: cancelPublishingJob
       summary: Cancel eligible job
-      description: Only `queued` jobs can be cancelled; otherwise 409 `publishing.not_cancellable`.
+      description: Only `queued` jobs can be cancelled; otherwise 409 `publishing.not_cancellable`. Emits `publishing.job.cancelled`.
       tags:
       - Publishing
       x-thyron-roles:
@@ -13030,6 +13033,41 @@ components:
           - string
           - 'null'
           format: date-time
+        attempts_made:
+          type: integer
+          minimum: 0
+          maximum: 5
+        next_attempt_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the next attempt or reconciliation is due
+        last_error:
+          type:
+          - string
+          - 'null'
+          description: Problem code of the last failure, e.g. `publishing.rate_limited`
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        cancelled_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        cancelled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         created_by:
           type: string
           format: uuid
@@ -13040,6 +13078,17 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublishingAttempt'
+          description: Returned by getPublishingJob
+        reconciliations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublishingReconciliation'
+          description: Returned by getPublishingJob
+        receipt:
+          oneOf:
+          - $ref: '#/components/schemas/PublishingReceipt'
+          - type: 'null'
+          description: Returned by getPublishingJob
       required:
       - id
       - workspace_id
@@ -13047,7 +13096,10 @@ components:
       - account_id
       - approval_id
       - status
+      - attempts_made
       - created_at
+      description: 'A job is `queued` until the worker starts an attempt. `ambiguous` means the platform''s answer did not show whether the post
+        was made: the job is never retried until a reconciliation finds no such post (ADR-0031).'
       additionalProperties: false
     PublishingAttempt:
       type: object
@@ -13055,7 +13107,7 @@ components:
         attempt_no:
           type: integer
           minimum: 1
-          maximum: 10
+          maximum: 5
         started_at:
           type: string
           format: date-time
@@ -13073,13 +13125,52 @@ components:
           - failed
           - ambiguous
           - null
+        error_code:
+          type:
+          - string
+          - 'null'
         error:
           type:
           - string
           - 'null'
+        retryable:
+          type:
+          - boolean
+          - 'null'
+          description: Whether the platform said the same request may succeed later
       required:
       - attempt_no
       - started_at
+      additionalProperties: false
+    PublishingReconciliation:
+      type: object
+      properties:
+        attempt_no:
+          type: integer
+          minimum: 1
+          maximum: 5
+        result:
+          type: string
+          enum:
+          - found
+          - not_found
+          - unknown
+        external_post_id:
+          type:
+          - string
+          - 'null'
+        detail:
+          type:
+          - string
+          - 'null'
+        checked_at:
+          type: string
+          format: date-time
+      required:
+      - attempt_no
+      - result
+      - checked_at
+      description: A lookup at the platform, by the job's idempotency key, after an ambiguous attempt.
       additionalProperties: false
     PublishingReceipt:
       type: object
@@ -13092,9 +13183,26 @@ components:
           format: uuid
         external_post_id:
           type: string
+        external_url:
+          type:
+          - string
+          - 'null'
+          format: uri
         published_at:
           type: string
           format: date-time
+        takedown_status:
+          type: string
+          enum:
+          - none
+          - pending
+          - removed
+          - unsupported
+          - failed
+        takedown_error:
+          type:
+          - string
+          - 'null'
         withdrawn_at:
           type:
           - string
@@ -13110,6 +13218,8 @@ components:
       - job_id
       - external_post_id
       - published_at
+      - takedown_status
+      description: The platform's result, recorded once and never changed (F-011). A withdrawal of the item sets `takedown_status` to `pending`.
       additionalProperties: false
     CancelRequest:
       type: object

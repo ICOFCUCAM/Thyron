@@ -86,6 +86,8 @@ export interface HarnessOptions {
   connectors?: ConnectorRegistry;
   /** An LLM provider: starts the AI worker with its own thyron_worker login. */
   llm?: LlmProvider;
+  /** Gives the workers their thyron_worker login without an LLM provider (the publishing worker, M8). */
+  worker?: boolean;
 }
 
 export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> {
@@ -119,7 +121,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     database: DB, user: LOGIN_ROLE, password: LOGIN_PASSWORD, max: 5 });
   const staffPool = opts.staff ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
     database: DB, user: STAFF_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 3 }) : null;
-  const workerPool = opts.llm ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
+  const workerPool = opts.llm || opts.worker ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
     database: DB, user: WORKER_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 3 }) : null;
   const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config), workerPool, llm: opts.llm ?? null,
     staffPool, staffVerifier: opts.staff ? new TokenVerifier(staffVerifierConfig(config)) : null,

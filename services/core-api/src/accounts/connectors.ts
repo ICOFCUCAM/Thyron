@@ -5,8 +5,9 @@ import { ApiProblem } from '../http/problem';
  * Platform connectors (specification 04 §6–7). Each platform has its own
  * connector, configured from its official developer registration; nothing is
  * scraped and no platform rule is bypassed. M5 implements the account half of
- * the interface (authorisation, refresh, profile, health, disconnection);
- * publishing and metrics are added with the publishing engine (M8).
+ * the interface (authorisation, refresh, profile, health, disconnection); M8
+ * adds publishing, the lookup that reconciles an ambiguous attempt, and taking
+ * a post down. Metrics follow with analytics (M9).
  */
 export interface TokenSet {
   accessToken: string;
@@ -21,6 +22,17 @@ export interface AccountProfile { externalAccountId: string; name?: string }
 
 export type HealthResult = { status: 'healthy' | 'permission_lost' | 'unreachable'; detail: string; profile?: AccountProfile };
 
+/** What the platform said to a publication request (specification 04 §8.1). */
+export type PublishOutcome =
+  | { outcome: 'published'; externalId: string; url?: string }
+  /** Refused, nothing published. `retryable` only when the platform says the same request may succeed later. */
+  | { outcome: 'failed'; code: string; detail: string; retryable: boolean; retryAfterSeconds?: number }
+  /** The request may or may not have been published: never retried without a lookup. */
+  | { outcome: 'ambiguous'; code: string; detail: string };
+export type LookupResult = { result: 'found'; externalId: string; url?: string } | { result: 'not_found' } | { result: 'unknown'; detail: string };
+export type TakedownResult = { result: 'removed' | 'unsupported' | 'failed'; detail?: string };
+export interface PublishRequest { text: string; idempotencyKey: string }
+
 export interface SocialConnector {
   readonly platform: string;
   readonly defaultScopes: string[];
@@ -32,6 +44,23 @@ export interface SocialConnector {
   checkHealth(accessToken: string): Promise<HealthResult>;
   /** Revokes the token at the platform. Returns false when the platform has no revocation endpoint or refused. */
   disconnect(token: string): Promise<boolean>;
+  /** Null when no publishing endpoint is configured for the platform. */
+  readonly publishing: { maxTextLength: number | null; lookup: boolean; takedown: boolean } | null;
+  publishContent(accessToken: string, r: PublishRequest): Promise<PublishOutcome>;
+  /** Looks for a publication made with this idempotency key. */
+  findPublication(accessToken: string, idempotencyKey: string): Promise<LookupResult>;
+  deletePublication(accessToken: string, externalId: string): Promise<TakedownResult>;
+}
+
+/** Publishing endpoints, from the platform's official API (templates take {key} and {id}). */
+export interface PublishingConfig {
+  publishUrl: string;
+  textField: string;
+  idField: string;
+  urlField?: string;
+  lookupUrl?: string;
+  deleteUrl?: string;
+  maxTextLength?: number;
 }
 
 export interface OAuthConnectorConfig {
@@ -47,6 +76,7 @@ export interface OAuthConnectorConfig {
   defaultScopes: string[];
   /** Name of the client id parameter (TikTok uses client_key). */
   clientIdParam: string;
+  publishing?: PublishingConfig;
 }
 
 export const CONNECTORS = Symbol('CONNECTORS');
@@ -85,7 +115,7 @@ function pick(o: unknown, path: string): unknown {
 export class OAuthConnector implements SocialConnector {
   readonly defaultScopes: string[];
   constructor(readonly platform: string, private readonly cfg: OAuthConnectorConfig,
-              private readonly fetchImpl: typeof fetch = fetch, private readonly timeoutMs = 10_000) {
+              private readonly fetchImpl: typeof fetch = fetch, private readonly timeoutMs = 10_000, private readonly publishTimeoutMs = 30_000) {
     this.defaultScopes = cfg.defaultScopes;
   }
 
@@ -170,6 +200,87 @@ export class OAuthConnector implements SocialConnector {
     return { status: 'unreachable', detail: p.status === 0 ? 'The platform did not answer' : `The platform answered HTTP ${p.status}` };
   }
 
+  get publishing() {
+    const p = this.cfg.publishing;
+    return p ? { maxTextLength: p.maxTextLength ?? null, lookup: !!p.lookupUrl, takedown: !!p.deleteUrl } : null;
+  }
+
+  private async call(url: string, init: { method: string; accessToken: string; body?: unknown; idempotencyKey?: string }): Promise<Response> {
+    return this.fetchImpl(url, {
+      method: init.method, redirect: 'error', signal: AbortSignal.timeout(this.publishTimeoutMs),
+      headers: { Authorization: `Bearer ${init.accessToken}`, Accept: 'application/json',
+        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(init.idempotencyKey ? { 'Idempotency-Key': init.idempotencyKey } : {}) },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+  }
+
+  /**
+   * Publishes once. The request carries the job's idempotency key. A failure
+   * is retryable only when the platform says so (429, 503); a timeout or an
+   * answer that does not show what happened (408, 500, 502, 504, or a success
+   * without a post id) is ambiguous.
+   */
+  async publishContent(accessToken: string, r: PublishRequest): Promise<PublishOutcome> {
+    const p = this.cfg.publishing;
+    if (!p) return { outcome: 'failed', code: 'publishing.not_supported', detail: `No publishing endpoint is configured for ${this.platform}`, retryable: false };
+    let res: Response;
+    try {
+      res = await this.call(p.publishUrl, { method: 'POST', accessToken, body: { [p.textField]: r.text }, idempotencyKey: r.idempotencyKey });
+    } catch {
+      return { outcome: 'ambiguous', code: 'publishing.no_answer', detail: 'The platform did not answer; the post may have been made' };
+    }
+    if (res.ok) {
+      const b = await res.json().catch(() => null);
+      const id = pick(b, p.idField);
+      if (typeof id !== 'string' && typeof id !== 'number') {
+        return { outcome: 'ambiguous', code: 'publishing.no_post_id', detail: `HTTP ${res.status} without a post id` };
+      }
+      const url = p.urlField ? pick(b, p.urlField) : undefined;
+      return { outcome: 'published', externalId: String(id).slice(0, 300), url: typeof url === 'string' && /^https:\/\//.test(url) ? url.slice(0, 2000) : undefined };
+    }
+    if (res.status === 429 || res.status === 503) {
+      const after = Number(res.headers.get('retry-after'));
+      return { outcome: 'failed', code: res.status === 429 ? 'publishing.rate_limited' : 'publishing.platform_unavailable', detail: `HTTP ${res.status}`,
+        retryable: true, ...(Number.isFinite(after) && after > 0 ? { retryAfterSeconds: Math.min(Math.round(after), 86400) } : {}) };
+    }
+    if ([408, 500, 502, 504].includes(res.status)) return { outcome: 'ambiguous', code: 'publishing.platform_error', detail: `HTTP ${res.status}` };
+    if (res.status === 401 || res.status === 403) {
+      return { outcome: 'failed', code: 'publishing.authorisation_invalid', detail: `The platform refused the token (HTTP ${res.status})`, retryable: false };
+    }
+    return { outcome: 'failed', code: 'publishing.content_rejected', detail: `The platform refused the post (HTTP ${res.status})`, retryable: false };
+  }
+
+  async findPublication(accessToken: string, idempotencyKey: string): Promise<LookupResult> {
+    const p = this.cfg.publishing;
+    if (!p?.lookupUrl) return { result: 'unknown', detail: `No lookup endpoint is configured for ${this.platform}` };
+    let res: Response;
+    try {
+      res = await this.call(p.lookupUrl.replace('{key}', encodeURIComponent(idempotencyKey)), { method: 'GET', accessToken });
+    } catch {
+      return { result: 'unknown', detail: 'The platform did not answer' };
+    }
+    if (res.status === 404) return { result: 'not_found' };
+    if (!res.ok) return { result: 'unknown', detail: `HTTP ${res.status}` };
+    const b = await res.json().catch(() => null);
+    const id = pick(b, p.idField);
+    if (typeof id !== 'string' && typeof id !== 'number') return { result: 'unknown', detail: 'The answer had no post id' };
+    const url = p.urlField ? pick(b, p.urlField) : undefined;
+    return { result: 'found', externalId: String(id).slice(0, 300), url: typeof url === 'string' && /^https:\/\//.test(url) ? url.slice(0, 2000) : undefined };
+  }
+
+  async deletePublication(accessToken: string, externalId: string): Promise<TakedownResult> {
+    const p = this.cfg.publishing;
+    if (!p?.deleteUrl) return { result: 'unsupported', detail: `${this.platform} has no takedown endpoint configured` };
+    try {
+      const res = await this.call(p.deleteUrl.replace('{id}', encodeURIComponent(externalId)), { method: 'DELETE', accessToken });
+      if (res.ok || res.status === 404) return { result: 'removed' };
+      return { result: 'failed', detail: `HTTP ${res.status}` };
+    } catch {
+      return { result: 'failed', detail: 'The platform did not answer' };
+    }
+  }
+
   async disconnect(token: string) {
     if (!this.cfg.revokeUrl) return false;
     try {
@@ -182,7 +293,7 @@ export class OAuthConnector implements SocialConnector {
 }
 
 const FIELDS = ['AUTHORIZE_URL', 'TOKEN_URL', 'REVOKE_URL', 'PROFILE_URL', 'PROFILE_ID_FIELD', 'PROFILE_NAME_FIELD', 'CLIENT_ID', 'CLIENT_SECRET',
-  'SCOPES', 'CLIENT_ID_PARAM'] as const;
+  'SCOPES', 'CLIENT_ID_PARAM', 'PUBLISH_URL', 'PUBLISH_TEXT_FIELD', 'PUBLISH_ID_FIELD', 'PUBLISH_URL_FIELD', 'LOOKUP_URL', 'DELETE_URL', 'MAX_TEXT_LENGTH'] as const;
 
 /**
  * Reads connector settings from CONNECTOR_<PLATFORM>_<FIELD> variables, for
@@ -205,11 +316,11 @@ export function connectorsFromEnv(env: NodeJS.ProcessEnv, production: boolean, f
     for (const req of ['AUTHORIZE_URL', 'TOKEN_URL', 'CLIENT_ID', 'CLIENT_SECRET'] as const) {
       if (!c[req]) throw new Error(`invalid configuration: CONNECTOR_${p.toUpperCase()}_${req}: required for the ${p} connector`);
     }
-    for (const u of ['AUTHORIZE_URL', 'TOKEN_URL', 'REVOKE_URL', 'PROFILE_URL'] as const) {
+    for (const u of ['AUTHORIZE_URL', 'TOKEN_URL', 'REVOKE_URL', 'PROFILE_URL', 'PUBLISH_URL', 'LOOKUP_URL', 'DELETE_URL'] as const) {
       const v = c[u];
       if (v === undefined) continue;
       let parsed: URL;
-      try { parsed = new URL(v); } catch { throw new Error(`invalid configuration: CONNECTOR_${p.toUpperCase()}_${u}: must be a URL`); }
+      try { parsed = new URL(v.replace('{key}', 'k').replace('{id}', 'i')); } catch { throw new Error(`invalid configuration: CONNECTOR_${p.toUpperCase()}_${u}: must be a URL`); }
       if (production && parsed.protocol !== 'https:') throw new Error(`invalid configuration: CONNECTOR_${p.toUpperCase()}_${u}: must use https in production`);
     }
     out.set(p, new OAuthConnector(p, {
@@ -217,7 +328,27 @@ export function connectorsFromEnv(env: NodeJS.ProcessEnv, production: boolean, f
       profileIdField: c.PROFILE_ID_FIELD ?? 'id', profileNameField: c.PROFILE_NAME_FIELD,
       clientId: c.CLIENT_ID!, clientSecret: c.CLIENT_SECRET!, defaultScopes: (c.SCOPES ?? '').split(/[ ,]+/).filter(Boolean),
       clientIdParam: c.CLIENT_ID_PARAM ?? 'client_id',
+      publishing: publishingConfig(p, c),
     }, fetchImpl));
   }
   return new ConnectorRegistry(out);
+}
+
+function publishingConfig(p: string, c: Partial<Record<(typeof FIELDS)[number], string>>): PublishingConfig | undefined {
+  const name = (f: string) => `CONNECTOR_${p.toUpperCase()}_${f}`;
+  if (!c.PUBLISH_URL) {
+    for (const f of ['LOOKUP_URL', 'DELETE_URL', 'PUBLISH_TEXT_FIELD', 'PUBLISH_ID_FIELD', 'PUBLISH_URL_FIELD', 'MAX_TEXT_LENGTH'] as const) {
+      if (c[f]) throw new Error(`invalid configuration: ${name(f)}: needs ${name('PUBLISH_URL')}`);
+    }
+    return undefined;
+  }
+  if (c.LOOKUP_URL && !c.LOOKUP_URL.includes('{key}')) throw new Error(`invalid configuration: ${name('LOOKUP_URL')}: must contain {key}`);
+  if (c.DELETE_URL && !c.DELETE_URL.includes('{id}')) throw new Error(`invalid configuration: ${name('DELETE_URL')}: must contain {id}`);
+  let max: number | undefined;
+  if (c.MAX_TEXT_LENGTH) {
+    max = Number(c.MAX_TEXT_LENGTH);
+    if (!Number.isInteger(max) || max < 1 || max > 1_000_000) throw new Error(`invalid configuration: ${name('MAX_TEXT_LENGTH')}: must be a whole number from 1`);
+  }
+  return { publishUrl: c.PUBLISH_URL, textField: c.PUBLISH_TEXT_FIELD ?? 'text', idField: c.PUBLISH_ID_FIELD ?? 'id', urlField: c.PUBLISH_URL_FIELD,
+    lookupUrl: c.LOOKUP_URL, deleteUrl: c.DELETE_URL, maxTextLength: max };
 }

@@ -1,4 +1,4 @@
-import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
+import { BeforeApplicationShutdown, Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import type { Logger } from '@thyron/observability';
 import type { Pool, PoolClient } from 'pg';
 import { versionEvent } from '../content/content.controller';
@@ -32,7 +32,7 @@ class TaskFailed extends Error {}
  * agent can publish. Results go to a person for review.
  */
 @Injectable()
-export class AiRunner implements OnModuleDestroy {
+export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   private timer: NodeJS.Timeout | null = null;
   /** Runs are serialised: a drain asked for while one runs starts after it. */
   private chain: Promise<number> = Promise.resolve(0);
@@ -59,6 +59,10 @@ export class AiRunner implements OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     await this.chain.catch(() => undefined);
+  }
+
+  /** The workers' pool is ended once every worker has stopped (onModuleDestroy runs first, on all of them). */
+  async beforeApplicationShutdown() {
     await this.pool?.end();
   }
 
