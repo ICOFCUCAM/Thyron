@@ -1,0 +1,69 @@
+# Shared cloud, development account (synthetic data only).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  # The release pipeline sets the tag (or digest) of the build being deployed.
+  - name: registry.example.invalid/thyron/core-api
+    newName: 111111111111.dkr.ecr.us-east-1.amazonaws.com/thyron/core-api
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/migrate
+    newName: 111111111111.dkr.ecr.us-east-1.amazonaws.com/thyron/migrate
+    newTag: 0.1.0
+patches:
+  # Database egress to the data-tier subnets (Terraform output data_subnet_cidrs).
+  - target: { kind: NetworkPolicy, name: allow-database }
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock: { cidr: 10.10.64.0/20 }
+          - ipBlock: { cidr: 10.10.80.0/20 }
+          - ipBlock: { cidr: 10.10.96.0/20 }
+  - target: { kind: PersistentVolumeClaim, name: evidence-store }
+    patch: |-
+      - op: replace
+        path: /spec/storageClassName
+        value: thyron-evidence-dev
+  - target: { kind: ConfigMap, name: core-api-config }
+    patch: |-
+      - op: replace
+        path: /data/OIDC_ISSUER
+        value: https://identity.dev.thyron.example.invalid/
+      - op: replace
+        path: /data/OIDC_JWKS_URI
+        value: https://identity.dev.thyron.example.invalid/.well-known/jwks.json
+      - op: replace
+        path: /data/VAULT_ADDR
+        value: https://vault.dev.thyron.example.invalid
+      - op: replace
+        path: /data/OAUTH_REDIRECT_URIS
+        value: https://app.dev.thyron.example.invalid/accounts/callback
+  # Development runs smaller than the production sizing.
+  - target: { kind: HorizontalPodAutoscaler, name: core-api }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 3
+  - target: { kind: PodDisruptionBudget, name: core-api }
+    patch: |-
+      - op: replace
+        path: /spec/minAvailable
+        value: 1
+  - target: { kind: HorizontalPodAutoscaler, name: worker }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 3
+  - target: { kind: ConfigMap, name: core-api-config }
+    patch: |-
+      - op: replace
+        path: /data/LOG_LEVEL
+        value: debug

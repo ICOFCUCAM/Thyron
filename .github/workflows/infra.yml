@@ -1,0 +1,134 @@
+name: infra
+
+on:
+  push:
+    paths: ['infra/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
+            'services/core-api/Dockerfile.dockerignore', 'database/migrations/**', '.github/workflows/infra.yml']
+  pull_request:
+    paths: ['infra/**', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
+            'services/core-api/Dockerfile.dockerignore', 'database/migrations/**', '.github/workflows/infra.yml']
+
+permissions:
+  contents: read
+
+env:
+  TERRAFORM_VERSION: 1.9.8
+  KUBECONFORM_VERSION: 0.6.7
+  KUBERNETES_VERSION: 1.31.0
+  CHECKPOINT_DISABLE: '1'
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - name: Format
+        run: terraform fmt -check -recursive -diff infra/terraform
+      - name: Validate every module and root module
+        run: |
+          set -euo pipefail
+          status=0
+          for dir in $(find infra/terraform -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u); do
+            echo "::group::validate $dir"
+            if terraform -chdir="$dir" init -backend=false -input=false -no-color >/dev/null \
+               && terraform -chdir="$dir" validate -no-color; then
+              echo "ok $dir"
+            else
+              echo "::error::terraform validate failed in $dir"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
+      - name: Contract tests (refused configurations)
+        run: terraform -chdir=infra/terraform/modules/deployment-contract test -no-color
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+      - name: Install kubeconform
+        run: |
+          set -euo pipefail
+          curl -fsSLo kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          tar -xzf kubeconform.tar.gz kubeconform
+          sudo install -m 0755 kubeconform /usr/local/bin/kubeconform
+      - name: Render overlays (kubectl kustomize and the Python renderer)
+        run: |
+          set -euo pipefail
+          mkdir -p rendered/kubectl rendered/python
+          for overlay in infra/k8s/overlays/*/; do
+            name="$(basename "$overlay")"
+            kubectl kustomize "$overlay" > "rendered/kubectl/$name.yaml"
+            python3 -I infra/tools/render_kustomize.py "$overlay" -o "rendered/python/$name.yaml"
+          done
+      - name: Renderers agree
+        run: python3 -I infra/tools/compare_renders.py rendered/kubectl rendered/python
+      - name: kubeconform
+        run: |
+          kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendered/kubectl/*.yaml
+      - name: Policy checks (on the kubectl render)
+        run: python3 -I infra/tools/check_policies.py --rendered rendered/kubectl
+      - name: Policy checks test suite
+        run: python3 -I infra/tools/test_check_policies.py
+      - name: Shell scripts
+        run: |
+          bash -n infra/migrate/migrate.sh infra/tools/rollout.sh
+          shellcheck -S warning infra/migrate/migrate.sh infra/tools/rollout.sh
+
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Migration runner as a non-superuser login (as on a managed database)
+        run: |
+          set -euo pipefail
+          psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE ci_migrator LOGIN CREATEROLE PASSWORD 'ci-only'" -c "CREATE DATABASE thyron_ci OWNER ci_migrator"
+          export PGUSER=ci_migrator PGPASSWORD=ci-only PGDATABASE=thyron_ci PGOPTIONS="-c createrole_self_grant=set,inherit"
+          MIGRATIONS_DIR=database/migrations infra/migrate/migrate.sh
+          # A second run applies nothing.
+          if MIGRATIONS_DIR=database/migrations infra/migrate/migrate.sh | grep '^migrate '; then
+            echo "::error::the second run applied migrations again"; exit 1
+          fi
+          test "$(psql -tAc 'SELECT count(*) FROM thyron_migrations.applied')" = "$(ls database/migrations/[0-9]*.sql | wc -l)"
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the core API image (not pushed)
+        run: docker build -f services/core-api/Dockerfile -t thyron/core-api:ci .
+      - name: Build the migration image (not pushed)
+        run: docker build -f infra/docker/migrate.Dockerfile -t thyron/migrate:ci .
+      - name: Images run as non-root
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect -f '{{.Config.User}}' thyron/core-api:ci)" = "65532:65532"
+          test "$(docker image inspect -f '{{.Config.User}}' thyron/migrate:ci)" = "999:999"

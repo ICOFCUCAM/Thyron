@@ -1,0 +1,15 @@
+# THYRON workloads, common to every technical mode. Overlays (../overlays/*)
+# set images, configuration, network ranges and the secret store per mode and
+# environment. Render with `kubectl kustomize` (CI) or infra/tools/render_kustomize.py.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - networkpolicies.yaml
+  - serviceaccounts.yaml
+  - config.yaml
+  - secrets.yaml
+  - evidence-store.yaml
+  - migrate-job.yaml
+  - core-api.yaml
+  - worker.yaml

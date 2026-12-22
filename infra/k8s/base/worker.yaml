@@ -1,0 +1,138 @@
+# Workers: the same image as the API, running the AI, publishing and
+# monitoring runners (services/core-api/src/main.ts). No Service: nothing
+# connects to a worker. Each runner claims work with FOR UPDATE SKIP LOCKED,
+# so any number of replicas is safe.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: thyron
+  labels:
+    app.kubernetes.io/name: worker
+    app.kubernetes.io/part-of: thyron
+    thyron.io/phase: app
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: worker
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: worker
+        app.kubernetes.io/part-of: thyron
+    spec:
+      serviceAccountName: worker
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: worker
+      containers:
+        - name: worker
+          image: registry.example.invalid/thyron/core-api:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8080, protocol: TCP }
+          envFrom:
+            - configMapRef:
+                name: core-api-config
+            # Overrides the API's AI_PROVIDER=none.
+            - configMapRef:
+                name: worker-config
+            - secretRef:
+                name: worker-secrets
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: evidence, mountPath: /var/lib/thyron/evidence }
+            - { name: database-ca, mountPath: /etc/thyron/database-ca, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }
+        - name: evidence
+          persistentVolumeClaim:
+            claimName: evidence-store
+        - name: database-ca
+          secret:
+            secretName: database-ca
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: worker
+  namespace: thyron
+  labels:
+    thyron.io/phase: app
+spec:
+  # Losing one worker delays queued work; nothing is lost (jobs stay queued).
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: worker
+---
+# Workers: autoscaling pool (spec 10 section 4). CPU and memory for now; queue
+# depth (spec 23 section 8: depth above twice the worker count) needs an
+# external metrics adapter, not built yet.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: worker
+  namespace: thyron
+  labels:
+    thyron.io/phase: app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: worker
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+    - type: Resource
+      resource:
+        name: memory
+        target: { type: Utilization, averageUtilization: 80 }

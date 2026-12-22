@@ -1,0 +1,36 @@
+# Non-secret settings (services/core-api/src/config/config.ts). Values ending
+# in .invalid are placeholders that each overlay replaces.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: core-api-config
+  namespace: thyron
+data:
+  NODE_ENV: production
+  PORT: "8080"
+  LOG_LEVEL: info
+  DATABASE_POOL_MAX: "10"
+  OIDC_ISSUER: https://identity.example.invalid/
+  OIDC_AUDIENCE: thyron-api
+  OIDC_JWKS_URI: https://identity.example.invalid/.well-known/jwks.json
+  OIDC_ALGORITHMS: RS256,ES256
+  REQUIRE_MFA: "true"
+  CREDENTIAL_VAULT: kv
+  VAULT_ADDR: https://vault.example.invalid
+  VAULT_KV_MOUNT: thyron
+  OAUTH_REDIRECT_URIS: https://app.example.invalid/accounts/callback
+  EVIDENCE_STORE_DIR: /var/lib/thyron/evidence
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4318
+  # The API does not run AI tasks; the worker Deployment does (see worker-config).
+  AI_PROVIDER: none
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: worker-config
+  namespace: thyron
+data:
+  # Overlays set the provider, model and region allowed by the deployment
+  # registration's ai_processing_locations; "none" keeps AI tasks queued.
+  AI_PROVIDER: none
+  AI_RUN_ON_REQUEST: "false"

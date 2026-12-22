@@ -1,0 +1,42 @@
+# Dedicated cloud: one customer, THYRON-operated account (template; values from the deployment's Terraform outputs).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  # The release pipeline sets the tag (or digest) of the build being deployed.
+  - name: registry.example.invalid/thyron/core-api
+    newName: 444444444444.dkr.ecr.us-east-1.amazonaws.com/thyron/core-api
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/migrate
+    newName: 444444444444.dkr.ecr.us-east-1.amazonaws.com/thyron/migrate
+    newTag: 0.1.0
+patches:
+  # Database egress to the data-tier subnets (Terraform output data_subnet_cidrs).
+  - target: { kind: NetworkPolicy, name: allow-database }
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock: { cidr: 10.50.64.0/20 }
+          - ipBlock: { cidr: 10.50.80.0/20 }
+          - ipBlock: { cidr: 10.50.96.0/20 }
+  - target: { kind: PersistentVolumeClaim, name: evidence-store }
+    patch: |-
+      - op: replace
+        path: /spec/storageClassName
+        value: thyron-evidence
+  - target: { kind: ConfigMap, name: core-api-config }
+    patch: |-
+      - op: replace
+        path: /data/OIDC_ISSUER
+        value: https://identity.customer.example.invalid/
+      - op: replace
+        path: /data/OIDC_JWKS_URI
+        value: https://identity.customer.example.invalid/.well-known/jwks.json
+      - op: replace
+        path: /data/VAULT_ADDR
+        value: https://vault.customer.example.invalid
+      - op: replace
+        path: /data/OAUTH_REDIRECT_URIS
+        value: https://app.customer.example.invalid/accounts/callback

@@ -1,0 +1,21 @@
+# Outbound only: Plane B workloads may open HTTPS (mutual TLS) connections to
+# the control-plane interface endpoint in the Plane B application tier
+# (10.70.128.0/17 here: replace with the Terraform output app_subnet_cidrs).
+# No NetworkPolicy admits connections from Plane A.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-control-plane-link
+  namespace: thyron
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [core-api, worker]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: 10.70.128.0/17 }
+      ports:
+        - { protocol: TCP, port: 443 }

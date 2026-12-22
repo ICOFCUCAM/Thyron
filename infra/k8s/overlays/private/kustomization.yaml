@@ -1,0 +1,60 @@
+# Private (customer-operated) deployment. The customer applies this overlay in
+# its own cluster with its own release packages; nothing here gives THYRON
+# access. Replace the placeholders with the customer's values.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - secret-store-account.yaml
+images:
+  - name: registry.example.invalid/thyron/core-api
+    newName: registry.customer.example.invalid/thyron/core-api
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/migrate
+    newName: registry.customer.example.invalid/thyron/migrate
+    newTag: 0.1.0
+patches:
+  - target: { kind: NetworkPolicy, name: allow-database }
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock: { cidr: 10.60.64.0/20 }
+          - ipBlock: { cidr: 10.60.80.0/20 }
+          - ipBlock: { cidr: 10.60.96.0/20 }
+  - target: { kind: PersistentVolumeClaim, name: evidence-store }
+    patch: |-
+      - op: replace
+        path: /spec/storageClassName
+        value: customer-evidence
+  # The customer's own secret store (HashiCorp Vault or compatible), authenticated
+  # with a Kubernetes service account token; THYRON holds no credential for it.
+  - target: { kind: SecretStore, name: thyron }
+    patch: |-
+      - op: replace
+        path: /spec/provider
+        value:
+          vault:
+            server: https://vault.customer.example.invalid
+            path: thyron
+            version: v2
+            auth:
+              kubernetes:
+                mountPath: kubernetes
+                role: thyron-external-secrets
+                serviceAccountRef:
+                  name: external-secrets-reader
+  - target: { kind: ConfigMap, name: core-api-config }
+    patch: |-
+      - op: replace
+        path: /data/OIDC_ISSUER
+        value: https://identity.customer.example.invalid/
+      - op: replace
+        path: /data/OIDC_JWKS_URI
+        value: https://identity.customer.example.invalid/.well-known/jwks.json
+      - op: replace
+        path: /data/VAULT_ADDR
+        value: https://vault.customer.example.invalid
+      - op: replace
+        path: /data/OAUTH_REDIRECT_URIS
+        value: https://thyron.customer.example.invalid/accounts/callback

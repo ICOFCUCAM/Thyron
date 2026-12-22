@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+"""Policy checks for THYRON infrastructure code.
+
+Run from anywhere:  python3 -I infra/tools/check_policies.py
+Exit status 0 when every invariant holds; 1 with one line per violation.
+
+Kubernetes invariants (checked on every rendered overlay):
+  K1  every namespace has a default-deny NetworkPolicy for ingress and egress
+  K2  every namespace enforces the restricted Pod Security profile; every
+      namespaced object belongs to a namespace declared in the overlay
+  K3  no privileged pods: no privileged containers, host namespaces, host
+      paths or added capabilities; privilege escalation off; all capabilities
+      dropped; non-root; read-only root file system; RuntimeDefault seccomp
+  K4  every container has CPU and memory requests and limits; images carry a
+      tag or digest and never "latest"
+  K5  no inline secrets: no Secret objects, no secret-like keys in ConfigMaps
+      or literal env values, no credential-looking strings anywhere
+  K6  Deployments roll with maxUnavailable 0, have a PodDisruptionBudget and
+      a HorizontalPodAutoscaler; API 3-5 and web 2-3 replicas outside
+      development; the API probes its health endpoints
+  K7  the migration Job exists and is ordered before the application
+  K8  ExternalSecrets use a SecretStore defined in the same overlay
+  K9  hybrid Plane B admits no ingress from address ranges (only the
+      ingress controller namespace), so Plane A cannot open connections
+
+Terraform invariants (checked on the source):
+  T1  every deployment stack exports deployment_registration from the
+      contract module, whose keys equal the columns of
+      commercial.deployment_registrations (database/migrations/0004)
+  T2  data, processing, backup, access and AI processing locations are
+      separate variables in every stack, each passed to the contract and
+      validated there against its own allowed list
+  T3  the contract refuses missing customer keys when they are required
+  T4  no route targets the data-tier route table
+  T5  the hybrid Plane A stack holds no customer data stores
+  T6  dev, staging and prod have separate state and separate accounts; every
+      root module has a backend and pins allowed_account_ids
+  T7  no literal credentials in Terraform
+"""
+import os
+import re
+import sys
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INFRA = os.path.dirname(HERE)
+REPO = os.path.dirname(INFRA)
+sys.path.insert(0, HERE)
+import render_kustomize  # noqa: E402
+
+TF = os.path.join(INFRA, "terraform")
+OVERLAYS = os.path.join(INFRA, "k8s", "overlays")
+MIGRATION_0004 = os.path.join(REPO, "database", "migrations", "0004_commercial_billing.sql")
+
+STACKS = ["shared_cloud", "dedicated_cloud", "private", "hybrid/plane_b"]
+LOCATION_VARS = {
+    "data_storage_locations": "allowed_data_locations",
+    "processing_locations": "allowed_processing_locations",
+    "backup_locations": "allowed_backup_locations",
+    "access_locations": "allowed_access_locations",
+    "ai_processing_locations": "allowed_ai_processing_locations",
+}
+DB_GENERATED = {"id", "registered_at"}
+ENVIRONMENTS = ["dev", "staging", "prod"]
+
+SECRET_NAME = re.compile(r"(PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL|DATABASE_URL|PGPASSWORD)", re.I)
+# Names that match SECRET_NAME but hold no secret (a selector, not a credential).
+NON_SECRET_KEYS = {"CREDENTIAL_VAULT"}
+SECRET_VALUE = [
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\b(postgres(ql)?|redis|rediss|mongodb|amqp)://[^/\s:@]+:[^@\s]+@"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b"),
+    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
+    re.compile(r"\bxox[abpr]-[A-Za-z0-9-]{10,}\b"),
+]
+WORKLOAD_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Pod", "ReplicaSet"}
+CLUSTER_SCOPED = {"Namespace", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "PriorityClass",
+                  "StorageClass", "ClusterSecretStore", "PersistentVolume", "ValidatingWebhookConfiguration",
+                  "MutatingWebhookConfiguration"}
+
+
+class Report:
+    def __init__(self):
+        self.errors = []
+
+    def fail(self, rule, where, message):
+        self.errors.append(f"{rule} {where}: {message}")
+
+
+# --------------------------------------------------------------------------
+# Kubernetes
+# --------------------------------------------------------------------------
+
+def name_of(doc):
+    m = doc.get("metadata", {}) or {}
+    return f"{doc.get('kind')}/{m.get('namespace', '-')}/{m.get('name')}"
+
+
+def pod_spec(doc):
+    kind = doc.get("kind")
+    spec = doc.get("spec", {}) or {}
+    if kind == "Pod":
+        return spec
+    if kind == "CronJob":
+        return (((spec.get("jobTemplate") or {}).get("spec") or {}).get("template") or {}).get("spec")
+    return ((spec.get("template") or {}).get("spec"))
+
+
+def walk_strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            if isinstance(k, str):
+                yield k
+            yield from walk_strings(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from walk_strings(v)
+
+
+def is_default_deny(np):
+    spec = np.get("spec", {}) or {}
+    return (spec.get("podSelector") in ({}, None) and "podSelector" in spec
+            and set(spec.get("policyTypes") or []) >= {"Ingress", "Egress"}
+            and not spec.get("ingress") and not spec.get("egress"))
+
+
+def check_pod(r, where, pod):
+    if pod is None:
+        r.fail("K3", where, "workload has no pod template")
+        return
+    for f in ("hostNetwork", "hostPID", "hostIPC"):
+        if pod.get(f):
+            r.fail("K3", where, f"{f} is set")
+    if pod.get("automountServiceAccountToken") is not False:
+        r.fail("K3", where, "automountServiceAccountToken must be false")
+    for v in pod.get("volumes", []) or []:
+        if "hostPath" in v:
+            r.fail("K3", where, f"hostPath volume {v.get('name')}")
+    psc = pod.get("securityContext", {}) or {}
+    containers = (pod.get("initContainers") or []) + (pod.get("containers") or [])
+    if not containers:
+        r.fail("K3", where, "no containers")
+    for c in containers:
+        cw = f"{where} container {c.get('name')}"
+        sc = c.get("securityContext", {}) or {}
+        if sc.get("privileged"):
+            r.fail("K3", cw, "privileged")
+        if sc.get("allowPrivilegeEscalation") is not False:
+            r.fail("K3", cw, "allowPrivilegeEscalation must be false")
+        if sc.get("readOnlyRootFilesystem") is not True:
+            r.fail("K3", cw, "readOnlyRootFilesystem must be true")
+        caps = sc.get("capabilities", {}) or {}
+        if "ALL" not in (caps.get("drop") or []):
+            r.fail("K3", cw, "capabilities must drop ALL")
+        if caps.get("add"):
+            r.fail("K3", cw, f"adds capabilities {caps.get('add')}")
+        non_root = sc.get("runAsNonRoot", psc.get("runAsNonRoot"))
+        if non_root is not True:
+            r.fail("K3", cw, "runAsNonRoot must be true")
+        uid = sc.get("runAsUser", psc.get("runAsUser"))
+        if uid is None or uid == 0:
+            r.fail("K3", cw, "runAsUser must be a non-zero numeric user")
+        seccomp = (sc.get("seccompProfile") or psc.get("seccompProfile") or {}).get("type")
+        if seccomp not in ("RuntimeDefault", "Localhost"):
+            r.fail("K3", cw, "seccompProfile must be RuntimeDefault")
+        res = c.get("resources", {}) or {}
+        for part in ("requests", "limits"):
+            for k in ("cpu", "memory"):
+                if k not in (res.get(part) or {}):
+                    r.fail("K4", cw, f"missing resources.{part}.{k}")
+        image = c.get("image", "")
+        last = image.rsplit("/", 1)[-1]
+        if "@sha256:" not in image and ":" not in last:
+            r.fail("K4", cw, f"image {image} has no tag or digest")
+        if last.endswith(":latest"):
+            r.fail("K4", cw, f"image {image} uses latest")
+        for e in c.get("env", []) or []:
+            if "value" in e and SECRET_NAME.search(e.get("name", "")) and e.get("name") not in NON_SECRET_KEYS:
+                r.fail("K5", cw, f"env {e.get('name')} has a literal value; reference a secret")
+
+
+def check_overlay(r, overlay, docs):
+    where = f"overlay {overlay}"
+    namespaces = {d["metadata"]["name"]: d for d in docs if d.get("kind") == "Namespace"}
+    if not namespaces:
+        r.fail("K2", where, "declares no Namespace")
+    by_kind = {}
+    for d in docs:
+        by_kind.setdefault(d.get("kind"), []).append(d)
+
+    # K1, K2
+    for ns, d in namespaces.items():
+        labels = d.get("metadata", {}).get("labels", {}) or {}
+        if labels.get("pod-security.kubernetes.io/enforce") != "restricted":
+            r.fail("K2", f"{where} namespace {ns}", "Pod Security enforce label must be restricted")
+        nps = [n for n in by_kind.get("NetworkPolicy", []) if n["metadata"].get("namespace") == ns]
+        if not any(is_default_deny(n) for n in nps):
+            r.fail("K1", f"{where} namespace {ns}", "no default-deny NetworkPolicy for ingress and egress")
+    for d in docs:
+        if d.get("kind") in CLUSTER_SCOPED:
+            continue
+        ns = (d.get("metadata") or {}).get("namespace")
+        if ns not in namespaces:
+            r.fail("K2", f"{where} {name_of(d)}", "namespace missing or not declared in the overlay")
+
+    # K3, K4
+    for d in docs:
+        if d.get("kind") in WORKLOAD_KINDS:
+            check_pod(r, f"{where} {name_of(d)}", pod_spec(d))
+
+    # K5
+    for d in by_kind.get("Secret", []):
+        r.fail("K5", f"{where} {name_of(d)}", "Secret objects are not allowed; use an ExternalSecret")
+    for d in by_kind.get("ConfigMap", []):
+        for k in (d.get("data") or {}):
+            if SECRET_NAME.search(k) and k not in NON_SECRET_KEYS:
+                r.fail("K5", f"{where} {name_of(d)}", f"ConfigMap key {k} looks secret")
+    for d in docs:
+        for s in walk_strings(d):
+            for pat in SECRET_VALUE:
+                if pat.search(s):
+                    r.fail("K5", f"{where} {name_of(d)}", "contains a credential-looking value")
+
+    # K6
+    pdbs = by_kind.get("PodDisruptionBudget", [])
+    hpas = by_kind.get("HorizontalPodAutoscaler", [])
+    development = overlay.endswith("-dev")
+    for d in by_kind.get("Deployment", []):
+        n = d["metadata"]["name"]
+        w = f"{where} {name_of(d)}"
+        strat = (d.get("spec") or {}).get("strategy") or {}
+        if strat.get("type") != "RollingUpdate" or (strat.get("rollingUpdate") or {}).get("maxUnavailable") not in (0, "0", "0%"):
+            r.fail("K6", w, "must roll with maxUnavailable 0")
+        labels = ((d["spec"].get("selector") or {}).get("matchLabels") or {})
+        if not any(((p.get("spec") or {}).get("selector") or {}).get("matchLabels") == labels for p in pdbs):
+            r.fail("K6", w, "no PodDisruptionBudget selects it")
+        hpa = [h for h in hpas if ((h.get("spec") or {}).get("scaleTargetRef") or {}).get("name") == n]
+        if not hpa:
+            r.fail("K6", w, "no HorizontalPodAutoscaler")
+        else:
+            lo, hi = hpa[0]["spec"].get("minReplicas"), hpa[0]["spec"].get("maxReplicas")
+            bounds = {"core-api": (3, 5), "web": (2, 3)}.get(n)
+            if bounds and not development and (lo, hi) != bounds:
+                r.fail("K6", w, f"HPA must be {bounds[0]}-{bounds[1]} replicas (spec 10 section 4), found {lo}-{hi}")
+            if lo is None or lo < 1 or hi < lo:
+                r.fail("K6", w, "HPA bounds invalid")
+        if n == "core-api":
+            c = pod_spec(d)["containers"][0]
+            if ((c.get("readinessProbe") or {}).get("httpGet") or {}).get("path") != "/health/ready":
+                r.fail("K6", w, "readiness probe must use /health/ready")
+            if ((c.get("livenessProbe") or {}).get("httpGet") or {}).get("path") != "/health/live":
+                r.fail("K6", w, "liveness probe must use /health/live")
+    if not any(d["metadata"]["name"] == "worker" for d in by_kind.get("Deployment", [])):
+        r.fail("K6", where, "no worker Deployment")
+
+    # K7
+    jobs = [j for j in by_kind.get("Job", []) if (j["metadata"].get("labels") or {}).get("thyron.io/phase") == "migrate"]
+    if not jobs:
+        r.fail("K7", where, "no migration Job labelled thyron.io/phase=migrate")
+    for d in by_kind.get("Deployment", []):
+        if (d["metadata"].get("labels") or {}).get("thyron.io/phase") != "app":
+            r.fail("K7", f"{where} {name_of(d)}", "Deployments must carry thyron.io/phase=app so they roll out after migrations")
+
+    # K8
+    stores = {(s["metadata"].get("namespace"), s["metadata"]["name"]) for s in by_kind.get("SecretStore", [])}
+    cluster_stores = {s["metadata"]["name"] for s in by_kind.get("ClusterSecretStore", [])}
+    for e in by_kind.get("ExternalSecret", []):
+        ref = (e.get("spec") or {}).get("secretStoreRef") or {}
+        ok = (ref.get("name") in cluster_stores) if ref.get("kind") == "ClusterSecretStore" else \
+            ((e["metadata"].get("namespace"), ref.get("name")) in stores)
+        if not ok:
+            r.fail("K8", f"{where} {name_of(e)}", "refers to a secret store the overlay does not define")
+
+    # K9
+    if overlay == "hybrid-plane-b":
+        for n in by_kind.get("NetworkPolicy", []):
+            for rule in (n.get("spec") or {}).get("ingress") or []:
+                for peer in rule.get("from") or [{}]:
+                    if "ipBlock" in peer or peer == {}:
+                        r.fail("K9", f"{where} {name_of(n)}", "Plane B admits ingress from an address range or from anywhere")
+
+
+def check_kubernetes(r, rendered=None):
+    overlays = sorted(d for d in os.listdir(OVERLAYS) if os.path.isdir(os.path.join(OVERLAYS, d)))
+    if not overlays:
+        r.fail("K0", OVERLAYS, "no overlays")
+    for o in overlays:
+        if rendered:
+            path = os.path.join(rendered, f"{o}.yaml")
+            if not os.path.isfile(path):
+                r.fail("K0", o, f"rendered file {path} missing")
+                continue
+            docs = render_kustomize.load_yaml_docs(path)
+        else:
+            try:
+                docs = render_kustomize.render(os.path.join(OVERLAYS, o))
+            except render_kustomize.RenderError as e:
+                r.fail("K0", o, f"render failed: {e}")
+                continue
+        check_overlay(r, o, docs)
+    return overlays
+
+
+# --------------------------------------------------------------------------
+# Terraform (text level: no HCL parser is assumed to be installed)
+# --------------------------------------------------------------------------
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def strip_comments(text):
+    out = []
+    for line in text.splitlines():
+        s = re.sub(r"(^|\s)(#|//).*$", "", line)
+        out.append(s)
+    return "\n".join(out)
+
+
+def blocks(text, header_regex):
+    """Yield (header match, body) for blocks whose header matches; braces counted outside strings."""
+    for m in re.finditer(header_regex, text):
+        i = text.index("{", m.end() - 1)
+        depth, j, in_str = 0, i, False
+        while j < len(text):
+            ch = text[j]
+            if in_str:
+                if ch == "\\":
+                    j += 1
+                elif ch == '"':
+                    in_str = False
+            elif ch == '"':
+                in_str = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    yield m, text[i + 1:j]
+                    break
+            j += 1
+
+
+def tf_files(directory):
+    return [os.path.join(directory, f) for f in sorted(os.listdir(directory)) if f.endswith(".tf")]
+
+
+def tf_text(directory):
+    return "\n".join(strip_comments(read(p)) for p in tf_files(directory))
+
+
+def registration_columns():
+    sql = read(MIGRATION_0004)
+    m = re.search(r"CREATE TABLE commercial\.deployment_registrations \((.*?)\n\);", sql, re.S)
+    if not m:
+        return None
+    cols = []
+    for line in m.group(1).splitlines():
+        t = line.strip()
+        if not t or t.startswith("--") or t.upper().startswith(("FOREIGN KEY", "CHECK", "UNIQUE", "PRIMARY KEY", "CONSTRAINT", "(", ")")):
+            continue
+        cols.append(t.split()[0])
+    return set(cols) - DB_GENERATED
+
+
+def check_terraform(r):
+    contract_dir = os.path.join(TF, "modules", "deployment-contract")
+    contract = tf_text(contract_dir)
+
+    # T1: registration keys equal the table's columns.
+    cols = registration_columns()
+    if not cols:
+        r.fail("T1", MIGRATION_0004, "commercial.deployment_registrations not found")
+    reg = list(blocks(contract, r"registration\s*=\s*\{"))
+    if not reg:
+        r.fail("T1", contract_dir, "registration object not found")
+    else:
+        keys = set(re.findall(r"^\s*([a-z_]+)\s*=", reg[0][1], re.M))
+        if cols and keys != cols:
+            r.fail("T1", contract_dir, f"registration keys differ from the table: missing {sorted(cols - keys)}, extra {sorted(keys - cols)}")
+    if 'output "deployment_registration"' not in contract:
+        r.fail("T1", contract_dir, "does not output deployment_registration")
+
+    for stack in STACKS:
+        d = os.path.join(TF, "deployments", stack)
+        if not os.path.isdir(d):
+            r.fail("T1", d, "stack missing")
+            continue
+        text = tf_text(d)
+        outs = [b for m, b in blocks(text, r'output\s+"deployment_registration"\s*\{')]
+        if not outs or "module.contract.deployment_registration" not in outs[0]:
+            r.fail("T1", d, "must output deployment_registration = module.contract.deployment_registration")
+        contract_calls = [b for m, b in blocks(text, r'module\s+"contract"\s*\{')]
+        if not contract_calls or "modules/deployment-contract" not in contract_calls[0]:
+            r.fail("T1", d, "does not call the deployment-contract module")
+            continue
+        call = contract_calls[0]
+        # T2
+        for v, allowed in LOCATION_VARS.items():
+            if not re.search(rf'variable\s+"{v}"\s*\{{', text):
+                r.fail("T2", d, f"variable {v} is not declared separately")
+            if not re.search(rf"^\s*{v}\s*=\s*var\.{v}\s*$", call, re.M):
+                r.fail("T2", d, f"{v} is not passed to the contract as var.{v}")
+            if not re.search(rf"^\s*{allowed}\s*=\s*var\.{allowed}\s*$", call, re.M):
+                r.fail("T2", d, f"{allowed} is not passed to the contract")
+        if "technical_mode" not in call:
+            r.fail("T1", d, "technical_mode not passed to the contract")
+
+    for v, allowed in LOCATION_VARS.items():
+        if not re.search(rf'variable\s+"{v}"\s*\{{', contract):
+            r.fail("T2", contract_dir, f"variable {v} missing")
+        body = next((b for m, b in blocks(contract, rf'variable\s+"{v}"\s*\{{')), "")
+        if f"setsubtract(var.{v}, var.{allowed})" not in body:
+            r.fail("T2", contract_dir, f"{v} is not validated against {allowed}")
+
+    # T3
+    body = next((b for m, b in blocks(contract, r'variable\s+"customer_key_references"\s*\{')), "")
+    if "var.customer_managed_keys_required" not in body:
+        r.fail("T3", contract_dir, "customer_key_references is not validated against customer_managed_keys_required")
+
+    # T4
+    net = tf_text(os.path.join(TF, "modules", "aws", "network"))
+    for m, b in blocks(net, r'resource\s+"aws_route"\s+"[^"]+"\s*\{'):
+        if "aws_route_table.data" in b:
+            r.fail("T4", "modules/aws/network", "a route targets the data-tier route table")
+    if re.search(r"map_public_ip_on_launch\s*=\s*true", net):
+        r.fail("T4", "modules/aws/network", "a subnet assigns public addresses")
+
+    # T5
+    plane_a = tf_text(os.path.join(TF, "deployments", "hybrid", "plane_a"))
+    for forbidden in ("modules/aws/postgres", "modules/aws/object-storage", "modules/aws/redis", "modules/aws/data-plane",
+                      "aws_db_instance", "aws_s3_bucket", "aws_elasticache"):
+        if forbidden in plane_a:
+            r.fail("T5", "deployments/hybrid/plane_a", f"holds a customer data store ({forbidden})")
+
+    # T6
+    buckets, keys, accounts = {}, {}, {}
+    for env in ENVIRONMENTS:
+        d = os.path.join(TF, "environments", env)
+        if not os.path.isdir(d):
+            r.fail("T6", d, "environment missing")
+            continue
+        hcl = os.path.join(d, "backend.hcl")
+        if os.path.isfile(hcl):
+            b = re.search(r'^\s*bucket\s*=\s*"([^"]+)"', read(hcl), re.M)
+            k = re.search(r'^\s*key\s*=\s*"([^"]+)"', read(hcl), re.M)
+            buckets[env] = b and b.group(1)
+            keys[env] = k and k.group(1)
+        else:
+            r.fail("T6", d, "backend.hcl missing")
+        tfvars = os.path.join(d, "terraform.tfvars")
+        a = re.search(r'^\s*account_id\s*=\s*"([0-9]{12})"', read(tfvars), re.M) if os.path.isfile(tfvars) else None
+        accounts[env] = a and a.group(1)
+        if not a:
+            r.fail("T6", d, "terraform.tfvars has no account_id")
+    for name, values in (("state bucket", buckets), ("state key", keys), ("account", accounts)):
+        seen = [v for v in values.values() if v]
+        if len(set(seen)) != len(seen):
+            r.fail("T6", "environments", f"dev, staging and prod share a {name}")
+
+    roots = [os.path.join(TF, "environments", e) for e in ENVIRONMENTS]
+    # The shared cloud's roots are the environments; the other stacks ship an example root.
+    for stack in [s for s in STACKS if s != "shared_cloud"] + ["hybrid/plane_a"]:
+        ex = os.path.join(TF, "deployments", stack, "example")
+        if os.path.isdir(ex):
+            roots.append(ex)
+        else:
+            r.fail("T6", ex, "example root missing")
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        text = tf_text(root)
+        if not re.search(r'backend\s+"s3"\s*\{', text):
+            r.fail("T6", root, "root module has no backend")
+        for m, b in blocks(text, r'provider\s+"aws"\s*\{'):
+            if "allowed_account_ids" not in b:
+                r.fail("T6", root, "aws provider does not pin allowed_account_ids")
+
+    # T7
+    for dirpath, dirs, files in os.walk(TF):
+        dirs[:] = [x for x in dirs if x != ".terraform"]
+        for f in files:
+            if not f.endswith((".tf", ".tfvars", ".hcl")):
+                continue
+            p = os.path.join(dirpath, f)
+            text = strip_comments(read(p))
+            if re.search(r'^\s*(password|master_password|auth_token|secret_key|access_key|token)\s*=\s*"[^"]+"', text, re.M | re.I):
+                r.fail("T7", p, "literal credential")
+            for pat in SECRET_VALUE:
+                if pat.search(text):
+                    r.fail("T7", p, "credential-looking value")
+
+
+def main(argv):
+    rendered = None
+    if len(argv) == 3 and argv[1] == "--rendered":
+        rendered = argv[2]
+    elif len(argv) != 1:
+        print("usage: check_policies.py [--rendered DIR]", file=sys.stderr)
+        return 2
+    r = Report()
+    overlays = check_kubernetes(r, rendered)
+    check_terraform(r)
+    if r.errors:
+        for e in r.errors:
+            print(e)
+        print(f"{len(r.errors)} policy violation(s)")
+        return 1
+    print(f"policy checks passed: {len(overlays)} Kubernetes overlays, {len(STACKS)} deployment stacks, {len(ENVIRONMENTS)} environments")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

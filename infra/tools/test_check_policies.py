@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Tests that the policy checks catch what they claim to.
+
+Run: python3 -I infra/tools/test_check_policies.py
+"""
+import copy
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import check_policies as cp  # noqa: E402
+import render_kustomize  # noqa: E402
+
+PROD = os.path.join(cp.OVERLAYS, "shared-cloud-prod")
+PLANE_B = os.path.join(cp.OVERLAYS, "hybrid-plane-b")
+
+
+def find(docs, kind, name):
+    return next(d for d in docs if d["kind"] == kind and d["metadata"]["name"] == name)
+
+
+class KubernetesPolicies(unittest.TestCase):
+    def setUp(self):
+        self.docs = render_kustomize.render(PROD)
+
+    def rules(self, docs, overlay="shared-cloud-prod"):
+        r = cp.Report()
+        cp.check_overlay(r, overlay, docs)
+        return {e.split()[0] for e in r.errors}
+
+    def test_rendered_overlay_passes(self):
+        self.assertEqual(self.rules(self.docs), set())
+
+    def test_missing_default_deny(self):
+        docs = [d for d in self.docs if not (d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "default-deny-all")]
+        self.assertIn("K1", self.rules(docs))
+
+    def test_privileged_container(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Deployment", "core-api")["spec"]["template"]["spec"]["containers"][0]["securityContext"]["privileged"] = True
+        self.assertIn("K3", self.rules(docs))
+
+    def test_root_user(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Deployment", "worker")["spec"]["template"]["spec"]["securityContext"]["runAsUser"] = 0
+        self.assertIn("K3", self.rules(docs))
+
+    def test_writable_root_filesystem(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Job", "db-migrate")["spec"]["template"]["spec"]["containers"][0]["securityContext"]["readOnlyRootFilesystem"] = False
+        self.assertIn("K3", self.rules(docs))
+
+    def test_missing_limits(self):
+        docs = copy.deepcopy(self.docs)
+        del find(docs, "Deployment", "core-api")["spec"]["template"]["spec"]["containers"][0]["resources"]["limits"]
+        self.assertIn("K4", self.rules(docs))
+
+    def test_latest_image(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Deployment", "core-api")["spec"]["template"]["spec"]["containers"][0]["image"] = "example/core-api:latest"
+        self.assertIn("K4", self.rules(docs))
+
+    def test_inline_secret_object(self):
+        docs = copy.deepcopy(self.docs)
+        docs.append({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "x", "namespace": "thyron"}, "stringData": {"a": "b"}})
+        self.assertIn("K5", self.rules(docs))
+
+    def test_inline_secret_env(self):
+        docs = copy.deepcopy(self.docs)
+        c = find(docs, "Deployment", "core-api")["spec"]["template"]["spec"]["containers"][0]
+        c["env"] = [{"name": "VAULT_TOKEN", "value": "placeholder"}]
+        self.assertIn("K5", self.rules(docs))
+
+    def test_secret_in_configmap(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "ConfigMap", "core-api-config")["data"]["DATABASE_URL"] = "postgres://app:pw@db/thyron"
+        self.assertIn("K5", self.rules(docs))
+
+    def test_rolling_update_must_keep_capacity(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Deployment", "core-api")["spec"]["strategy"]["rollingUpdate"]["maxUnavailable"] = 1
+        self.assertIn("K6", self.rules(docs))
+
+    def test_api_sizing(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "HorizontalPodAutoscaler", "core-api")["spec"]["minReplicas"] = 1
+        self.assertIn("K6", self.rules(docs))
+
+    def test_missing_migration_job(self):
+        docs = [d for d in self.docs if d["kind"] != "Job"]
+        self.assertIn("K7", self.rules(docs))
+
+    def test_unknown_secret_store(self):
+        docs = [d for d in self.docs if d["kind"] != "SecretStore"]
+        self.assertIn("K8", self.rules(docs))
+
+    def test_plane_b_rejects_ingress_from_addresses(self):
+        docs = render_kustomize.render(PLANE_B)
+        self.assertEqual(self.rules(docs, "hybrid-plane-b"), set())
+        docs.append({"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy",
+                     "metadata": {"name": "from-plane-a", "namespace": "thyron"},
+                     "spec": {"podSelector": {}, "policyTypes": ["Ingress"],
+                              "ingress": [{"from": [{"ipBlock": {"cidr": "10.30.0.0/16"}}]}]}})
+        self.assertIn("K9", self.rules(docs, "hybrid-plane-b"))
+
+
+class TerraformPolicies(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.tf = os.path.join(self.tmp, "terraform")
+        shutil.copytree(cp.TF, self.tf, ignore=shutil.ignore_patterns(".terraform"))
+        self._tf = cp.TF
+        cp.TF = self.tf
+
+    def tearDown(self):
+        cp.TF = self._tf
+        shutil.rmtree(self.tmp)
+
+    def rules(self):
+        r = cp.Report()
+        cp.check_terraform(r)
+        return {e.split()[0] for e in r.errors}
+
+    def edit(self, rel, pattern, repl):
+        p = os.path.join(self.tf, rel)
+        with open(p, encoding="utf-8") as f:
+            text = f.read()
+        new = re.sub(pattern, repl, text, count=1, flags=re.S)
+        self.assertNotEqual(new, text, f"pattern not found in {rel}")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(new)
+
+    def test_source_passes(self):
+        self.assertEqual(self.rules(), set())
+
+    def test_registration_key_missing(self):
+        self.edit("modules/deployment-contract/main.tf", r"\n\s*access_locations\s*=\s*sort\(distinct\(var\.access_locations\)\)", "")
+        self.assertIn("T1", self.rules())
+
+    def test_stack_without_registration_output(self):
+        self.edit("deployments/private/outputs.tf", r'output "deployment_registration"', 'output "registration"')
+        self.assertIn("T1", self.rules())
+
+    def test_backup_location_not_separate(self):
+        self.edit("deployments/dedicated_cloud/main.tf", r"backup_locations\s*=\s*var\.backup_locations", "backup_locations = var.data_storage_locations")
+        self.assertIn("T2", self.rules())
+
+    def test_unvalidated_location(self):
+        self.edit("modules/deployment-contract/variables.tf", r"setsubtract\(var\.ai_processing_locations, var\.allowed_ai_processing_locations\)",
+                  "setsubtract(var.ai_processing_locations, var.ai_processing_locations)")
+        self.assertIn("T2", self.rules())
+
+    def test_data_tier_internet_route(self):
+        self.edit("modules/aws/network/main.tf", r'resource "aws_route" "app_egress" \{\n  count                  = local.nat \? length\(local.azs\) : 0\n  route_table_id         = aws_route_table.app\[count.index\].id',
+                  'resource "aws_route" "app_egress" {\n  count                  = local.nat ? length(local.azs) : 0\n  route_table_id         = aws_route_table.data.id')
+        self.assertIn("T4", self.rules())
+
+    def test_plane_a_with_database(self):
+        with open(os.path.join(self.tf, "deployments/hybrid/plane_a/main.tf"), "a", encoding="utf-8") as f:
+            f.write('\nmodule "db" {\n  source = "../../../modules/aws/postgres"\n}\n')
+        self.assertIn("T5", self.rules())
+
+    def test_shared_account(self):
+        self.edit("environments/staging/terraform.tfvars", r'account_id\s*=\s*"222222222222"', 'account_id      = "333333333333"')
+        self.assertIn("T6", self.rules())
+
+    def test_literal_password(self):
+        with open(os.path.join(self.tf, "modules/aws/postgres/main.tf"), "a", encoding="utf-8") as f:
+            f.write('\nlocals {\n  password = "example-literal"\n}\n')
+        self.assertIn("T7", self.rules())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)
