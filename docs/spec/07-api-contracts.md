@@ -102,6 +102,8 @@ Endpoint paths in section 2 are relative to `/api/v1`. Where source C and source
 | POST | /content/:id/sources | Add source |
 | POST | /content/:id/approvals | Request approval |
 
+**Implemented in M6 (editor).** `services/core-api` serves the first four operations above, plus `GET /content/{id}`, `GET /content/{id}/versions`, `GET /content/{id}/sources` and `PATCH /content/{id}/sources/{sourceId}`, where a person verifies, disputes or rejects a source ([ADR-0029](adr/0029-ai-orchestration-and-content-studio.md)). They are open to the four content roles (tenant owner, client administrator, editorial manager and content creator; F names only the content creator). The database numbers versions and records their authors, and AI-assisted versions always carry a disclosure. It also serves the AI operations: `POST /ai/tasks` (202), `GET /ai/tasks`, `GET /ai/tasks/{id}`, `GET /ai/tasks/{id}/steps`, `POST /ai/tasks/{id}/cancel`, `POST /ai/tasks/{id}/review`, and `GET` and `PUT /ai/suspension`. The catalogue is in `GET /global/agents` and `GET /global/ai-task-types`. THYRON staff can disable an agent or a task type with `PATCH /global/ai-agents/{code}` and `PATCH /global/ai-task-types/{code}`. Review requests and approvals (`/content/{id}/review-requests`, `/content/{id}/approvals`) follow in M7. The full definitions are in the [OpenAPI contract](../../packages/contracts/openapi/thyron-api-v1.yaml).
+
 ### 2.6 Publishing APIs
 
 | Method | Endpoint | Function |

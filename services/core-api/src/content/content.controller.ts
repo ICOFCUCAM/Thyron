@@ -9,6 +9,7 @@ import { envelope } from '../http/envelope';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
+import { emitEvent } from '../events/outbox';
 import { auditCustomer } from '../organisation/customer-actions';
 
 const CTYPES = ['policy_article', 'public_statement', 'press_release', 'infographic', 'educational_video', 'short_video', 'public_announcement',
@@ -40,6 +41,10 @@ const SOURCE = `s.id, s.version_id, s.source_url, s.source_title, s.publisher, s
 const WRITERS = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator'];
 const READERS = [...WRITERS, 'publishing_operator', 'auditor'];
 
+/** content.version.created (F's catalogue), from a version row. */
+export const versionEvent = (v: { asset_id: string; id: string; version_number: number; content_sha256: string; ai_generated: boolean }) =>
+  ({ asset_id: v.asset_id, version_id: v.id, version_number: v.version_number, content_sha256: v.content_sha256, ai_generated: v.ai_generated });
+
 const ctxOf = (p: Principal): DbContext => ({ tenantId: p.tenantId, workspaceId: p.workspaceId, actorId: p.userId, scope: p.scope });
 function uuidParam(field: string, v: string) {
   if (!isUuid(v)) throw Problems.validation([{ field, message: 'must be a UUID' }]);
@@ -66,9 +71,11 @@ export class ContentController {
       const id = (await c.query(`INSERT INTO content.assets (tenant_id, workspace_id, content_type, responsible_organisation_id) VALUES ($1, $2, $3, $4) RETURNING id`,
         [p.tenantId, b.workspace_id, b.content_type, b.responsible_organisation_id])).rows[0].id;
       const v = await this.insertVersion(c, p, id, b.workspace_id, b);
+      await emitEvent(c, { tenantId: p.tenantId, workspaceId: b.workspace_id, eventType: 'content.version.created', aggregateType: 'content_asset',
+        aggregateId: id, actorType: 'user', actorId: p.userId, payload: versionEvent(v), correlationId: req.requestId ?? null });
       await auditCustomer(c, req, p, { action: 'content.created', objectType: 'content_asset', objectId: id, workspaceId: b.workspace_id,
         details: { content_type: b.content_type, version_id: v.id, ai_generated: v.ai_generated },
-        event: { type: 'content.created', aggregateId: id, payload: { content_type: b.content_type, version: v.version_number, ai_generated: v.ai_generated } } });
+        event: { type: 'content.created', aggregateId: id, payload: { asset_id: id, workspace_id: b.workspace_id, content_type: b.content_type, created_by: p.userId } } });
       return { id, version: v.version_number, version_id: v.id, status: 'draft', requires_review: true };
     });
     res.status(201).setHeader('Location', `/api/v1/content/${out.id}`);
@@ -108,7 +115,7 @@ export class ContentController {
       const row = await this.insertVersion(c, p, id, a.workspace_id, b);
       await auditCustomer(c, req, p, { action: 'content.version.created', objectType: 'content_version', objectId: row.id, workspaceId: a.workspace_id,
         details: { asset_id: id, version: row.version_number, ai_generated: row.ai_generated, ai_task_id: row.ai_task_id },
-        event: { type: 'content.version.created', aggregateId: id, payload: { version_id: row.id, version: row.version_number, ai_generated: row.ai_generated } } });
+        event: { type: 'content.version.created', aggregateId: id, payload: versionEvent(row) } });
       return row;
     });
     res.status(201).setHeader('Location', `/api/v1/content/${id}/versions`);

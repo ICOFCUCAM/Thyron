@@ -59,9 +59,10 @@ export class AiController {
       await c.query(`UPDATE ai.tasks SET status = 'validating' WHERE id = $1`, [id]);
       await c.query(`UPDATE ai.tasks SET status = 'queued' WHERE id = $1`, [id]);
       const t = await this.task(c, id);
-      await auditCustomer(c, req, p, { action: 'ai.task.requested', objectType: 'ai_task', objectId: id, workspaceId: t.workspace_id,
+      await auditCustomer(c, req, p, { action: 'ai.task.created', objectType: 'ai_task', objectId: id, workspaceId: t.workspace_id,
         details: { task_type: t.task_type, agent_code: t.agent_code, asset_id: t.asset_id, token_budget: t.token_budget },
-        event: { type: 'ai.task.requested', aggregateId: id, payload: { task_type: t.task_type, agent_code: t.agent_code, asset_id: t.asset_id } } });
+        event: { type: 'ai.task.created', aggregateId: id, payload: { task_id: id, workspace_id: t.workspace_id, task_type: t.task_type, agent_code: t.agent_code,
+          requested_by: t.requested_by, asset_id: t.asset_id } } });
       return t;
     });
     res.setHeader('Location', `/api/v1/ai/tasks/${row.id}`);
@@ -115,7 +116,7 @@ export class AiController {
       await c.query(`UPDATE ai.tasks SET status = 'cancelled' WHERE id = $1`, [id]);
       await auditCustomer(c, req, p, { action: 'ai.task.cancelled', objectType: 'ai_task', objectId: id, workspaceId: before.workspace_id,
         details: { from: before.status, reason: b.reason ?? null },
-        event: { type: 'ai.task.cancelled', aggregateId: id, payload: { task_type: before.task_type, from: before.status } } });
+        event: { type: 'ai.task.cancelled', aggregateId: id, payload: { task_id: id, task_type: before.task_type, from: before.status } } });
       return this.task(c, id);
     });
     return envelope(req, row);
@@ -133,7 +134,7 @@ export class AiController {
       await c.query(`UPDATE ai.tasks SET status = $2, review_note = $3 WHERE id = $1`, [id, b.decision, b.note ?? null]);
       await auditCustomer(c, req, p, { action: 'ai.task.reviewed', objectType: 'ai_task', objectId: id, workspaceId: before.workspace_id,
         details: { decision: b.decision, note: b.note ?? null },
-        event: { type: 'ai.task.reviewed', aggregateId: id, payload: { task_type: before.task_type, decision: b.decision, asset_id: before.asset_id } } });
+        event: { type: 'ai.task.reviewed', aggregateId: id, payload: { task_id: id, task_type: before.task_type, decision: b.decision, asset_id: before.asset_id } } });
       return this.task(c, id);
     });
     return envelope(req, row);

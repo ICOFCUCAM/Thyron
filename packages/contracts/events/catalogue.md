@@ -77,6 +77,7 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `content.review.requested` | F | editorial | notifications | `review_request_id`, `version_id`, `requested_by` |
 | `content.approved` | F | editorial | publishing, notifications, compliance | `approval_id`, `version_id`, `version_sha256`, `reviewer_id` |
 | `content.rejected` | F | editorial | notifications, content | `approval_id`, `version_id`, `decision`, `reviewer_id` |
+| `content.source.decided` | Proposed (M6) | content | ai-orchestrator, compliance | `source_id`, `verification_status` |
 
 ## AI
 
@@ -85,6 +86,11 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `ai.task.created` | F | ai-orchestrator | AI workers, billing (metering) | `task_id`, `workspace_id`, `task_type`, `agent_code`, `requested_by` |
 | `ai.task.completed` | F | AI workers | content, notifications, billing (metering) | `task_id`, `status`, `output_ref`, `usage` |
 | `ai.task.failed` | F | AI workers | notifications, operations | `task_id`, `status`, `error_code` |
+| `ai.task.cancelled` | Proposed (M6) | ai-orchestrator | AI workers, notifications | `task_id`, `task_type`, `from` |
+| `ai.task.reviewed` | Proposed (M6) | ai-orchestrator | content, notifications | `task_id`, `task_type`, `decision`, `asset_id` |
+| `ai.suspension.changed` | Proposed (M6) | ai-orchestrator | AI workers, notifications, operations | `suspended` |
+
+Implemented in M6 ([ADR-0029](../../../docs/spec/adr/0029-ai-orchestration-and-content-studio.md)): the core API emits `ai.task.created` (adding `asset_id`), `ai.task.cancelled`, `ai.task.reviewed` and `ai.suspension.changed` as the requesting person; the AI worker emits `ai.task.completed`, `ai.task.failed` and `content.version.created` for its drafts as the agent (`actor_type` `ai_agent`, `actor_id` the agent code, adding `agent_code` to the payload). `ai.task.completed` is emitted when the result is ready, with `status` `review_required` or, for a sub-task, `completed`; `output_ref` is null because the output is stored on the task. `error_code` is the problem code at the start of the task's error, such as `ai.stopped` or `ai.budget_exceeded`, else `ai.task_failed`.
 
 ## Publishing
 

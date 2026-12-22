@@ -1,7 +1,9 @@
 import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import type { Logger } from '@thyron/observability';
 import type { Pool, PoolClient } from 'pg';
+import { versionEvent } from '../content/content.controller';
 import { setContext, type DbContext } from '../db/db.service';
+import { emitEvent } from '../events/outbox';
 import { LOGGER } from '../logger.provider';
 import { AGENT_INSTRUCTIONS, OUTPUT_SCHEMAS, taskMessage, TaskInput, type OutputKind, type PromptMaterial } from './agents';
 import { LLM_PROVIDER, type GenerateResult, type LlmProvider } from './gateway';
@@ -119,7 +121,8 @@ export class AiRunner implements OnModuleDestroy {
         [id, this.llm!.name, this.llm!.model, this.llm!.region]);
     } catch (e) {
       await c.query('ROLLBACK TO SAVEPOINT start');
-      await c.query(`UPDATE ai.tasks SET status = 'failed', error = $2 WHERE id = $1`, [id, reasonOf(e)]);
+      const t = (await c.query(`UPDATE ai.tasks SET status = 'failed', error = $2 WHERE id = $1 RETURNING tenant_id, workspace_id, agent_code`, [id, reasonOf(e)])).rows[0];
+      await this.event(c, { id, ...t }, 'ai.task.failed', { task_id: id, status: 'failed', error_code: codeOf(reasonOf(e)) });
       return null;
     }
     return (await c.query(
@@ -133,19 +136,31 @@ export class AiRunner implements OnModuleDestroy {
     return c.query('SELECT ai.record_step($1, $2, $3, $4, $5, $6, $7, $8) AS left', [t.id, step, tool, model, inTok, outTok, outcome, JSON.stringify(detail)]);
   }
 
+  /** An outbox event from the worker, as the task's agent. */
+  private event(c: PoolClient, t: { id: string; tenant_id: string; workspace_id: string; agent_code: string }, type: string, payload: Record<string, unknown>,
+                aggregateType = 'ai_task', aggregateId = t.id) {
+    return emitEvent(c, { tenantId: t.tenant_id, workspaceId: t.workspace_id, eventType: type, aggregateType, aggregateId, actorType: 'ai_agent', actorId: t.agent_code,
+      payload: { ...payload, agent_code: t.agent_code } });
+  }
+
   // ------------------------------------------------------------ execution
   /** Runs an executing task to its end. Returns its output, or null if it failed or was stopped. */
   private async execute(t: TaskRow, prior: { task_type: string; output: unknown }[]): Promise<Record<string, unknown> | null> {
     try {
       const output = t.output_kind === 'plan' ? await this.supervise(t) : await this.runAgent(t, prior);
-      await this.tx(this.ctxOf(t), (c) => c.query(`UPDATE ai.tasks SET status = 'review_required', output = $2 WHERE id = $1 AND status = 'executing'`,
-        [t.id, JSON.stringify(output)]));
+      await this.tx(this.ctxOf(t), async (c) => {
+        const r = (await c.query(`UPDATE ai.tasks SET status = 'review_required', output = $2 WHERE id = $1 AND status = 'executing' RETURNING status, usage`,
+          [t.id, JSON.stringify(output)])).rows[0];
+        if (r) await this.event(c, t, 'ai.task.completed', { task_id: t.id, status: r.status, output_ref: null, usage: r.usage });
+      });
       return output;
     } catch (e) {
       const why = reasonOf(e);
       this.logger.warn({ task_id: t.id, tenant_id: t.tenant_id, reason: why }, 'ai task failed');
-      await this.tx(this.ctxOf(t), (c) => c.query(`UPDATE ai.tasks SET status = 'failed', error = $2 WHERE id = $1 AND status = 'executing'`, [t.id, why]))
-        .catch((err) => this.logger.error({ err, task_id: t.id }, 'could not record an ai task failure'));
+      await this.tx(this.ctxOf(t), async (c) => {
+        const r = await c.query(`UPDATE ai.tasks SET status = 'failed', error = $2 WHERE id = $1 AND status = 'executing'`, [t.id, why]);
+        if (r.rowCount) await this.event(c, t, 'ai.task.failed', { task_id: t.id, status: 'failed', error_code: codeOf(why) });
+      }).catch((err) => this.logger.error({ err, task_id: t.id }, 'could not record an ai task failure'));
       return null;
     }
   }
@@ -219,6 +234,7 @@ export class AiRunner implements OnModuleDestroy {
         await c.query(`INSERT INTO content.sources (tenant_id, workspace_id, version_id, source_url, source_title, publisher, ai_task_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
           [t.tenant_id, t.workspace_id, v.id, safeUrl(s.url), s.title, s.publisher, t.id]);
       }
+      await this.event(c, t, 'content.version.created', versionEvent({ ...v, asset_id: t.asset_id!, ai_generated: true }), 'content_asset', t.asset_id!);
       return { ...d, version_id: v.id, version_number: v.version_number, content_sha256: v.content_sha256 };
     });
   }
@@ -261,6 +277,12 @@ function safeUrl(u: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+/** The problem code at the start of a reason (ai.stopped, ai.budget_exceeded), or a general one. */
+function codeOf(reason: string): string {
+  const m = /^([a-z]+\.[a-z_]+):/.exec(reason);
+  return m ? m[1] : 'ai.task_failed';
 }
 
 /** A short reason for the task record: the database's message for a refused change, never a stack or a secret. */

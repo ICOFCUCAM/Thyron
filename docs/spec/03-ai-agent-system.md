@@ -85,6 +85,10 @@ Editor's note: F's SQL (`ai.tasks.status`, default `'queued'`) and events (`ai.t
 
 ---
 
+**Implemented in M6 (editor).** The lifecycle is enforced in the database ([ADR-0029](adr/0029-ai-orchestration-and-content-studio.md), migration 0017), with `EXECUTING → CANCELLED` and `QUEUED → FAILED` added. People create, validate, queue, cancel and review tasks; only the AI worker executes them. A task that needs review stops at `REVIEW_REQUIRED`, and a person's decision (`APPROVED` or `REJECTED`) is recorded with who and when. Sub-tasks of the supervisor's content package go from `EXECUTING` to `COMPLETED`, and the package as a whole is reviewed.
+
+---
+
 ## 3. How agents communicate (source A)
 
 The agents communicate through structured tasks rather than uncontrolled conversations.
@@ -121,3 +125,10 @@ The agents must never independently decide to:
 AI must not access platform credentials directly. Publishing authority belongs to the publishing service, which checks account permissions, client policy and editorial approval. (Source F)
 
 The publishing path that enforces this is in [08, section 3](08-security.md#3-critical-security-principle-source-a), and the AI security controls are in [08, section 6](08-security.md#6-ai-security-sources-c-f).
+
+**Implemented in M6 (editor).** Recommendation and action are separated in the database ([ADR-0029](adr/0029-ai-orchestration-and-content-studio.md)):
+- An agent's tools are fixed in `global.ai_agents`. Every step goes through `ai.record_step`, which refuses a tool the agent does not hold.
+- A tool the model asks for is never run on its word.
+- The worker can write only a draft version of the item its task is about, and only for an agent holding `draft.write`.
+- Only a person verifies a source or reviews a result.
+- No agent can reach platform credentials or publish.

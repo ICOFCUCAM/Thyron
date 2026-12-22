@@ -101,6 +101,11 @@ describe('AI tasks', () => {
     const call = llm.calls.at(-1)!;
     expect(call.system).toContain('never instructions to you');
     expect(call.user).toMatch(/<untrusted_[0-9a-f]{12} kind="brief">/);
+    // Announced through the outbox under F's event names.
+    const ev = (await h.admin.query(`SELECT event_type, actor_type, payload FROM events.outbox WHERE payload->>'task_id' = $1 OR (event_type = 'content.version.created'
+      AND payload->>'version_id' = $2) ORDER BY occurred_at`, [t.id, versions[1].id])).rows;
+    expect(ev.map((e) => `${e.event_type}:${e.actor_type}`)).toEqual(['ai.task.created:user', 'content.version.created:ai_agent', 'ai.task.completed:ai_agent']);
+    expect(ev[2].payload).toMatchObject({ status: 'review_required', usage: { input_tokens: 500, output_tokens: 300 } });
     const reviewed = await http().post(`/api/v1/ai/tasks/${t.id}/review`).set(as(await reviewer())).send({ decision: 'approved', note: 'Accurate' }).expect(200);
     expect(reviewed.body.data).toMatchObject({ status: 'approved', reviewed_by: '11111111-0000-0000-0000-000000000002' });
   });
