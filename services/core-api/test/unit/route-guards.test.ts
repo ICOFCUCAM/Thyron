@@ -1,0 +1,144 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import 'reflect-metadata';
+import { RequestMethod } from '@nestjs/common';
+import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { APP_GUARD } from '@nestjs/core';
+import { parse } from 'yaml';
+import { AppModule } from '../../src/app.module';
+import { AuthGuard } from '../../src/auth/auth.guard';
+import { ALLOW_STAFF, IS_PUBLIC, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
+import { RolesGuard } from '../../src/auth/roles.guard';
+import type { AppConfig } from '../../src/config/config';
+import { ConnectorRegistry } from '../../src/accounts/connectors';
+import { MemoryVault } from '../../src/accounts/vault';
+import type { EvidenceStore } from '../../src/intelligence/evidence-store';
+
+/**
+ * M11, S-001, S-007: a static check that no route is open by accident.
+ *
+ * Every route of every controller the application registers carries an
+ * explicit access marker: @Roles (customer roles), @Staff (THYRON staff
+ * roles), @SignedIn (a verified sign-in before any membership: accepting an
+ * invitation) or @Public (health probes only). A route with none of these
+ * still needs a signed-in member, because AuthGuard and RolesGuard are global
+ * guards; such routes are allowed only when listed below with the reason,
+ * and the contract must declare them `any_authenticated`. A new route without
+ * a marker therefore fails this test until someone decides, in the open,
+ * that any member may call it.
+ */
+const ANY_MEMBER: Record<string, string> = {
+  'GET /global/countries': 'public catalogue (@AllowStaff): supported countries',
+  'GET /global/modules': 'public catalogue (@AllowStaff): service modules',
+  'GET /global/platforms': 'public catalogue (@AllowStaff): platforms',
+  'GET /global/rate-limits': 'public catalogue (@AllowStaff): platform rate limits',
+  'GET /global/versions': 'public catalogue (@AllowStaff): released versions',
+  'GET /global/language-packs': 'public catalogue (@AllowStaff): language packs',
+  'GET /global/agents': 'the AI agent catalogue and its fixed tools',
+  'GET /global/ai-task-types': 'public catalogue (@AllowStaff): AI task types',
+  'GET /workspaces': 'the caller\'s own workspaces (RLS-filtered)',
+  'GET /identity/me': 'the caller\'s own identity and memberships',
+};
+/** Controllers whose every route is unauthenticated: probes outside /api/v1 with no tenant data. */
+const PUBLIC_CONTROLLERS = new Set(['HealthController']);
+
+const contract = parse(readFileSync(join(__dirname, '../../../../packages/contracts/openapi/thyron-api-v1.yaml'), 'utf8'));
+const shape = (p: string) => p.replace(/\{[^}]+\}/g, '{}');
+const contractRoles = new Map<string, string[]>(Object.entries(contract.paths as Record<string, Record<string, Record<string, unknown>>>)
+  .flatMap(([p, ops]) => Object.entries(ops).map(([m, o]) => [`${m.toUpperCase()} ${shape(p)}`, (o['x-thyron-roles'] as string[] | undefined) ?? []] as const)));
+
+const appModule = AppModule.register({
+  config: {} as AppConfig, logger: {} as never, pool: {} as never, verifier: {} as never, staffPool: null, staffVerifier: null,
+  vault: new MemoryVault(), connectors: new ConnectorRegistry(new Map()), workerPool: null, llm: null, evidenceStore: {} as EvidenceStore,
+});
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+const controllers = (appModule.controllers ?? []) as Function[];
+
+interface Route { controller: string; method: string; path: string; marker: string | null; roles: string[] }
+function routes(): Route[] {
+  const out: Route[] = [];
+  for (const ctl of controllers) {
+    const base = String(Reflect.getMetadata(PATH_METADATA, ctl) ?? '');
+    for (const name of Object.getOwnPropertyNames(ctl.prototype)) {
+      const fn = (ctl.prototype as Record<string, unknown>)[name];
+      if (typeof fn !== 'function' || name === 'constructor') continue;
+      const path = Reflect.getMetadata(PATH_METADATA, fn);
+      if (path === undefined) continue;
+      const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, fn) as number]!;
+      const full = `/${base}/${path}`.replace(/\/+/g, '/').replace(/^\/api\/v1/, '').replace(/:([A-Za-z]+)/g, '{$1}').replace(/(.)\/$/, '$1');
+      const meta = (k: string) => Reflect.getMetadata(k, fn) ?? Reflect.getMetadata(k, ctl);
+      const roles = (meta(ROLES) as string[] | undefined) ?? [];
+      const staff = (meta(STAFF_ROLES) as string[] | undefined) ?? [];
+      const marker = meta(IS_PUBLIC) ? 'public' : staff.length > 0 ? 'staff' : roles.length > 0 ? 'roles' : meta(SIGNED_IN) ? 'signed_in' : null;
+      out.push({ controller: ctl.name, method, path: full, marker, roles: [...roles, ...staff] });
+    }
+  }
+  return out;
+}
+
+describe('route guards (S-001, S-007)', () => {
+  const all = routes();
+
+  it('finds every controller the application registers, and every controller file is registered', () => {
+    expect(all.length).toBeGreaterThanOrEqual(150);
+    const src = join(__dirname, '../../src');
+    const files: string[] = [];
+    const walk = (d: string) => readdirSync(d, { withFileTypes: true }).forEach((e) =>
+      e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.ts') && files.push(join(d, e.name)));
+    walk(src);
+    const declared = files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/@Controller\([^)]*\)\s*(?:@\w+\([^)]*\)\s*)*export class (\w+)/g)].map((m) => m[1]!));
+    expect(declared.length).toBeGreaterThan(0);
+    expect(declared.filter((c) => !controllers.some((k) => k.name === c))).toEqual([]);
+  });
+
+  it('AuthGuard and RolesGuard are global guards, and no controller replaces them', () => {
+    const guards = (appModule.providers ?? []).filter((p) => typeof p === 'object' && 'provide' in p && p.provide === APP_GUARD)
+      .map((p) => (p as { useClass: unknown }).useClass);
+    expect(guards).toEqual([AuthGuard, RolesGuard]);
+    for (const ctl of controllers) {
+      expect(Reflect.getMetadata(GUARDS_METADATA, ctl)).toBeUndefined();
+      for (const name of Object.getOwnPropertyNames(ctl.prototype)) {
+        const fn = (ctl.prototype as Record<string, unknown>)[name];
+        if (typeof fn === 'function') expect(Reflect.getMetadata(GUARDS_METADATA, fn)).toBeUndefined();
+      }
+    }
+  });
+
+  it.each(all.map((r) => [`${r.method} ${r.path}`, r] as const))('%s has an explicit access marker', (key, r) => {
+    if (r.marker === 'public') {
+      expect(PUBLIC_CONTROLLERS.has(r.controller)).toBe(true);
+      expect(r.path.startsWith('/health/')).toBe(true);
+      return;
+    }
+    if (r.marker === null) {
+      expect(ANY_MEMBER[key]).toBeDefined();
+      expect(contractRoles.get(shape(key))).toContain('any_authenticated');
+      return;
+    }
+    expect(['staff', 'roles', 'signed_in']).toContain(r.marker);
+    if (r.marker === 'signed_in') expect(key).toBe('POST /invitations/accept');
+  });
+
+  it('every listed any-member route still exists and has no marker (the list stays truthful)', () => {
+    const unmarked = all.filter((r) => r.marker === null).map((r) => `${r.method} ${r.path}`).sort();
+    expect(unmarked).toEqual(Object.keys(ANY_MEMBER).sort());
+  });
+
+  it('@Public is used by the health probes only, and @AllowStaff only on the read-only catalogue', () => {
+    expect(all.filter((r) => r.marker === 'public').map((r) => r.controller)).toEqual(expect.arrayContaining(['HealthController']));
+    expect(new Set(all.filter((r) => r.marker === 'public').map((r) => r.controller))).toEqual(PUBLIC_CONTROLLERS);
+    const allowStaff = controllers.filter((c) => Reflect.getMetadata(ALLOW_STAFF, c)).map((c) => c.name);
+    expect(allowStaff).toEqual(['CatalogueController']);
+    expect(all.filter((r) => r.controller === 'CatalogueController').every((r) => r.method === 'GET')).toBe(true);
+  });
+
+  it('no role list is empty and every role named is a known role', () => {
+    const known = new Set(['tenant_owner', 'tenant_operator', 'client_admin', 'editorial_manager', 'content_creator', 'publishing_operator', 'analyst',
+      'compliance_officer', 'auditor', 'case_investigator', 'evidence_custodian', 'incident_coordinator', 'authorisation_officer', 'contract_manager',
+      'licence_admin', 'platform_super_admin', 'platform_operator', 'national_admin', 'commercial_admin', 'deployment_reporter']);
+    for (const r of all.filter((x) => x.marker === 'roles' || x.marker === 'staff')) {
+      expect(r.roles.length).toBeGreaterThan(0);
+      expect(r.roles.filter((x) => !known.has(x))).toEqual([]);
+    }
+  });
+});
