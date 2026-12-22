@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { startStaffSide, staffEnabled } from './staff';
 import { startStaticServer } from './static-server';
 
 /**
@@ -18,6 +19,7 @@ import { startStaticServer } from './static-server';
  *   THYRON_E2E_KEEP_DB=1  keep the database after the run
  *   THYRON_E2E_APP_DIR    built app to serve (default tests/e2e/fixtures/placeholder)
  *   THYRON_E2E_WEB_SERVER nginx (infra/web, as deployed) or node (a mirror of it); default nginx when installed
+ *   THYRON_E2E_STAFF=1    also run the global control plane, and sign the app in at a staff provider (support/staff.ts)
  */
 export const REPO = resolve(__dirname, '../../..');
 export const CLIENT_ID = 'thyron-e2e';
@@ -133,6 +135,8 @@ export async function startStack(): Promise<Stack> {
       clients: [{ client_id: CLIENT_ID, redirect_uris: [`${appOrigin}/auth/callback`], post_logout_redirect_uris: [`${appOrigin}/`] }],
     });
     cleanups.push(() => idp.close());
+    const staff = staffEnabled() ? await startStaffSide({ repo: REPO, database, appOrigin }) : null;
+    if (staff) cleanups.push(() => staff.close());
 
     // 3. core-api, built (dist), with only the settings it needs (never this process's whole environment).
     const main = join(REPO, 'services/core-api/dist/main.js');
@@ -146,7 +150,7 @@ export async function startStack(): Promise<Stack> {
         PATH: process.env.PATH ?? '', NODE_ENV: 'test', PORT: String(apiPort), LOG_LEVEL: 'warn',
         DATABASE_URL: databaseUrl(database), OIDC_ISSUER: idp.issuer, OIDC_JWKS_URI: idp.jwksUri, OIDC_AUDIENCE: AUDIENCE,
         OIDC_ALGORITHMS: 'RS256', REQUIRE_MFA: 'true', CREDENTIAL_VAULT: 'memory', AI_PROVIDER: 'none',
-        WEB_ALLOWED_ORIGINS: appOrigin,
+        WEB_ALLOWED_ORIGINS: appOrigin, ...staff?.apiEnv,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -158,7 +162,7 @@ export async function startStack(): Promise<Stack> {
     // 4. The app under test, with its per-deployment runtime configuration.
     const root = resolve(process.env.THYRON_E2E_APP_DIR ?? join(REPO, 'tests/e2e/fixtures/placeholder'));
     if (!existsSync(join(root, 'index.html'))) throw new Error(`no index.html in ${root}`);
-    const config = { apiBaseUrl: `${apiUrl}/api/v1`, issuer: idp.issuer, clientId: CLIENT_ID, audience: AUDIENCE };
+    const config = { apiBaseUrl: `${apiUrl}/api/v1`, issuer: idp.issuer, clientId: CLIENT_ID, audience: AUDIENCE, ...staff?.appConfig };
     const choice = process.env.THYRON_E2E_WEB_SERVER ?? (haveNginx() ? 'nginx' : 'node');
     let webServer: 'nginx' | 'node';
     if (choice === 'nginx') {
@@ -181,13 +185,13 @@ export async function startStack(): Promise<Stack> {
       await waitFor(`${appOrigin}/healthz`, web, 'the web server (nginx)');
     } else if (choice === 'node') {
       webServer = 'node';
-      const web = await startStaticServer({ root, port: appPort, config, connectOrigins: [apiUrl, idp.issuer] });
+      const web = await startStaticServer({ root, port: appPort, config, connectOrigins: [apiUrl, config.issuer] });
       cleanups.push(() => web.close());
     } else {
       throw new Error('THYRON_E2E_WEB_SERVER must be nginx or node');
     }
 
-    return { appUrl: appOrigin, apiUrl, issuer: idp.issuer, database, webServer, logDir, close };
+    return { appUrl: appOrigin, apiUrl, issuer: config.issuer, database, webServer, logDir, close };
   } catch (e) {
     await close();
     throw e;

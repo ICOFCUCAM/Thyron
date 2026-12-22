@@ -1,0 +1,9 @@
+# The THYRON staff console (apps/global-admin, M13): THYRON's own internal
+# instance only, signing in at THYRON's staff identity provider (ADR-0025).
+# It is wired into no customer overlay (overlays/*): an internal overlay adds
+# it as a resource next to ../../base. Render on its own with
+#   python3 -I infra/tools/render_kustomize.py infra/k8s/components/global-admin
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - global-admin.yaml

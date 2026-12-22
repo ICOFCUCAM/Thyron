@@ -1,0 +1,181 @@
+# Staff console (M13): a copy of the web component (../../base/web.yaml) with
+# its own name, image, configuration and network policy. The same unprivileged
+# nginx (infra/web) serves the built console read-only; global-admin-config
+# carries the internal API, THYRON's staff identity provider and the console's
+# client id. Values ending in .invalid are placeholders the internal overlay
+# replaces. Ingress only from the internal ingress controller's namespace
+# (label thyron.io/role: internal-ingress), never the customer ingress.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: global-admin
+  namespace: thyron
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: global-admin-config
+  namespace: thyron
+data:
+  THYRON_API_BASE_URL: https://api.internal.example.invalid/api/v1
+  # THYRON's staff identity provider: never a customer issuer (core-api PLATFORM_OIDC_ISSUER).
+  THYRON_OIDC_ISSUER: https://staff-identity.internal.example.invalid/
+  THYRON_OIDC_CLIENT_ID: thyron-global-admin
+  THYRON_OIDC_AUDIENCE: thyron-global-admin
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: global-admin
+  namespace: thyron
+  labels:
+    app.kubernetes.io/name: global-admin
+    app.kubernetes.io/part-of: thyron
+    thyron.io/phase: app
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: global-admin
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: global-admin
+        app.kubernetes.io/part-of: thyron
+    spec:
+      serviceAccountName: global-admin
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        # The nginx-unprivileged user.
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: global-admin
+      containers:
+        - name: global-admin
+          image: registry.example.invalid/thyron/global-admin:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8080, protocol: TCP }
+          envFrom:
+            - configMapRef:
+                name: global-admin-config
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 15
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          volumeMounts:
+            # Rendered nginx configuration, /config.json and nginx's temporary files.
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 16Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: global-admin
+  namespace: thyron
+  labels:
+    app.kubernetes.io/name: global-admin
+    thyron.io/phase: app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: global-admin
+  ports:
+    - { name: http, port: 80, targetPort: http, protocol: TCP }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: global-admin
+  namespace: thyron
+  labels:
+    thyron.io/phase: app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: global-admin
+---
+# Staff console: 2 instances (an internal tool; few users).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: global-admin
+  namespace: thyron
+  labels:
+    thyron.io/phase: app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: global-admin
+  minReplicas: 2
+  maxReplicas: 2
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+# The staff console accepts traffic only from the internal ingress controller's
+# namespace (staff network), never the customer ingress, and opens no
+# connections (default deny; DNS only, from allow-dns).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: global-admin-ingress
+  namespace: thyron
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: global-admin
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              thyron.io/role: internal-ingress
+      ports:
+        - { protocol: TCP, port: 8080 }

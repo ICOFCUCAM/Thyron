@@ -43,7 +43,7 @@ function DraftProfile({ environmentId, jurisdictions, onDone }: { environmentId:
             placeholder={t('ga.form.choose')} options={PROFILE_TYPES.map((p) => ({ value: p, label: t(`ga.profile.${p}`) }))} error={errors.fieldError('profile_type')} />
           <TextArea id={ids.rules} label={t('ga.field.rules')} hint={t('ga.rules.rulesHint')} required dir="ltr" rows={6} value={f.rules}
             onChange={(e) => setF({ ...f, rules: e.target.value })} error={errors.fieldError('rules')} />
-          <DateField id={ids.effective_from} label={t('ga.field.effectiveFrom')} hint={t('ga.rules.fromHint')} value={f.from} onChange={(v) => setF({ ...f, from: v })} error={errors.fieldError('effective_from')} />
+          <DateField id={ids.effective_from} label={t('ga.field.effectiveFrom')} value={f.from} onChange={(v) => setF({ ...f, from: v })} error={errors.fieldError('effective_from')} />
           <DateField id={ids.effective_until} label={t('ga.field.effectiveUntil')} value={f.until} onChange={(v) => setF({ ...f, until: v })} error={errors.fieldError('effective_until')} />
         </>
       )}
@@ -68,7 +68,7 @@ function EditDraft({ environmentId, profile, onDone }: { environmentId: string; 
       {(errors) => (
         <>
           <TextArea id={ids.rules} label={t('ga.field.rules')} required dir="ltr" rows={6} value={f.rules} onChange={(e) => setF({ ...f, rules: e.target.value })} error={errors.fieldError('rules')} />
-          <DateField id={ids.effective_from} label={t('ga.field.effectiveFrom')} hint={t('ga.rules.fromHint')} value={f.from} onChange={(v) => setF({ ...f, from: v })} error={errors.fieldError('effective_from')} />
+          <DateField id={ids.effective_from} label={t('ga.field.effectiveFrom')} value={f.from} onChange={(v) => setF({ ...f, from: v })} error={errors.fieldError('effective_from')} />
           <DateField id={ids.effective_until} label={t('ga.field.effectiveUntil')} value={f.until} onChange={(v) => setF({ ...f, until: v })} error={errors.fieldError('effective_until')} />
         </>
       )}
@@ -90,6 +90,7 @@ function Review({ environmentId, profile, onDone }: { environmentId: string; pro
       validate={() => ({
         decision: decision ? undefined : t('ga.form.required'),
         reviewed_by: decision === 'approve' && !counsel.trim() ? t('ga.rules.counselRequired') : undefined,
+        ...(decision === 'approve' && !profile.effective_from ? { decision: t('ga.rules.needsFrom') } : {}),
       })}
       onSubmit={async (reason) => {
         await api.post('/national/environments/{environmentId}/rules/{profileId}/review', { path: { environmentId, profileId: profile.id },
@@ -98,6 +99,7 @@ function Review({ environmentId, profile, onDone }: { environmentId: string; pro
       }} onDone={onDone}>
       {(errors) => (
         <>
+          {!profile.effective_from && <p className="ga-callout ga-callout--warning" role="note">{t('ga.rules.needsFrom')}</p>}
           <RadioGroup id={`${base}-decision`} label={t('ga.rules.decision')} required value={decision} onChange={setDecision} error={errors.fieldError('decision')}
             options={[{ value: 'approve', label: t('ga.rules.decision.approve') }, { value: 'return', label: t('ga.rules.decision.return') }]} />
           <TextField id={`${base}-counsel`} label={t('ga.field.counsel')} hint={t('ga.rules.counselHint')} value={counsel} onChange={(e) => setCounsel(e.target.value)} error={errors.fieldError('reviewed_by')} />

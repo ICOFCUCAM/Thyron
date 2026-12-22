@@ -17,6 +17,17 @@ function envRoutes(pkg = ghPackage(), extra: Record<string, unknown> = {}) {
 }
 
 describe('national environment', () => {
+  it('warns that a profile without an in-force date cannot be approved yet', async () => {
+    const user = userEvent.setup();
+    renderApp({ path: `/environments/${GH_ENV.id}`, routes: envRoutes(ghPackage(), {
+      'GET /national/environments/:id/rules': [{ id: 'p-b', jurisdiction_id: GH_JURISDICTION.id, profile_type: 'privacy', version: 1, rules: {}, review_status: 'under_review', created_by: OP_B }],
+    }) });
+    await user.click(await screen.findByRole('tab', { name: 'Jurisdiction profiles' }));
+    await user.click(await screen.findByRole('button', { name: 'Review' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/no "in force from" date/)).toBeTruthy();
+  });
+
   it('shows the configuration package with no assumed values', async () => {
     renderApp({ routes: envRoutes(), path: `/environments/${GH_ENV.id}` });
     expect(await screen.findByRole('heading', { level: 1, name: 'Ghana national' })).toBeTruthy();
@@ -85,7 +96,7 @@ describe('national environment', () => {
     renderApp({
       path: `/environments/${GH_ENV.id}`,
       routes: envRoutes(ghPackage(), {
-        'GET /national/environments/:id/rules': [{ id: 'p-b', jurisdiction_id: GH_JURISDICTION.id, profile_type: 'privacy', version: 1, rules: {}, review_status: 'under_review', created_by: OP_B }],
+        'GET /national/environments/:id/rules': [{ id: 'p-b', jurisdiction_id: GH_JURISDICTION.id, profile_type: 'privacy', version: 1, rules: {}, review_status: 'under_review', created_by: OP_B, effective_from: '2026-12-22' }],
         'POST /national/environments/:id/rules/:pid/review': { status: 409, problem: { code: 'national.second_person_required', detail: 'the author of a rules profile cannot approve it' } },
       }),
     });
