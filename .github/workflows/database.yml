@@ -32,3 +32,5 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Apply migrations and run database tests
         run: database/tests/run.sh
+      - name: Backup restoration check (S-009)
+        run: database/tests/restore_check.sh
