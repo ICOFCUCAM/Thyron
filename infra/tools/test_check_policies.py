@@ -18,6 +18,8 @@ import render_kustomize  # noqa: E402
 
 PROD = os.path.join(cp.OVERLAYS, "shared-cloud-prod")
 PLANE_B = os.path.join(cp.OVERLAYS, "hybrid-plane-b")
+ON_PREM = os.path.join(cp.OVERLAYS, "on-premises")
+PRIVATE = os.path.join(cp.OVERLAYS, "private")
 
 
 def find(docs, kind, name):
@@ -108,6 +110,101 @@ class KubernetesPolicies(unittest.TestCase):
                               "ingress": [{"from": [{"ipBlock": {"cidr": "10.30.0.0/16"}}]}]}})
         self.assertIn("K9", self.rules(docs, "hybrid-plane-b"))
 
+
+
+class OnPremisesAndSovereignPolicies(unittest.TestCase):
+    """K11 to K13 (M14): no cloud service on premises, no vendor standing access, customer keys for sovereign."""
+
+    def setUp(self):
+        self.docs = render_kustomize.render(ON_PREM)
+
+    def rules(self, docs, overlay="on-premises"):
+        r = cp.Report()
+        cp.check_overlay(r, overlay, docs)
+        return {e.split()[0] for e in r.errors}
+
+    def site(self, docs):
+        return find(docs, "ConfigMap", "thyron-site")["data"]
+
+    def test_rendered_overlays_pass(self):
+        self.assertEqual(self.rules(self.docs), set())
+        self.assertEqual(self.rules(render_kustomize.render(PRIVATE), "private"), set())
+        self.assertEqual(self.rules(render_kustomize.render(PLANE_B), "hybrid-plane-b"), set())
+
+    def test_load_balancer_service(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Service", "core-api")["spec"]["type"] = "LoadBalancer"
+        self.assertIn("K11", self.rules(docs))
+
+    def test_cloud_annotation(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Service", "web")["metadata"]["annotations"] = {"service.beta.kubernetes.io/aws-load-balancer-type": "nlb"}
+        self.assertIn("K11", self.rules(docs))
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Ingress", "thyron")["metadata"]["annotations"] = {"alb.ingress.kubernetes.io/scheme": "internet-facing", "kubernetes.io/ingress.class": "gce"}
+        self.assertIn("K11", self.rules(docs))
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Deployment", "worker")["spec"]["template"]["metadata"]["annotations"] = {"eks.amazonaws.com/role-arn": "arn:aws:iam::111111111111:role/x"}
+        self.assertIn("K11", self.rules(docs))
+
+    def test_cloud_secret_store(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "SecretStore", "thyron")["spec"]["provider"] = {"aws": {"service": "SecretsManager", "region": "placeholder-1"}}
+        self.assertIn("K11", self.rules(docs))
+
+    def test_cloud_registry_image(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "Deployment", "core-api")["spec"]["template"]["spec"]["containers"][0]["image"] = "111111111111.dkr.ecr.placeholder-1.amazonaws.com/thyron/core-api:0.1.0"
+        self.assertIn("K11", self.rules(docs))
+
+    def test_ingress_without_class(self):
+        docs = copy.deepcopy(self.docs)
+        del find(docs, "Ingress", "thyron")["spec"]["ingressClassName"]
+        self.assertIn("K11", self.rules(docs))
+
+    def test_vendor_service_account(self):
+        for overlay, path in (("on-premises", ON_PREM), ("private", PRIVATE), ("hybrid-plane-b", PLANE_B)):
+            docs = render_kustomize.render(path)
+            docs.append({"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "thyron-support", "namespace": "thyron"}, "automountServiceAccountToken": False})
+            self.assertIn("K12", self.rules(docs, overlay), overlay)
+        docs = copy.deepcopy(self.docs)
+        docs.append({"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "helper", "namespace": "thyron", "labels": {"thyron.io/access": "vendor"}}})
+        self.assertIn("K12", self.rules(docs))
+
+    def test_binding_to_people(self):
+        docs = copy.deepcopy(self.docs)
+        docs.append({"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding", "metadata": {"name": "ops", "namespace": "thyron"},
+                     "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": "admin"},
+                     "subjects": [{"kind": "Group", "name": "support-engineers", "apiGroup": "rbac.authorization.k8s.io"}]})
+        self.assertIn("K12", self.rules(docs))
+
+    def test_standing_access_declared(self):
+        docs = copy.deepcopy(self.docs)
+        self.site(docs)["VENDOR_STANDING_ACCESS"] = "true"
+        self.assertIn("K12", self.rules(docs))
+
+    def test_vendor_access_allowed_in_vendor_operated_overlay(self):
+        docs = render_kustomize.render(PROD)
+        docs.append({"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "thyron-support", "namespace": "thyron"}})
+        self.assertNotIn("K12", self.rules(docs, "shared-cloud-prod"))
+
+    def test_sovereign_needs_customer_keys(self):
+        docs = copy.deepcopy(self.docs)
+        self.site(docs)["CUSTOMER_MANAGED_KEYS"] = "false"
+        self.assertIn("K13", self.rules(docs))
+        docs = copy.deepcopy(self.docs)
+        self.site(docs)["KEY_MANAGEMENT"] = "cloud_kms"
+        self.assertIn("K13", self.rules(docs))
+        docs = copy.deepcopy(self.docs)
+        self.site(docs)["TECHNICAL_MODE"] = "shared_cloud"
+        self.assertIn("K13", self.rules(docs))
+        docs = copy.deepcopy(self.docs)
+        self.site(docs).update({"EDITION": "enterprise", "CUSTOMER_MANAGED_KEYS": "false"})
+        self.assertNotIn("K13", self.rules(docs))
+
+    def test_site_declaration_required_on_premises(self):
+        docs = [d for d in self.docs if not (d["kind"] == "ConfigMap" and d["metadata"]["name"] == "thyron-site")]
+        self.assertIn("K13", self.rules(docs))
 
 class WebPolicies(unittest.TestCase):
     """K10: the web application component (M13)."""

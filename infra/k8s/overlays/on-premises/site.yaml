@@ -1,0 +1,35 @@
+# The site's declarations, read by tools/sovereign-install and by the policy
+# checks (infra/tools/check_policies.py, rules K11 to K13); no workload reads
+# them. They restate the deployment registration and the site description.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: thyron-site
+  namespace: thyron
+  labels:
+    app.kubernetes.io/part-of: thyron
+data:
+  # institutional | enterprise | agency | national | sovereign (the licence's edition)
+  EDITION: sovereign
+  TECHNICAL_MODE: private
+  DEPLOYMENT_MODEL: customer_operated
+  # Required for sovereign: the customer holds the keys for the database,
+  # object storage, the vault and backups (spec 10 §6.3; registration customer_managed_keys).
+  CUSTOMER_MANAGED_KEYS: "true"
+  # kmip (an HSM or key manager reached over KMIP) or vault (a Vault-compatible transit/KMS engine).
+  KEY_MANAGEMENT: kmip
+  KEY_MANAGEMENT_ENDPOINT: kmip.site.example.invalid:5696
+  # No vendor standing access in a customer-operated site (spec 10 §6.3; NFR-SE-09):
+  # THYRON support uses just-in-time access granted by the customer, outside these manifests.
+  VENDOR_STANDING_ACCESS: "false"
+---
+# The site's private CA (public certificates only), used to verify the secret
+# store and the inference server. The customer replaces the placeholder.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: site-ca
+  namespace: thyron
+data:
+  ca.pem: |
+    # Replace with the site's CA certificate(s), PEM.

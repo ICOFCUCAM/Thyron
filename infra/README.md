@@ -34,7 +34,8 @@ infra/
   k8s/
     base/                    namespace, policies, API, workers, web application, migration Job, external secrets
     overlays/                shared-cloud-{dev,staging,prod}, dedicated-cloud, private,
-                             hybrid-plane-a, hybrid-plane-b
+                             hybrid-plane-a, hybrid-plane-b, on-premises (M14: the customer's
+                             own Kubernetes, no cloud service; README inside)
   migrate/migrate.sh         migration runner used by the Job
   docker/migrate.Dockerfile  migration image (PostgreSQL 16 client and the migrations)
   web/                       web application image: unprivileged nginx, runtime configuration, strict headers
@@ -232,7 +233,7 @@ renderer and fails if they differ.
 | Validate | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> validate` for every directory with `.tf` files (CI) |
 | Contract refusals | `terraform -chdir=infra/terraform/modules/deployment-contract test` |
 | Manifests | `kubeconform -strict` on every rendered overlay, Kubernetes 1.31, with the CRD catalogue for External Secrets |
-| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K10, T1 to T7 in its header) |
+| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K13, T1 to T7 in its header) |
 | Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
 | Policy tests | `python3 -I infra/tools/test_check_policies.py` |
 | Migrations | `.github/workflows/infra.yml` runs the migration runner twice on PostgreSQL 16 as a non-superuser login |
@@ -278,8 +279,11 @@ its headers and `/config.json` checked).
   the Job sets `createrole_self_grant=set,inherit` so later migrations can
   `SET ROLE thyron_owner`. A database created before the migration ledger
   existed needs one run with `MIGRATE_BASELINE=<last applied file>`.
-- **A second cloud provider and on-premises Kubernetes** (NFR-PO-05): only
-  the contract module and the Kubernetes manifests are provider-neutral.
+- **A second cloud provider** (NFR-PO-05): only the contract module and the
+  Kubernetes manifests are provider-neutral. On-premises Kubernetes has a
+  reference overlay (`k8s/overlays/on-premises`, M14) and an installer
+  (`tools/sovereign-install`); there is no Terraform for on-premises
+  hardware, which the customer provisions.
 - **Image signing and scanning** (offline release bundles, signing and
   licence files are built in `packages/release-tools`; monitoring rules and
   runbooks are in `infra/monitoring` and `docs/runbooks`),
