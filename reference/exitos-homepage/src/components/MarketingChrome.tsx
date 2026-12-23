@@ -200,7 +200,7 @@ export const MarketingChrome: React.FC<{ active?: string; children: React.ReactN
         <div className={`${WRAP} grid min-h-[72px] grid-cols-[1fr_auto] items-center gap-5 lg:grid-cols-[1fr_auto_1fr]`}>
           <div className="flex items-center gap-5">
             <button onClick={goHome} aria-label="THYRON — home"><ExchangeLockup size={34} dark={ink} /></button>
-            <span className={`hidden border-l pl-5 font-mono text-[10px] uppercase tracking-[0.3em] xl:inline ${ink ? "border-white/15 text-[#E8E0D2]/60" : "border-slate-300 text-slate-600"}`}>A Sovereign Infrastructure</span>
+            <span className={`hidden border-l pl-5 font-mono text-[10px] uppercase tracking-[0.3em] xl:inline ${ink ? "border-white/15 text-[#E8E0D2]/60" : "border-slate-300 text-slate-600"}`}>Intelligence Before Impact</span>
           </div>
           <nav aria-label="Main" className="hidden items-center gap-8 lg:flex">
             {NAV.map(([key, fallback, to]) => (
@@ -273,10 +273,10 @@ export const MarketingChrome: React.FC<{ active?: string; children: React.ReactN
           <div className="mt-10 border-t border-white/10 pt-6">
             <p className="max-w-3xl text-[11px] leading-relaxed text-[#E8E0D2]/65">{t("ft.legal")}</p>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-[12px] text-[#E8E0D2]/70">
-              <div>© {new Date().getFullYear()} THYRON — A Sovereign Infrastructure</div>
+              <div>© {new Date().getFullYear()} THYRON — Intelligence Before Impact</div>
               <div className="flex items-center gap-4">
                 <LocaleSwitch dark />
-                <div className="font-mono">exit.sovereigndo.com</div>
+                <div className="font-mono">thyron.com</div>
                 {/* back to the top of a long page (EE19); instant when the reader prefers reduced motion */}
                 <button type="button" onClick={() => { scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }}
                   className="group inline-flex items-center gap-2 border border-white/15 px-3 py-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#E8E0D2]/80 transition hover:border-[#C9B08A]/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
