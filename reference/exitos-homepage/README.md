@@ -28,10 +28,9 @@ The two large wordmarks were written "Exit" with an italic "OS"; they now read T
 
 **Social card:** `public/og/exitos-card.png` was redrawn with `scripts/og-card.mjs`, SOVEREIGN's own card script with the name changed. It takes its figures from the homepage, so the card now shows the homepage's current figures (6,309 acquisitions, edition of 14 October 2026); the old card showed 6,311 and 11 October. The card's description in `index.html` matches.
 
-**Tagline and address (2026-12-23, at the owner's request):** the tagline "A Sovereign Infrastructure", in the header and the footer, is now THYRON's primary tagline from `docs/BRAND.md`, "Intelligence Before Impact". The footer address exit.sovereigndo.com is now thyron.com. That domain is not yet secured (`docs/NAME-CLEARANCE.md`).
+**Tagline and address (2026-12-23, at the owner's request):** the tagline "A Sovereign Infrastructure", in the header and the footer, is now THYRON's primary tagline from `docs/BRAND.md`, "Intelligence Before Impact". The footer address exit.sovereigndo.com is now thyron.com, and so are the page's canonical and social-card addresses in `index.html` (`https://thyron.com/`, card at `https://thyron.com/og/exitos-card.png`). That domain is not yet secured (`docs/NAME-CLEARANCE.md`).
 
 **Not changed:**
-- the page's canonical and social-card addresses in `index.html`, which still point at exit.sovereigndo.com;
 - file names and internal code names such as `exitos-card.png` or `VITE_EXITOS_*`, which visitors never see.
 
 ## Run it
