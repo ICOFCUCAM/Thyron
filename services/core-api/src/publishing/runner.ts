@@ -17,8 +17,11 @@ interface JobDetails {
   id: string; tenant_id: string; workspace_id: string; status: string; created_by: string; version_id: string; account_id: string;
   idempotency_key: string; attempts_made: number; platform_code: string; title: string | null; body: string | null; ai_generated: boolean;
   disclosure_label: string | null; attribution_statement: string | null; paid_advertising: boolean | null; sponsor_disclosure: string | null;
-  token_reference: string | null;
+  token_reference: string | null; external_account_id: string | null; created_at: Date;
 }
+
+/** How far before the job a matching post is still taken as the job's (clock differences between THYRON and the platform). */
+const LOOKUP_SKEW_MS = 120_000;
 
 /** The text published: the version, then the campaign's attribution, the sponsor disclosure and the AI disclosure (specification 09). */
 export function publicationText(j: Pick<JobDetails, 'title' | 'body' | 'ai_generated' | 'disclosure_label' | 'attribution_statement' | 'paid_advertising' | 'sponsor_disclosure'>): string {
@@ -109,7 +112,8 @@ export class PublishingRunner implements OnModuleDestroy {
 
   private async details(c: PoolClient, id: string): Promise<JobDetails> {
     return (await c.query(
-      `SELECT j.id, j.tenant_id, j.workspace_id, j.status, j.created_by, j.version_id, j.account_id, j.idempotency_key, j.attempts_made,
+      `SELECT j.id, j.tenant_id, j.workspace_id, j.status, j.created_by, j.version_id, j.account_id, j.idempotency_key, j.attempts_made, j.created_at,
+              s.external_account_id,
               p.code AS platform_code, v.title, v.body, v.ai_generated, v.disclosure_label,
               m.attribution_statement, m.paid_advertising, m.sponsor_disclosure,
               (SELECT a.token_reference FROM accounts.authorisations a WHERE a.account_id = j.account_id AND a.status = 'active'
@@ -165,13 +169,16 @@ export class PublishingRunner implements OnModuleDestroy {
     let out: PublishOutcome;
     if (!connector?.publishing) {
       out = { outcome: 'failed', code: 'publishing.not_supported', detail: `No publishing connector is configured for ${j.platform_code}`, retryable: false };
+    } else if (connector.publishing.requiresMedia) {
+      // THYRON content has no media yet; these platforms publish only images or videos.
+      out = { outcome: 'failed', code: 'publishing.media_required', detail: `${j.platform_code} publishes only images or videos`, retryable: false };
     } else if (connector.publishing.maxTextLength !== null && text.length > connector.publishing.maxTextLength) {
       out = { outcome: 'failed', code: 'publishing.content_too_long', detail: `${text.length} characters; ${j.platform_code} takes ${connector.publishing.maxTextLength}`, retryable: false };
     } else {
       const token = await this.token(j.token_reference);
       out = token === null
         ? { outcome: 'failed', code: 'publishing.authorisation_invalid', detail: 'No active authorisation in the vault', retryable: false }
-        : await connector.publishContent(token, { text, idempotencyKey: j.idempotency_key });
+        : await connector.publishContent(token, { text, idempotencyKey: j.idempotency_key, externalAccountId: j.external_account_id, title: j.title });
     }
     await this.tx(this.ctxOf(j), async (c) => {
       const status = (await c.query('SELECT publishing.finish_attempt($1, $2, $3, $4, $5, $6, $7, $8) AS s', [j.id, out.outcome === 'published' ? 'succeeded' : out.outcome,
@@ -186,13 +193,22 @@ export class PublishingRunner implements OnModuleDestroy {
     const connector = this.connector(j.platform_code);
     const token = await this.token(j.token_reference);
     const r = connector?.publishing?.lookup && token !== null
-      ? await connector.findPublication(token, j.idempotency_key)
+      ? await connector.findPublication(token, j.idempotency_key, await this.lookupHint(j))
       : { result: 'unknown' as const, detail: connector?.publishing?.lookup ? 'No active authorisation in the vault' : `${j.platform_code} offers no lookup` };
     await this.tx(this.ctxOf(j), async (c) => {
       const status = (await c.query('SELECT publishing.reconcile($1, $2, $3, $4, $5) AS s', [j.id, r.result, r.result === 'found' ? r.externalId : null,
         r.result === 'found' ? r.url ?? null : null, r.result === 'unknown' ? r.detail : null])).rows[0].s as string;
       await this.afterResult(c, j, status, status === 'failed' ? 'publishing.unreconciled' : null, 'ambiguous');
     }).catch((err) => this.logger.warn({ err, job_id: j.id }, 'reconciliation not recorded'));
+  }
+
+  /** What a platform without a lookup by key matches on: the exact text, from the job's creation, not another job's receipt. */
+  private async lookupHint(j: JobDetails) {
+    const excludeIds = await this.tx(this.ctxOf(j), async (c) => (await c.query(
+      `SELECT r.external_post_id FROM publishing.receipts r JOIN publishing.jobs o ON o.id = r.job_id WHERE o.account_id = $1 AND o.id <> $2`,
+      [j.account_id, j.id])).rows.map((x) => x.external_post_id as string)).catch(() => [] as string[]);
+    return { externalAccountId: j.external_account_id, text: publicationText(j), title: j.title,
+      since: new Date(new Date(j.created_at).getTime() - LOOKUP_SKEW_MS), excludeIds };
   }
 
   private async afterResult(c: PoolClient, j: JobDetails, status: string, code: string | null, outcome: string) {
@@ -223,7 +239,7 @@ export class PublishingRunner implements OnModuleDestroy {
     const token = await this.token(d.token_reference);
     const out = !connector?.publishing?.takedown
       ? { result: 'unsupported' as const, detail: `${d.platform_code} offers no takedown; remove the post at the platform` }
-      : token === null ? { result: 'failed' as const, detail: 'No active authorisation in the vault' } : await connector.deletePublication(token, r.external_post_id);
+      : token === null ? { result: 'failed' as const, detail: 'No active authorisation in the vault' } : await connector.deletePublication(token, r.external_post_id, { externalAccountId: d.external_account_id });
     await this.tx(this.ctxOf(d), async (c) => {
       await c.query('SELECT publishing.record_takedown($1, $2, $3)', [r.id, out.result, out.detail ?? null]);
       await this.event(c, d, out.result === 'removed' ? 'publishing.post.removed' : 'publishing.post.removal_failed',

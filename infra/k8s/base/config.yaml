@@ -18,7 +18,7 @@ data:
   CREDENTIAL_VAULT: kv
   VAULT_ADDR: https://vault.example.invalid
   VAULT_KV_MOUNT: thyron
-  OAUTH_REDIRECT_URIS: https://app.example.invalid/accounts/callback
+  OAUTH_REDIRECT_URIS: https://app.example.invalid/accounts/connect/callback
   # Web application origins allowed to call the API from a browser (CORS); the web component's address.
   WEB_ALLOWED_ORIGINS: https://app.example.invalid
   # Evidence and data export files on object-locked storage (ADR-0033, ADR-0035; required in production):

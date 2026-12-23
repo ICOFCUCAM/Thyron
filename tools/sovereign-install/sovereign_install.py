@@ -585,7 +585,7 @@ def build_overlay(site, bundle_dir, overlay_dir, components, ca_pem, image_names
             {"op": "replace", "path": "/data/OIDC_ISSUER", "value": inst["identity"]["issuer"]},
             {"op": "replace", "path": "/data/OIDC_JWKS_URI", "value": inst["identity"]["jwks_uri"]},
             {"op": "replace", "path": "/data/VAULT_ADDR", "value": inst["credential_vault"]},
-            {"op": "replace", "path": "/data/OAUTH_REDIRECT_URIS", "value": f"{origin}/accounts/callback"},
+            {"op": "replace", "path": "/data/OAUTH_REDIRECT_URIS", "value": f"{origin}/accounts/connect/callback"},
             {"op": "replace", "path": "/data/WEB_ALLOWED_ORIGINS", "value": origin},
             # The site's region (M15 residency): its first registered processing location. The API then
             # serves only tenants whose national environment has it as data region.
