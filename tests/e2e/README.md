@@ -45,6 +45,11 @@ server the suite starts is stopped at the end, and the database is dropped.
   "Sign in" (or pass `signInName`).
 - `support/a11y.ts`: `expectAccessible(page)` runs axe-core (WCAG 2.2 AA, NFR-AC-01) in the page and fails on
   serious or critical violations.
+- `support/mobile.ts` (mobile access): phone and tablet viewports with touch (`PHONE_320`, `PHONE_375`, `PHONE_414`,
+  `PHONE_LANDSCAPE`, `TABLET_LANDSCAPE`; `test.use(device(...))`), `expectNoHorizontalOverflow` (WCAG 1.4.10 reflow),
+  `expectTargetSizes` (2.5.8, 24 by 24 CSS px), `expectZoomAllowed`, `openMenu` (the shell's folded menu), and
+  `shellWorkerReady`/`shellCaches` for the service worker. `specs/client-portal/mobile.spec.ts` and
+  `specs/agency-portal/mobile.spec.ts` use them.
 - No locale or time zone is assumed. Set one per test (`test.use({ locale, timezoneId })`) when a test depends on it.
 
 ## Synthetic check (NFR-AV-05)

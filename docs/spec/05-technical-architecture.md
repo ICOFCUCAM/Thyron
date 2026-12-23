@@ -199,7 +199,14 @@ Do not begin with 30 independent microservices. Start with clearly separated dom
 | `client-portal` | Client Dashboard, Editorial Studio, Analytics Studio |
 | `mobile` | Mobile access |
 
-Built in M13 ([ADR-0038](adr/0038-user-applications.md)): `apps/client-portal`, `apps/agency-portal` and `apps/global-admin` (staff only, deployed only on THYRON's internal instance), on `packages/web-core` and `packages/ui`. The public `web` application and `mobile` are not built yet.
+Built in M13 ([ADR-0038](adr/0038-user-applications.md)): `apps/client-portal`, `apps/agency-portal` and `apps/global-admin` (staff only, deployed only on THYRON's internal instance), on `packages/web-core` and `packages/ui`. The public `web` application is not built yet.
+
+**Mobile access (M15).** `mobile` is not a separate application. The two customer applications, `client-portal` and `agency-portal`, are responsive and can be installed from the browser as a progressive web app (PWA), on the same foundation, build and deployment. Native apps were not chosen: they would need a second code base and store releases for every country, and a different way of keeping tokens. ADR-0038 keeps tokens in memory, reads the runtime configuration per deployment and sets a strict content security policy, and the web apps already keep all three.
+- **Layout.** On narrow screens (below 48rem, or a desktop window zoomed to 400 %), the navigation folds behind a Menu button, and tables become cards or scroll in their own region. Every screen reflows at 320 CSS px. Controls are at least 24 CSS px (44 px on touch screens). Both orientations work, zoom is never disabled, the layout respects safe-area insets, and right to left works as on the desktop (`packages/ui`).
+- **Install.** The build adds a web app manifest (named THYRON, with provisional icons and colours) and a service worker that keeps only the static shell. The worker never stores `/config.json`, API or identity-provider responses, or the sign-in callback. Tokens stay in memory, so an installed app signs in again after a restart (`packages/web-core/pwa`).
+- **Serving.** `infra/web` serves the manifest, worker and icons with their own types and caching, under the same content security policy.
+- **Tests.** The browser tests emulate phones and tablets (`tests/e2e/specs/*/mobile.spec.ts`).
+- **Not done.** Testing on physical iOS and Android devices, the installed sign-in on iOS, push notifications, and the staff console, which stays a desktop tool.
 
 ### 3.2 Services (source F repository)
 

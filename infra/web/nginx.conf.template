@@ -65,6 +65,37 @@ http {
       try_files $uri =404;
     }
 
+    # Installable application (mobile access, M15). Each is answered only if the
+    # build has it (never with the application shell), with its own type and caching.
+    # The web app manifest: revalidated, so a new name or icon is seen at once.
+    location = /manifest.webmanifest {
+      limit_except GET { deny all; }
+      include ${THYRON_RUNTIME_DIR}/security-headers.conf;
+      add_header Cache-Control "no-cache" always;
+      types { }
+      default_type application/manifest+json;
+      try_files $uri =404;
+    }
+
+    # The shell service worker: always revalidated, so a new release replaces it. It keeps
+    # only the static shell, never /config.json, API responses or tokens (packages/web-core/pwa).
+    location = /sw.js {
+      limit_except GET { deny all; }
+      include ${THYRON_RUNTIME_DIR}/security-headers.conf;
+      add_header Cache-Control "no-cache" always;
+      types { }
+      default_type text/javascript;
+      try_files $uri =404;
+    }
+
+    # Application icons (not content-hashed): cached for a day.
+    location /icons/ {
+      limit_except GET { deny all; }
+      include ${THYRON_RUNTIME_DIR}/security-headers.conf;
+      add_header Cache-Control "public, max-age=86400" always;
+      try_files $uri =404;
+    }
+
     location ~ /\. {
       return 404;
     }

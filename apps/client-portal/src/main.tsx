@@ -1,6 +1,6 @@
 import '@thyron/ui/styles.css';
 import './styles/app.css';
-import { loadRuntimeConfig } from '@thyron/web-core';
+import { loadRuntimeConfig, registerShellWorker } from '@thyron/web-core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App.js';
@@ -25,3 +25,5 @@ async function start(root: HTMLElement) {
 }
 
 void start(document.getElementById('root')!);
+// Installable on phones and tablets: the shell service worker (static files only; never config, API or tokens).
+if (import.meta.env.PROD) void registerShellWorker();

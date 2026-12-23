@@ -1,4 +1,4 @@
-import { AppShell, Select, SignOutButton, useI18n, type NavItem } from '@thyron/ui';
+import { AppShell, Select, SignOutButton, TableReflowProvider, useI18n, type NavItem } from '@thyron/ui';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { OperationId } from '../generated/operation-rules.js';
@@ -94,7 +94,10 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         }
       >
-        <NavigationCount.Provider value={navigations}>{children}</NavigationCount.Provider>
+        {/* On a phone, tables become cards (mobile access). */}
+        <TableReflowProvider value="cards">
+          <NavigationCount.Provider value={navigations}>{children}</NavigationCount.Provider>
+        </TableReflowProvider>
       </AppShell>
     </div>
   );

@@ -41,6 +41,27 @@
 
   --thy-z-dialog: 1000;
   --thy-z-toast: 1100;
+
+  /*
+   * Mobile access (M15). The safe-area insets of a phone with a notch or a
+   * rounded screen (non-zero only with viewport-fit=cover). The two sides
+   * are combined into one inline inset, so the same padding is right in
+   * both text directions. The shell folds its navigation below a width of
+   * 48rem (a media query cannot read a custom property, so components.css
+   * repeats that number); tables in cards reflow below 36rem of their own width.
+   */
+  --thy-safe-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --thy-safe-block-start: env(safe-area-inset-top, 0px);
+  --thy-safe-block-end: env(safe-area-inset-bottom, 0px);
+  --thy-gutter: var(--thy-space-5);
+}
+
+/* Touch screens: larger targets than the 24px minimum of WCAG 2.2 (2.5.8), and a narrower gutter on phones. */
+@media (pointer: coarse) {
+  :root { --thy-control-block-size: 2.75rem; }
+}
+@media (max-width: 47.99rem) {
+  :root { --thy-gutter: var(--thy-space-4); }
 }
 
 @media (prefers-reduced-motion: reduce) {

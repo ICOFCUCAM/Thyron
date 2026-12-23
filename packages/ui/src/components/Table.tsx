@@ -1,5 +1,5 @@
 import type { Page } from '@thyron/web-core';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n/ThyronProvider.js';
 import { Button } from './Button.js';
 import { cx } from './util.js';
@@ -17,6 +17,8 @@ export interface Column<R> {
   align?: 'start' | 'end';
   /** The column that names the row (rendered as a row header). */
   rowHeader?: boolean;
+  /** The column's name on a card (reflow="cards"); defaults to `header` when it is text. */
+  cardLabel?: string;
 }
 
 export interface CursorPaginationState {
@@ -27,6 +29,25 @@ export interface CursorPaginationState {
   loading?: boolean;
   /** The 1-based number of the page shown. */
   page?: number;
+}
+
+/**
+ * How a table fits a narrow space (a phone, a narrow column, a zoomed window):
+ * - `scroll` (default): the table keeps its columns and scrolls sideways in a
+ *   keyboard-scrollable region (WCAG 1.4.10 allows two-dimensional data to scroll).
+ * - `cards`: when the table itself is narrower than about 36rem, each row
+ *   becomes a card that lists its cells under their column names, and the
+ *   sortable column headers stay as buttons above the cards. Wider, it is
+ *   an ordinary table. Table semantics are kept (explicit roles), so a
+ *   screen reader still announces rows, columns and headers.
+ */
+export type TableReflow = 'scroll' | 'cards';
+
+const TableReflowContext = createContext<TableReflow>('scroll');
+
+/** Sets the narrow-screen behaviour of every Table inside it (a Table's own `reflow` wins). */
+export function TableReflowProvider({ value, children }: { value: TableReflow; children: ReactNode }) {
+  return <TableReflowContext.Provider value={value}>{children}</TableReflowContext.Provider>;
 }
 
 export interface TableProps<R> {
@@ -41,6 +62,8 @@ export interface TableProps<R> {
   /** Shown instead of the body when there are no rows. */
   empty?: ReactNode;
   loading?: boolean;
+  /** Narrow-screen behaviour; defaults to the nearest TableReflowProvider, else `scroll`. */
+  reflow?: TableReflow;
 }
 
 /**
@@ -48,22 +71,27 @@ export interface TableProps<R> {
  * which column and direction) and cursor pagination (previous and next, as
  * the API pages by cursor and has no page count).
  */
-export function Table<R>({ caption, columns, rows, rowKey, sort, onSortChange, pagination, empty, loading }: TableProps<R>) {
+export function Table<R>({ caption, columns, rows, rowKey, sort, onSortChange, pagination, empty, loading, reflow }: TableProps<R>) {
   const { t, fmt } = useI18n();
   const captionId = useId();
+  const inherited = useContext(TableReflowContext);
+  const cards = (reflow ?? inherited) === 'cards';
+  // Cards change the display of table elements, which can drop their implicit roles: state them.
+  const role = (r: string) => (cards ? r : undefined);
   return (
-    <div className="thy-table-wrap">
+    <div className={cx('thy-table-wrap', cards && 'thy-table-wrap--cards')}>
       {/* A keyboard-scrollable region, so a wide table can be read on a narrow screen (WCAG 1.4.10). */}
       <div className="thy-table-scroll" role="region" aria-labelledby={captionId} tabIndex={0}>
-        <table className="thy-table" aria-busy={loading || undefined}>
+        <table className="thy-table" aria-busy={loading || undefined} role={role('table')} aria-labelledby={cards ? captionId : undefined}>
           <caption id={captionId} className="thy-table__caption">{caption}</caption>
-          <thead>
-            <tr>
+          <thead role={role('rowgroup')}>
+            <tr role={role('row')}>
               {columns.map((c) => {
                 const active = sort?.key === c.key;
                 const ariaSort = c.sortable ? (active ? sort!.direction : 'none') : undefined;
                 return (
-                  <th key={c.key} scope="col" aria-sort={ariaSort} className={cx('thy-table__head', c.align === 'end' && 'thy-table__cell--end')}>
+                  <th key={c.key} scope="col" role={role('columnheader')} aria-sort={ariaSort}
+                    className={cx('thy-table__head', c.align === 'end' && 'thy-table__cell--end', c.sortable && onSortChange && 'thy-table__head--sortable')}>
                     {c.sortable && onSortChange ? (
                       <button
                         type="button"
@@ -79,15 +107,22 @@ export function Table<R>({ caption, columns, rows, rowKey, sort, onSortChange, p
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody role={role('rowgroup')}>
             {rows.length === 0 && !loading && empty ? (
-              <tr><td colSpan={columns.length} className="thy-table__empty">{empty}</td></tr>
+              <tr role={role('row')}><td colSpan={columns.length} role={role('cell')} className="thy-table__empty">{empty}</td></tr>
             ) : rows.map((row) => (
-              <tr key={rowKey(row)}>
+              <tr key={rowKey(row)} role={role('row')} className={cx(cards && 'thy-table__row')}>
                 {columns.map((c) => {
-                  const content = c.cell ? c.cell(row) : String((row as Record<string, unknown>)[c.key] ?? '');
+                  const value = c.cell ? c.cell(row) : String((row as Record<string, unknown>)[c.key] ?? '');
+                  // One box for the value, beside (or under) the generated name on a card.
+                  const content = cards ? <span className="thy-table__cell-value">{value}</span> : value;
                   const cls = cx('thy-table__cell', c.align === 'end' && 'thy-table__cell--end');
-                  return c.rowHeader ? <th key={c.key} scope="row" className={cls}>{content}</th> : <td key={c.key} className={cls}>{content}</td>;
+                  // On a card, each cell shows its column's name: generated by the style sheet from data-label, so it is
+                  // not part of the cell's text, and hidden from assistive technology (which has the column header).
+                  const label = cards ? (c.cardLabel ?? (typeof c.header === 'string' ? c.header : undefined)) || undefined : undefined;
+                  return c.rowHeader
+                    ? <th key={c.key} scope="row" role={role('rowheader')} className={cls} data-label={label}>{content}</th>
+                    : <td key={c.key} role={role('cell')} className={cls} data-label={label}>{content}</td>;
                 })}
               </tr>
             ))}

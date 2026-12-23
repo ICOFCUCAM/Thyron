@@ -25,3 +25,6 @@ export { createFormatters, dateFieldOrder, normaliseDigits } from './locale/form
 export type { DateInput, DateStyle, Formatters } from './locale/format.js';
 export { compareCatalogues, createTranslator, mergeCatalogues } from './locale/messages.js';
 export type { Catalogue, CatalogueReport, Catalogues, MessageValues, Translator, TranslatorOptions } from './locale/messages.js';
+
+// Installable application (mobile access): the shell service worker
+export { registerShellWorker } from './pwa/register.js';

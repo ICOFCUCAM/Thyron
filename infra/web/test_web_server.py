@@ -34,7 +34,7 @@ def free_port():
 
 
 class Site:
-    def __init__(self, extra_env=None):
+    def __init__(self, extra_env=None, installable=True):
         self.dir = tempfile.mkdtemp(prefix="thyron-web-test-")
         os.chmod(self.dir, 0o755)
         self.root = os.path.join(self.dir, "root")
@@ -43,6 +43,16 @@ class Site:
             f.write('<!doctype html><html lang="en"><title>t</title><script type="module" src="/assets/app-3f2a9c.js"></script></html>')
         with open(os.path.join(self.root, "assets", "app-3f2a9c.js"), "w") as f:
             f.write("export {};\n")
+        if installable:  # what the applications' build adds for mobile access (packages/web-core/pwa)
+            os.makedirs(os.path.join(self.root, "icons"))
+            with open(os.path.join(self.root, "manifest.webmanifest"), "w") as f:
+                json.dump({"name": "THYRON", "start_url": "/", "display": "standalone"}, f)
+            with open(os.path.join(self.root, "sw.js"), "w") as f:
+                f.write('self.THYRON_SHELL = {"version":"v1","assets":["/assets/app-3f2a9c.js"]};\n')
+            with open(os.path.join(self.root, "icons", "icon-192.png"), "wb") as f:
+                f.write(b"\x89PNG\r\n\x1a\n")
+            with open(os.path.join(self.root, "icons", "icon.svg"), "w") as f:
+                f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>')
         for d, _, files in os.walk(self.dir):
             os.chmod(d, 0o755)
             for name in files:
@@ -129,9 +139,49 @@ class WebServer(unittest.TestCase):
         status, _, _ = self.site.get("/assets/missing-0000.js")
         self.assertEqual(status, 404, "a missing asset is not answered with the application shell")
 
+    def test_installable_application(self):
+        # Mobile access: the manifest, the shell service worker and the icons, each with its type and caching.
+        status, h, body = self.site.get("/manifest.webmanifest")
+        self.assertEqual((status, h["Content-Type"], h["Cache-Control"]), (200, "application/manifest+json", "no-cache"))
+        self.assertEqual(json.loads(body)["name"], "THYRON")
+        status, h, body = self.site.get("/sw.js")
+        self.assertEqual((status, h["Cache-Control"]), (200, "no-cache"))
+        self.assertTrue(h["Content-Type"].startswith("text/javascript"), h["Content-Type"])
+        self.assertIn(b"THYRON_SHELL", body)
+        status, h, _ = self.site.get("/icons/icon-192.png")
+        self.assertEqual((status, h["Content-Type"], h["Cache-Control"]), (200, "image/png", "public, max-age=86400"))
+        status, h, _ = self.site.get("/icons/icon.svg")
+        self.assertEqual((status, h["Content-Type"]), (200, "image/svg+xml"))
+        # Missing files are 404, never the application shell (a worker or manifest must not be HTML).
+        self.assertEqual(self.site.get("/icons/missing.png")[0], 404)
+        self.assertEqual(self.site.get("/icons/.hidden")[0], 404)
+        for path in ("/manifest.webmanifest", "/sw.js", "/icons/icon-192.png"):
+            _, h, _ = self.site.get(path)
+            csp = h["Content-Security-Policy"]
+            self.assertIn("manifest-src 'self'", csp)
+            self.assertIn("worker-src 'self'", csp)
+            self.assertNotIn("unsafe-inline", csp)
+            self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(self.site.get(path, method="POST")[0], 403)
+        # The runtime configuration stays uncached, whatever the worker does.
+        self.assertEqual(self.site.get("/config.json")[1]["Cache-Control"], "no-store")
+
     def test_refuses_writes_and_hidden_files(self):
         self.assertEqual(self.site.get("/", method="POST")[0], 403)
         self.assertEqual(self.site.get("/.env")[0], 404)
+
+
+@unittest.skipUnless(HAVE, "nginx and envsubst are needed")
+class NotInstallable(unittest.TestCase):
+    """An application built without the manifest and worker: their addresses are 404, not the shell."""
+
+    def test_missing_manifest_and_worker_are_not_found(self):
+        site = Site(installable=False).start()
+        try:
+            for path in ("/manifest.webmanifest", "/sw.js", "/icons/icon-192.png"):
+                self.assertEqual(site.get(path)[0], 404, path)
+        finally:
+            site.stop()
 
 
 @unittest.skipUnless(HAVE, "nginx and envsubst are needed")

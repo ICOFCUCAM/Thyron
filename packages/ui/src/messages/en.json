@@ -54,6 +54,7 @@
   "ui.problem.request.rate_limited": "Too many requests. Wait a moment and try again.",
   "ui.problem.request.too_large": "This is larger than allowed.",
   "ui.problem.requestId": "Reference:",
+  "ui.shell.menu": "Menu",
   "ui.shell.navigation": "Main navigation",
   "ui.shell.skipToContent": "Skip to main content",
   "ui.status.abandoned": "Abandoned",

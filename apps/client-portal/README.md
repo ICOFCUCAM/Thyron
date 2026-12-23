@@ -89,6 +89,25 @@ THYRON_E2E_SCREENSHOTS=$PWD/../../apps/client-portal/docs/screenshots THYRON_E2E
   links, and the shell turns their clicks into in-app navigation, because a reload would sign the user out
   (tokens live in memory).
 
+## Phones and tablets (mobile access, M15)
+
+The portal is a responsive web application that can be installed from the browser (a PWA); there is no
+separate native app. On screens narrower than 48rem (phones, tablets in portrait, or a desktop window zoomed
+to 400 %) the navigation and the header controls fold behind a **Menu** button, and tables become cards
+(`TableReflowProvider value="cards"` in `src/app/Shell.tsx`). Every screen reflows at 320 CSS px with no
+sideways scrolling, controls are at least 24 by 24 CSS px (44 px on touch screens), portrait and landscape both
+work, zoom is never disabled, and the layout follows the safe-area insets of phones with a notch
+(`viewport-fit=cover`). Arabic, right to left, works the same way.
+
+The build adds `/manifest.webmanifest` (named THYRON, provisional icons and colours from
+`packages/ui/brand`), `/icons/*` and `/sw.js` through the `thyronPwa` plugin (`packages/web-core/pwa`).
+`src/main.tsx` registers the service worker in production builds. It keeps only the static shell
+(`index.html` and the build's hashed files) and opens it offline with the start-up failure page. It never
+stores `/config.json`, API or identity-provider responses, or the sign-in callback, and tokens stay in memory.
+After installing, the sign-in still goes to the identity provider in the browser, and a restart signs in
+again (as after a reload). Checked by `tests/e2e/specs/client-portal/mobile.spec.ts` (Chromium phone and tablet
+emulation); not yet checked on physical iOS and Android devices.
+
 ## Contract gaps (the app works around them; the API should close them)
 
 | | Gap | What the app does |

@@ -54,6 +54,7 @@
   "ui.problem.request.rate_limited": "طلبات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى.",
   "ui.problem.request.too_large": "الحجم أكبر من المسموح به.",
   "ui.problem.requestId": "المرجع:",
+  "ui.shell.menu": "القائمة",
   "ui.shell.navigation": "التنقل الرئيسي",
   "ui.shell.skipToContent": "الانتقال إلى المحتوى الرئيسي",
   "ui.status.abandoned": "متروك",

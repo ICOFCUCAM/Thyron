@@ -36,3 +36,18 @@ for await (const pack of api.paginate('/global/language-packs')) { … }       /
 ## Locale
 
 `resolveLocale({ environment, languagePacks, userLanguage, userTimeZone, browserLanguages })` picks the language among those the national environment offers (its `languages`, `time_zones` and `currency`, see `settingsFromPackage`), the direction from the language pack, and the time zone. `createFormatters(locale)` formats dates and times in that zone, numbers, percentages, lists, relative times and money (`money(amount, currency)` and `moneyMinor(minor, currency)` always take the currency; `environmentMoney` uses the environment's and refuses if it has none). `createTranslator` formats ICU messages with fallback from region to base language to English; `compareCatalogues` reports missing keys.
+
+## Installable application (mobile access, M15)
+
+- `pwa/vite-plugin.mjs`: `thyronPwa(brand)` writes `/manifest.webmanifest`, `/icons/*` and `/sw.js` at build time and links them
+  (with the theme colours) from `index.html`. The customer apps pass `THYRON_PWA` from `packages/ui/brand/pwa.mjs`.
+  The manifest has no orientation, language or direction: one manifest serves every language, and both orientations work.
+- `pwa/service-worker.js`: the shell service worker. It keeps only `index.html` and the build's content-hashed files, in a
+  cache named for the build (`thyron-shell-<version>`), and removes older versions. Navigations go to the network first, and the
+  stored `index.html` is used only offline. It never answers or stores `/config.json`, other origins (API, identity provider),
+  the sign-in callback, any address with a query, any request that is not a GET, or any request with credentials. Tokens never
+  reach it: they stay in the page's memory.
+- `registerShellWorker()`: registers `/sw.js` (scope `/`, `updateViaCache: 'none'`). It never throws, and does nothing where
+  service workers are unavailable.
+- `infra/web` serves the manifest (`application/manifest+json`), the worker and the icons with their own caching, and answers
+  404 (never the application shell) when a build has none.

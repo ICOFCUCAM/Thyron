@@ -53,9 +53,10 @@
 .app-notice--danger { border-inline-start-color: var(--thy-tone-danger-fg); background: var(--thy-tone-danger-bg); }
 
 .app-dl { margin: 0; display: grid; gap: var(--thy-space-2); }
-.app-dl__row { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr; gap: var(--thy-space-3); }
-.app-dl dt { color: var(--thy-color-text-muted); }
-.app-dl dd { margin: 0; overflow-wrap: anywhere; }
+.app-dl__row { display: flex; flex-wrap: wrap; column-gap: var(--thy-space-3); }
+/* The value moves under its name when both do not fit on one line (phones). */
+.app-dl dt { color: var(--thy-color-text-muted); flex: 1 1 8rem; min-inline-size: 8rem; }
+.app-dl dd { margin: 0; overflow-wrap: anywhere; flex: 2 1 12rem; min-inline-size: 0; }
 .app-id, .app-token { font-family: var(--thy-font-family-mono); font-size: var(--thy-font-size-0); overflow-wrap: anywhere; }
 .app-token { display: block; padding: var(--thy-space-3); background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1); user-select: all; }
 
@@ -72,3 +73,14 @@
 .app-cal__items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--thy-space-1); }
 .app-cal__item { font-size: var(--thy-font-size-0); overflow-wrap: anywhere; }
 .app-cal__link { display: inline; }
+
+/* Mobile access: grid items may shrink below their content (wide content scrolls in its own region). */
+.app-page > *, .app-grid > *, .app-columns > * { min-inline-size: 0; }
+.app-signin { padding-block: calc(var(--thy-space-5) + var(--thy-safe-block-start)) calc(var(--thy-space-5) + var(--thy-safe-block-end)); padding-inline: max(var(--thy-gutter), var(--thy-safe-inline)); }
+@media (max-width: 47.99rem) {
+  .app-signin__panel { padding: var(--thy-space-5); }
+  /* In the folded menu, the workspace and language pickers and the user stack in one column. */
+  .app-context, .app-language { flex-direction: column; align-items: stretch; gap: var(--thy-space-1); }
+  .app-context__select, .app-language__select { inline-size: 100%; max-inline-size: none; }
+  .app-toolbar > * { flex: 1 1 12rem; min-inline-size: 0; }
+}

@@ -221,7 +221,7 @@ export function LanguagePicker() {
   return (
     <div className="app-language">
       <label className="app-language__label" htmlFor="app-language">{t('app.language.label')}</label>
-      <select id="app-language" className="thy-select app-language__select" value={offeredCode(locale)} onChange={(e) => setLanguage(e.target.value)}>
+      <select id="app-language" className="thy-input thy-select app-language__select" value={offeredCode(locale)} onChange={(e) => setLanguage(e.target.value)}>
         {locale.languages.map((l) => (
           <option key={l.code} value={l.code} lang={l.code} dir={l.direction}>
             {l.beta ? t('app.language.beta', { name: l.name }) : l.name}

@@ -5,6 +5,12 @@
  * margin-left, ...). Colours come from the theme's custom properties only.
  */
 
+:where(html) {
+  /* Phones in landscape must not enlarge text on their own; the user's zoom is never disabled. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 :where(.thy-root, body) {
   margin: 0;
   font-family: var(--thy-font-family);
@@ -51,14 +57,18 @@
 }
 .thy-skip-link:focus { transform: none; }
 
-.thy-shell { min-block-size: 100vh; display: flex; flex-direction: column; }
-.thy-shell__header { background: var(--thy-color-surface); border-block-end: 1px solid var(--thy-color-border-subtle); }
+.thy-shell { min-block-size: 100vh; min-block-size: 100dvh; display: flex; flex-direction: column; }
+.thy-shell__header { background: var(--thy-color-surface); border-block-end: 1px solid var(--thy-color-border-subtle); padding-block-start: var(--thy-safe-block-start); }
 .thy-shell__bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-4);
-  max-inline-size: var(--thy-shell-inline-max); margin-inline: auto; padding: var(--thy-space-3) var(--thy-space-5);
+  max-inline-size: var(--thy-shell-inline-max); margin-inline: auto;
+  padding-block: var(--thy-space-3); padding-inline: max(var(--thy-gutter), var(--thy-safe-inline));
 }
 .thy-shell__brand { color: var(--thy-color-text); text-decoration: none; font-weight: var(--thy-font-weight-strong); }
 .thy-wordmark { letter-spacing: 0.12em; font-weight: var(--thy-font-weight-strong); }
+/* Wide screens: the panel is not a box of its own; navigation and actions sit in the bar. */
+.thy-shell__panel { display: contents; }
+.thy-shell__menu-toggle { display: none; }
 .thy-shell__nav { flex: 1 1 auto; }
 .thy-shell__nav-list { display: flex; flex-wrap: wrap; gap: var(--thy-space-1); margin: 0; padding: 0; list-style: none; }
 .thy-shell__nav-link {
@@ -67,10 +77,50 @@
 }
 .thy-shell__nav-link:hover { text-decoration: underline; }
 .thy-shell__nav-link--current { color: var(--thy-color-text); font-weight: var(--thy-font-weight-strong); box-shadow: inset 0 -3px 0 var(--thy-color-accent); }
-.thy-shell__actions { display: flex; gap: var(--thy-space-2); margin-inline-start: auto; }
-.thy-shell__main { flex: 1; inline-size: 100%; max-inline-size: var(--thy-shell-inline-max); margin-inline: auto; padding: var(--thy-space-5); }
+.thy-shell__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-2); margin-inline-start: auto; }
+.thy-shell__main {
+  flex: 1; inline-size: 100%; max-inline-size: var(--thy-shell-inline-max); margin-inline: auto; min-inline-size: 0;
+  padding-block: var(--thy-gutter); padding-inline: max(var(--thy-gutter), var(--thy-safe-inline));
+}
 .thy-shell__main:focus { outline: none; }
-.thy-shell__footer { padding: var(--thy-space-4) var(--thy-space-5); border-block-start: 1px solid var(--thy-color-border-subtle); color: var(--thy-color-text-muted); }
+.thy-shell__footer {
+  padding-block: var(--thy-space-4) calc(var(--thy-space-4) + var(--thy-safe-block-end));
+  padding-inline: max(var(--thy-gutter), var(--thy-safe-inline));
+  border-block-start: 1px solid var(--thy-color-border-subtle); color: var(--thy-color-text-muted);
+}
+
+/* Narrow screens (phones; tablets in portrait below 48rem; any window zoomed to 400 %): the menu button folds navigation and actions. */
+@media (max-width: 47.99rem) {
+  .thy-shell__bar { gap: var(--thy-space-2); justify-content: space-between; }
+  .thy-shell__menu-toggle {
+    display: inline-flex; align-items: center; gap: var(--thy-space-2);
+    min-block-size: var(--thy-control-block-size); min-inline-size: var(--thy-control-block-size);
+    padding-block: var(--thy-space-2); padding-inline: var(--thy-space-3);
+    border: 2px solid var(--thy-color-border); border-radius: var(--thy-radius-1);
+    background: var(--thy-color-surface-raised); color: var(--thy-color-text);
+    font: inherit; font-weight: var(--thy-font-weight-strong); cursor: pointer;
+  }
+  .thy-shell__menu-toggle[aria-expanded="true"] { border-color: var(--thy-color-accent); }
+  .thy-shell__panel { display: none; }
+  .thy-shell__panel--open {
+    display: grid; gap: var(--thy-space-4); flex: 1 0 100%; inline-size: 100%;
+    padding-block: var(--thy-space-3) var(--thy-space-2); border-block-start: 1px solid var(--thy-color-border-subtle);
+  }
+  .thy-shell__nav-list { flex-direction: column; gap: 0; }
+  .thy-shell__nav-link {
+    display: flex; align-items: center; min-block-size: var(--thy-control-block-size);
+    padding-block: var(--thy-space-2); padding-inline: var(--thy-space-3);
+  }
+  .thy-shell__nav-link--current { box-shadow: none; border-inline-start: 4px solid var(--thy-color-accent); background: var(--thy-color-surface-raised); }
+  .thy-card { padding: var(--thy-space-4); }
+  .thy-shell__actions { margin-inline-start: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--thy-space-3); }
+}
+/* The menu icon: three bars drawn with borders, no image. */
+.thy-shell__menu-icon { position: relative; display: inline-block; inline-size: 1.125rem; block-size: 0.875rem; border-block: 2px solid currentColor; }
+.thy-shell__menu-icon > span { position: absolute; inset-inline: 0; inset-block-start: calc(50% - 1px); block-size: 2px; background: currentColor; }
+.thy-shell__menu-icon--open { border-block-color: transparent; }
+.thy-shell__menu-icon--open > span { transform: rotate(45deg); }
+.thy-shell__menu-icon--open::after { content: ""; position: absolute; inset-inline: 0; inset-block-start: calc(50% - 1px); block-size: 2px; background: currentColor; transform: rotate(-45deg); }
 
 /* ---------------------------------------------------------------- buttons and links */
 .thy-button {
@@ -83,6 +133,9 @@
   transition: background-color var(--thy-motion-duration) var(--thy-motion-easing);
 }
 .thy-button--small { min-block-size: 2rem; padding-inline: var(--thy-space-3); font-size: var(--thy-font-size-1); }
+@media (pointer: coarse) {
+  .thy-button--small { min-block-size: var(--thy-control-block-size); }
+}
 .thy-button--primary { background: var(--thy-color-accent); color: var(--thy-color-on-accent); }
 .thy-button--primary:hover { background: var(--thy-color-accent-hover); }
 .thy-button--secondary { background: var(--thy-color-surface-raised); color: var(--thy-color-accent); border-color: var(--thy-color-accent); }
@@ -151,7 +204,9 @@
 .thy-error-boundary__title { margin-block-start: 0; font-size: var(--thy-font-size-4); }
 
 /* ---------------------------------------------------------------- table and pagination */
-.thy-table-scroll { overflow-x: auto; }
+.thy-table-wrap { min-inline-size: 0; max-inline-size: 100%; }
+/* Inline-size containment: a wide table scrolls inside its region and never widens the page (reflow at 320 CSS px). */
+.thy-table-scroll { position: relative; overflow-x: auto; max-inline-size: 100%; contain: inline-size; }
 .thy-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .thy-table__caption { text-align: start; font-weight: var(--thy-font-weight-strong); font-size: var(--thy-font-size-3); padding-block-end: var(--thy-space-2); }
 .thy-table th, .thy-table td { padding: var(--thy-space-2) var(--thy-space-3); text-align: start; vertical-align: top; border-block-end: 1px solid var(--thy-color-border-subtle); }
@@ -164,6 +219,50 @@
 .thy-table__empty { padding: var(--thy-space-6); }
 .thy-pagination { display: flex; align-items: center; justify-content: flex-end; gap: var(--thy-space-3); padding-block-start: var(--thy-space-3); }
 .thy-pagination__page { color: var(--thy-color-text-muted); }
+
+/* Cards: a Table with reflow="cards" lays out each row as a card when the table is narrower than 36rem. */
+.thy-table-wrap--cards { container: thy-table / inline-size; inline-size: 100%; }
+@container thy-table (max-width: 36rem) {
+  .thy-table-wrap--cards .thy-table-scroll { overflow-x: visible; contain: none; }
+  .thy-table-wrap--cards .thy-table,
+  .thy-table-wrap--cards .thy-table thead,
+  .thy-table-wrap--cards .thy-table tbody,
+  .thy-table-wrap--cards .thy-table tr,
+  .thy-table-wrap--cards .thy-table th,
+  .thy-table-wrap--cards .thy-table td { display: block; }
+  .thy-table-wrap--cards .thy-table__caption { display: block; }
+  /* The header row stays only for its sort buttons. */
+  .thy-table-wrap--cards .thy-table thead tr { display: flex; flex-wrap: wrap; gap: var(--thy-space-2); padding-block-end: var(--thy-space-3); }
+  .thy-table-wrap--cards .thy-table thead th { padding: 0; border: 0; }
+  .thy-table-wrap--cards .thy-table thead th:not(.thy-table__head--sortable) {
+    position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .thy-table-wrap--cards .thy-table__sort {
+    min-block-size: var(--thy-control-block-size); padding-block: var(--thy-space-1); padding-inline: var(--thy-space-3);
+    border: 1px solid var(--thy-color-border); border-radius: var(--thy-radius-pill);
+  }
+  .thy-table-wrap--cards .thy-table tbody { display: grid; gap: var(--thy-space-3); }
+  .thy-table-wrap--cards .thy-table .thy-table__row {
+    display: grid; gap: var(--thy-space-2); padding: var(--thy-space-3);
+    border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-2); background: var(--thy-color-surface-raised);
+  }
+  .thy-table-wrap--cards .thy-table .thy-table__row > th, .thy-table-wrap--cards .thy-table .thy-table__row > td {
+    display: grid; grid-template-columns: minmax(6rem, 2fr) 3fr; align-items: start; gap: var(--thy-space-3);
+    padding: 0; border: 0; text-align: start; overflow-wrap: anywhere;
+  }
+  .thy-table-wrap--cards .thy-table .thy-table__row > :not([data-label]) { grid-template-columns: 1fr; }
+  /* The column's name, from data-label; "/ ''" keeps it out of the accessibility tree where supported. */
+  .thy-table-wrap--cards .thy-table .thy-table__row > [data-label]::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    color: var(--thy-color-text-muted); font-weight: var(--thy-font-weight-regular); font-size: var(--thy-font-size-1);
+  }
+  .thy-table-wrap--cards .thy-table__cell-value { min-inline-size: 0; }
+}
+@container thy-table (max-width: 20rem) {
+  /* Very narrow (320 CSS px less the gutters): the name above the value. */
+  .thy-table-wrap--cards .thy-table .thy-table__row > th, .thy-table-wrap--cards .thy-table .thy-table__row > td { grid-template-columns: 1fr; gap: 0; }
+}
 
 /* ---------------------------------------------------------------- badge, card, empty state */
 .thy-badge {
@@ -203,10 +302,14 @@
 .thy-tabs__panel { padding-block: var(--thy-space-4); }
 
 /* ---------------------------------------------------------------- dialog */
-.thy-dialog-layer { position: fixed; inset: 0; z-index: var(--thy-z-dialog); display: grid; place-items: center; padding: var(--thy-space-4); }
+.thy-dialog-layer {
+  position: fixed; inset: 0; z-index: var(--thy-z-dialog); display: grid; place-items: center;
+  padding-block: calc(var(--thy-space-4) + var(--thy-safe-block-start)) calc(var(--thy-space-4) + var(--thy-safe-block-end));
+  padding-inline: max(var(--thy-space-4), var(--thy-safe-inline));
+}
 .thy-dialog-backdrop { position: absolute; inset: 0; background: var(--thy-color-backdrop); }
 .thy-dialog {
-  position: relative; inline-size: min(36rem, 100%); max-block-size: calc(100vh - 2 * var(--thy-space-4)); overflow: auto;
+  position: relative; inline-size: min(36rem, 100%); max-block-size: 100%; overflow: auto; overscroll-behavior: contain;
   padding: var(--thy-space-5); background: var(--thy-color-surface-raised); color: var(--thy-color-text);
   border: 1px solid var(--thy-color-border); border-radius: var(--thy-radius-2);
 }
@@ -216,9 +319,15 @@
 .thy-dialog__description { color: var(--thy-color-text-muted); }
 .thy-dialog__body { margin-block: var(--thy-space-4); }
 .thy-dialog__footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--thy-space-2); }
+@media (max-width: 47.99rem) {
+  /* Phones: the dialog uses the width, and its buttons are full-width targets. */
+  .thy-dialog-layer { padding-inline: max(var(--thy-space-2), var(--thy-safe-inline)); }
+  .thy-dialog { padding: var(--thy-space-4); }
+  .thy-dialog__footer > * { flex: 1 1 auto; }
+}
 
 /* ---------------------------------------------------------------- toast */
-.thy-toast-layer { position: fixed; inset-block-end: var(--thy-space-4); inset-inline-end: var(--thy-space-4); z-index: var(--thy-z-toast); display: grid; gap: var(--thy-space-2); max-inline-size: min(28rem, calc(100vw - 2 * var(--thy-space-4))); }
+.thy-toast-layer { position: fixed; inset-block-end: calc(var(--thy-space-4) + var(--thy-safe-block-end)); inset-inline-end: max(var(--thy-space-4), var(--thy-safe-inline)); z-index: var(--thy-z-toast); display: grid; gap: var(--thy-space-2); max-inline-size: min(28rem, calc(100vw - 2 * var(--thy-space-4))); }
 .thy-toast-region { display: grid; gap: var(--thy-space-2); }
 .thy-toast { display: flex; align-items: flex-start; gap: var(--thy-space-3); padding: var(--thy-space-3) var(--thy-space-4); border: 1px solid currentColor; border-inline-start-width: 4px; border-radius: var(--thy-radius-1); }
 .thy-toast__message { flex: 1; }

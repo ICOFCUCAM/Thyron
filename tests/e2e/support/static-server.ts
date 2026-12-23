@@ -56,6 +56,13 @@ export async function startStaticServer(opts: { root: string; port: number; conf
       if (req.method === 'HEAD') return res.end();
       return void createReadStream(file).pipe(res);
     }
+    // Installable application (mobile access): only if built, never answered with the shell.
+    if (path === '/manifest.webmanifest' || path === '/sw.js' || path.startsWith('/icons/')) {
+      if (!isFile) return send(404, { 'Content-Type': 'text/plain' }, 'not found');
+      res.writeHead(200, { ...headers, 'Cache-Control': path.startsWith('/icons/') ? 'public, max-age=86400' : 'no-cache', 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+      if (req.method === 'HEAD') return res.end();
+      return void createReadStream(file).pipe(res);
+    }
     const target = isFile ? file : join(opts.root, 'index.html');
     res.writeHead(200, { ...headers, 'Cache-Control': 'no-cache', 'Content-Type': TYPES[extname(target)] ?? 'application/octet-stream' });
     if (req.method === 'HEAD') return res.end();

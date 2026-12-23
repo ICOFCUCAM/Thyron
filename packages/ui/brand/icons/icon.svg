@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- THYRON provisional icon (packages/ui/brand/make-icons.py): replace when the brand is decided. -->
+  <rect width="512" height="512" rx="112.64" fill="#1f4f8f"/>
+  <path d="M256 102.4a95.23 95.23 0 0 1 95.23 95.23V409.6H160.77V197.63A95.23 95.23 0 0 1 256 102.4z" fill="#ffffff"/>
+  <circle cx="256" cy="231.42" r="30.47" fill="#1f4f8f"/>
+</svg>

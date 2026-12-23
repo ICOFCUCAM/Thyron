@@ -35,8 +35,8 @@ export type { ErrorSummaryProps, FormErrors, FormProps, SummaryItem } from './co
 export { Link } from './components/Link.js';
 export type { LinkProps } from './components/Link.js';
 export { Skeleton, Spinner } from './components/Spinner.js';
-export { Table, useCursorPagination } from './components/Table.js';
-export type { Column, CursorPages, CursorPaginationState, SortDirection, SortState, TableProps } from './components/Table.js';
+export { Table, TableReflowProvider, useCursorPagination } from './components/Table.js';
+export type { Column, CursorPages, CursorPaginationState, SortDirection, SortState, TableProps, TableReflow } from './components/Table.js';
 export { Tabs } from './components/Tabs.js';
 export type { TabItem, TabsProps } from './components/Tabs.js';
 export { ToastProvider, useToast } from './components/Toast.js';

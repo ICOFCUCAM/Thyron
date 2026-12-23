@@ -5,7 +5,7 @@ import { ApiError } from '@thyron/web-core';
 import { useState, type ReactNode } from 'react';
 import {
   AppShell, Badge, Breadcrumbs, Button, Card, Checkbox, ConfirmAction, DateField, Dialog, EmptyState, ErrorBoundary, Form, Link, RadioGroup, Select,
-  Skeleton, Spinner, StatusTag, Switch, Table, Tabs, TextArea, TextField, useFormErrors, useI18n, useToast, type SortState,
+  Skeleton, Spinner, StatusTag, Switch, Table, Tabs, TextArea, TextField, useFormErrors, useI18n, useToast, type Column, type SortState,
 } from '../src/index.js';
 
 const SAMPLE_INSTANT = '2027-03-01T08:30:00Z';
@@ -43,6 +43,12 @@ export function Showcase({ currency, toolbar }: { currency: string; toolbar?: Re
     { title: 'gallery-title', body: 'gallery-body' },
   );
   const rows = [...JOBS].sort((a, b) => (sort.direction === 'ascending' ? 1 : -1) * a.at.localeCompare(b.at));
+  const jobColumns: Column<Job>[] = [
+    { key: 'title', header: t('gallery.table.title'), rowHeader: true, cell: (r) => t(r.titleKey) },
+    { key: 'status', header: t('gallery.table.status'), cell: (r) => <StatusTag status={r.status} /> },
+    { key: 'at', header: t('gallery.table.scheduled'), sortable: true, cell: (r) => fmt.dateTime(r.at) },
+    { key: 'cost', header: t('gallery.table.cost'), align: 'end', cell: (r) => fmt.moneyMinor(r.costMinor, currency) },
+  ];
 
   return (
     <AppShell
@@ -96,14 +102,11 @@ export function Showcase({ currency, toolbar }: { currency: string; toolbar?: Re
             rows={rows}
             sort={sort}
             onSortChange={setSort}
-            columns={[
-              { key: 'title', header: t('gallery.table.title'), rowHeader: true, cell: (r: Job) => t(r.titleKey) },
-              { key: 'status', header: t('gallery.table.status'), cell: (r: Job) => <StatusTag status={r.status} /> },
-              { key: 'at', header: t('gallery.table.scheduled'), sortable: true, cell: (r: Job) => fmt.dateTime(r.at) },
-              { key: 'cost', header: t('gallery.table.cost'), align: 'end', cell: (r: Job) => fmt.moneyMinor(r.costMinor, currency) },
-            ]}
+            columns={jobColumns}
             pagination={{ hasPrevious: page > 1, hasNext: page < 3, onNext: () => setPage(page + 1), onPrevious: () => setPage(page - 1), page }}
           />
+          {/* Mobile access: the same table as cards when it is narrower than 36rem (narrow the window to see it). */}
+          <Table reflow="cards" caption={t('gallery.table.cardsCaption')} rowKey={(r) => r.id} rows={rows} sort={sort} onSortChange={setSort} columns={jobColumns} />
           <EmptyState headingLevel={3} title={t('gallery.empty.title')} description={t('gallery.empty.description')} action={<Button variant="primary">{t('gallery.empty.action')}</Button>} />
         </Card>
 

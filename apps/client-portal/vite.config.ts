@@ -1,6 +1,8 @@
 import react from '@vitejs/plugin-react';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { thyronPwa } from '../../packages/web-core/pwa/vite-plugin.mjs';
+import { THYRON_PWA } from '../../packages/ui/brand/pwa.mjs';
 import { defineConfig, type Plugin } from 'vite';
 
 const uiStyles = fileURLToPath(new URL('../../packages/ui/src/styles.css', import.meta.url));
@@ -27,7 +29,8 @@ function localRuntimeConfig(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), localRuntimeConfig()],
+  // thyronPwa: installable on phones and tablets (manifest, icons, shell service worker; mobile access, M15).
+  plugins: [react(), localRuntimeConfig(), thyronPwa(THYRON_PWA) as Plugin],
   // The workspace packages are bundled from source; the design system's style sheets likewise.
   resolve: { conditions: ['source'], alias: { '@thyron/ui/styles.css': uiStyles } },
   build: { outDir: 'dist', emptyOutDir: true, assetsDir: 'assets', modulePreload: { polyfill: false } },

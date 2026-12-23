@@ -1,4 +1,4 @@
-import { AppShell, Badge, SignOutButton, useAuth, useI18n, type NavItem } from '@thyron/ui';
+import { AppShell, Badge, SignOutButton, TableReflowProvider, useAuth, useI18n, type NavItem } from '@thyron/ui';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { LanguagePicker } from './App.js';
@@ -77,7 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <>
             <div className="app-context">
               <label className="app-context__label" htmlFor="app-workspace">{t('app.context.workspace')}</label>
-              <select id="app-workspace" className="thy-select app-context__select" value={s.workspaceId ?? ''} onChange={(e) => s.setWorkspaceId(e.target.value || null)}>
+              <select id="app-workspace" className="thy-input thy-select app-context__select" value={s.workspaceId ?? ''} onChange={(e) => s.setWorkspaceId(e.target.value || null)}>
                 <option value="">{t('app.context.allWorkspaces', { count: workspaceOptions.length })}</option>
                 {workspaceOptions.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
@@ -92,7 +92,10 @@ export function Shell({ children }: { children: ReactNode }) {
         }
         footer={<p className="app-footer">{t('app.footer.timeZone', { zone: locale.timeZone })}</p>}
       >
-        <RouteContext.Provider value={announcer}>{children}</RouteContext.Provider>
+        {/* On a phone, tables become cards (mobile access). */}
+        <TableReflowProvider value="cards">
+          <RouteContext.Provider value={announcer}>{children}</RouteContext.Provider>
+        </TableReflowProvider>
         <div className="thy-visually-hidden" aria-live="polite" aria-atomic="true">{announcement}</div>
       </AppShell>
     </div>
