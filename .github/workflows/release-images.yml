@@ -49,6 +49,8 @@ env:
   SYFT_VERSION: 1.18.1
   SYFT_SHA256: 066c251652221e4d44fcc4d115ce3df33a91769da38c830a8533199db2f65aab
   PLATFORM: linux/amd64
+  # syft asks the internet for a newer version unless told not to; the release needs no such call.
+  SYFT_CHECK_FOR_APP_UPDATE: 'false'
   # The manifests' image names (infra/k8s/base); the site registry replaces the prefix at installation.
   MANIFEST_PREFIX: registry.example.invalid/thyron
 

@@ -70,6 +70,7 @@ mkdir -p "$WORK"; WORK="$(cd "$WORK" && pwd)"
 [ -z "$(ls -A "$WORK")" ] || { echo "--work must be an empty directory" >&2; exit 2; }
 
 PLATFORM=linux/amd64
+export SYFT_CHECK_FOR_APP_UPDATE=false
 MANIFEST_PREFIX=registry.example.invalid/thyron
 HOST="${REGISTRY%%/*}"
 INSECURE=()
