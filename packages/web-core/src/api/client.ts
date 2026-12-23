@@ -106,6 +106,11 @@ function retryAfter(res: Response): number | undefined {
   return Number.isNaN(at) ? undefined : Math.max(0, Math.ceil((at - Date.now()) / 1000));
 }
 
+/** A file's bytes (evidence uploads) go as they are, not as JSON. */
+function isBinary(body: unknown): boolean {
+  return (typeof Blob !== 'undefined' && body instanceof Blob) || body instanceof ArrayBuffer || ArrayBuffer.isView(body);
+}
+
 function isJson(res: Response): boolean {
   const ct = res.headers.get('Content-Type') ?? '';
   return /^application\/([a-z.+-]+\+)?json\b/i.test(ct);
@@ -181,7 +186,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (token) headers.set('Authorization', `Bearer ${token}`);
       if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
       if (workspaceId && (info?.workspaceScoped ?? true)) headers.set('X-Workspace-Id', workspaceId);
-      if (opts.body !== undefined) headers.set('Content-Type', 'application/json');
+      const binary = isBinary(opts.body);
+      if (opts.body !== undefined) headers.set('Content-Type', binary ? 'application/octet-stream' : 'application/json');
 
       const timeout = new AbortController();
       const timer = setTimeout(() => timeout.abort(), timeoutMs);
@@ -191,7 +197,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
       let res: Response;
       try {
-        res = await doFetch(url, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal, credentials: 'omit' });
+        res = await doFetch(url, { method, headers, body: opts.body === undefined ? undefined : binary ? (opts.body as BodyInit) : JSON.stringify(opts.body), signal, credentials: 'omit' });
       } catch (cause) {
         clearTimeout(timer);
         if (opts.signal?.aborted) throw new ApiError({ code: CLIENT_ERROR_CODES.aborted, status: 0, title: 'Request aborted', requestId, cause });

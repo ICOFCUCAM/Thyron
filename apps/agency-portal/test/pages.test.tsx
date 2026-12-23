@@ -50,6 +50,29 @@ describe('the dashboard', () => {
   });
 });
 
+describe('joining with an invitation (POST /invitations/accept)', () => {
+  it('a signed-in person who is not a member yet enters the code and the session loads', async () => {
+    const user = userEvent.setup();
+    let joined = false;
+    const token = 'C'.repeat(43);
+    const r = renderApp('/', [
+      on('GET', '/identity/me', () => (joined ? undefined : problem(403, 'identity.not_provisioned'))),
+      on('POST', '/invitations/accept', () => { joined = true; return { data: { id: 'm9', user_id: 'u9', workspace_id: W.WS_AGENCY, role_code: 'content_creator', status: 'active' } }; }),
+      ...ownerWorld(),
+    ]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Join your organisation' })).toBeTruthy();
+    expect(await axeViolations()).toEqual([]);
+    await user.type(screen.getByLabelText(/^Invitation code/), 'short');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(await screen.findAllByText('This is not an invitation code: check that you copied all of it.')).not.toHaveLength(0);
+    await user.clear(screen.getByLabelText(/^Invitation code/));
+    await user.type(screen.getByLabelText(/^Invitation code/), token);
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    await ready();
+    expect(r.api.calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ token }]);
+  });
+});
+
 describe('people', () => {
   it('invites someone with a role the caller may grant, and shows the one-time token once', async () => {
     const user = userEvent.setup();

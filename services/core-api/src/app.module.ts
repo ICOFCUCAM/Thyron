@@ -19,6 +19,7 @@ import { evidenceStoreFromConfig } from './intelligence/evidence-backends';
 import { IntelligenceController } from './intelligence/intelligence.controller';
 import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
 import { CollectionController } from './intelligence/collection.controller';
+import { ThreatController } from './intelligence/threat.controller';
 import { COLLECTOR_SETTINGS, COLLECTORS, CollectorService, defaultCollectors } from './intelligence/collectors/collector.service';
 import type { Collector } from './intelligence/collectors/types';
 import { PublicSourcesController } from './national/public-sources.controller';
@@ -87,7 +88,7 @@ export class AppModule {
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
-        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController],
+        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },

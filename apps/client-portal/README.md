@@ -3,7 +3,12 @@
 The first THYRON user application (M13): the workspace of a client
 organisation's communications team. It covers the Editorial Studio, publishing,
 official accounts, the Analytics Studio, incidents, compliance (read-only) and
-settings. It is a static single-page application on `@thyron/web-core` (API
+settings, and (M18) the intelligence workspace under `/intelligence`: alerts and
+their escalation, the threat board (detection rules, indicators, STIX 2.1
+export), observations, cases with findings, evidence, chain of custody and court
+exports, collection tasks, sources, legal authorisations and a read-only
+oversight view for auditors. A signed-in person who is not a member yet joins
+with their invitation code (`POST /invitations/accept`). It is a static single-page application on `@thyron/web-core` (API
 client, sign-in, locale) and `@thyron/ui` (design system). Everything it does goes
 through the public API (`packages/contracts/openapi/thyron-api-v1.yaml`), and the
 API is the authority on every permission.
@@ -122,4 +127,5 @@ emulation); not yet checked on physical iOS and Android devices.
 | — | No list of open review requests across items | the dashboard lists items with status `in_review` |
 | — | Report `download_url` is always null | the report's data is downloaded as JSON from the report itself |
 | — | No member directory | an incident's commander defaults to the declaring user's id |
+| — | No member directory | a case access grant and a custody transfer name the person by user id |
 | — | OAuth redirect URIs must be https | connecting an account cannot be exercised by the local http end-to-end stack |

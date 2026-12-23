@@ -19,7 +19,13 @@ export type RequestBody<O> = O extends { requestBody: { content: { 'application/
   ? B
   : O extends { requestBody?: { content: { 'application/json': infer B } } }
     ? B | undefined
-    : never;
+    // An operation whose body is the bytes of a file (evidence uploads): sent as they are.
+    : O extends { requestBody: { content: { 'application/octet-stream': unknown } } }
+      ? BinaryBody
+      : never;
+
+/** Bytes sent as `application/octet-stream`, unchanged. */
+export type BinaryBody = Blob | ArrayBuffer | Uint8Array;
 
 type Responses<O> = O extends { responses: infer R } ? R : never;
 type SuccessStatus = 200 | 201 | 202 | 203 | 204;

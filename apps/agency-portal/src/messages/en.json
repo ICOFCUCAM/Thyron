@@ -415,5 +415,12 @@
   "ui.problem.identity.membership_unchanged": "The membership is already in that state.",
   "ui.problem.identity.self_grant": "Nobody can invite themselves or change their own membership.",
   "ui.problem.organisation.environment_not_active": "Your national environment is not active yet.",
-  "ui.problem.organisation.owner_required": "Only a tenant owner can change the organisation structure."
+  "ui.problem.organisation.owner_required": "Only a tenant owner can change the organisation structure.",
+  "app.join.title": "Join your organisation",
+  "app.join.intro": "You are signed in, but not yet a member. Enter the one-time invitation code the person who invited you gave you; sign in with the e-mail address the invitation names.",
+  "app.join.token": "Invitation code",
+  "app.join.tokenHint": "43 letters, digits, hyphens or underscores.",
+  "app.join.tokenShape": "This is not an invitation code: check that you copied all of it.",
+  "app.join.accept": "Join",
+  "app.join.joined": "You joined the organisation."
 }

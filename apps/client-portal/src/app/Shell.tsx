@@ -4,9 +4,10 @@ import { useLocation, useNavigate } from 'react-router';
 import type { OperationId } from '../generated/operation-rules.js';
 import { NavigationCount } from './components.js';
 import { useLocaleControl } from './LocaleRoot.js';
+import { INTEL_OPS } from '../screens/intelligence/common.js';
 import { useSession } from './session.js';
 
-interface Section { href: string; key: string; op: OperationId; match: (path: string) => boolean }
+interface Section { href: string; key: string; op: OperationId | readonly OperationId[]; match: (path: string) => boolean }
 
 /** The main sections, each shown when the member may read what it shows (the API still decides on each call). */
 export const SECTIONS: readonly Section[] = [
@@ -16,6 +17,7 @@ export const SECTIONS: readonly Section[] = [
   { href: '/accounts', key: 'app.nav.accounts', op: 'listAccounts', match: (p) => p.startsWith('/accounts') },
   { href: '/analytics', key: 'app.nav.analytics', op: 'getAnalyticsOverview', match: (p) => p.startsWith('/analytics') },
   { href: '/incidents', key: 'app.nav.incidents', op: 'listIncidents', match: (p) => p.startsWith('/incidents') },
+  { href: '/intelligence', key: 'app.nav.intelligence', op: INTEL_OPS, match: (p) => p.startsWith('/intelligence') },
   { href: '/compliance', key: 'app.nav.compliance', op: 'listComplianceCases', match: (p) => p.startsWith('/compliance') },
   { href: '/settings', key: 'app.nav.settings', op: 'getMe', match: (p) => p.startsWith('/settings') },
 ];
@@ -76,7 +78,7 @@ export function Shell({ children }: { children: ReactNode }) {
     setNavigations((n) => n + 1);
   }, [location.pathname]);
 
-  const nav: NavItem[] = SECTIONS.filter((s) => can(s.op)).map((s) => ({ href: s.href, label: t(s.key), current: s.match(location.pathname) }));
+  const nav: NavItem[] = SECTIONS.filter((s) => (typeof s.op === 'string' ? can(s.op) : s.op.some((op) => can(op)))).map((s) => ({ href: s.href, label: t(s.key), current: s.match(location.pathname) }));
   return (
     <div className="cp-root" onClick={onClick}>
       <AppShell

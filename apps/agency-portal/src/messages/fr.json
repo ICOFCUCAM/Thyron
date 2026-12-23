@@ -415,5 +415,12 @@
   "ui.problem.identity.membership_unchanged": "L’adhésion est déjà dans cet état.",
   "ui.problem.identity.self_grant": "Personne ne peut s’inviter soi-même ni modifier sa propre adhésion.",
   "ui.problem.organisation.environment_not_active": "Votre environnement national n’est pas encore actif.",
-  "ui.problem.organisation.owner_required": "Seul un propriétaire du locataire peut modifier la structure de l’organisation."
+  "ui.problem.organisation.owner_required": "Seul un propriétaire du locataire peut modifier la structure de l’organisation.",
+  "app.join.title": "Rejoindre votre organisation",
+  "app.join.intro": "Vous êtes connecté, mais pas encore membre. Saisissez le code d’invitation à usage unique que la personne qui vous a invité vous a remis ; connectez-vous avec l’adresse indiquée par l’invitation.",
+  "app.join.token": "Code d’invitation",
+  "app.join.tokenHint": "43 lettres, chiffres, tirets ou soulignés.",
+  "app.join.tokenShape": "Ce n’est pas un code d’invitation : vérifiez que vous l’avez copié en entier.",
+  "app.join.accept": "Rejoindre",
+  "app.join.joined": "Vous avez rejoint l’organisation."
 }

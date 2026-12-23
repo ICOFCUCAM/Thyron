@@ -2,7 +2,9 @@ import { AuthProvider, Button, ErrorBoundary, SignInButton, ToastProvider, useAu
 import { isApiError } from '@thyron/web-core';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
+import { AcceptInvitation } from '../screens/AcceptInvitation.js';
 import { AccountConnectCallback, AccountsScreen } from '../screens/Accounts.js';
+import { InvitationScreen } from '../screens/Invitation.js';
 import { AnalyticsScreen } from '../screens/Analytics.js';
 import { ComplianceScreen } from '../screens/Compliance.js';
 import { ContentCreateScreen } from '../screens/ContentCreate.js';
@@ -10,6 +12,15 @@ import { ContentDetailScreen } from '../screens/ContentDetail.js';
 import { ContentListScreen } from '../screens/ContentList.js';
 import { DashboardScreen } from '../screens/Dashboard.js';
 import { IncidentDetailScreen, IncidentsScreen } from '../screens/Incidents.js';
+import { AlertsScreen } from '../screens/intelligence/Alerts.js';
+import { AuthorisationsScreen } from '../screens/intelligence/Authorisations.js';
+import { CaseDetailScreen, CasesScreen } from '../screens/intelligence/Cases.js';
+import { CollectionTasksScreen } from '../screens/intelligence/CollectionTasks.js';
+import { IntelligenceHomeScreen } from '../screens/intelligence/Home.js';
+import { ObservationsScreen } from '../screens/intelligence/Observations.js';
+import { OversightScreen } from '../screens/intelligence/Oversight.js';
+import { SourcesScreen } from '../screens/intelligence/Sources.js';
+import { IndicatorDetailScreen, ThreatBoardScreen } from '../screens/intelligence/Threats.js';
 import { NotFoundScreen } from '../screens/NotFound.js';
 import { PublishingScreen } from '../screens/Publishing.js';
 import { SettingsScreen } from '../screens/Settings.js';
@@ -62,10 +73,12 @@ function StepUpPage() {
 
 function SessionFailed({ error, retry }: { error: unknown; retry: () => void }) {
   const { t } = useI18n();
+  const { api } = useRuntime();
   const notMember = isApiError(error) && error.code === 'identity.not_provisioned';
   return (
     <Standalone title={t(notMember ? 'app.session.notMemberTitle' : 'app.session.failedTitle')}>
-      <ProblemNotice error={error} />
+      {notMember ? <p>{t('app.invitation.notMemberIntro')}</p> : <ProblemNotice error={error} />}
+      {notMember && <AcceptInvitation api={api} onJoined={() => retry()} />}
       <div className="cp-row">
         {!notMember && <Button onClick={retry}>{t('app.common.retry')}</Button>}
         <SignInButton variant="secondary" />
@@ -87,8 +100,20 @@ function SignedInRoutes() {
       <Route path="/analytics" element={<AnalyticsScreen />} />
       <Route path="/incidents" element={<IncidentsScreen />} />
       <Route path="/incidents/:incidentId" element={<IncidentDetailScreen />} />
+      <Route path="/intelligence" element={<IntelligenceHomeScreen />} />
+      <Route path="/intelligence/alerts" element={<AlertsScreen />} />
+      <Route path="/intelligence/threats" element={<ThreatBoardScreen />} />
+      <Route path="/intelligence/threats/:indicatorId" element={<IndicatorDetailScreen />} />
+      <Route path="/intelligence/observations" element={<ObservationsScreen />} />
+      <Route path="/intelligence/cases" element={<CasesScreen />} />
+      <Route path="/intelligence/cases/:caseId" element={<CaseDetailScreen />} />
+      <Route path="/intelligence/tasks" element={<CollectionTasksScreen />} />
+      <Route path="/intelligence/sources" element={<SourcesScreen />} />
+      <Route path="/intelligence/authorisations" element={<AuthorisationsScreen />} />
+      <Route path="/intelligence/oversight" element={<OversightScreen />} />
       <Route path="/compliance" element={<ComplianceScreen />} />
       <Route path="/settings" element={<SettingsScreen />} />
+      <Route path="/invitation" element={<InvitationScreen />} />
       <Route path="*" element={<NotFoundScreen />} />
     </Routes>
   );

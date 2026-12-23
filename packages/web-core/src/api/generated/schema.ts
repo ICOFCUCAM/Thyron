@@ -3169,6 +3169,200 @@ export interface paths {
         patch: operations["updateAlert"];
         trace?: never;
     };
+    "/intelligence/alerts/{alertId}/escalation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate an alert to an incident and/or a case
+         * @description Emits `intelligence.alert.escalated`, and `incident.declared` and `intelligence.case.opened` for what it creates. 409 unless the alert is open or acknowledged.
+         */
+        post: operations["escalateAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List observations (metadata; summaries only of items without personal data) */
+        get: operations["listObservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/observations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Observation counts by day, language and credibility */
+        get: operations["getObservationSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/observations/{observationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one observation (audited drill-down)
+         * @description Writes `intelligence.observation.read` to the audit log.
+         */
+        get: operations["getObservation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/threat-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List detection rules */
+        get: operations["listThreatRules"];
+        put?: never;
+        /** Draft a detection rule */
+        post: operations["createThreatRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/threat-rules/{ruleId}/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate a draft rule
+         * @description Emits `intelligence.threat_rule.activated`.
+         */
+        post: operations["activateThreatRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/threat-rules/{ruleId}/retirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a rule
+         * @description Emits `intelligence.threat_rule.retired`.
+         */
+        post: operations["retireThreatRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/threat-indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The threat board: indicators of the workspace */
+        get: operations["listThreatIndicators"];
+        put?: never;
+        /**
+         * Add an indicator by hand
+         * @description Emits `intelligence.threat_indicator.added`.
+         */
+        post: operations["addThreatIndicator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/threat-indicators/stix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the observable indicators as STIX 2.1
+         * @description Active indicators only; false positives never. Sharing the bundle is the customer's decision under its sharing rules. Audited.
+         */
+        get: operations["exportThreatIndicatorsStix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/threat-indicators/{indicatorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an indicator with its recent sightings and alerts */
+        get: operations["getThreatIndicator"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an indicator's status, confidence or description
+         * @description Emits `intelligence.threat_indicator.status_changed` on a status change.
+         */
+        patch: operations["updateThreatIndicator"];
+        trace?: never;
+    };
     "/intelligence/cases": {
         parameters: {
             query?: never;
@@ -6288,6 +6482,16 @@ export interface components {
             triaged_at?: string | null;
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: uuid
+             * @description The incident the alert was escalated to (set once, M18)
+             */
+            escalated_incident_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The case the alert was escalated to (set once, M18)
+             */
+            escalated_case_id?: string | null;
         };
         /** @description An alert does not go back: open, then acknowledged or escalated, then dismissed or closed. */
         AlertUpdate: {
@@ -6300,6 +6504,265 @@ export interface components {
             assigned_to?: string;
             /** @description Required to dismiss */
             note?: string;
+            /** @description With status dismissed and a note: the alert's indicator becomes a false positive and is not sighted again */
+            false_positive?: boolean;
+        };
+        /** @description Escalates an open or acknowledged alert; in the same transaction declares the incident and/or opens the case, each linked to the alert. */
+        AlertEscalation: {
+            note: string;
+            /** @description Declared by an incident coordinator (403 otherwise), linked to the case opened with it, if any */
+            incident?: {
+                incident_number: string;
+                title: string;
+                /** @enum {string} */
+                severity: "SEV1" | "SEV2" | "SEV3" | "SEV4";
+                /** @enum {string} */
+                category: "public_safety" | "disinformation" | "account_compromise" | "unauthorised_publication" | "data_breach" | "service_outage" | "threat_to_staff" | "other";
+                /** Format: uuid */
+                commander_id: string;
+            };
+            /** @description Opened by a case investigator, who becomes its lead (403 otherwise) */
+            case?: {
+                case_number: string;
+                /** @enum {string} */
+                case_type: "threat_assessment" | "disinformation" | "crime_intelligence" | "public_safety" | "compliance" | "other";
+                title: string;
+                /** @enum {string} */
+                classification?: "internal" | "restricted" | "confidential" | "secret";
+                /**
+                 * Format: uuid
+                 * @description Required for crime_intelligence
+                 */
+                authorisation_id?: string;
+            };
+        };
+        /** @description Drafted by an analyst or the workspace's administrators; never edited (retire it and draft another). An invalid pattern is refused with 422 `intelligence.rule_invalid`; 403 `commercial.module_not_enabled` without threat_detection. */
+        ThreatRuleCreate: {
+            /** Format: uuid */
+            workspace_id: string;
+            /** @example TDR-01 */
+            rule_code: string;
+            name: string;
+            /** @enum {string} */
+            indicator_type: "disinformation_narrative" | "impersonation" | "coordinated_inauthentic_behaviour" | "phishing_domain" | "malicious_url" | "threat_to_staff" | "threat_to_facility" | "public_safety" | "cyber" | "other";
+            /** @enum {string} */
+            match_kind: "keywords" | "pattern";
+            /** @description For match_kind keywords: whole words, any case; the first that matches is the indicator's value */
+            keywords?: string[];
+            /** @description For match_kind pattern: a regular expression (case-insensitive); its first group, or the whole match, is the value */
+            pattern?: string;
+            /** @description Only observations at least this credible (admiralty score; 1 is confirmed) */
+            max_credibility?: number;
+            /** @description Sightings within the window that raise an alert (default 1) */
+            min_sightings?: number;
+            /** @description Default 1440 */
+            window_minutes?: number;
+            confidence: number;
+            /** @enum {string} */
+            severity: "info" | "low" | "medium" | "high" | "critical";
+        };
+        /** @description A detection rule (spec 19 §3; migration 0037). The monitoring worker evaluates active rules against each new observation of a topic-level task. */
+        ThreatRule: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            rule_code: string;
+            name: string;
+            /** @enum {string} */
+            indicator_type: "disinformation_narrative" | "impersonation" | "coordinated_inauthentic_behaviour" | "phishing_domain" | "malicious_url" | "threat_to_staff" | "threat_to_facility" | "public_safety" | "cyber" | "other";
+            /** @enum {string} */
+            match_kind: "keywords" | "pattern";
+            keywords?: string[] | null;
+            pattern?: string | null;
+            max_credibility?: number | null;
+            min_sightings: number;
+            window_minutes: number;
+            confidence: number;
+            /** @enum {string} */
+            severity: "info" | "low" | "medium" | "high" | "critical";
+            /** @enum {string} */
+            readonly status: "draft" | "active" | "retired";
+            /** Format: uuid */
+            readonly created_by?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: uuid */
+            readonly activated_by?: string | null;
+            /** Format: date-time */
+            readonly activated_at?: string | null;
+            /** Format: uuid */
+            readonly retired_by?: string | null;
+            /** Format: date-time */
+            readonly retired_at?: string | null;
+            readonly retire_reason?: string | null;
+        };
+        /** @description Unique per workspace, type and value: repeat sightings update one record. A false positive stays one. */
+        ThreatIndicator: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** @enum {string} */
+            indicator_type: "disinformation_narrative" | "impersonation" | "coordinated_inauthentic_behaviour" | "phishing_domain" | "malicious_url" | "threat_to_staff" | "threat_to_facility" | "public_safety" | "cyber" | "other";
+            value: string;
+            confidence: number;
+            /** Format: date-time */
+            readonly first_seen?: string;
+            /** Format: date-time */
+            readonly last_seen?: string;
+            /** @enum {string} */
+            status: "active" | "expired" | "false_positive";
+            /** @enum {string} */
+            readonly origin: "rule" | "analyst";
+            /** Format: uuid */
+            readonly rule_id?: string | null;
+            readonly sightings: number;
+            description?: string | null;
+            /** Format: uuid */
+            readonly created_by?: string | null;
+            readonly status_reason?: string | null;
+            /** Format: uuid */
+            readonly status_changed_by?: string | null;
+            /** Format: date-time */
+            readonly status_changed_at?: string | null;
+            /** Format: date-time */
+            readonly updated_at?: string;
+            readonly open_alerts?: number;
+        };
+        IndicatorSighting: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            rule_id: string;
+            rule_code?: string;
+            /**
+             * Format: uuid
+             * @description Null once retention removed it
+             */
+            observation_id?: string | null;
+            /** Format: date-time */
+            seen_at: string;
+        };
+        ThreatIndicatorDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** @enum {string} */
+            indicator_type: "disinformation_narrative" | "impersonation" | "coordinated_inauthentic_behaviour" | "phishing_domain" | "malicious_url" | "threat_to_staff" | "threat_to_facility" | "public_safety" | "cyber" | "other";
+            value: string;
+            confidence: number;
+            /** Format: date-time */
+            readonly first_seen?: string;
+            /** Format: date-time */
+            readonly last_seen?: string;
+            /** @enum {string} */
+            status: "active" | "expired" | "false_positive";
+            /** @enum {string} */
+            readonly origin: "rule" | "analyst";
+            /** Format: uuid */
+            readonly rule_id?: string | null;
+            readonly sightings: number;
+            description?: string | null;
+            /** Format: uuid */
+            readonly created_by?: string | null;
+            readonly status_reason?: string | null;
+            /** Format: uuid */
+            readonly status_changed_by?: string | null;
+            /** Format: date-time */
+            readonly status_changed_at?: string | null;
+            /** Format: date-time */
+            readonly updated_at?: string;
+            readonly open_alerts?: number;
+            recent_sightings: components["schemas"]["IndicatorSighting"][];
+            alerts: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                severity: "info" | "low" | "medium" | "high" | "critical";
+                title?: string;
+                /** @enum {string} */
+                status: "open" | "acknowledged" | "escalated" | "dismissed" | "closed";
+                /** Format: date-time */
+                created_at?: string;
+                /** Format: uuid */
+                escalated_incident_id?: string | null;
+                /** Format: uuid */
+                escalated_case_id?: string | null;
+            }[];
+        };
+        /** @description Added by an analyst or incident coordinator (for example from a partner or CERT notice). Domains and URL hosts are kept in lower case. */
+        ThreatIndicatorCreate: {
+            /** Format: uuid */
+            workspace_id: string;
+            /** @enum {string} */
+            indicator_type: "disinformation_narrative" | "impersonation" | "coordinated_inauthentic_behaviour" | "phishing_domain" | "malicious_url" | "threat_to_staff" | "threat_to_facility" | "public_safety" | "cyber" | "other";
+            value: string;
+            confidence: number;
+            description?: string;
+        };
+        /** @description A false positive never becomes active again (409 `intelligence.invalid_transition`). */
+        ThreatIndicatorUpdate: {
+            /** @enum {string} */
+            status?: "active" | "expired" | "false_positive";
+            confidence?: number;
+            description?: string;
+            /** @description Required with a status change */
+            reason?: string;
+        };
+        StixExport: {
+            /** @enum {string} */
+            format: "stix-2.1";
+            /** @enum {string} */
+            tlp: "white" | "green" | "amber" | "red";
+            exported: number;
+            /** @description Active indicators that are text (narratives, impersonations, threats), not observables, and were left out */
+            not_observable?: number;
+            /** @description A STIX 2.1 bundle: the workspace as an identity, and one indicator per observable value (domain, URL, IP address) with its TLP marking */
+            bundle: {
+                [key: string]: unknown;
+            };
+        };
+        Observation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** Format: uuid */
+            collection_task_id?: string | null;
+            /** Format: uuid */
+            source_id: string;
+            source_name?: string;
+            /** Format: date-time */
+            observed_at: string;
+            language?: string | null;
+            credibility?: number | null;
+            contains_personal_data: boolean;
+            /** Format: date */
+            retention_until: string;
+            /** Format: date-time */
+            created_at?: string;
+            anonymised?: boolean;
+            /** @description In the list, null for an item holding personal data: read it through GET /intelligence/observations/{observationId}, which is audited */
+            summary?: string | null;
+            /** @description In the drill-down only */
+            content_sha256?: string;
+        };
+        ObservationSummary: {
+            total: number;
+            with_personal_data: number;
+            by_day: {
+                /** Format: date */
+                day: string;
+                count: number;
+            }[];
+            by_language: {
+                [key: string]: number;
+            };
+            by_credibility: {
+                [key: string]: number;
+            };
         };
         /** @description The caller becomes lead investigator and the case opens. Case material is visible only to the lead and to holders of an access grant (403 `intelligence.authorisation_required` without an active authorisation). */
         CaseCreate: {
@@ -8158,6 +8621,42 @@ export interface components {
             data: components["schemas"]["Alert"];
             meta: components["schemas"]["Meta"];
         };
+        ObservationListEnvelope: {
+            data: components["schemas"]["Observation"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ObservationSummaryEnvelope: {
+            data: components["schemas"]["ObservationSummary"];
+            meta: components["schemas"]["Meta"];
+        };
+        ObservationEnvelope: {
+            data: components["schemas"]["Observation"];
+            meta: components["schemas"]["Meta"];
+        };
+        ThreatRuleEnvelope: {
+            data: components["schemas"]["ThreatRule"];
+            meta: components["schemas"]["Meta"];
+        };
+        ThreatRuleListEnvelope: {
+            data: components["schemas"]["ThreatRule"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ThreatIndicatorEnvelope: {
+            data: components["schemas"]["ThreatIndicator"];
+            meta: components["schemas"]["Meta"];
+        };
+        ThreatIndicatorListEnvelope: {
+            data: components["schemas"]["ThreatIndicator"][];
+            meta: components["schemas"]["Meta"];
+        };
+        StixExportEnvelope: {
+            data: components["schemas"]["StixExport"];
+            meta: components["schemas"]["Meta"];
+        };
+        ThreatIndicatorDetailEnvelope: {
+            data: components["schemas"]["ThreatIndicatorDetail"];
+            meta: components["schemas"]["Meta"];
+        };
         CaseEnvelope: {
             data: components["schemas"]["Case"];
             meta: components["schemas"]["Meta"];
@@ -8198,12 +8697,24 @@ export interface components {
             data: components["schemas"]["CustodyEvent"];
             meta: components["schemas"]["Meta"];
         };
+        /** @description Every custody event of the item, in order (not paged) */
+        CustodyLog: components["schemas"]["CustodyEvent"][];
+        CustodyLogEnvelope: {
+            data: components["schemas"]["CustodyLog"];
+            meta: components["schemas"]["Meta"];
+        };
         ChainVerificationEnvelope: {
             data: components["schemas"]["ChainVerification"];
             meta: components["schemas"]["Meta"];
         };
         CaseExportEnvelope: {
             data: components["schemas"]["CaseExport"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description Every export of the case, oldest first (not paged) */
+        CaseExportLog: components["schemas"]["CaseExport"][];
+        CaseExportLogEnvelope: {
+            data: components["schemas"]["CaseExportLog"];
             meta: components["schemas"]["Meta"];
         };
         CaseExportPackageEnvelope: {
@@ -16001,6 +16512,520 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    escalateAlert: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertEscalation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listObservations: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter */
+                collection_task_id?: string;
+                /** @description Filter */
+                source_id?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getObservationSummary: {
+        parameters: {
+            query?: {
+                /** @description Filter */
+                collection_task_id?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationSummaryEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getObservation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                observationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listThreatRules: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter */
+                status?: "draft" | "active" | "retired";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatRuleListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createThreatRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreatRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatRuleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    activateThreatRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatRuleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    retireThreatRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatRuleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listThreatIndicators: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter */
+                status?: "active" | "expired" | "false_positive";
+                /** @description Filter */
+                indicator_type?: "disinformation_narrative" | "impersonation" | "coordinated_inauthentic_behaviour" | "phishing_domain" | "malicious_url" | "threat_to_staff" | "threat_to_facility" | "public_safety" | "cyber" | "other";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatIndicatorListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    addThreatIndicator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreatIndicatorCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatIndicatorEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    exportThreatIndicatorsStix: {
+        parameters: {
+            query: {
+                /** @description The TLP marking of the bundle */
+                tlp: "white" | "green" | "amber" | "red";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StixExportEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getThreatIndicator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                indicatorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatIndicatorDetailEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateThreatIndicator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                indicatorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreatIndicatorUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatIndicatorEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listCases: {
         parameters: {
             query?: {
@@ -16640,7 +17665,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustodyEventEnvelope"];
+                    "application/json": components["schemas"]["CustodyLogEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -16756,7 +17781,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaseExportEnvelope"];
+                    "application/json": components["schemas"]["CaseExportLogEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];

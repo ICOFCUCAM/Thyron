@@ -150,5 +150,8 @@
   "ui.toast.dismiss": "إغلاق الرسالة",
   "ui.status.blocked": "محظور",
   "ui.status.executed": "منفّذ",
-  "ui.status.scheduled": "مجدول"
+  "ui.status.scheduled": "مجدول",
+  "ui.status.false_positive": "إيجابي كاذب",
+  "ui.status.collected": "جُمع",
+  "ui.status.not_modified": "لم يتغير"
 }

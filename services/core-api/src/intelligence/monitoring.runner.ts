@@ -5,6 +5,7 @@ import { WORKER_POOL } from '../ai/runner';
 import { setContext, type DbContext } from '../db/db.service';
 import { emitEvent } from '../events/outbox';
 import { LOGGER } from '../logger.provider';
+import { evaluateThreatRules } from './threat-rules';
 
 export const MONITORING_SETTINGS = Symbol('MONITORING_SETTINGS');
 export interface MonitoringSettings { runOnRequest: boolean; maintenanceIntervalMs: number }
@@ -15,6 +16,8 @@ const WORKER_ID = 'monitoring-worker';
 export interface CollectedItem {
   taskId: string; sourceId: string; observedAt: Date; language: string | null; contentRef: string; sha256: string; summary: string | null;
   credibility: number | null; containsPersonalData: boolean;
+  /** The item's own text, for the detection rules only; never stored (the content stays in object storage). */
+  text?: string | null;
 }
 export interface MaintenanceResult {
   authorisations_expired: number; tasks_ended: number; observations_deleted: number; observations_anonymised: number; observations_held: number;
@@ -137,7 +140,7 @@ export class MonitoringRunner implements OnModuleDestroy {
   }
 
   /** Records a collected item (called by the collectors); announces ALR-09 when it is raised. */
-  ingest(tenantId: string, workspaceId: string, item: CollectedItem): Promise<{ observationId: string; alertId: string | null }> {
+  ingest(tenantId: string, workspaceId: string, item: CollectedItem): Promise<{ observationId: string; alertId: string | null; threatAlertIds: string[] }> {
     if (!this.enabled) return Promise.reject(new Error('the monitoring worker has no database login'));
     return this.tx({ tenantId, workspaceId, actorId: '', scope: 'workspace' }, async (c) => {
       const r = (await c.query('SELECT * FROM intelligence.record_observation($1, $2, $3, $4, $5, $6, $7, $8, $9)',
@@ -147,7 +150,8 @@ export class MonitoringRunner implements OnModuleDestroy {
         await this.event(c, tenantId, workspaceId, 'intelligence.alert.raised', 'intelligence_alert', r.alert_id,
           { alert_id: r.alert_id, module_code: a.module_code, severity: a.severity, generated_by: a.generated_by, rule_code: 'ALR-09' });
       }
-      return { observationId: r.observation_id, alertId: r.alert_id };
+      const hits = await evaluateThreatRules(c, tenantId, workspaceId, r.observation_id, item.text ?? item.summary, WORKER_ID);
+      return { observationId: r.observation_id, alertId: r.alert_id, threatAlertIds: hits.flatMap((h) => (h.alertId ? [h.alertId] : [])) };
     });
   }
 }

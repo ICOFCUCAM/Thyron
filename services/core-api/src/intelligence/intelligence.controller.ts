@@ -47,7 +47,23 @@ const TaskCreate = z.strictObject({
 const Stop = z.strictObject({ reason: text(5, 2000) });
 const AlertUpdate = z.strictObject({
   status: z.enum(['acknowledged', 'escalated', 'dismissed', 'closed']).optional(), assigned_to: z.guid().optional(), note: text(1, 2000).optional(),
-}).refine((b) => Object.keys(b).length > 0, 'names a change');
+  false_positive: z.boolean().optional(),
+}).refine((b) => Object.keys(b).length > 0, 'names a change')
+  .refine((b) => !b.false_positive || (b.status === 'dismissed' && b.note !== undefined && b.note.length >= 5),
+    { path: ['false_positive'], message: 'a false positive is dismissed with a note of at least 5 characters' });
+const INCIDENT_SEVERITIES = ['SEV1', 'SEV2', 'SEV3', 'SEV4'] as const;
+const INCIDENT_CATEGORIES = ['public_safety', 'disinformation', 'account_compromise', 'unauthorised_publication', 'data_breach', 'service_outage',
+  'threat_to_staff', 'other'] as const;
+const CASE_TYPES = ['threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety', 'compliance', 'other'] as const;
+/** Escalation (spec 19 §3 step 4): the alert is escalated and, in the same transaction, an incident is declared and/or a case opened. */
+const Escalation = z.strictObject({
+  note: text(5, 2000),
+  incident: z.strictObject({ incident_number: text(1, 100), title: text(3, 300), severity: z.enum(INCIDENT_SEVERITIES), category: z.enum(INCIDENT_CATEGORIES),
+    commander_id: z.guid() }).optional(),
+  case: z.strictObject({ case_number: text(1, 100), case_type: z.enum(CASE_TYPES), title: text(3, 300),
+    classification: z.enum(['internal', 'restricted', 'confidential', 'secret']).default('restricted'), authorisation_id: z.guid().optional() }).optional(),
+}).refine((b) => b.case?.case_type !== 'crime_intelligence' || b.case.authorisation_id !== undefined,
+  { path: ['case', 'authorisation_id'], message: 'a crime_intelligence case names its legal authorisation' });
 
 const AUTH = `a.id, a.workspace_id, a.reference, a.legal_basis, a.issuing_authority, a.purpose, a.permitted_modules, a.permits_individuals, a.subject_scope,
   a.valid_from, a.valid_until, a.volume_threshold, a.status, a.recorded_by, a.verified_by, a.verified_at, a.verification_note, a.revoked_by, a.revoked_at,
@@ -57,7 +73,11 @@ const SOURCE = `s.id, s.workspace_id, s.source_type, s.name, s.access_terms, s.r
 const TASK = `t.id, t.workspace_id, t.module_code, t.purpose, t.query_definition, t.targets_individuals, t.authorisation_id, t.starts_at, t.ends_at, t.status,
   t.created_by, t.created_at, t.activated_by, t.activated_at, t.stopped_by, t.stopped_at, t.stop_reason, t.ended_at`;
 const ALERT = `l.id, l.workspace_id, l.module_code, l.severity, l.title, l.observation_id, l.indicator_id, l.generated_by, l.rule_code, l.collection_task_id,
-  l.status, l.assigned_to, l.note, l.triaged_by, l.triaged_at, l.created_at`;
+  l.status, l.assigned_to, l.note, l.triaged_by, l.triaged_at, l.created_at, l.escalated_incident_id, l.escalated_case_id`;
+/** Observation metadata. The summary of an item holding personal data is shown only in its audited drill-down (spec 19 §2 controls). */
+const OBSERVATION = `o.id, o.workspace_id, o.collection_task_id, o.source_id, s.name AS source_name, o.observed_at, o.language, o.credibility,
+  o.contains_personal_data, o.retention_until, o.created_at, (o.anonymised_at IS NOT NULL) AS anonymised`;
+const OBSERVERS = ['analyst', 'case_investigator', 'compliance_officer'];
 const AUTH_READERS = ['authorisation_officer', 'compliance_officer', 'auditor'];
 const INT = ['case_investigator'];
 const TRIAGE = ['analyst', 'case_investigator', 'incident_coordinator'];
@@ -327,9 +347,118 @@ export class IntelligenceController {
       const cur = await one(c, `SELECT ${ALERT} FROM intelligence.alerts l WHERE l.id = $1`, id);
       await c.query(`UPDATE intelligence.alerts SET status = COALESCE($2, status), assigned_to = COALESCE($3, assigned_to), note = COALESCE($4, note) WHERE id = $1`,
         [id, b.status ?? null, b.assigned_to ?? null, b.note ?? null]);
+      // Dismissed as a false positive: its indicator becomes a false positive (spec 19 §3 step 3), and is not sighted again.
+      if (b.false_positive && cur.indicator_id) {
+        await c.query(`UPDATE intelligence.threat_indicators SET status = 'false_positive', status_reason = $2 WHERE id = $1 AND status <> 'false_positive'`,
+          [cur.indicator_id, b.note]);
+      }
       await auditCustomer(c, req, p, { action: 'intelligence.alert.triaged', objectType: 'intelligence_alert', objectId: id, workspaceId: cur.workspace_id,
         details: { from: cur.status, ...b } });
       return one(c, `SELECT ${ALERT} FROM intelligence.alerts l WHERE l.id = $1`, id);
+    }));
+  }
+  /**
+   * Escalates an alert (spec 19 §3 step 4): in one transaction the alert is
+   * escalated with a note, and an incident is declared (by an incident
+   * coordinator) and/or a case opened (by a case investigator, who becomes
+   * its lead), each linked to the alert. Who may declare or open is the
+   * database's rule, as for the incident and case operations.
+   */
+  @Post('alerts/:alertId/escalation')
+  @HttpCode(200)
+  @Roles(...TRIAGE)
+  async escalate(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('alertId') id: string, @Body() body: unknown) {
+    uuidParam('alertId', id);
+    const b = parseBody(Escalation, body);
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
+      const cur = await one(c, `SELECT ${ALERT} FROM intelligence.alerts l WHERE l.id = $1`, id);
+      if (!['open', 'acknowledged'].includes(cur.status)) throw new ApiProblem(409, 'intelligence.invalid_transition', 'Only an open or acknowledged alert is escalated',
+        `it is ${cur.status}`);
+      let caseId: string | null = null;
+      let incidentId: string | null = null;
+      if (b.case) {
+        caseId = (await c.query(`INSERT INTO intelligence.cases (tenant_id, workspace_id, case_number, case_type, title, classification, authorisation_id, lead_investigator)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, [p.tenantId, cur.workspace_id, b.case.case_number, b.case.case_type, b.case.title,
+          b.case.classification, b.case.authorisation_id ?? null, p.userId])).rows[0].id as string;
+        await auditCustomer(c, req, p, { action: 'intelligence.case.opened', objectType: 'case', objectId: caseId, workspaceId: cur.workspace_id,
+          details: { case_number: b.case.case_number, case_type: b.case.case_type, classification: b.case.classification, from_alert: id },
+          event: { type: 'intelligence.case.opened', aggregateId: caseId, payload: { case_id: caseId, case_type: b.case.case_type,
+            classification: b.case.classification, authorisation_id: b.case.authorisation_id ?? null } } });
+      }
+      if (b.incident) {
+        incidentId = (await c.query(`INSERT INTO intelligence.incidents (tenant_id, workspace_id, incident_number, title, severity, category, commander_id, case_id)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, [p.tenantId, cur.workspace_id, b.incident.incident_number, b.incident.title, b.incident.severity,
+          b.incident.category, b.incident.commander_id, caseId])).rows[0].id as string;
+        await c.query(`INSERT INTO intelligence.incident_actions (tenant_id, workspace_id, incident_id, action_type, description, actor_id)
+          VALUES ($1, $2, $3, 'escalation', $4, $5)`, [p.tenantId, cur.workspace_id, incidentId, `Escalated from alert ${id}: ${b.note}`.slice(0, 4000), p.userId]);
+        await auditCustomer(c, req, p, { action: 'intelligence.incident.declared', objectType: 'incident', objectId: incidentId, workspaceId: cur.workspace_id,
+          details: { incident_number: b.incident.incident_number, severity: b.incident.severity, category: b.incident.category, commander_id: b.incident.commander_id,
+            case_id: caseId, from_alert: id },
+          event: { type: 'incident.declared', aggregateId: incidentId, payload: { incident_id: incidentId, severity: b.incident.severity, category: b.incident.category,
+            commander_id: b.incident.commander_id } } });
+      }
+      await c.query(`UPDATE intelligence.alerts SET status = 'escalated', note = $2, escalated_incident_id = $3, escalated_case_id = $4 WHERE id = $1`,
+        [id, b.note, incidentId, caseId]);
+      await auditCustomer(c, req, p, { action: 'intelligence.alert.escalated', objectType: 'intelligence_alert', objectId: id, workspaceId: cur.workspace_id,
+        details: { from: cur.status, note: b.note, incident_id: incidentId, case_id: caseId },
+        event: { type: 'intelligence.alert.escalated', aggregateId: id, payload: { alert_id: id, severity: cur.severity, incident_id: incidentId, case_id: caseId } } });
+      return one(c, `SELECT ${ALERT} FROM intelligence.alerts l WHERE l.id = $1`, id);
+    }));
+  }
+
+  // ---------------------------------------------------------------- observations
+  /**
+   * What collection found, newest first: metadata, and the summary only of
+   * items without personal data. Dashboards are aggregate by default; an
+   * item holding personal data is read through its audited drill-down.
+   */
+  @Get('observations')
+  @Roles(...OBSERVERS)
+  async observations(@Req() req: Request, @CurrentPrincipal() p: Principal, @Query() q: Record<string, unknown>) {
+    const { limit, after } = parsePage(q);
+    const task = q.collection_task_id === undefined ? null : String(q.collection_task_id);
+    const src = q.source_id === undefined ? null : String(q.source_id);
+    const errors = [];
+    if (task !== null && !isUuid(task)) errors.push({ field: '/collection_task_id', message: 'must be a UUID' });
+    if (src !== null && !isUuid(src)) errors.push({ field: '/source_id', message: 'must be a UUID' });
+    if (errors.length) throw Problems.validation(errors);
+    const rows = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
+      `SELECT ${OBSERVATION}, CASE WHEN o.contains_personal_data THEN NULL ELSE o.summary END AS summary
+         FROM intelligence.observations o JOIN intelligence.sources s ON s.id = o.source_id
+        WHERE ($1::uuid IS NULL OR o.id > $1::uuid) AND ($2::uuid IS NULL OR o.collection_task_id = $2) AND ($3::uuid IS NULL OR o.source_id = $3)
+        ORDER BY o.id LIMIT $4`, [after, task, src, limit + 1])).rows);
+    const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
+    return envelope(req, page, { nextCursor });
+  }
+
+  /** Counts by day, language and credibility, for a task or the workspace (aggregate, not audited). */
+  @Get('observations/summary')
+  @Roles(...OBSERVERS, 'auditor')
+  async observationSummary(@Req() req: Request, @CurrentPrincipal() p: Principal, @Query() q: Record<string, unknown>) {
+    const task = q.collection_task_id === undefined ? null : String(q.collection_task_id);
+    if (task !== null && !isUuid(task)) throw Problems.validation([{ field: '/collection_task_id', message: 'must be a UUID' }]);
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(
+      `WITH o AS (SELECT * FROM intelligence.observations WHERE ($1::uuid IS NULL OR collection_task_id = $1))
+       SELECT (SELECT count(*)::int FROM o) AS total,
+              (SELECT count(*)::int FROM o WHERE contains_personal_data) AS with_personal_data,
+              COALESCE((SELECT jsonb_agg(jsonb_build_object('day', d, 'count', n) ORDER BY d) FROM (
+                SELECT to_char(date_trunc('day', observed_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS d, count(*)::int AS n FROM o GROUP BY 1) x), '[]') AS by_day,
+              COALESCE((SELECT jsonb_object_agg(COALESCE(language, 'und'), n) FROM (SELECT language, count(*)::int AS n FROM o GROUP BY 1) x), '{}') AS by_language,
+              COALESCE((SELECT jsonb_object_agg(COALESCE(credibility::text, 'none'), n) FROM (SELECT credibility, count(*)::int AS n FROM o GROUP BY 1) x), '{}')
+                AS by_credibility`, [task])).rows[0]));
+  }
+
+  /** One item, with its summary: an audited read of possibly personal data (G-11). */
+  @Get('observations/:observationId')
+  @Roles('analyst', 'case_investigator')
+  async observation(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('observationId') id: string) {
+    uuidParam('observationId', id);
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
+      const o = await one(c, `SELECT ${OBSERVATION}, o.summary, o.content_sha256 FROM intelligence.observations o JOIN intelligence.sources s ON s.id = o.source_id
+        WHERE o.id = $1`, id);
+      await auditCustomer(c, req, p, { action: 'intelligence.observation.read', objectType: 'observation', objectId: id, workspaceId: o.workspace_id,
+        details: { collection_task_id: o.collection_task_id, contains_personal_data: o.contains_personal_data } });
+      return o;
     }));
   }
 }

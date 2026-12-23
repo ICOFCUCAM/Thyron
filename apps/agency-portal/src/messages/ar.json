@@ -415,5 +415,12 @@
   "ui.problem.identity.membership_unchanged": "العضوية في هذه الحالة بالفعل.",
   "ui.problem.identity.self_grant": "لا يمكن لأحد أن يدعو نفسه أو يغيّر عضويته.",
   "ui.problem.organisation.environment_not_active": "بيئتك الوطنية ليست نشطة بعد.",
-  "ui.problem.organisation.owner_required": "لا يغيّر هيكل المؤسسة إلا مالك المستأجر."
+  "ui.problem.organisation.owner_required": "لا يغيّر هيكل المؤسسة إلا مالك المستأجر.",
+  "app.join.title": "الانضمام إلى منظمتك",
+  "app.join.intro": "سجّلت الدخول لكنك لست عضوًا بعد. أدخل رمز الدعوة لمرة واحدة الذي أعطاك إياه من دعاك، وسجّل الدخول بعنوان البريد الذي تذكره الدعوة.",
+  "app.join.token": "رمز الدعوة",
+  "app.join.tokenHint": "43 حرفًا لاتينيًا أو رقمًا أو شرطة أو شرطة سفلية.",
+  "app.join.tokenShape": "هذا ليس رمز دعوة: تأكد من نسخه كاملًا.",
+  "app.join.accept": "انضمام",
+  "app.join.joined": "انضممت إلى المنظمة."
 }

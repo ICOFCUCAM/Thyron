@@ -4,7 +4,7 @@ Machine-readable contracts of the THYRON platform. They are the source of truth 
 
 | File | What it is |
 |---|---|
-| [`openapi/thyron-api-v1.yaml`](openapi/thyron-api-v1.yaml) | OpenAPI 3.1 contract of the Platform API v1. It has 251 operations on 189 paths: global, national, organisation, accounts, content, AI tasks, publishing, analytics, commercial, intelligence and compliance. |
+| [`openapi/thyron-api-v1.yaml`](openapi/thyron-api-v1.yaml) | OpenAPI 3.1 contract of the Platform API v1. It has 264 operations on 199 paths: global, national, organisation, accounts, content, AI tasks, publishing, analytics, commercial, intelligence and compliance. |
 | [`tools/generate_openapi.py`](tools/generate_openapi.py) | Generator for the YAML. Edit this file, not the YAML, then regenerate. |
 | [`events/event-envelope.schema.json`](events/event-envelope.schema.json) | JSON Schema 2020-12 of the event envelope. It maps to the rows of `events.outbox`. |
 | [`events/catalogue.md`](events/catalogue.md) | Every event type, with its producer, consumers and payload fields. |
