@@ -55,6 +55,8 @@ infra/
   web/                       web application image: unprivileged nginx, runtime configuration, strict headers
   tools/                     policy checks, Kustomize renderer, registration helper, rollout,
                              control-plane failover (control_plane_failover.py, M16)
+  efficiency/                M17: the efficiency test environment on any provider (Docker Compose,
+                             synthetic data, load test, rehearsal, AI throughput, report); README inside
 ```
 
 The API image is built by `services/core-api/Dockerfile` from the repository
