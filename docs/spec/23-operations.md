@@ -74,6 +74,15 @@ Every service reports latency, traffic, errors and saturation through OpenTeleme
 | ALR-14 | Certificate expiry within 14 days | SEV3 | Platform team |
 | ALR-15 | AI spend per tenant > 90% of budget | Notice | Customer administrator |
 
+Alerts added with the multi-region control plane and queue-based autoscaling (M15; rule file `infra/monitoring/rules/regions.yaml`, runbooks in `docs/runbooks`):
+
+| Alert ID | Condition | Severity | Routed to |
+|---|---|---|---|
+| THY-MON-22 | The global control plane runs in fewer regions than it lists, for 5 min | SEV2 | On-call engineer |
+| THY-MON-23 | A data plane's database holds tenants homed in another region or on another deployment, for 15 min | SEV2 | Compliance; security on-call informed |
+| THY-MON-24 | Customer requests refused because they reached a plane that is not the tenant's home (or the control plane), in the last 15 min | SEV3 | On-call engineer |
+| THY-MON-25 | Queue depths not read for more than 2 min, or workers at their maximum while a queue holds more than twice their number, for 15 min | SEV3 | On-call engineer |
+
 ---
 
 ## 4. On-call
@@ -155,6 +164,7 @@ AI kill switch: on-call can stop all agent execution platform-wide (≤ 60 s) or
 | Vault | Encrypted snapshots, separate keys | Hourly |
 | Sample restore | Restore one tenant's data to an isolated environment and verify checksums | Monthly |
 | Full DR test | Fail over shared cloud to secondary region; measure RTO/RPO against NFR-DR-01 | Twice a year |
+| Control-plane region loss test (M15) | Take one control-plane region out; check the others keep serving staff, promote a replica if the writer was there, and restore the region (runbook `control-plane-region-down.md`) | Twice a year |
 | Dedicated and sovereign DR test | As contracted; minimum quarterly, customer may witness | Quarterly |
 | DR test report | Results, measured RTO/RPO, issues and actions | After each test |
 
@@ -165,6 +175,7 @@ AI kill switch: on-call can stop all agent execution platform-wide (≤ 60 s) or
 - Monthly capacity review against the scale stages in [20, section 4](20-non-functional-requirements.md#4-scalability).
 - Headroom rule: keep at least 40% spare capacity on API, workers and database at peak.
 - Scale triggers: CPU > 70% sustained 15 min, queue depth > 2× worker count, database connections > 70% of pool.
+- As built (M15): the worker autoscaler acts on the queue-depth trigger itself, per queue (publishing, AI tasks, takedowns, monitoring collection, data exports), and on CPU (70%) and memory (80%). It runs 2 to 20 workers, adds up to 4 (or doubles) a minute, and removes one every 2 minutes only after 10 minutes below target; a worker being removed takes no new work and finishes the job in hand (up to 150 s). THY-MON-25 fires when it cannot keep up. Raising the maximum needs a check of the database's connection budget.
 - Before signing a contract that would exceed the current stage (for example more than 1,000 accounts), run the next stage's load test.
 - Platform API quotas tracked per connector; quota increase requests raised 60 days before forecast need.
 

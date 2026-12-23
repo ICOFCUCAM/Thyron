@@ -1,4 +1,4 @@
-# Load tests (M11)
+# Load tests (M11, M15)
 
 k6 scripts for the scale targets of [specification 13 §5](../../docs/spec/13-acceptance-tests.md) and the reference load of [specification 20 §4.1](../../docs/spec/20-non-functional-requirements.md): 1,000 account records, 100 concurrent dashboard users, publishing bursts. Their thresholds encode the latency and error-rate requirements of specification 20 (`lib/common.js`):
 
@@ -19,7 +19,26 @@ The latency targets are server-side at the gateway; k6 measures at the client, s
 | `mixed-api.js` | Fixed arrival rates: 40/s reads, 10/s analytics, 5/s content writes, 2/s publishing submissions, 1/s readiness probes (`RATE_SCALE` multiplies them) |
 | `publishing-burst.js` | Publishing submissions rising to `BURST_RATE`/s (default 20) for `PEAK` (default 30 s), 1 to `ACCOUNTS_PER_JOB` accounts each; 10% are sent twice with the same Idempotency-Key and must return the same jobs (`publishing_replay_mismatch` must be 0) |
 
+| `multi-country-seed.ts` | M15: seeds 50 synthetic countries (codes from the ISO user-assigned ranges, no real country), each with an active national environment homed in the data plane's region and deployment, and 10 tenants per country (500 tenants, NFR-SC-06; 50 national environments, NFR-SC-07), each with its own organisation, workspace, licence, four users, 20 accounts and 5 approved items; plus one country homed in another region with two tenants. Signs a token per user |
+| `multi-country.js` | M15: fixed arrival rates over all the tenants at once, each request as a user of a tenant chosen at random: 40/s reads, 5/s content writes, 2/s publishing submissions (thresholds NFR-PF-01, -02, -05, NFR-AV-01), plus 1/s **isolation** (a user names another tenant's workspace: must be refused) and 1/s **residency** (a tenant homed in another region: must be refused 421 with its home region). `tenant_isolation_breaches` and `residency_breaches` must be 0. `RATE_SCALE` multiplies the rates |
+
 `ANALYTICS=false` leaves the analytics routes out of `dashboard.js` and `mixed-api.js`, to tell their cost from the rest when diagnosing. A run that is to show the target is met keeps them.
+
+### The multi-country run (M15)
+
+The same as above with the multi-country seed, and core-api started as a regional data plane:
+
+```sh
+node tests/load/multi-country-seed.ts seed --database thyron_load_mc --reset --out /tmp/thyron-load-mc \
+  --region load-region-1 --deployment load-shared-1
+node tests/load/multi-country-seed.ts idp --out /tmp/thyron-load-mc --port 9400 &
+# core-api as in step 3 below, with DATABASE_URL naming thyron_load_mc, and
+#   THYRON_PLANE=data THYRON_REGION=load-region-1 THYRON_DEPLOYMENT_CODE=load-shared-1 METRICS_PORT=9464
+k6 run -e BASE_URL=http://127.0.0.1:8080 -e TOKENS=/tmp/thyron-load-mc/tokens.json tests/load/multi-country.js
+psql -d postgres -c 'DROP DATABASE thyron_load_mc'
+```
+
+The analytics routes are left out: their known cost (results below, 2026-12-22) would hide everything else.
 
 ## Getting k6
 
@@ -69,6 +88,17 @@ Load tests run in staging only ([specification 23 §1](../../docs/spec/23-operat
 ## Results
 
 Record each run (date, environment, release, script, options, the k6 summary) with the release's test evidence. Results from a developer machine are labelled local smoke results.
+
+### Local multi-country results, 2026-12-23 (not production capacity)
+
+One core-api process as a data plane (`THYRON_PLANE=data`, its region and deployment set, `DATABASE_POOL_MAX=20`, no workers, residency cache 60 s) and PostgreSQL 16 on the same 4-CPU development container (load average 1 to 4 during the runs); k6 v1.4.2 on the same host; `multi-country-seed.ts` defaults: 50 countries, 500 tenants, 10,000 accounts, 2,500 approved items, and 2 tenants homed in another region. Two-minute steady state each.
+
+| Run | Requests | Failed | Reads p50 / p95 / p99 | Writes p50 / p95 / p99 | Publishing submissions p50 / p95 / p99 | Isolation and residency |
+|---|---|---|---|---|---|---|
+| `multi-country.js`, rates as listed (about 60 requests/s) | 7,222 | 0 | 5.6 / 7.9 / 10.9 ms | 11.0 / 15.8 / 19.9 ms | 16.5 / 24.2 / 33.7 ms | 0 breaches |
+| `multi-country.js`, `RATE_SCALE=4` (about 240 requests/s) | 28,984 | 0 | 4.5 / 10.4 / 15.5 ms | 10.0 / 20.5 / 27.4 ms | 17.5 / 34.9 / 46.5 ms | 0 breaches |
+
+Both runs pass every threshold. Afterwards the database held drafts written by 499 tenants in all 50 countries and 3,701 queued publishing jobs from 448 tenants in all 50 countries; `security.queue_depths()` (migration 0031) reported those 3,701 jobs as 50 per-country rows (at most 114 in one country) in 9 ms, and `security.residency_summary()` reported the 2 tenants homed elsewhere and the 2 fixture tenants without a data region. What this shows: tenant count and country count do not by themselves slow the request path on one data plane at these rates, and the residency check holds under load. What it does not show: production capacity, behaviour with workers draining the queues at the same time, the analytics routes, or a cluster of several API and worker replicas.
 
 ### Local smoke results, 2026-12-22 (not production capacity)
 

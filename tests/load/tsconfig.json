@@ -6,5 +6,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["seed.ts"]
+  "include": ["seed.ts", "multi-country-seed.ts"]
 }
