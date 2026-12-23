@@ -13,7 +13,8 @@ configured as an opaque string.
 
 ## 1. What the provider does
 
-`AI_PROVIDER=self_hosted` (`src/ai/self-hosted.ts`) sends each model call as
+`AI_PROVIDER=self_hosted` (`src/ai/self-hosted.ts`, on the shared
+chat-completions client in `src/ai/chat-completions.ts`) sends each model call as
 one HTTP `POST` to a chat-completions endpoint: the interface served by vLLM,
 llama.cpp's server, Hugging Face TGI, Ollama and most other inference
 servers.
@@ -67,6 +68,13 @@ centre label `ai_processing_locations` lists). It is checked three times:
 A refused task fails before the server is called.
 
 ## 2. Configuration
+
+Since M19 the self-hosted server can also be a fallback of another primary
+(`AI_FALLBACK_PROVIDERS=self_hosted`, with `AI_SELF_HOSTED_MODEL` and
+`AI_SELF_HOSTED_REGION` in place of `AI_MODEL` and `AI_PROVIDER_REGION`):
+for example an in-country model that serves the tasks of a country whose
+rules permit no foreign provider region, or that takes over during an outage
+(spec 03 §6).
 
 All of it is deployment configuration (core-api `src/config/config.ts`);
 nothing is compiled in and there are no defaults for the model, the endpoint
