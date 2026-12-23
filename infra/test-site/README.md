@@ -138,11 +138,15 @@ authenticator as using it. Every later sign-in is password and one-time code.
   26.4.5, so check the import again before moving to another version.
 - `core/start.sh` initialises the database on the first start (migrations, then the
   shared fixtures and the end-to-end fixtures), generates the database logins'
-  passwords (kept on the volume), and applies new migrations on later starts. The
-  partner-expiry check has its own login (`thyron_site_partner_expiry`, a member of
-  `thyron_partner_expiry` only, migration 0032), created on the first start after
-  M16 on an existing site too; the test site runs no `THYRON_PLANE`, so the check runs
-  there as it would on the global control plane.
+  passwords (kept on the volume), and applies new migrations on later starts. Three
+  background jobs have their own logins, each a member of one role only and created on
+  the first start after their milestone on an existing site too: the partner-expiry
+  check (`thyron_site_partner_expiry`, `thyron_partner_expiry`, migration 0032), the
+  contract-lifecycle check (`thyron_site_commercial_lifecycle`,
+  `thyron_commercial_lifecycle`, 0035) and the outbox relay (`thyron_site_relay`,
+  `thyron_relay`, 0038), which delivers events to notifications. The test site runs no
+  `THYRON_PLANE`, so the checks run there as they would on the global control plane.
+  No e-mail provider is configured, so notifications appear in the applications only.
   PostgreSQL listens on its socket only. Everything runs as one unprivileged account
   (DeployPro drops the capabilities to change owners or users), so the database's role
   separation is not an operating-system boundary here: the superuser can sign in only
