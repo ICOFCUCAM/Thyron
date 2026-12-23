@@ -66,12 +66,47 @@ Base images are pinned by tag and digest and are changed only deliberately:
 5. The change is reviewed like code; the release's SBOM and provenance record
    the new digest.
 
+## Ready to run (M16)
+
+- Every third-party action in the workflow is pinned by full commit SHA, with
+  its version in a comment (policy K18 refuses a tag or branch reference).
+  The SHAs are those of the latest release of each action's major version
+  when pinned (2026-12-23), resolved from the actions' public repositories;
+  each major tag pointed at the same commit. Refresh them deliberately, like
+  base images: resolve the new tag's commit with
+  `git ls-remote --tags https://github.com/<owner>/<repo> 'refs/tags/<tag>*'`
+  (the `^{}` line for an annotated tag) and review the action's changes.
+- cosign and syft are downloaded by version and refused unless their SHA-256
+  matches the pins in the workflow (checked again on 2026-12-23).
+- Both builds of each image run without cache, so a layer cached earlier,
+  with file times before `SOURCE_DATE_EPOCH`, cannot make the release
+  differ from its rebuild (found by the local rehearsal).
+- What the owner must set before the first run, and the decisions it waits
+  for, are in [KEY-CEREMONY.md §8](../../packages/release-tools/KEY-CEREMONY.md#8-the-release-workflows-part).
+
+## Local rehearsal
+
+[`rehearse-release.sh`](rehearse-release.sh) runs the workflow's steps, the
+signing ceremony and a site's offline checks on one machine, with test keys
+made at run time (cosign key file; Ed25519 keys in SoftHSM with `--hsm
+softhsm`), against a local registry:
+
+```sh
+docker run -d --name thyron-registry -p 127.0.0.1:5000:5000 registry:2
+tools/supply-chain/rehearse-release.sh --work /tmp/thyron-rehearsal --registry localhost:5000/thyron-rehearsal --hsm softhsm
+```
+
+It needs docker with buildx, syft, cosign, skopeo, node with the workspace
+installed, python3 with PyYAML, and for `--hsm softhsm` SoftHSM and OpenSC.
+The last run and what it could not cover are in [DRY-RUN.md](DRY-RUN.md).
+
 ## Not verified in this repository
 
-The workflow has not run on GitHub Actions; reproducibility of the real
-builds, cosign with a real key service and Kyverno admission in a real
-cluster are untested here. Third-party actions are referenced by version tag,
-not commit SHA. Images are built for one platform (`linux/amd64`).
+The workflow has not run on GitHub Actions; cosign with a real key service
+and Kyverno admission in a real cluster are untested here. Reproducibility
+has been shown locally (each image built twice without cache gives the same
+digest), not yet on a GitHub runner, and not across two different machines.
+Images are built for one platform (`linux/amd64`).
 
 ## Tests
 

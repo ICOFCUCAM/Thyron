@@ -674,6 +674,29 @@ class PentestGateTest(RunnerTest):
         g03 = next(g for g in cfg["gates"] if g["id"] == "G-03")
         self.assertIn({"findings_register": "external-penetration-tests"}, g03["requires"])
 
+    def test_an_opened_empty_register_is_read_by_g03_as_missing_evidence_until_a_test_is_recorded(self):
+        gates = os.path.join(HERE, "gates.json")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(pr.main(["--init", "--release", RELEASE, "--evidence-dir", self.evidence, "--gates", gates]), 0)
+        path = out.getvalue().strip()
+        self.assertEqual(path, os.path.join(self.release_dir, "security", "pentest-findings.json"))
+        reg = load(path)
+        self.assertEqual((reg["tests"], reg["findings"], pr.check(reg, dt.datetime.now(dt.timezone.utc))), ([], [], []))
+        _, rep = self.run_gates()
+        self.assertEqual(self.gate(rep, "G-T")["status"], "missing_evidence")
+        self.assertIn("no independent penetration test is recorded", self.reasons(rep, "G-T"))
+        self.assertNotIn("no findings register", self.reasons(rep, "G-T"))
+        # A register is never overwritten; a release must be a semantic version.
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(pr.main(["--init", "--release", RELEASE, "--evidence-dir", self.evidence, "--gates", gates]), 2)
+            self.assertEqual(pr.main(["--init", "--release", "next", "--evidence-dir", self.evidence, "--gates", gates]), 2)
+        self.assertIn("never overwritten", err.getvalue())
+        # Once the firm's test is recorded with no blocking finding, G-03's register requirement passes.
+        reg["tests"] = [pt_test()]
+        save(reg, path)
+        _, rep = self.run_gates()
+        self.assertEqual(self.gate(rep, "G-T")["status"], "passed")
+
     def test_unknown_register_is_a_configuration_error(self):
         self.cfg["gates"][0]["requires"] = [{"findings_register": "nope"}]
         code, _ = self.run_gates()

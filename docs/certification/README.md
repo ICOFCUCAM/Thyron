@@ -18,6 +18,7 @@ deployment, on evidence they examine.
 | [ISO/IEC 27001:2022 Annex A](iso-iec-27001-2022/README.md) | Readiness map of all 93 Annex A controls, and the management system clauses 4–10 |
 | [SOC 2 Trust Services Criteria](aicpa-soc-2/README.md) | Readiness map of the 61 criteria (Security, Availability, Confidentiality, Processing Integrity, Privacy) |
 | [Penetration testing programme](penetration-testing.md) | Recurring external tests: scope per deployment model, cadence, rules of engagement, severity SLAs, retest, evidence retention; the findings register and its release gate |
+| [First penetration test: engagement pack](penetration-test-1-engagement.md) | M16: the scope, environments (synthetic data only), accounts and roles, exclusions and filled-in rules of engagement of the first test; criteria for choosing the firm (owner's choice); opening the release's findings register |
 | [TEMPLATE](TEMPLATE/README.md) | For a country's scheme, once counsel names it (‹CC›-8.1) |
 
 The two international mappings are checked, with every link in this folder,

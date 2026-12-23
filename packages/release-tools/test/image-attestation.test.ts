@@ -5,43 +5,12 @@ import {
   verifyImageAttestation, type ImageAttestation,
 } from '../src';
 import { main } from '../src/cli';
-import { newKey, tempDir, trust } from './helpers';
+import { newKey, ociArchive, tar, tempDir, trust } from './helpers';
 
 const VERSION = '2.1.0';
 const COMMIT = 'a'.repeat(40);
 const digestOf = (n: number) => `sha256:${String(n).repeat(64).slice(0, 64)}`;
 const NAMES = ['core-api', 'migrate'];
-
-/** A minimal ustar archive (what an OCI image layout archive is). */
-function tar(entries: { name: string; data: string; type?: string }[]): Buffer {
-  const blocks: Buffer[] = [];
-  for (const e of entries) {
-    const data = Buffer.from(e.data);
-    const h = Buffer.alloc(512);
-    h.write(e.name.slice(0, 100), 0);
-    h.write('0000644\0', 100);
-    h.write('0000000\0', 108);
-    h.write('0000000\0', 116);
-    h.write(data.length.toString(8).padStart(11, '0') + '\0', 124);
-    h.write('00000000000\0', 136);
-    h.write('        ', 148);
-    h.write(e.type ?? '0', 156);
-    h.write('ustar\0', 257);
-    h.write('00', 263);
-    let sum = 0;
-    for (const b of h) sum += b;
-    h.write(sum.toString(8).padStart(6, '0') + '\0 ', 148);
-    blocks.push(h, data, Buffer.alloc((512 - (data.length % 512)) % 512));
-  }
-  blocks.push(Buffer.alloc(1024));
-  return Buffer.concat(blocks);
-}
-
-const ociArchive = (digest: string) => tar([
-  { name: 'oci-layout', data: '{"imageLayoutVersion":"1.0.0"}' },
-  { name: 'blobs/sha256/' + digest.slice(7), data: '{}' },
-  { name: 'index.json', data: JSON.stringify({ schemaVersion: 2, manifests: [{ mediaType: 'application/vnd.oci.image.index.v1+json', digest, size: 2 }] }) },
-]);
 
 const provenance = (name: string, digest: string) => JSON.stringify({
   _type: 'https://in-toto.io/Statement/v1', predicateType: 'https://slsa.dev/provenance/v1',

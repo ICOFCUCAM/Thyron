@@ -60,7 +60,7 @@ jobs:
       epoch: ${{ steps.s.outputs.epoch }}
       registry: ${{ steps.s.outputs.registry }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - id: s
@@ -121,13 +121,13 @@ jobs:
       COSIGN_PUBLIC_KEY: ${{ vars.THYRON_COSIGN_PUBLIC_KEY }}
       KEYLESS: ${{ vars.THYRON_KEYLESS_SIGNING }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
       - name: Base images are pinned by digest (K18)
         run: python3 -I tools/supply-chain/supply_chain.py bases "$DOCKERFILE"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: matrix.app != ''
         with:
           node-version-file: .nvmrc
@@ -137,7 +137,7 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm run build -w "@thyron/$APP"
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Install cosign and syft (pinned by SHA-256)
         run: |
           set -euo pipefail
@@ -149,6 +149,8 @@ jobs:
           tar -xzf syft.tar.gz -C "$RUNNER_TEMP/bin" syft
           chmod 0755 "$RUNNER_TEMP/bin/cosign" "$RUNNER_TEMP/bin/syft"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          # skopeo (OCI export) comes with the GitHub-hosted Ubuntu image; fail early where it does not.
+          skopeo --version > /dev/null || { echo "::error::skopeo is not installed on this runner"; exit 1; }
       - name: Sign in to the release registry
         env:
           REGISTRY_USER: ${{ secrets.THYRON_RELEASE_REGISTRY_USER }}
@@ -165,7 +167,9 @@ jobs:
                 --build-arg "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH")
           if [ -n "$APP" ]; then args+=(--build-arg "APP_DIST=apps/$APP/dist"); fi
           echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-          docker buildx build "${args[@]}" --metadata-file release.json \
+          # Both builds start from nothing (--no-cache): a cached layer made earlier, before SOURCE_DATE_EPOCH,
+          # keeps older file times and would make the release differ from any rebuild.
+          docker buildx build "${args[@]}" --no-cache --metadata-file release.json \
             --output "type=image,name=$REGISTRY/$NAME:$RELEASE,push=true,rewrite-timestamp=true" .
           digest="$(python3 -c 'import json,sys; print(json.load(open("release.json"))["containerimage.digest"])')"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
@@ -231,7 +235,7 @@ jobs:
             skopeo copy --all --preserve-digests "docker://$(cosign triangulate --type signature "$REGISTRY/$NAME@$DIGEST")" "oci-archive:$out/signatures/$NAME.sig.oci.tar"
             skopeo copy --all --preserve-digests "docker://$(cosign triangulate --type attestation "$REGISTRY/$NAME@$DIGEST")" "oci-archive:$out/signatures/$NAME.att.oci.tar"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-image-${{ matrix.name }}
           path: release-images/
@@ -246,11 +250,11 @@ jobs:
       COSIGN_PUBLIC_KEY: ${{ vars.THYRON_COSIGN_PUBLIC_KEY }}
       COSIGN_KEY_REF: ${{ secrets.THYRON_COSIGN_KEY_REF }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: release-image-*
           path: release-images
@@ -268,7 +272,7 @@ jobs:
           python3 -I tools/supply-chain/supply_chain.py attestation --dir release-images --release "$RELEASE" \
             --repository "$SERVER/$REPOSITORY" --commit "$GITHUB_SHA" --ref "$GITHUB_REF" --builder-id "$SERVER/$WORKFLOW_REF" \
             --run-id "$RUN_ID" "${key_args[@]}" --out release-images/thyron-images.unsigned.json --components-out release-images/components.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-images-${{ needs.scope.outputs.release }}
           path: release-images/

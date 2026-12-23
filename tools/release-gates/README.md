@@ -77,7 +77,9 @@ passed only with at least one evidence file, whose SHA-256 the report lists.
   acceptance. It is missing evidence when there is no register, no
   independent test ended in the last 365 days, or a major release (`N.0.0`)
   has no test of `N.x`. SLAs: critical 3 days, high 14, medium 60, low 180
-  (NFR-SE-05).
+  (NFR-SE-05). Open a release's empty register where the gate reads it with
+  `python3 -I tools/release-gates/pentest_register.py --init --release <release>`
+  (never overwrites one); it stays missing evidence until a test is recorded.
 - **Gate dependencies** (G-12) take the status of the gates they name.
 
 ## CI

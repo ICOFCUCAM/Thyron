@@ -14,7 +14,9 @@ control.
 are built (M15). **No external test has been run yet**, no testing firm has
 been chosen, and the register for any release is empty. Gate G-03 therefore
 reports missing evidence for every release until a real, independent test is
-recorded.
+recorded. The first test is prepared (M16) in the
+[engagement pack](penetration-test-1-engagement.md): scope, environments,
+accounts, rules of engagement and the criteria for choosing the firm.
 
 ## 1. Who does what
 
@@ -144,6 +146,12 @@ referenced by number and SHA-256.
 | `findings[].severity` | `critical`, `high`, `medium`, `low`, `informational` |
 | `findings[].reported_at` | The date the firm reported it (the SLA counts from here) |
 | `findings[].status` | `open`, `remediated` (with `remediated_at`), `verified_closed` (with `remediated_at` and `retest {test, verified_at, outcome: fixed}`), `risk_accepted` (with `risk_acceptance {approved_by {name, role}, approved_at, expires_at, reference}`) |
+
+Open a release's empty register where gate G-03 reads it (never overwrites one):
+
+```sh
+python3 -I tools/release-gates/pentest_register.py --init --release <release>
+```
 
 Check a register:
 

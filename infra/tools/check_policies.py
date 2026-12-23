@@ -75,7 +75,8 @@ Kubernetes invariants (checked on every rendered overlay):
       image by tag and digest (name:tag@sha256:...), and the release workflow
       (.github/workflows/release-images.yml) builds each of them reproducibly
       (SOURCE_DATE_EPOCH) and makes the SBOM, the provenance and the signatures
-      of every one of them
+      of every one of them; every third-party action the release workflow uses
+      is pinned by full commit SHA (M16)
 
 Terraform invariants (checked on the source):
   T1  every deployment stack exports deployment_registration from the
@@ -749,6 +750,8 @@ RELEASE_DOCKERFILES = {
     "hybrid-link": "services/hybrid-link/Dockerfile",
 }
 PINNED_IMAGE = re.compile(r"^[a-z0-9][a-z0-9._/-]*(:[0-9]{1,5}/[a-z0-9._/-]+)?:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$")
+USES = re.compile(r"^\s*(?:-\s+)?uses:\s*['\"]?([^\s'\"#]+)")
+PINNED_ACTION = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}$")
 RELEASE_WORKFLOW_NEEDS = {
     "SOURCE_DATE_EPOCH": "reproducible builds (SOURCE_DATE_EPOCH)",
     "rewrite-timestamp=true": "file timestamps rewritten to SOURCE_DATE_EPOCH",
@@ -904,6 +907,11 @@ def check_release_builds(r, repo=None, workflow=None):
     for needle, what in RELEASE_WORKFLOW_NEEDS.items():
         if needle not in text:
             r.fail("K18", os.path.relpath(workflow, repo), f"does not produce {what}")
+    for i, line in enumerate(text.splitlines(), 1):
+        m = USES.match(line)
+        if m and not m.group(1).startswith("./") and not PINNED_ACTION.match(m.group(1)):
+            r.fail("K18", f"{os.path.relpath(workflow, repo)}:{i}",
+                   f"action {m.group(1)} must be pinned by full commit SHA (owner/repo@<40 hex>), with its version in a comment")
 
 
 def check_kubernetes(r, rendered=None):

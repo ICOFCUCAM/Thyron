@@ -638,9 +638,10 @@ class SupplyChainPolicies(unittest.TestCase):
             if workflow_edit:
                 with open(wf, encoding="utf-8") as f:
                     text = f.read()
-                self.assertIn(workflow_edit, text)
+                old, new = workflow_edit if isinstance(workflow_edit, tuple) else (workflow_edit, "removed")
+                self.assertIn(old, text)
                 with open(wf, "w", encoding="utf-8") as f:
-                    f.write(text.replace(workflow_edit, "removed"))
+                    f.write(text.replace(old, new))
             r = cp.Report()
             cp.check_release_builds(r, repo=tmp, workflow=wf)
             return r.errors
@@ -666,6 +667,13 @@ class SupplyChainPolicies(unittest.TestCase):
         self.assertTrue(any("hybrid-link" in e for e in self.release_builds(workflow_edit="services/hybrid-link/Dockerfile")))
         self.assertTrue(any("reproducible" in e for e in self.release_builds(workflow_edit="SOURCE_DATE_EPOCH")))
         self.assertTrue(any("provenance" in e for e in self.release_builds(workflow_edit="slsaprovenance1")))
+
+    def test_release_workflow_actions_are_pinned_by_commit(self):
+        wf = cp.read(cp.RELEASE_WORKFLOW)
+        pinned = re.search(r"actions/checkout@[0-9a-f]{40}", wf).group(0)
+        for unpinned in ("actions/checkout@v4", "actions/checkout@main", "actions/checkout@11d5960"):
+            errs = self.release_builds(workflow_edit=(pinned, unpinned))
+            self.assertTrue(any(e.startswith("K18") and "full commit SHA" in e and unpinned in e for e in errs), (unpinned, errs))
 
 
 if __name__ == "__main__":
