@@ -60,7 +60,7 @@ The build is organised around the owner's four foundational decisions (D-11; [12
 | Modules | 11 licensable modules, switched on per tenant or workspace by entitlement. The database refuses any use the licence does not cover. | [02 §9.4](02-platform-architecture.md), [19](19-intelligence-modules.md) |
 | AI | A supervisor and 12 specialist agents (13 in the catalogue) behind a provider-independent **LLM gateway**. Agents draft, analyse and check. **No agent can publish or reach a platform token.** | [03](03-ai-agent-system.md) |
 | Stack | Next.js and TypeScript; a NestJS modular monolith first; Python AI workers; PostgreSQL 16 with pgvector; Redis and BullMQ; NATS JetStream through a transactional outbox; OpenSearch; S3; OIDC; Kubernetes; Terraform; OpenTelemetry. | [05](05-technical-architecture.md) |
-| Deployment | Vendor-operated (shared or dedicated cloud), hybrid (the data plane stays with the customer), or customer-operated (on-premises or sovereign). The initial deployment is in the United States. | [10](10-deployment-infrastructure.md) |
+| Deployment | Vendor-operated (shared or dedicated cloud), hybrid (the data plane stays with the customer), or customer-operated (on-premises or sovereign). The first launch country is chosen by the owner (currently Uganda, D-32); no country is a default. | [10](10-deployment-infrastructure.md) |
 | Security | Zero Trust; MFA or passkeys; row-level security forced on every tenant table; tokens kept only in the vault; a hash-chained audit log; two-person rules. | [08](08-security.md), [21](21-threat-model.md) |
 
 ## 4. What exists today

@@ -60,7 +60,7 @@
 |---|---|---|
 | Product | (working name) | THYRON (D-08) |
 | Engineering baseline | Baseline 1.0 | Global Architecture Specification 2.0 (D-09) |
-| Initial country | United States | — |
+| Initial country | United States | Uganda, chosen by the owner as the first launch country; no country is a default (D-25, D-32) |
 | Future expansion | Multiple countries | Any nation or system (D-06) |
 | Customer structure | Multi-client agency | Configurable organisation types and hierarchy (D-06; R-09) |
 | Account capacity | 1,000+ | — |
