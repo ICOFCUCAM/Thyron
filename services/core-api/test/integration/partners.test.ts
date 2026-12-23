@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { PartnerExpiryRunner } from '../../src/global/partner-expiry.runner';
+import { METRICS } from '../../src/metrics/registry';
 import { startHarness, T_A, type Harness } from './harness';
 
 // Milestone M15: the certified-partner programme and in-country support (migration 0030).
@@ -10,7 +11,7 @@ const OTHER_COUNTRY = 'c0000000-0000-0000-0000-000000003101';
 const OTHER_ENV = 'e0000000-0000-0000-0000-000000003101';
 
 beforeAll(async () => {
-  h = await startHarness({ staff: true, worker: true });
+  h = await startHarness({ staff: true, worker: true, partnerExpiry: true });
   await h.admin.query(`
     INSERT INTO global.countries (id, iso_code, name, status) VALUES ('${OTHER_COUNTRY}', 'QP', 'Qpland', 'supported');
     INSERT INTO national.environments (id, country_id, name, default_language, default_currency, status)
@@ -162,14 +163,28 @@ describe('the partner registry', () => {
     expect((await http().get('/api/v1/global/partner-certification-expiry?within_days=5').set(as(await operator())).expect(200)).body.data.items).toEqual([]);
   });
 
-  it('the worker announces certifications expiring within the notice period, once, and expires those past their date', async () => {
+  it('the control plane announces certifications expiring within the notice period, once, and expires those past their date', async () => {
     const runner = h.app.get(PartnerExpiryRunner);
     expect(runner.enabled).toBe(true);
+    // Another region holding the check: this one waits its turn and changes nothing.
+    await h.admin.query('BEGIN');
+    await h.admin.query(`SELECT pg_advisory_xact_lock(hashtextextended('thyron.partner_expiry_check', 0))`);
+    expect(await runner.runOnce()).toEqual({ status: 'busy', run_id: null, results: [] });
+    await h.admin.query('ROLLBACK');
     const first = await runner.runOnce();
-    expect(first.map((r) => [r.certification_id, r.outcome]).sort()).toEqual([[engSupport, 'expiring'], [orgSupport, 'expiring']].sort());
-    expect(await runner.runOnce()).toEqual([]);
+    expect(first.status).toBe('ran');
+    expect(first.results.map((r) => [r.certification_id, r.outcome]).sort()).toEqual([[engSupport, 'expiring'], [orgSupport, 'expiring']].sort());
+    // Within the spacing (90% of the interval), whichever region asks, nothing runs again.
+    expect(await runner.runOnce()).toEqual({ status: 'recent', run_id: first.run_id, results: [] });
     expect((await events('partner.certification.expiring')).length).toBe(2);
-    expect((await audit('global.partner.expiry_checked'))[0]).toMatchObject({ tenant_id: null, actor_type: 'service' });
+    expect((await audit('global.partner.expiry_checked'))[0]).toMatchObject({ tenant_id: null, actor_type: 'service', details: { region: null, run_id: first.run_id } });
+    expect((await h.admin.query('SELECT region, expiring FROM global.partner_expiry_runs')).rows).toEqual([{ region: null, expiring: 2 }]);
+    // The partner alerts' series (THY-MON-26, THY-MON-27): counts only.
+    const metrics = h.app.get(METRICS).render();
+    expect(metrics).toMatch(/^thyron_partner_certifications_expiring 2$/m);
+    expect(metrics).toMatch(/^thyron_partner_arrangements_cover_gaps 0$/m);
+    expect(metrics).toMatch(/^thyron_partner_expiry_checks_total\{status="recent"\} 1$/m);
+    expect(metrics).not.toContain(orgSupport);
     // Move the engineer's certification past its date (as the database owner would see time pass).
     await h.admin.query(`ALTER TABLE global.partner_certifications DISABLE TRIGGER USER;
       UPDATE global.partner_certifications SET valid_from = current_date - 400, expires_on = current_date - 1 WHERE id = '${engSupport}';

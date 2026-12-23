@@ -294,7 +294,11 @@ deployment (`global.deployments`) in that region. A plane says what it is in
   registries only (no tenant data), with one writer and a replica in each
   other control-plane region. If a region is lost, the edge sends staff to
   the others and, if it held the writer, a replica is promoted (runbook
-  `docs/runbooks/control-plane-region-down.md`, THY-MON-22).
+  `docs/runbooks/control-plane-region-down.md`, THY-MON-22). Its one idle
+  worker runs the partner-expiry check (M16) with that check's own login
+  (`PARTNER_EXPIRY_DATABASE_URL` from `thyron/control-plane`, a member of
+  `thyron_partner_expiry` only, migration 0032): every region schedules it
+  and the database runs it once, on the writer; alerts THY-MON-26 and 27.
 
 `region-a`, `region-b`, the registries and the address ranges in the two
 control-plane overlays are placeholders: which provider regions host the
@@ -367,8 +371,9 @@ its headers and `/config.json` checked).
   cross-region replicas per region), the global edge that routes staff to a
   healthy region and customers to their home region, and automated
   promotion of a replica. The control-plane overlays still contain the
-  base's customer web application and workers (idle: one worker replica,
-  no tenant work); a base without them would remove that.
+  base's customer web application and workers (one worker replica, no
+  tenant work: it runs only the partner-expiry check); a base without them
+  would remove that.
 - **Prometheus adapter installation.** Only its rule file is here
   (`k8s/platform/prometheus-adapter`).
 - **Further web applications.** The `web` component serves one

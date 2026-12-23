@@ -283,7 +283,8 @@ SELECT test.fails($$INSERT INTO commercial.partner_support_arrangements (partner
   VALUES ((SELECT id FROM global.partners WHERE code = 'acme-integration'), 'e0000000-0000-0000-0000-000000000001', '{installation}', current_date)$$,
   '23514', 'a partner whose certified engineer''s certification expired is not assigned');
 SELECT test.as_staff('thyron_worker', NULL);
-SELECT test.ok((SELECT count(*) FROM global.expire_partner_certifications(30)) = 0, 'the worker runs the expiry check');
+-- Since migration 0032 the scheduled check runs on the control plane with its own login (27_partner_expiry_control_plane.sql).
+SELECT test.fails($$SELECT * FROM global.expire_partner_certifications(30)$$, '42501', 'the workers no longer run the expiry check');
 RESET ROLE;
 
 -- ---------------------------------------------------------------- revocation and the log

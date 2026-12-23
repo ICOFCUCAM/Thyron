@@ -106,7 +106,15 @@ A **live** arrangement whose cover later lapses (a certification suspended, revo
 - It marks active and suspended records past their expiry date as `expired`.
 - It announces each record that expires within `notice_days`, once only (`expiry_notified_at`).
 
-Each outcome emits `partner.certification.expired` or `partner.certification.expiring`, with the number of live arrangements in that scope. The worker runs the check on its schedule, on the `thyron_worker` login and outside any tenant context. A super administrator can also run it on demand (`POST /global/partner-certification-expiry/run`). `GET /global/partner-certification-expiry?within_days=N` is a read-only query for every staff role.
+Each outcome emits `partner.certification.expired` or `partner.certification.expiring`, with the number of live arrangements in that scope. A super administrator can run it on demand (`POST /global/partner-certification-expiry/run`). `GET /global/partner-certification-expiry?within_days=N` is a read-only query for every staff role.
+
+**On schedule (M16, migration 0032)** the check runs on the global control plane, where the registry lives, never on a data plane and never with the workers' login. The control plane's worker uses a login of its own (`PARTNER_EXPIRY_DATABASE_URL`), a member of `thyron_partner_expiry` only: it can run `global.run_partner_expiry_check`, read the programme's health counts and write the run's platform audit record, and nothing else. Every control-plane region schedules the check every `PARTNER_EXPIRY_INTERVAL_MS`; the database lets one of them run it:
+
+- only on the writer (a replica answers `replica`);
+- one run at a time (an advisory lock; a concurrent caller answers `busy`);
+- at most once per spacing, 90% of the interval (a later caller answers `recent`).
+
+Each run is recorded in `global.partner_expiry_runs` with its region and counts; the check stays idempotent whoever runs it. Each round publishes counts for the partner alerts: THY-MON-26 (certifications expiring within the notice period, or overdue) and THY-MON-27 (live arrangements without certified cover); see `infra/monitoring/rules/partners.yaml`.
 
 ## Who does what
 

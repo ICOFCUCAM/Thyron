@@ -60,13 +60,21 @@ patches:
           remoteRef: { key: thyron/control-plane, property: PLATFORM_DATABASE_URL }
       - op: remove
         path: /spec/dataFrom
-  # No tenant worker: no workers' login, AI provider key or connector settings.
+  # No tenant worker: no workers' login, AI provider key or connector settings. The worker
+  # runs the partner-expiry check (M16) with that check's own login, a member of
+  # thyron_partner_expiry only (migration 0032); every region schedules it and the database
+  # lets it run once, on the writer.
   - target: { kind: ExternalSecret, name: worker }
     patch: |-
       - op: remove
         path: /spec/data/1
       - op: remove
         path: /spec/dataFrom
+      - op: add
+        path: /spec/data/-
+        value:
+          secretKey: PARTNER_EXPIRY_DATABASE_URL
+          remoteRef: { key: thyron/control-plane, property: PARTNER_EXPIRY_DATABASE_URL }
   - target: { kind: ConfigMap, name: core-api-config }
     patch: |-
       - op: replace

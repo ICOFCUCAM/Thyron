@@ -30,6 +30,10 @@ async function main() {
   const workerPool = config.WORKER_DATABASE_URL && !control
     ? new Pool({ connectionString: config.WORKER_DATABASE_URL, max: 3, application_name: 'thyron-worker' }) : null;
   workerPool?.on('error', (err) => logger.error({ err }, 'idle worker database client error'));
+  // The partner-expiry check (M16) has its own login, on the control plane (and in development); never on a data plane.
+  const partnerExpiryPool = config.PARTNER_EXPIRY_DATABASE_URL && config.THYRON_PLANE !== 'data'
+    ? new Pool({ connectionString: config.PARTNER_EXPIRY_DATABASE_URL, max: 1, application_name: 'thyron-partner-expiry' }) : null;
+  partnerExpiryPool?.on('error', (err) => logger.error({ err }, 'idle partner-expiry database client error'));
   // A data plane's workers start only on a deployment registered in their own region (M15).
   if (workerPool && config.THYRON_PLANE === 'data') {
     const problems = await residencyStartupProblems(workerPool, config.THYRON_REGION!, config.THYRON_DEPLOYMENT_CODE ?? null);
@@ -42,7 +46,7 @@ async function main() {
   if (control) metrics.gauge('thyron_control_plane_regions', 'How many regions the global control plane runs in (CONTROL_PLANE_REGIONS)').set(config.CONTROL_PLANE_REGIONS.length);
   const app = await createApp({
     config, logger, pool, verifier: new TokenVerifier(config),
-    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, metrics,
+    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, partnerExpiryPool, metrics,
   });
   await app.listen(config.PORT, '0.0.0.0');
   const sampler = workerPool
@@ -56,9 +60,10 @@ async function main() {
   app.get(MonitoringRunner).start(config.MONITORING_INTERVAL_MS);
   app.get(DataExportRunner).start(config.DATA_EXPORT_INTERVAL_MS);
   app.get(TenantDeletionRunner).start(config.TENANT_DELETION_INTERVAL_MS);
-  app.get(PartnerExpiryRunner).start(config.PARTNER_EXPIRY_INTERVAL_MS);
+  const partnerExpiry = app.get(PartnerExpiryRunner);
+  partnerExpiry.start(config.PARTNER_EXPIRY_INTERVAL_MS);
   logger.info({ port: config.PORT, plane: config.THYRON_PLANE ?? null, region: config.THYRON_REGION ?? null, global_control_plane: staff,
-    ai_worker: runner.enabled, workers: workerPool !== null, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
+    ai_worker: runner.enabled, workers: workerPool !== null, partner_expiry: partnerExpiry.enabled, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
   const stop = async () => {
     draining.set(1);
     // The sampler uses the workers' pool, which the AI runner ends at shutdown: stop it first.

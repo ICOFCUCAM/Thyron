@@ -368,7 +368,7 @@ export class PartnersController {
   }
 
   /**
-   * Runs the expiry check now (it also runs on the worker's schedule): marks
+   * Runs the expiry check now (it also runs on the control plane's schedule, M16): marks
    * certifications past their date expired and announces, once, those
    * expiring within `notice_days`. Emits `partner.certification.expired` and
    * `partner.certification.expiring` (from the database).

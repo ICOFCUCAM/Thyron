@@ -29,7 +29,7 @@ import type { Pool } from 'pg';
 import { AuthGuard, STAFF_VERIFIER, TOKEN_VERIFIER } from './auth/auth.guard';
 import { RolesGuard } from './auth/roles.guard';
 import type { TokenVerifier } from './auth/token-verifier';
-import { APP_CONFIG, type AppConfig } from './config/config';
+import { APP_CONFIG, partnerExpirySpacingSeconds, type AppConfig } from './config/config';
 import { DbService, PG_POOL } from './db/db.service';
 import { STAFF_POOL, StaffDbService } from './db/staff-db.service';
 import { GlobalAdminController } from './global/admin.controller';
@@ -44,7 +44,7 @@ import { TenantsController } from './global/tenants.controller';
 import { METRICS, MetricsRegistry } from './metrics/registry';
 import { ResidencyGuard } from './region/residency';
 import { PartnersController } from './global/partners.controller';
-import { PARTNER_EXPIRY_SETTINGS, PartnerExpiryRunner } from './global/partner-expiry.runner';
+import { PARTNER_EXPIRY_POOL, PARTNER_EXPIRY_SETTINGS, PartnerExpiryRunner } from './global/partner-expiry.runner';
 
 export interface AppDeps {
   config: AppConfig;
@@ -62,6 +62,8 @@ export interface AppDeps {
   llm?: LlmProvider | null;
   /** Evidence (M9 part 2): the write-once evidence store. Default: from configuration. */
   evidenceStore?: EvidenceStore;
+  /** The partner-expiry check's own login (M16, migration 0032): the global control plane (and development). Without it, the check is off here. */
+  partnerExpiryPool?: Pool | null;
   /** Prometheus series of this process (M15). Default: a registry of its own. */
   metrics?: MetricsRegistry;
 }
@@ -107,7 +109,9 @@ export class AppModule {
         DataExportRunner,
         { provide: TENANT_DELETION_SETTINGS, useValue: { batchSize: deps.config.TENANT_DELETION_BATCH_SIZE } },
         TenantDeletionRunner,
-        { provide: PARTNER_EXPIRY_SETTINGS, useValue: { noticeDays: deps.config.PARTNER_EXPIRY_NOTICE_DAYS } },
+        { provide: PARTNER_EXPIRY_POOL, useValue: deps.partnerExpiryPool ?? null },
+        { provide: PARTNER_EXPIRY_SETTINGS, useValue: { noticeDays: deps.config.PARTNER_EXPIRY_NOTICE_DAYS, region: deps.config.THYRON_REGION ?? null,
+          minSpacingSeconds: partnerExpirySpacingSeconds(deps.config) } },
         PartnerExpiryRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },

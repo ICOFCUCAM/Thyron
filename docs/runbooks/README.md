@@ -63,3 +63,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Tenants stored outside their home region](tenant-data-outside-home-region.md) | `ThyronTenantDataOutsideHomeRegion` | THY-MON-23 | SEV2 | compliance |
 | [Customer requests refused for the wrong region](residency-refusals.md) | `ThyronResidencyRefusals` | THY-MON-24 | SEV3 | platform-on-call |
 | [Worker autoscaler blind or at its maximum](worker-autoscaling-impaired.md) | `ThyronWorkerAutoscalingImpaired` | THY-MON-25 | SEV3 | platform-on-call |
+| [Partner certifications expiring or overdue](partner-certifications-expiring.md) | `ThyronPartnerCertificationsExpiring` | THY-MON-26 | Notice | commercial |
+| [Partner support arrangement without certified cover](partner-arrangement-cover-lapsed.md) | `ThyronPartnerArrangementCoverLapsed` | THY-MON-27 | SEV3 | commercial |

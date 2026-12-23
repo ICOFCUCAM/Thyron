@@ -1,0 +1,41 @@
+# THYRON partner programme (M15 registry, M16 monitoring): certified partners'
+# certifications and the in-country support arrangements that rely on them
+# (migrations 0030 and 0032; docs/partners/PROGRAMME.md; specification 10
+# §6.4, 23 §3.2). The global control plane's partner-expiry check publishes
+# the counts on every round from global.partner_programme_health(), in every
+# control-plane region (the writer and its replicas hold the same registry):
+# the rules take the maximum across regions. Counts only: no partner,
+# engineer or customer is named in a series.
+groups:
+  - name: thyron-partner-alerts
+    interval: 5m
+    rules:
+      - alert: ThyronPartnerCertificationsExpiring
+        expr: |
+          max by (deployment_id) (thyron_partner_certifications_expiring) > 0
+          or
+          max by (deployment_id) (thyron_partner_certifications_overdue) > 0
+        for: 1h
+        labels:
+          severity: notice
+          page: "false"
+          team: commercial
+          alert_id: THY-MON-26
+        annotations:
+          summary: "{{ $value }} partner certifications in {{ $labels.deployment_id }} expire soon or are past their date"
+          description: "Certifications of certified partners or their engineers expire within the notice period (PARTNER_EXPIRY_NOTICE_DAYS, 60 days by default), or are past their expiry date and not yet marked expired (the scheduled check has not run). A partner whose certification lapses can no longer be assigned, and its live arrangements lose their cover (THY-MON-27). Ask the partner to renew."
+          runbook_url: docs/runbooks/partner-certifications-expiring.md
+
+      - alert: ThyronPartnerArrangementCoverLapsed
+        expr: |
+          max by (deployment_id) (thyron_partner_arrangements_cover_gaps) > 0
+        for: 15m
+        labels:
+          severity: sev3
+          page: "false"
+          team: commercial
+          alert_id: THY-MON-27
+        annotations:
+          summary: "{{ $value }} live partner support arrangements in {{ $labels.deployment_id }} have lost their certified cover"
+          description: "A live (active or suspended) in-country support arrangement names a partner that no longer holds the certified cover it needs for every scope and tier: a certification expired, was suspended or revoked, the certified engineer left, the partner was suspended or no longer serves the country (global.partner_cover_gaps). The arrangement is flagged, never ended automatically: commercial administration decides, and the customer's support may not meet its tier (NFR-SU-01..04)."
+          runbook_url: docs/runbooks/partner-arrangement-cover-lapsed.md

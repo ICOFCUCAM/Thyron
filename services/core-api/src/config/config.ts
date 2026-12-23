@@ -97,6 +97,13 @@ const schema = z.object({
   PARTNER_EXPIRY_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
   PARTNER_EXPIRY_NOTICE_DAYS: z.coerce.number().int().min(1).max(365).default(60),
   /**
+   * The check's own database login (M16, migration 0032), a member of
+   * thyron_partner_expiry only. It runs on the global control plane (every
+   * region schedules it; the database lets it run once, on the writer) and,
+   * in development, wherever this is set; never on a data plane.
+   */
+  PARTNER_EXPIRY_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
+  /**
    * Evidence (M9 part 2, M14; ADR-0033): where evidence objects and data
    * export files are kept, write-once. 'fs' keeps each object read-only under
    * EVIDENCE_STORE_DIR, named by tenant and SHA-256 (development and tests).
@@ -175,6 +182,9 @@ const schema = z.object({
     if (c.AI_PROVIDER !== 'none') ctx.addIssue({ code: 'custom', path: ['AI_PROVIDER'], message: 'must be none on the control plane, which runs no tenant work' });
     if (c.EVIDENCE_STORE === 's3') ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE'], message: 'the control plane holds no evidence: no evidence bucket is configured there' });
   }
+  if (c.THYRON_PLANE === 'data' && c.PARTNER_EXPIRY_DATABASE_URL !== undefined) {
+    ctx.addIssue({ code: 'custom', path: ['PARTNER_EXPIRY_DATABASE_URL'], message: 'the partner-expiry check runs on the global control plane, not a data plane' });
+  }
   if (c.THYRON_PLANE !== 'control' && c.CONTROL_PLANE_REGIONS.length > 0) {
     ctx.addIssue({ code: 'custom', path: ['CONTROL_PLANE_REGIONS'], message: 'only the control plane runs in several regions; a data plane stays in its own region' });
   }
@@ -239,6 +249,15 @@ export function platformEnabled(c: AppConfig): boolean {
 /** The global control plane (M15): staff routes only, no tenant data, no tenant workers. */
 export function isControlPlane(c: AppConfig): boolean {
   return c.THYRON_PLANE === 'control';
+}
+
+/**
+ * The partner-expiry check's spacing (M16): no second run within 90% of the
+ * interval, whichever control-plane region asks, so the regions together run
+ * it about once per interval.
+ */
+export function partnerExpirySpacingSeconds(c: AppConfig): number {
+  return Math.min(86400, Math.floor((c.PARTNER_EXPIRY_INTERVAL_MS * 0.9) / 1000));
 }
 
 /** Validates the environment at start-up. Error text names fields, never values. */
