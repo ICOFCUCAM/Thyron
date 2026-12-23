@@ -36,6 +36,8 @@ Core (`core/start.sh`):
 | `THYRON_TEST_ID_URL` | `https://thyron-id.deploypro.us` |
 | `THYRON_TEST_CLIENT_URL`, `THYRON_TEST_AGENCY_URL`, `THYRON_TEST_ADMIN_URL` | `https://thyron-client.deploypro.us`, … (allowed to call the API) |
 
+AI is off unless switched on (M17): see [Switching AI on](#switching-ai-on).
+
 Sign-in (`id/Dockerfile`):
 
 | Setting | |
@@ -53,6 +55,60 @@ Each web application (`infra/web/start.sh`, as in production):
 | `THYRON_OIDC_ISSUER` | `<id>/realms/thyron` | `<id>/realms/thyron` | `<id>/realms/thyron-staff` |
 | `THYRON_OIDC_CLIENT_ID` | `thyron-client-portal` | `thyron-agency-portal` | `thyron-global-admin` |
 | `THYRON_OIDC_AUDIENCE` | `thyron-api` | `thyron-api` | `thyron-global-admin` |
+
+## Switching AI on
+
+The core runs core-api's AI worker through the existing provider gateway
+(`services/core-api/src/ai`, specification 03) when its settings say so, and
+stays AI-off otherwise. Set these on the **core** service only (for DeployPro,
+the core project's settings; the key as a secret):
+
+| Setting | Meaning |
+|---|---|
+| `THYRON_TEST_AI_PROVIDER` | `none` (the default), `anthropic`, `self_hosted` or `synthetic` |
+| `THYRON_TEST_AI_MODEL` | `anthropic` and `self_hosted`: the model name exactly as the provider names it. Nothing in the repository chooses one |
+| `THYRON_TEST_AI_REGION` | Where the provider processes requests, as a region code. It must be one of the country's AI processing regions, or every task fails with `ai.region_not_allowed`: the test site's synthetic country allows `test-region` |
+| `THYRON_TEST_AI_KEY` (secret) | `anthropic`: the provider account's API key. `self_hosted`: the inference server's bearer token, if it needs one |
+| `THYRON_TEST_AI_KEY_FILE` | Instead of the key: a file holding it, for hosts that mount secrets as files |
+| `THYRON_TEST_AI_ENDPOINT` | `self_hosted`: the server's chat-completions address |
+
+- **No key, no AI.** With `anthropic` and no key the site starts AI-off and
+  says so in its log (`AI stays off: …`); AI tasks then wait in the queue.
+  Any other inconsistent setting (no model, no region, an unknown provider)
+  stops the start with the reason.
+- **Where the key goes.** `start.sh` reads it first and removes it from its
+  own environment before it starts anything, so PostgreSQL, `psql` and the
+  placeholder never inherit it; only core-api is given it (as
+  `ANTHROPIC_API_KEY`, read by the provider's SDK, or `AI_SELF_HOSTED_TOKEN`).
+  It is never printed, never stored by THYRON, never in a response, and never
+  reaches the web applications or the browser (they are other services and
+  never call a provider). The host itself, and anything run with
+  `docker exec` in the container, still sees the setting the host was given.
+- **`synthetic`** needs no account and no key: the core starts THYRON's
+  synthetic model ([tools/synthetic-model](../../tools/synthetic-model/README.md))
+  on its loopback interface and uses it as a self-hosted server, with a bearer
+  token generated at each start. It is **not a language model**: every text it
+  writes is marked `[SYNTHETIC]`, it checks no claim and reads no observation
+  for meaning. It shows the AI path working end to end (queue, worker,
+  gateway, schema checks, tools refused, disclosed versions, review by people)
+  and nothing about the quality of AI writing. Only `THYRON_TEST_AI_REGION` is
+  needed.
+- What the owner must provide to use a real provider: the choice of provider
+  (an external service or a self-hosted model, an open decision), the
+  provider account and its key or token, the model name, and the region code
+  where that provider processes requests. On the test site the region is a
+  label checked against the synthetic country; for a real country it must be
+  one of that country's AI processing regions in its national configuration,
+  and the customer's deployment registration.
+
+Checked locally (2026-12-23, no external call): the image with `synthetic`
+ran an AI draft from the API to a disclosed `[SYNTHETIC]` version waiting for
+review, with the token in no log line and in no process's environment but
+core-api's; with `anthropic` and a placeholder key, the key was in no log
+line and in no process's environment but core-api's (no task was run: that
+would call the provider); with `anthropic` and no key, the site started
+AI-off and a task stayed queued. `test-ai-settings.sh` checks the settings
+(CI: `infra.yml`).
 
 ## Test users
 
@@ -92,7 +148,7 @@ authenticator as using it. Every later sign-in is password and one-time code.
   separation is not an operating-system boundary here: the superuser can sign in only
   while migrations run, but the API runs as the same account. core-api runs with
   `NODE_ENV=test`: an in-memory credential store and evidence on the volume, which
-  production refuses; AI is off.
+  production refuses; AI is off unless switched on (above).
   DeployPro starts a new container before the old one is out of the way, both on
   the same volume, and it keeps the previous deployment running (as a rollback)
   until a later deploy. Two PostgreSQL servers on one data folder would corrupt it,
