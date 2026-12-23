@@ -134,6 +134,12 @@ each region's collector setting its own `region`.
 | `thyron_queue_sample_timestamp_seconds` | gauge | `deployment_id`, `region` | emitted | Workers: when the queue depths were last read |
 | `thyron_queue_sample_failures_total` | counter | `deployment_id`, `region` | emitted | Workers: failed reads of the queue depths |
 | `thyron_worker_draining` | gauge | `deployment_id`, `region` | emitted | 1 once a process has begun to shut down and takes no new work (scale-down, rollout) |
+| `thyron_partner_certifications_expiring` | gauge | `deployment_id`, `region` | emitted | Global control plane (M16), the partner-expiry check's every round, from `global.partner_programme_health()` (migration 0032): partner certifications that expire within `PARTNER_EXPIRY_NOTICE_DAYS` |
+| `thyron_partner_certifications_overdue` | gauge | `deployment_id`, `region` | emitted | As above: certifications past their expiry date not yet marked expired (the check has not run) |
+| `thyron_partner_arrangements_cover_gaps` | gauge | `deployment_id`, `region` | emitted | As above: live support arrangements whose partner lacks the certified cover they need (`global.partner_cover_gaps`) |
+| `thyron_partner_expiry_last_run_timestamp_seconds` | gauge | `deployment_id`, `region` | emitted | As above: when the check last ran, from any control-plane region (`global.partner_expiry_runs`) |
+| `thyron_partner_expiry_checks_total` | counter | `status` (`ran`, `replica`, `busy`, `recent`), `deployment_id`, `region` | emitted | As above: rounds by outcome; `ran` in one region per interval, the others `recent`, `busy` or `replica` |
+| `thyron_partner_expiry_failures_total` | counter | `deployment_id`, `region` | emitted | As above: rounds that failed |
 | `kube_horizontalpodautoscaler_status_current_replicas` | gauge | `namespace`, `horizontalpodautoscaler`, `deployment_id`, `region` | third-party | kube-state-metrics |
 | `kube_horizontalpodautoscaler_spec_max_replicas` | gauge | `namespace`, `horizontalpodautoscaler`, `deployment_id`, `region` | third-party | kube-state-metrics |
 

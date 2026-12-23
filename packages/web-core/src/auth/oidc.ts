@@ -3,7 +3,10 @@ import { isLoopbackHttp, type RuntimeConfig } from '../config/runtime-config.js'
 
 /** Authentication methods (RFC 8176 `amr`) that count as multi-factor by default (the API decides from its own configuration, OIDC_MFA_AMR_VALUES). */
 const MFA_AMR = new Set(['mfa', 'otp', 'hwk', 'swk', 'sc', 'fpt', 'face', 'iris', 'retina', 'vbm']);
-const PENDING_KEY = 'thyron.oidc.pending';
+/** One record per sign-in in progress, named by its `state`, so two tabs (or an installed app and a tab) never overwrite each other's. */
+const PENDING_PREFIX = 'thyron.oidc.pending.';
+/** The single record of earlier versions; removed when seen. */
+const LEGACY_PENDING_KEY = 'thyron.oidc.pending';
 const PENDING_MAX_AGE_MS = 10 * 60_000;
 const MIN_RENEW_LEAD_MS = 60_000;
 
@@ -35,7 +38,58 @@ export interface AuthState {
 }
 
 /** Short-lived storage for the PKCE verifier, state and nonce across the redirect; never tokens. */
-export type TransientStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type TransientStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & Partial<Pick<Storage, 'key' | 'length'>>;
+
+export interface TransientStorageEnvironment {
+  sessionStorage?: TransientStorage | null;
+  localStorage?: TransientStorage | null;
+  /** The application runs installed (`display-mode: standalone`, or iOS's `navigator.standalone`). */
+  standalone: boolean;
+}
+
+/** Whether this page runs as an installed application (home-screen app on iOS, installed app on Android and desktops). */
+export function isStandaloneDisplay(g: { matchMedia?: (q: string) => { matches: boolean }; navigator?: unknown } = globalThis as never): boolean {
+  try {
+    if (g.matchMedia?.('(display-mode: standalone)').matches || g.matchMedia?.('(display-mode: fullscreen)').matches) return true;
+  } catch { /* no media queries: not installed */ }
+  return (g.navigator as { standalone?: unknown } | undefined)?.standalone === true;
+}
+
+function usable(s: TransientStorage | null | undefined): s is TransientStorage {
+  if (!s) return false;
+  try {
+    const probe = `${PENDING_PREFIX}probe`;
+    s.setItem(probe, '1');
+    s.removeItem(probe);
+    return true;
+  } catch {
+    return false; // blocked, full or disabled (private browsing on older Safari throws on setItem)
+  }
+}
+
+/**
+ * Where the sign-in in progress is kept across the redirect (M16, device
+ * testing). A browser tab uses sessionStorage: the record never leaves the
+ * tab. An installed application uses localStorage of its own origin: on
+ * iOS an app added to the home screen loses its sessionStorage whenever the
+ * system ends and relaunches it, which can happen while the person is in
+ * another app reading the one-time code, and the identity provider's answer
+ * may then reach a new browsing context of the same app. The record holds no
+ * token; it is single use, named by its state, and dropped after ten
+ * minutes. If the preferred storage is unusable the other is used.
+ */
+export function chooseTransientStorage(env: TransientStorageEnvironment): TransientStorage | null {
+  const order = env.standalone ? [env.localStorage, env.sessionStorage] : [env.sessionStorage, env.localStorage];
+  return order.find(usable) ?? null;
+}
+
+function defaultTransientStorage(): TransientStorage | null {
+  const read = (name: 'sessionStorage' | 'localStorage') => { try { return globalThis[name] ?? null; } catch { return null; } };
+  return chooseTransientStorage({ sessionStorage: read('sessionStorage'), localStorage: read('localStorage'), standalone: isStandaloneDisplay() });
+}
+
+/** Holds nothing: without usable storage the callback finds no sign-in and says so (`auth.callback_invalid`). */
+const NO_STORAGE: TransientStorage = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 
 export interface AuthDeps {
   fetch?: typeof fetch;
@@ -137,7 +191,8 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
   const clearTimer = deps.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
   const navigate = deps.navigate ?? ((url) => { globalThis.location.assign(url); });
   const replaceUrl = deps.replaceUrl ?? ((url) => { globalThis.history?.replaceState(null, '', url); });
-  const storage = (): TransientStorage => deps.transientStorage ?? globalThis.sessionStorage;
+  let chosen: TransientStorage | undefined;
+  const storage = (): TransientStorage => (chosen ??= deps.transientStorage ?? defaultTransientStorage() ?? NO_STORAGE);
   // A development sign-in provider on this machine (tools/dev-idp) answers over plain http, which the
   // runtime configuration accepts on loopback hosts only; oauth4webapi must be told so. Any other issuer uses https.
   const httpOptions = {
@@ -231,7 +286,8 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
       if (config.mfaAcrValues) p.set('acr_values', config.mfaAcrValues);
       p.set('prompt', 'login');
     }
-    storage().setItem(PENDING_KEY, JSON.stringify(pending));
+    sweepPending();
+    storage().setItem(PENDING_PREFIX + pending.state, JSON.stringify(pending));
     set({ status: 'redirecting', error: null });
     navigate(url.href);
   }
@@ -242,13 +298,11 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
     return u.origin === r.origin && u.pathname === r.pathname && u.searchParams.has('state') && (u.searchParams.has('code') || u.searchParams.has('error'));
   }
 
-  function readPending(): Pending | null {
-    const raw = storage().getItem(PENDING_KEY);
-    storage().removeItem(PENDING_KEY); // single use, whatever happens next
+  function parsePending(raw: string | null): Pending | null {
     if (!raw) return null;
     try {
       const p = JSON.parse(raw) as Pending;
-      if (typeof p.state !== 'string' || typeof p.verifier !== 'string' || typeof p.nonce !== 'string') return null;
+      if (typeof p.state !== 'string' || typeof p.verifier !== 'string' || typeof p.nonce !== 'string' || typeof p.created !== 'number') return null;
       if (now() - p.created > PENDING_MAX_AGE_MS) return null;
       return p;
     } catch {
@@ -256,10 +310,31 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
     }
   }
 
+  /** Drops sign-ins abandoned more than ten minutes ago (where the storage can list its keys). */
+  function sweepPending(): void {
+    const s = storage();
+    s.removeItem(LEGACY_PENDING_KEY);
+    if (typeof s.key !== 'function' || typeof s.length !== 'number') return;
+    const keys: string[] = [];
+    for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k?.startsWith(PENDING_PREFIX)) keys.push(k); }
+    for (const k of keys) if (!parsePending(s.getItem(k))) s.removeItem(k);
+  }
+
+  /** The sign-in this answer belongs to, by its state; single use, whatever happens next. */
+  function readPending(state: string | null): Pending | null {
+    const s = storage();
+    s.removeItem(LEGACY_PENDING_KEY);
+    if (!state || state.length > 200) return null;
+    const raw = s.getItem(PENDING_PREFIX + state);
+    s.removeItem(PENDING_PREFIX + state);
+    const p = parsePending(raw);
+    return p && p.state === state ? p : null;
+  }
+
   async function completeSignIn(href: string): Promise<string> {
     const a = await server();
     const url = new URL(href, origin || undefined);
-    const pending = readPending();
+    const pending = readPending(url.searchParams.get('state'));
     replaceUrl(url.pathname === new URL(redirectUri).pathname ? '/' : url.pathname); // code and state leave the address bar
     if (!pending) {
       set({ status: 'error', error: { code: 'auth.callback_invalid' } });

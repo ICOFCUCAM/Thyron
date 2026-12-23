@@ -318,7 +318,11 @@ deployment (`global.deployments`) in that region. A plane says what it is in
   registries only (no tenant data), with one writer and a replica in each
   other control-plane region. If a region is lost, the edge sends staff to
   the others and, if it held the writer, a replica is promoted (runbook
-  `docs/runbooks/control-plane-region-down.md`, THY-MON-22).
+  `docs/runbooks/control-plane-region-down.md`, THY-MON-22). Its one idle
+  worker runs the partner-expiry check (M16) with that check's own login
+  (`PARTNER_EXPIRY_DATABASE_URL` from `thyron/control-plane`, a member of
+  `thyron_partner_expiry` only, migration 0032): every region schedules it
+  and the database runs it once, on the writer; alerts THY-MON-26 and 27.
 
 ### Global control plane: Terraform (M16)
 
@@ -457,7 +461,7 @@ its headers and `/config.json` checked).
   writers), the web applications switching host on a 421, a private staff
   edge (health checks of private addresses), and the edge's WAF and
   certificates. The control-plane overlays still contain the base's customer
-  web application and workers (idle: one worker replica, no tenant work); a
+  web application and workers (one worker replica, no tenant work: it runs only the partner-expiry check); a
   base without them would remove that.
 - **Prometheus adapter: its image digest.** Installed by
   `k8s/platform/prometheus-adapter` (M16), pinned by tag only until the

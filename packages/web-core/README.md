@@ -31,7 +31,7 @@ for await (const pack of api.paginate('/global/language-packs')) { … }       /
 
 ## Sign-in
 
-`createAuth(cfg)` runs the authorisation code flow with PKCE (S256) as a public client through [oauth4webapi](https://github.com/panva/oauth4webapi). Tokens are held in memory only; the PKCE verifier, state and nonce are kept in `sessionStorage` for the redirect and removed on return. Renewal uses the refresh token before expiry; without one the session ends at expiry. `initialise(location.href)` completes the callback at `<origin>/auth/callback`; `signIn({ prompt: 'none' })` restores a session after a reload where the identity provider allows it; `signIn({ stepUp: true })` asks for `mfaAcrValues` after `auth.mfa_required`.
+`createAuth(cfg)` runs the authorisation code flow with PKCE (S256) as a public client through [oauth4webapi](https://github.com/panva/oauth4webapi). Tokens are held in memory only; the PKCE verifier, state and nonce are kept for the redirect, one record per sign-in named by its state, single use and dropped after ten minutes: in `sessionStorage` in a browser tab, and in the origin's own `localStorage` in an installed application (`display-mode: standalone`), whose session storage iOS loses when it ends and relaunches the app (M16, [docs/device-testing](../../docs/device-testing/README.md)); never a token. Renewal uses the refresh token before expiry; without one the session ends at expiry. `initialise(location.href)` completes the callback at `<origin>/auth/callback`; `signIn({ prompt: 'none' })` restores a session after a reload where the identity provider allows it; `signIn({ stepUp: true })` asks for `mfaAcrValues` after `auth.mfa_required`.
 
 ## Locale
 

@@ -60,7 +60,10 @@ Kubernetes invariants (checked on every rendered overlay):
       key or connector settings) and keeps its secret store in its region.
       Across the overlays, every control plane lists the same regions and
       there is exactly one control-plane overlay for each of them, so it runs
-      active in every region it names
+      active in every region it names. Since M16 the control plane runs the
+      partner-expiry check with a login of its own: its worker secret holds
+      PARTNER_EXPIRY_DATABASE_URL (a member of thyron_partner_expiry only,
+      migration 0032), which no data plane holds
   K17 signed images (M15): the image-signature admission policy
       (infra/k8s/components/image-signatures, a Kyverno ClusterPolicy) exists
       and, wherever an image-verification policy appears (components and
@@ -717,6 +720,9 @@ def check_regions(r, overlay, docs, by_kind):
         ev = cfg.get("EVIDENCE_S3_REGION")
         if ev is not None and not is_placeholder(ev) and ev != region:
             r.fail("K15", cw, f"evidence is kept in {ev}, outside this data plane's region {region}")
+        for e in by_kind.get("ExternalSecret", []):
+            if "PARTNER_EXPIRY_DATABASE_URL" in {(x.get("secretKey") or "") for x in (e.get("spec") or {}).get("data") or []}:
+                r.fail("K15", f"{where} {name_of(e)}", "the partner-expiry check runs on the global control plane: a data plane holds no PARTNER_EXPIRY_DATABASE_URL")
         check_worker_scaling(r, where, by_kind, worker_cfg)
         return
     # The global control plane.
@@ -748,6 +754,10 @@ def check_regions(r, overlay, docs, by_kind):
             r.fail("K16", f"{where} {name_of(e)}", "the control plane holds no workers' login: it runs no tenant workers")
         if spec.get("dataFrom"):
             r.fail("K16", f"{where} {name_of(e)}", "the control plane holds no AI provider key or connector settings (dataFrom)")
+    worker_secret = next((e for e in by_kind.get("ExternalSecret", []) if e["metadata"]["name"] == "worker"), None)
+    worker_keys = {(x.get("secretKey") or "") for x in ((worker_secret or {}).get("spec") or {}).get("data") or []}
+    if "PARTNER_EXPIRY_DATABASE_URL" not in worker_keys:
+        r.fail("K16", f"{where} ExternalSecret/worker", "the control plane runs the partner-expiry check: its worker needs PARTNER_EXPIRY_DATABASE_URL, the check's own login")
 
 
 def check_control_planes(r, planes):

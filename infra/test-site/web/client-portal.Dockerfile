@@ -10,12 +10,15 @@
 # Run with THYRON_API_BASE_URL, THYRON_OIDC_ISSUER, THYRON_OIDC_CLIENT_ID and
 # THYRON_OIDC_AUDIENCE (see infra/web/start.sh and infra/test-site/README.md).
 FROM node:22.12.0-bookworm-slim AS build
-ENV NODE_ENV=development npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
+# A production build (NODE_ENV=production: Vite then emits production JSX and React), with
+# the build tools, which are development dependencies, installed all the same.
+ENV NODE_ENV=production npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
 WORKDIR /src
 COPY . .
-RUN npm ci --ignore-scripts \
+RUN npm ci --ignore-scripts --include=dev \
  && npm run build -w @thyron/web-core -w @thyron/ui \
- && npm run build -w @thyron/client-portal
+ && npm run build -w @thyron/client-portal \
+ && if grep -rlE 'jsxDEV|react-jsx-dev-runtime' apps/client-portal/dist; then echo "the build is a development build" >&2; exit 1; fi
 
 FROM nginxinc/nginx-unprivileged:1.28-alpine
 USER root

@@ -84,6 +84,8 @@ Alerts added with the multi-region control plane and queue-based autoscaling (M1
 | THY-MON-23 | A data plane's database holds tenants homed in another region or on another deployment, for 15 min | SEV2 | Compliance; security on-call informed |
 | THY-MON-24 | Customer requests refused because they reached a plane that is not the tenant's home (or the control plane), in the last 15 min | SEV3 | On-call engineer |
 | THY-MON-25 | Queue depths not read for more than 2 min, or workers at their maximum while a queue holds more than twice their number, for 15 min | SEV3 | On-call engineer |
+| THY-MON-26 | Partner certifications expiring within the notice period, or past their date and not yet expired, for 1 h (M16) | Notice | Commercial administration |
+| THY-MON-27 | Live partner support arrangements without the certified cover they need, for 15 min (M16) | SEV3 | Commercial administration |
 | THY-MON-29 | An origin of the edge (a control-plane region or a data plane) fails its `/health/ready` check from every probe location, for 5 min (M16) | SEV2 | On-call engineer |
 | THY-MON-30 | The global control plane's databases report no writer, or more than one, for 2 min (M16) | SEV2 | On-call engineer |
 | THY-MON-31 | The External metrics API (Prometheus adapter) is unavailable, so workers scale on CPU and memory only, for 10 min (M16) | SEV3 | On-call engineer |
