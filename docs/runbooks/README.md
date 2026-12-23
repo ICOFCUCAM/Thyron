@@ -70,3 +70,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [External metrics API unavailable](metrics-adapter-unavailable.md) | `ThyronMetricsAdapterUnavailable` | THY-MON-31 | SEV3 | platform-on-call |
 | [Public-information collector failing](collector-failing.md) | `ThyronCollectorFailing` | THY-MON-34 | SEV3 | integration |
 | [Public-information collection refused](collector-source-refusing.md) | `ThyronCollectorSourceRefusing` | THY-MON-35 | Notice | compliance |
+| [Perpetual licence maintenance ending within 90 days](licence-maintenance-ending.md) | `ThyronLicenceMaintenanceEnding` | THY-MON-40 | Notice | commercial |
+| [Contract-lifecycle check not running](commercial-lifecycle-check-stale.md) | `ThyronCommercialLifecycleCheckStale` | THY-MON-41 | SEV3 | commercial |

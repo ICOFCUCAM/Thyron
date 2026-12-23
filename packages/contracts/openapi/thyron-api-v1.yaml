@@ -2104,6 +2104,1959 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/approval-matrix:
+    get:
+      operationId: getApprovalMatrix
+      summary: The approval authority matrix and document requirements (11 §16, §9.1)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      - platform_super_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalMatrixEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/approver-capacities:
+    get:
+      operationId: listApproverCapacities
+      summary: Who may approve contracts, in which capacity
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      - platform_super_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - active
+          - revoked
+        description: Only grants in this status
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproverCapacityListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: grantApproverCapacity
+      summary: Name a commercial administrator as an approver in one capacity
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproverCapacityGrant'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproverCapacityEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/approver-capacities/{capacityId}/revoke:
+    post:
+      operationId: revokeApproverCapacity
+      summary: Revoke an approver capacity
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: capacityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproverCapacityEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/lifecycle:
+    get:
+      operationId: getContractLifecycle
+      summary: 'Where a contract stands: documents and approvals still needed'
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractLifecycleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/documents:
+    get:
+      operationId: listContractDocuments
+      summary: A contract's documents (11 §9.1), every version
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractDocumentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordContractDocument
+      summary: Record a version of a contract document
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. After signature, only under a draft amendment (`409 commercial.amendment_required`).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractDocumentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractDocumentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/approvals:
+    get:
+      operationId: listContractApprovals
+      summary: Named approvals of a contract and its amendments, IP schedules and subcontracts
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractApprovalListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordContractApproval
+      summary: Record your approval or refusal (11 §16)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. Append-only: the latest decision per capacity counts.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractApprovalCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractApprovalEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/amendments:
+    get:
+      operationId: listContractAmendments
+      summary: A contract's amendments, with the values each replaced
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18) (C-008)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractAmendmentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordContractAmendment
+      summary: Record an amendment (C-008)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18) (C-008)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractAmendmentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractAmendmentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/amendments/{amendmentId}:
+    patch:
+      operationId: updateContractAmendment
+      summary: Change a draft amendment
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: amendmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractAmendmentUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractAmendmentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/amendments/{amendmentId}/approve:
+    post:
+      operationId: approveContractAmendment
+      summary: Approve an amendment once its approvals are recorded
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. It applies on its effective date, never before.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: amendmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractAmendmentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/amendments/{amendmentId}/cancel:
+    post:
+      operationId: cancelContractAmendment
+      summary: Cancel an amendment not yet applied
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: amendmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractAmendmentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/amendments/apply:
+    post:
+      operationId: applyDueAmendments
+      summary: Apply the contract's approved amendments whose date has come
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18) (C-008)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. The scheduled lifecycle check does the same every round. Emits `contract.amended` per amendment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AmendmentsAppliedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/milestones:
+    get:
+      operationId: listContractMilestonesForAdmin
+      summary: A contract's milestones
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MilestoneListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createContractMilestone
+      summary: Record a milestone (11 §9.4)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MilestoneCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MilestoneEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/milestones/{milestoneId}:
+    patch:
+      operationId: updateContractMilestone
+      summary: Change a milestone not yet accepted
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: milestoneId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MilestoneUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MilestoneEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/milestones/{milestoneId}/acceptance:
+    post:
+      operationId: recordMilestoneAcceptanceWithEvidence
+      summary: Record a customer's acceptance from its signed evidence
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. Emits `milestone.accepted`. Milestone invoices wait for acceptance (migration 0004).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: milestoneId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MilestoneStaffAcceptance'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MilestoneEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/sla-commitments:
+    get:
+      operationId: listSlaCommitments
+      summary: A contract's SLA commitments
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaCommitmentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordSlaCommitment
+      summary: Record an SLA commitment, linked to a platform SLO
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. After signature, only under an amendment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlaCommitmentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaCommitmentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/sla-commitments/{commitmentId}/retire:
+    post:
+      operationId: retireSlaCommitment
+      summary: Retire an SLA commitment
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: commitmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlaCommitmentRetire'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaCommitmentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/ip-schedules:
+    get:
+      operationId: listIpSchedules
+      summary: A contract's IP schedule (11 §10.3)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IpScheduleListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordIpSchedule
+      summary: Schedule who owns a custom deliverable (11 §10.3)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IpScheduleCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IpScheduleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ip-schedules/{scheduleId}/approve:
+    post:
+      operationId: approveIpSchedule
+      summary: Approve an IP schedule once its approvals are recorded
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: scheduleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IpScheduleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ip-schedules/{scheduleId}/withdraw:
+    post:
+      operationId: withdrawIpSchedule
+      summary: Withdraw an IP schedule
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: scheduleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IpScheduleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/subcontracts:
+    get:
+      operationId: listSubcontracts
+      summary: Subcontracting under a contract
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubcontractListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordSubcontract
+      summary: Record a subcontract
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubcontractCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubcontractEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/subcontracts/{subcontractId}/status:
+    post:
+      operationId: changeSubcontractStatus
+      summary: Approve, start, end or withdraw a subcontract
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: subcontractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubcontractStatusChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubcontractEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/licences/{licenceId}/maintenance-periods:
+    get:
+      operationId: listMaintenancePeriods
+      summary: A perpetual licence's maintenance periods
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18) (C-003)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenancePeriodListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordMaintenancePeriod
+      summary: Record a maintenance period (11 §4.2)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18) (C-003)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. Emits `maintenance.period.started`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenancePeriodCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenancePeriodEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/maintenance-periods/{periodId}/cancel:
+    post:
+      operationId: cancelMaintenancePeriod
+      summary: Cancel a maintenance period
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. Lapse and renewal are recorded by the scheduled lifecycle check.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: periodId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenancePeriodEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/licences/{licenceId}/release-entitlements:
+    get:
+      operationId: getReleaseEntitlements
+      summary: Which product releases a licence is entitled to (C-003)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18) (C-003)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseEntitlementsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/renewal-alerts:
+    get:
+      operationId: listRenewalAlerts
+      summary: Renewal alerts (C-011)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18) (C-011)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer's records
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - renewed
+          - lapsed
+        description: Only alerts in this status
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalAlertListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/renewal-alerts/{alertId}/acknowledge:
+    post:
+      operationId: acknowledgeRenewalAlert
+      summary: Acknowledge a renewal alert
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18) (C-011)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: alertId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalAlertEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /global/partners:
     get:
       operationId: listPartners
@@ -9386,6 +11339,13 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: contract_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this contract's milestones
       responses:
         '200':
           description: OK
@@ -9415,14 +11375,15 @@ paths:
   /commercial/milestones/{milestoneId}/acceptance:
     post:
       operationId: acceptMilestone
-      summary: Record customer acceptance of a milestone
-      description: Milestone invoices are refused until acceptance is recorded (E section 9.4).
+      summary: Record your acceptance of a milestone
+      description: Milestone invoices are refused until acceptance is recorded (E section 9.4). The acceptor is the signed-in tenant owner or
+        contract manager, as themselves; an accepted milestone is `409 commercial.milestone_accepted`. Emits `milestone.accepted`.
       tags:
       - Commercial
       x-thyron-roles:
       - tenant_owner
       - contract_manager
-      x-thyron-source: editor (R-10)
+      x-thyron-source: editor (R-10, M18)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - name: milestoneId
@@ -20769,6 +22730,15 @@ components:
           - agency_partner
           - enterprise
           - pilot
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+          description: 'The edition the contract is for: the customer''s by default. Its §16 approval authority follows from it.'
         status:
           type: string
           enum:
@@ -20787,10 +22757,12 @@ components:
           - board_or_delegated
           - board
           - executive_legal_security
+          - contract_and_security
         approved_by:
           type:
           - string
           - 'null'
+          description: Written by the database from the named approvals when the contract is signed (migration 0035)
         signed_at:
           type:
           - string
@@ -20815,6 +22787,22 @@ components:
           - 'null'
           minimum: 0
           description: Minor currency units
+        renewal_notice_days:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 365
+          minItems: 1
+          maxItems: 5
+          description: Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment
+            once signed
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Staff only: the commercial administrator who recorded it, never one of its approvers'
         created_at:
           type: string
           format: date-time
@@ -20851,6 +22839,17 @@ components:
           - board_or_delegated
           - board
           - executive_legal_security
+          - contract_and_security
+          description: 'Default: the authority the §16 matrix gives the edition (GET /global/approval-matrix). A further authority may be named.'
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+          description: 'Default: the customer''s edition'
         status:
           type: string
           enum:
@@ -20868,12 +22867,21 @@ components:
         total_contract_value_minor:
           type: integer
           minimum: 0
+        renewal_notice_days:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 365
+          minItems: 1
+          maxItems: 5
+          description: Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment
+            once signed
       required:
       - tenant_id
       - reference
       - contract_type
-      - approval_authority
-      description: A contract is recorded as a draft or in negotiation, then signed.
+      description: A contract is recorded as a draft or in negotiation, then signed. Whoever records it never approves it.
       additionalProperties: false
     ContractUpdate:
       type: object
@@ -20886,12 +22894,28 @@ components:
           - active
           - expired
           - terminated
-        approved_by:
-          type: string
         signed_at:
           type: string
           format: date-time
           description: 'Default: now, when signing'
+        approval_authority:
+          type: string
+          enum:
+          - commercial_management
+          - commercial_and_legal
+          - executive_and_legal
+          - board_or_delegated
+          - board
+          - executive_legal_security
+          - contract_and_security
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
         term_start:
           type: string
           format: date
@@ -20901,13 +22925,25 @@ components:
         total_contract_value_minor:
           type: integer
           minimum: 0
+        renewal_notice_days:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 365
+          minItems: 1
+          maxItems: 5
+          description: Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment
+            once signed
         reason:
           type: string
           minLength: 5
           maxLength: 500
       required:
       - reason
-      description: Signing needs approved_by. Once signed, the terms change only by amendment.
+      description: Signing needs the documents the contract type and edition require (`409 commercial.documents_missing`), approved IP schedules
+        and the named approvals its authority needs on its current terms (`409 commercial.approval_required`). Who approved it is written by the
+        database; it is never sent. Once signed, the terms change only by amendment.
       additionalProperties: false
     Licence:
       type: object
@@ -21934,6 +23970,11 @@ components:
           type: string
         period:
           type: string
+          enum:
+          - instant
+          - day
+          - month
+          - year
         contracted_limit:
           type: number
         alert_threshold_pct:
@@ -21946,6 +23987,10 @@ components:
           type: boolean
         alert:
           type: boolean
+        limit_id:
+          type: string
+          format: uuid
+          description: The contracted limit (commercial.usage_limits)
       required:
       - licence_id
       - metric
@@ -21962,6 +24007,10 @@ components:
         contract_id:
           type: string
           format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+          description: Staff reads only
         sequence:
           type: integer
         name:
@@ -21970,10 +24019,16 @@ components:
           type: number
           minimum: 0
           maximum: 100
+          description: A contract's milestones add up to at most 100%
         acceptance_criteria:
           type: string
         payment_requires_acceptance:
           type: boolean
+        due_on:
+          type:
+          - string
+          - 'null'
+          format: date
         accepted_at:
           type:
           - string
@@ -21983,6 +24038,51 @@ components:
           type:
           - string
           - 'null'
+          description: 'Written by the database: the accepting member and their role, or the THYRON staff member and the evidence'
+        acceptance_route:
+          type:
+          - string
+          - 'null'
+          enum:
+          - customer
+          - staff_with_evidence
+          - null
+        accepted_by_user:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Staff reads only
+        accepted_by_operator:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Staff reads only
+        acceptance_evidence_ref:
+          type:
+          - string
+          - 'null'
+        acceptance_evidence_sha256:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9a-f]{64}$
+          description: Staff reads only
+        acceptance_note:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Staff reads only
+        created_at:
+          type: string
+          format: date-time
+          description: Staff reads only
       required:
       - id
       - contract_id
@@ -21994,13 +24094,1635 @@ components:
     MilestoneAcceptance:
       type: object
       properties:
-        accepted_by:
-          type: string
-          description: Name and role of the customer signatory
         evidence_ref:
           type: string
+          minLength: 3
+          maxLength: 200
+          description: The customer's own reference for its acceptance (a signed certificate, a board minute)
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      description: 'The acceptor is the signed-in member, never a name sent: only a tenant-level tenant owner or contract manager (`403 commercial.acceptor_required`).'
+      additionalProperties: false
+    ApprovalMatrix:
+      type: object
+      properties:
+        capacities:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                enum:
+                - commercial
+                - legal
+                - executive
+                - security
+                - board
+              description:
+                type: string
+            required:
+            - code
+            - description
+            additionalProperties: false
+        authorities:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                enum:
+                - commercial_management
+                - commercial_and_legal
+                - executive_and_legal
+                - board_or_delegated
+                - board
+                - executive_legal_security
+                - contract_and_security
+              description:
+                type: string
+              required_capacities:
+                type: array
+                items:
+                  type: string
+              delegable_to_executive:
+                type: boolean
+                description: An executive approval recorded as delegated, with its delegation reference, counts for the board
+            required:
+            - code
+            - description
+            - required_capacities
+            - delegable_to_executive
+            additionalProperties: false
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              decision:
+                type: string
+              subject:
+                type: string
+                enum:
+                - contract
+                - licence
+                - ip_schedule
+                - subcontract
+              condition:
+                type: object
+                additionalProperties: true
+                description: 'Facts that must match (a list: one of its values)'
+              authority:
+                type: string
+                enum:
+                - commercial_management
+                - commercial_and_legal
+                - executive_and_legal
+                - board_or_delegated
+                - board
+                - executive_legal_security
+                - contract_and_security
+              source:
+                type: string
+            required:
+            - code
+            - decision
+            - subject
+            - condition
+            - authority
+            - source
+            additionalProperties: false
+        document_requirements:
+          type: array
+          items:
+            type: object
+            properties:
+              required_for:
+                type: string
+                enum:
+                - signature
+                - maintenance
+              contract_type:
+                type:
+                - string
+                - 'null'
+              edition:
+                type:
+                - string
+                - 'null'
+              document_type:
+                type: string
+              source:
+                type: string
+            required:
+            - required_for
+            - document_type
+            - source
+            additionalProperties: false
+        service_level_objectives:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              objective:
+                type: number
+              window_days:
+                type: integer
+            required:
+            - code
+            - objective
+            - window_days
+            additionalProperties: false
       required:
-      - accepted_by
+      - capacities
+      - authorities
+      - rules
+      - document_requirements
+      - service_level_objectives
+      description: 'The approval authority matrix of specification 11 §16, the §9.1 documents each contract type and edition needs, and the platform
+        SLOs: data, changed only by migration.'
+      additionalProperties: false
+    ApproverCapacity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        operator_id:
+          type: string
+          format: uuid
+        operator_name:
+          type:
+          - string
+          - 'null'
+        capacity:
+          type: string
+          enum:
+          - commercial
+          - legal
+          - executive
+          - security
+          - board
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+        granted_by:
+          type: string
+          format: uuid
+        granted_at:
+          type: string
+          format: date-time
+        grant_reason:
+          type: string
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - operator_id
+      - capacity
+      - title
+      - status
+      - granted_by
+      - granted_at
+      additionalProperties: false
+    ApproverCapacityGrant:
+      type: object
+      properties:
+        operator_id:
+          type: string
+          format: uuid
+          description: An active commercial administrator
+        capacity:
+          type: string
+          enum:
+          - commercial
+          - legal
+          - executive
+          - security
+          - board
+        title:
+          type: string
+          minLength: 2
+          maxLength: 200
+          description: Their position, for example General Counsel
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - operator_id
+      - capacity
+      - title
+      - reason
+      description: Granted by the signed-in super administrator; one active grant per person and capacity.
+      additionalProperties: false
+    ContractLifecycle:
+      type: object
+      properties:
+        contract:
+          $ref: '#/components/schemas/Contract'
+        required_documents:
+          type: array
+          items:
+            type: object
+            properties:
+              document_type:
+                type: string
+              required_for:
+                type: string
+                enum:
+                - signature
+                - maintenance
+            required:
+            - document_type
+            - required_for
+            additionalProperties: false
+        missing_documents:
+          type: object
+          properties:
+            signature:
+              type: array
+              items:
+                type: string
+            maintenance:
+              type: array
+              items:
+                type: string
+          required:
+          - signature
+          - maintenance
+          additionalProperties: false
+        approval:
+          type: object
+          properties:
+            rules:
+              type: array
+              items:
+                type: object
+                properties:
+                  rule_code:
+                    type: string
+                  decision:
+                    type: string
+                  authority:
+                    type: string
+                required:
+                - rule_code
+                - decision
+                - authority
+                additionalProperties: false
+            authorities:
+              type: array
+              items:
+                type: string
+              description: The matrix's authority for the edition and the one recorded on the contract
+            unmet:
+              type: array
+              items:
+                type: object
+                properties:
+                  authority:
+                    type: string
+                  capacity:
+                    type: string
+                required:
+                - authority
+                - capacity
+                additionalProperties: false
+            terms_digest:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: 'What approvals are recorded against: the terms and the latest version of each document'
+          required:
+          - rules
+          - authorities
+          - unmet
+          - terms_digest
+          additionalProperties: false
+        draft_ip_schedules:
+          type: integer
+          minimum: 0
+        signable:
+          type: boolean
+      required:
+      - contract
+      - required_documents
+      - missing_documents
+      - approval
+      - draft_ip_schedules
+      - signable
+      additionalProperties: false
+    ContractDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        document_type:
+          type: string
+          enum:
+          - master_services_agreement
+          - software_licence_agreement
+          - statement_of_work
+          - implementation_acceptance_schedule
+          - data_processing_agreement
+          - security_data_residency_schedule
+          - service_level_agreement
+          - maintenance_support_agreement
+          - infrastructure_hosting_schedule
+          - training_knowledge_transfer_schedule
+          - change_control_procedure
+          - business_continuity_dr_schedule
+          - audit_compliance_schedule
+          - exit_transition_schedule
+        version:
+          type: integer
+          minimum: 1
+        title:
+          type:
+          - string
+          - 'null'
+        storage_key:
+          type: string
+          description: Where the signed document is kept (records system or object store key)
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        amendment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        note:
+          type:
+          - string
+          - 'null'
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - contract_id
+      - document_type
+      - version
+      - storage_key
+      - content_sha256
+      - created_at
+      additionalProperties: false
+    ContractDocumentCreate:
+      type: object
+      properties:
+        document_type:
+          type: string
+          enum:
+          - master_services_agreement
+          - software_licence_agreement
+          - statement_of_work
+          - implementation_acceptance_schedule
+          - data_processing_agreement
+          - security_data_residency_schedule
+          - service_level_agreement
+          - maintenance_support_agreement
+          - infrastructure_hosting_schedule
+          - training_knowledge_transfer_schedule
+          - change_control_procedure
+          - business_continuity_dr_schedule
+          - audit_compliance_schedule
+          - exit_transition_schedule
+        title:
+          type: string
+          minLength: 2
+          maxLength: 200
+        storage_key:
+          type: string
+          minLength: 3
+          maxLength: 500
+          pattern: ^\S+$
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        amendment_id:
+          type: string
+          format: uuid
+          description: 'Required once the contract is signed: a draft amendment of the contract'
+        note:
+          type: string
+          maxLength: 2000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - document_type
+      - storage_key
+      - content_sha256
+      - reason
+      description: 'Append-only: each record is a new version, numbered by the database.'
+      additionalProperties: false
+    ContractApproval:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+          enum:
+          - contract
+          - amendment
+          - ip_schedule
+          - subcontract
+        subject_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        capacity:
+          type: string
+          enum:
+          - commercial
+          - legal
+          - executive
+          - security
+          - board
+        decision:
+          type: string
+          enum:
+          - approved
+          - refused
+        delegated:
+          type: boolean
+        decision_reference:
+          type:
+          - string
+          - 'null'
+        approver_id:
+          type: string
+          format: uuid
+        approver_name:
+          type: string
+        approver_title:
+          type: string
+        terms_digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        note:
+          type:
+          - string
+          - 'null'
+        decided_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - contract_id
+      - subject
+      - capacity
+      - decision
+      - approver_id
+      - approver_name
+      - approver_title
+      - terms_digest
+      - decided_at
+      additionalProperties: false
+    ContractApprovalCreate:
+      type: object
+      properties:
+        subject:
+          type: string
+          enum:
+          - contract
+          - amendment
+          - ip_schedule
+          - subcontract
+          description: Default contract
+        subject_id:
+          type: string
+          format: uuid
+          description: The amendment, IP schedule or subcontract; omitted for the contract
+        capacity:
+          type: string
+          enum:
+          - commercial
+          - legal
+          - executive
+          - security
+          - board
+        decision:
+          type: string
+          enum:
+          - approved
+          - refused
+        delegated:
+          type: boolean
+          description: 'Executive only: under a recorded delegation of the board'
+        decision_reference:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: Required for the board (its resolution or minute) and for a delegated approval
+        note:
+          type: string
+          maxLength: 2000
+      required:
+      - capacity
+      - decision
+      description: 'The approver is the signed-in commercial administrator, in a capacity they hold (`403 commercial.capacity_required`); whoever
+        recorded the subject cannot approve it (`409 commercial.two_person_rule`). The database records the digest of the terms approved: a later
+        change makes the approval stale.'
+      additionalProperties: false
+    ContractAmendment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        amendment_no:
+          type: integer
+          minimum: 1
+        effective_at:
+          type: string
+          format: date
+        summary:
+          type: string
+        changes:
+          type: object
+          additionalProperties: true
+          description: '{"contract": {term_end, total_contract_value_minor, renewal_notice_days}, "licence_terms": [{licence_id, set}]}'
+        previous:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+          description: The values the amendment replaced, once applied
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+          - applied
+          - cancelled
+        approved_by:
+          type:
+          - string
+          - 'null'
+          description: Written by the database from the named approvals
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        applied_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        cancelled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        cancel_reason:
+          type:
+          - string
+          - 'null'
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - contract_id
+      - amendment_no
+      - effective_at
+      - summary
+      - changes
+      - status
+      additionalProperties: false
+    ContractAmendmentCreate:
+      type: object
+      properties:
+        effective_at:
+          type: string
+          format: date
+        summary:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        changes:
+          type: object
+          properties:
+            contract:
+              type: object
+              properties:
+                term_end:
+                  type: string
+                  format: date
+                total_contract_value_minor:
+                  type: integer
+                  minimum: 0
+                renewal_notice_days:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 365
+                  minItems: 1
+                  maxItems: 5
+                  description: Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed
+                    by amendment once signed
+              additionalProperties: false
+            licence_terms:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items:
+                type: object
+                properties:
+                  licence_id:
+                    type: string
+                    format: uuid
+                    description: A licence of this contract with recorded terms
+                  set:
+                    type: object
+                    additionalProperties: true
+                    minProperties: 1
+                    description: 'Licence terms to set: any of jurisdictions, environments, institutional_users, connected_accounts, api_requests_per_minute,
+                      data_limits, affiliates, subcontracting_rights, partner_rights, renewal_terms, support_entitlement, audit_rights'
+                required:
+                - licence_id
+                - set
+                additionalProperties: false
+          description: Empty for an amendment that only adds documents, SLA commitments or IP schedules
+          additionalProperties: false
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - effective_at
+      - summary
+      - reason
+      description: Only a signed or active contract is amended; recorded as a draft, numbered by the database (C-008).
+      additionalProperties: false
+    ContractAmendmentUpdate:
+      type: object
+      properties:
+        effective_at:
+          type: string
+          format: date
+        summary:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        changes:
+          type: object
+          properties:
+            contract:
+              type: object
+              properties:
+                term_end:
+                  type: string
+                  format: date
+                total_contract_value_minor:
+                  type: integer
+                  minimum: 0
+                renewal_notice_days:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 365
+                  minItems: 1
+                  maxItems: 5
+                  description: Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed
+                    by amendment once signed
+              additionalProperties: false
+            licence_terms:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items:
+                type: object
+                properties:
+                  licence_id:
+                    type: string
+                    format: uuid
+                    description: A licence of this contract with recorded terms
+                  set:
+                    type: object
+                    additionalProperties: true
+                    minProperties: 1
+                    description: 'Licence terms to set: any of jurisdictions, environments, institutional_users, connected_accounts, api_requests_per_minute,
+                      data_limits, affiliates, subcontracting_rights, partner_rights, renewal_terms, support_entitlement, audit_rights'
+                required:
+                - licence_id
+                - set
+                additionalProperties: false
+          description: Empty for an amendment that only adds documents, SLA commitments or IP schedules
+          additionalProperties: false
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: A draft only; approvals recorded before the change no longer count.
+      additionalProperties: false
+    AmendmentsApplied:
+      type: object
+      properties:
+        contract_id:
+          type: string
+          format: uuid
+        applied:
+          type: array
+          items:
+            type: object
+            properties:
+              amendment_id:
+                type: string
+                format: uuid
+              amendment_no:
+                type: integer
+              effective_at:
+                type: string
+                format: date
+            required:
+            - amendment_id
+            - amendment_no
+            - effective_at
+            additionalProperties: false
+        contract:
+          $ref: '#/components/schemas/Contract'
+      required:
+      - contract_id
+      - applied
+      - contract
+      additionalProperties: false
+    MilestoneCreate:
+      type: object
+      properties:
+        sequence:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        payment_percentage:
+          type: number
+          minimum: 0
+          maximum: 100
+        acceptance_criteria:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        payment_requires_acceptance:
+          type: boolean
+          description: Default true
+        due_on:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - sequence
+      - name
+      - payment_percentage
+      - acceptance_criteria
+      - reason
+      description: The contract's milestones add up to at most 100% (`409 commercial.milestones_over_100`).
+      additionalProperties: false
+    MilestoneUpdate:
+      type: object
+      properties:
+        sequence:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        payment_percentage:
+          type: number
+          minimum: 0
+          maximum: 100
+        acceptance_criteria:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        payment_requires_acceptance:
+          type: boolean
+        due_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: An accepted milestone never changes.
+      additionalProperties: false
+    MilestoneStaffAcceptance:
+      type: object
+      properties:
+        evidence_ref:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: Reference of the customer's signed acceptance
+        evidence_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        note:
+          type: string
+          maxLength: 2000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - evidence_ref
+      - evidence_sha256
+      - reason
+      description: THYRON records a customer's acceptance only with its evidence; the recorder is the signed-in staff member.
+      additionalProperties: false
+    SlaCommitment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        slo_code:
+          type:
+          - string
+          - 'null'
+          description: The platform SLO it is measured by
+        metric:
+          type: string
+        target:
+          type: string
+        target_value:
+          type:
+          - number
+          - 'null'
+        target_unit:
+          type:
+          - string
+          - 'null'
+          enum:
+          - percent
+          - milliseconds
+          - seconds
+          - minutes
+          - hours
+          - days
+          - count
+          - null
+        measurement_period:
+          type: string
+        service_credit:
+          type:
+          - string
+          - 'null'
+        service_credit_pct:
+          type:
+          - number
+          - 'null'
+        status:
+          type: string
+          enum:
+          - active
+          - retired
+        amendment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+        retired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retire_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - contract_id
+      - metric
+      - target
+      - measurement_period
+      - status
+      additionalProperties: false
+    SlaCommitmentCreate:
+      type: object
+      properties:
+        slo_code:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{1,60}$
+          description: One of the platform SLOs (GET /global/approval-matrix)
+        metric:
+          type: string
+          minLength: 2
+          maxLength: 200
+        target:
+          type: string
+          minLength: 1
+          maxLength: 200
+        target_value:
+          type: number
+          minimum: 0
+        target_unit:
+          type: string
+          enum:
+          - percent
+          - milliseconds
+          - seconds
+          - minutes
+          - hours
+          - days
+          - count
+        measurement_period:
+          type: string
+          minLength: 2
+          maxLength: 100
+        service_credit:
+          type: string
+          minLength: 2
+          maxLength: 500
+        service_credit_pct:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        amendment_id:
+          type: string
+          format: uuid
+          description: Required once the contract is signed
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - metric
+      - target
+      - measurement_period
+      - reason
+      additionalProperties: false
+    SlaCommitmentRetire:
+      type: object
+      properties:
+        amendment_id:
+          type: string
+          format: uuid
+          description: Required once the contract is signed
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    IpSchedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        deliverable:
+          type: string
+        description:
+          type: string
+        ownership:
+          type: string
+          enum:
+          - thyron_retained
+          - customer_licensed_internal_use
+          - assigned_to_customer
+        reusable_platform_improvement:
+          type: boolean
+        licence_terms:
+          type:
+          - string
+          - 'null'
+        licence_back:
+          type:
+          - string
+          - 'null'
+        valuation_reference:
+          type:
+          - string
+          - 'null'
+        agreement_reference:
+          type:
+          - string
+          - 'null'
+        agreement_sha256:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9a-f]{64}$
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+          - withdrawn
+        amendment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        approved_by:
+          type:
+          - string
+          - 'null'
+        withdrawn_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        withdraw_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - contract_id
+      - deliverable
+      - ownership
+      - status
+      additionalProperties: false
+    IpScheduleCreate:
+      type: object
+      properties:
+        deliverable:
+          type: string
+          minLength: 2
+          maxLength: 200
+        description:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        ownership:
+          type: string
+          enum:
+          - thyron_retained
+          - customer_licensed_internal_use
+          - assigned_to_customer
+        reusable_platform_improvement:
+          type: boolean
+          description: Reusable platform improvements stay with THYRON (thyron_retained)
+        licence_terms:
+          type: string
+          minLength: 5
+          maxLength: 4000
+          description: Required for customer_licensed_internal_use
+        licence_back:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        valuation_reference:
+          type: string
+          minLength: 3
+          maxLength: 200
+        agreement_reference:
+          type: string
+          minLength: 3
+          maxLength: 200
+        agreement_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        amendment_id:
+          type: string
+          format: uuid
+          description: Required once the contract is signed
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - deliverable
+      - description
+      - ownership
+      - reason
+      description: An assignment needs its written agreement (reference and SHA-256) and a separate valuation (§10.3), and the board's approval
+        (§16).
+      additionalProperties: false
+    Subcontract:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        subcontractor_name:
+          type: string
+        partner_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        services:
+          type: array
+          items:
+            type: string
+            enum:
+            - implementation
+            - integration
+            - hosting
+            - managed_operations
+            - support
+            - training
+            - development
+        scope:
+          type: string
+        customer_data_access:
+          type: string
+          enum:
+          - none
+          - metadata
+          - customer_data
+        locations:
+          type: array
+          items:
+            type: string
+        security_obligations:
+          type: string
+        major:
+          type: boolean
+          description: Customer data, hosting or managed operations make it major (§16)
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+          - active
+          - ended
+          - withdrawn
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        approved_by:
+          type:
+          - string
+          - 'null'
+        status_changed_at:
+          type: string
+          format: date-time
+        status_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - contract_id
+      - subcontractor_name
+      - services
+      - customer_data_access
+      - major
+      - status
+      additionalProperties: false
+    SubcontractCreate:
+      type: object
+      properties:
+        subcontractor_name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        partner_id:
+          type: string
+          format: uuid
+          description: A registered certified partner, if it is one
+        services:
+          type: array
+          items:
+            type: string
+            enum:
+            - implementation
+            - integration
+            - hosting
+            - managed_operations
+            - support
+            - training
+            - development
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+        scope:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        customer_data_access:
+          type: string
+          enum:
+          - none
+          - metadata
+          - customer_data
+        locations:
+          type: array
+          items:
+            type: string
+            minLength: 2
+            maxLength: 64
+          maxItems: 20
+        security_obligations:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - subcontractor_name
+      - services
+      - scope
+      - customer_data_access
+      - security_obligations
+      - reason
+      additionalProperties: false
+    SubcontractStatusChange:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - approved
+          - active
+          - ended
+          - withdrawn
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - status
+      - reason
+      description: draft to approved (with the approvals the matrix needs) or withdrawn; approved to active (under a signed contract) or withdrawn;
+        active to ended.
+      additionalProperties: false
+    MaintenancePeriod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        licence_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        fee_percentage:
+          type: number
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+          description: Exclusive
+        covers:
+          type: array
+          items:
+            type: string
+            enum:
+            - security_updates
+            - defect_corrections
+            - minor_releases
+            - compatibility_updates
+            - technical_support
+        status:
+          type: string
+          enum:
+          - active
+          - lapsed
+          - renewed
+          - cancelled
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+        status_changed_at:
+          type: string
+          format: date-time
+        status_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - licence_id
+      - fee_percentage
+      - covers
+      - period_start
+      - period_end
+      - status
+      additionalProperties: false
+    MaintenancePeriodCreate:
+      type: object
+      properties:
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        fee_percentage:
+          type: number
+          minimum: 0
+          maximum: 100
+        covers:
+          type: array
+          items:
+            type: string
+            enum:
+            - security_updates
+            - defect_corrections
+            - minor_releases
+            - compatibility_updates
+            - technical_support
+          minItems: 1
+          maxItems: 5
+          description: 'Default: all five'
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - period_start
+      - period_end
+      - fee_percentage
+      - reason
+      description: Perpetual licences only, under the contract's recorded Maintenance and Support Agreement; periods never overlap.
+      additionalProperties: false
+    ReleaseEntitlements:
+      type: object
+      properties:
+        licence_id:
+          type: string
+          format: uuid
+        licence_model:
+          type: string
+          enum:
+          - subscription
+          - perpetual
+        licensed_version_scope:
+          type:
+          - string
+          - 'null'
+        maintenance_standing:
+          type: string
+          enum:
+          - not_applicable
+          - none
+          - current
+          - lapsed
+        updates_entitled_until:
+          type:
+          - string
+          - 'null'
+          format: date
+        versions:
+          type: array
+          items:
+            type: object
+            properties:
+              product_version_id:
+                type: string
+                format: uuid
+              version:
+                type: string
+              channel:
+                type: string
+              released_at:
+                type: string
+                format: date-time
+              entitlement:
+                type: string
+                enum:
+                - entitled
+                - not_entitled
+                - licence_inactive
+                - not_released
+            required:
+            - product_version_id
+            - version
+            - released_at
+            - entitlement
+            additionalProperties: false
+      required:
+      - licence_id
+      - licence_model
+      - maintenance_standing
+      - versions
+      description: A perpetual licence stays valid without maintenance; it is entitled to the releases its maintenance covered (C-003).
+      additionalProperties: false
+    RenewalAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        licence_id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        licence_model:
+          type: string
+        edition:
+          type: string
+        subject:
+          type: string
+          enum:
+          - licence_term
+          - maintenance_period
+        maintenance_period_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        due_at:
+          type: string
+          format: date
+        notice_days:
+          type:
+          - integer
+          - 'null'
+        status:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - renewed
+          - lapsed
+        raised_at:
+          type: string
+          format: date-time
+        acknowledged_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_check_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the scheduled lifecycle check last ran
+      required:
+      - id
+      - tenant_id
+      - licence_id
+      - contract_id
+      - licence_model
+      - edition
+      - subject
+      - due_at
+      - status
+      - raised_at
+      description: Raised by the scheduled contract-lifecycle check at the contract's renewal notice windows (C-011); closed by it as renewed
+        or lapsed.
       additionalProperties: false
     LegalAuthorisationCreate:
       type: object
@@ -27775,6 +31497,290 @@ components:
       - data
       - meta
       additionalProperties: false
+    ApprovalMatrixEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ApprovalMatrix'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ApproverCapacityListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApproverCapacity'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ApproverCapacityEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ApproverCapacity'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractLifecycleEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContractLifecycle'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractDocumentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractDocument'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractDocumentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContractDocument'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractApprovalListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractApproval'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractApprovalEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContractApproval'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractAmendmentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractAmendment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractAmendmentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContractAmendment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AmendmentsAppliedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AmendmentsApplied'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MilestoneListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Milestone'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MilestoneEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Milestone'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SlaCommitmentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlaCommitment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SlaCommitmentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SlaCommitment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    IpScheduleListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IpSchedule'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    IpScheduleEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/IpSchedule'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SubcontractListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subcontract'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SubcontractEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Subcontract'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MaintenancePeriodListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenancePeriod'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MaintenancePeriodEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/MaintenancePeriod'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ReleaseEntitlementsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ReleaseEntitlements'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RenewalAlertListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RenewalAlert'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RenewalAlertEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RenewalAlert'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     PartnerListEnvelope:
       type: object
       properties:
@@ -28696,30 +32702,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UsageStatus'
-        meta:
-          $ref: '#/components/schemas/Meta'
-      required:
-      - data
-      - meta
-      additionalProperties: false
-    MilestoneListEnvelope:
-      type: object
-      properties:
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/Milestone'
-        meta:
-          $ref: '#/components/schemas/Meta'
-      required:
-      - data
-      - meta
-      additionalProperties: false
-    MilestoneEnvelope:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/Milestone'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

@@ -1,4 +1,4 @@
-import { addMonths, checkLicenceShape, issueLicence, signPayload, canonicalHash, verifyLicence, type Licence } from '../src';
+import { addMonths, checkLicenceShape, checkUpdateEntitlement, issueLicence, signPayload, canonicalHash, verifyLicence, type Licence } from '../src';
 import { newKey, trust } from './helpers';
 
 const key = newKey();
@@ -163,5 +163,24 @@ describe('a licence in its grace period', () => {
     const r = verifyLicence(issue(subscription), { trustedKeys, at: new Date('2027-12-10T00:00:00Z') });
     expect(r).toMatchObject({ valid: true, inGrace: true });
     expect(r.warnings).toHaveLength(1);
+  });
+});
+
+describe('maintenance and update entitlement (11 §4.2, C-003)', () => {
+  const maintained: Licence = { ...perpetual, maintenance_until: '2027-12-01' };
+  it('only a perpetual licence states maintenance_until, a date after its start', () => {
+    expect(checkLicenceShape(maintained)).toEqual([]);
+    expect(checkLicenceShape({ ...subscription, maintenance_until: '2027-06-01' })).toContain('only a perpetual licence has maintenance_until: a subscription includes its updates');
+    expect(checkLicenceShape({ ...perpetual, maintenance_until: 'next year' })).toContain('maintenance_until must be a date (YYYY-MM-DD)');
+    expect(checkLicenceShape({ ...perpetual, maintenance_until: '2026-12-01' })).toContain('maintenance_until must fall after term_start');
+  });
+  it('a perpetual licence installs releases published while maintenance was current, and keeps running without it', () => {
+    expect(checkUpdateEntitlement(maintained, '2027-11-30')).toEqual({ entitled: true });
+    expect(checkUpdateEntitlement(maintained, '2027-12-01')).toMatchObject({ entitled: false, reason: expect.stringMatching(/after maintenance ended on 2027-12-01/) });
+    expect(checkUpdateEntitlement(perpetual, '2027-01-01')).toMatchObject({ entitled: false, reason: expect.stringMatching(/no maintenance/) });
+    expect(checkUpdateEntitlement(subscription, '2027-06-01')).toEqual({ entitled: true });
+    expect(checkUpdateEntitlement(maintained, '1 June')).toMatchObject({ entitled: false });
+    // The licence itself stays valid after maintenance ends.
+    expect(verifyLicence(issue(maintained), { trustedKeys, runningVersion: '2.3.0', at: day('2029-01-01') }).valid).toBe(true);
   });
 });

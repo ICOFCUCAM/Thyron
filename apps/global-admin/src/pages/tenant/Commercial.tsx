@@ -1,4 +1,4 @@
-import { Checkbox, DateField, Select, StatusTag, Table, TextArea, TextField, useI18n, useToast } from '@thyron/ui';
+import { Checkbox, DateField, Link, Select, StatusTag, Table, TextArea, TextField, useI18n, useToast } from '@thyron/ui';
 import { useState } from 'react';
 import { useSession } from '../../app/session.js';
 import { ActionForm } from '../../components/ActionForm.js';
@@ -11,7 +11,7 @@ import type { Contract, Licence, LicenceTerms, ModuleEntitlement, ServiceModule,
 import { EDITIONS } from '../Tenants.js';
 
 const CONTRACT_TYPES = ['master_services', 'programme', 'agency_partner', 'enterprise', 'pilot'] as const;
-const AUTHORITIES = ['commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security'] as const;
+const AUTHORITIES = ['commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security', 'contract_and_security'] as const;
 const CONTRACT_NEXT: Record<string, string[]> = {
   draft: ['negotiation', 'signed', 'terminated'], negotiation: ['signed', 'terminated'], signed: ['active', 'terminated'], active: ['expired', 'terminated'], expired: [], terminated: [],
 };
@@ -29,12 +29,12 @@ function RecordContract({ tenant, onDone }: { tenant: Tenant; onDone: () => void
       submitLabel={t('ga.contracts.recordSubmit')} triggerVariant="primary" reason="none" fields={ids} onOpen={() => setF(empty)}
       validate={() => ({
         reference: f.reference.trim() ? undefined : t('ga.form.required'), contract_type: f.type ? undefined : t('ga.form.required'),
-        approval_authority: f.authority ? undefined : t('ga.form.required'), term_end: f.start && f.end && f.end <= f.start ? t('ga.rules.untilAfterFrom') : undefined,
+        term_end: f.start && f.end && f.end <= f.start ? t('ga.rules.untilAfterFrom') : undefined,
       })}
       onSubmit={async () => {
         // No currency is sent: the database takes the customer's national environment's currency (migration 0027).
         const c = await api.post('/global/contracts', { body: { tenant_id: tenant.id, reference: f.reference.trim(), contract_type: f.type as Contract['contract_type'],
-          approval_authority: f.authority as NonNullable<Contract['approval_authority']>, ...(f.status ? { status: f.status as 'draft' } : {}),
+          ...(f.authority ? { approval_authority: f.authority as NonNullable<Contract['approval_authority']> } : {}), ...(f.status ? { status: f.status as 'draft' } : {}),
           ...(f.start ? { term_start: f.start } : {}), ...(f.end ? { term_end: f.end } : {}) } });
         toast.show({ message: t('ga.contracts.recorded', { reference: c.reference, currency: `${c.currency} (${fmt.displayName(c.currency, 'currency')})` }), tone: 'success' });
       }} onDone={onDone}>
@@ -43,7 +43,7 @@ function RecordContract({ tenant, onDone }: { tenant: Tenant; onDone: () => void
           <TextField id={ids.reference} label={t('ga.field.reference')} required dir="ltr" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} error={errors.fieldError('reference')} />
           <Select id={ids.contract_type} label={t('ga.field.contractType')} required value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} placeholder={t('ga.form.choose')}
             options={CONTRACT_TYPES.map((x) => ({ value: x, label: t(`ga.contractType.${x}`) }))} error={errors.fieldError('contract_type')} />
-          <Select id={ids.approval_authority} label={t('ga.field.approvalAuthority')} required value={f.authority} onChange={(e) => setF({ ...f, authority: e.target.value })} placeholder={t('ga.form.choose')}
+          <Select id={ids.approval_authority} label={t('ga.field.approvalAuthority')} hint={t('ga.contracts.authorityHint')} value={f.authority} onChange={(e) => setF({ ...f, authority: e.target.value })} placeholder={t('ga.contracts.authorityFromMatrix')}
             options={AUTHORITIES.map((x) => ({ value: x, label: t(`ga.authority.${x}`) }))} error={errors.fieldError('approval_authority')} />
           <Select id={ids.status} label={t('ga.field.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} placeholder={t('ga.form.platformDefault')}
             options={['draft', 'negotiation'].map((x) => ({ value: x, label: t(`ui.status.${x}`) }))} error={errors.fieldError('status')} />
@@ -60,22 +60,21 @@ function ChangeContract({ contract, onDone }: { contract: Contract; onDone: () =
   const { t } = useI18n();
   const next = CONTRACT_NEXT[contract.status] ?? [];
   const signedTerms = ['signed', 'active', 'expired', 'terminated'].includes(contract.status);
-  const init = () => ({ status: '', approvedBy: '', value: '', start: contract.term_start ?? '', end: contract.term_end ?? '' });
+  const init = () => ({ status: '', value: '', start: contract.term_start ?? '', end: contract.term_end ?? '' });
   const [f, setF] = useState(init);
   const b = `ga-cc-${contract.id}`;
-  const ids = { status: `${b}-s`, approved_by: `${b}-a`, total_contract_value_minor: `${b}-v`, term_start: `${b}-ts`, term_end: `${b}-te` };
+  const ids = { status: `${b}-s`, total_contract_value_minor: `${b}-v`, term_start: `${b}-ts`, term_end: `${b}-te` };
   if (next.length === 0) return null;
   return (
     <ActionForm triggerLabel={t('ga.action.change')} title={t('ga.contracts.changeTitle', { reference: contract.reference })} description={t('ga.contracts.changeHint')}
       submitLabel={t('ga.action.save')} fields={ids} onOpen={() => setF(init())}
       validate={() => ({
-        approved_by: f.status === 'signed' && !f.approvedBy.trim() ? t('ga.contracts.approvedByRequired') : undefined,
         total_contract_value_minor: f.value && toMinor(f.value, contract.currency) === null ? t('ga.contracts.valueInvalid') : undefined,
       })}
       onSubmit={async (reason) => {
         const minor = f.value ? toMinor(f.value, contract.currency) : null;
         await api.patch('/global/contracts/{contractId}', { path: { contractId: contract.id }, body: { reason,
-          ...(f.status ? { status: f.status as 'signed' } : {}), ...(f.approvedBy.trim() ? { approved_by: f.approvedBy.trim() } : {}),
+          ...(f.status ? { status: f.status as 'signed' } : {}),
           ...(!signedTerms && minor !== null ? { total_contract_value_minor: minor } : {}),
           ...(!signedTerms && f.start && f.start !== contract.term_start ? { term_start: f.start } : {}),
           ...(!signedTerms && f.end && f.end !== contract.term_end ? { term_end: f.end } : {}) } });
@@ -84,7 +83,7 @@ function ChangeContract({ contract, onDone }: { contract: Contract; onDone: () =
         <>
           <Select id={ids.status} label={t('ga.field.newStatus')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} placeholder={t('ga.form.noChange')}
             options={next.map((s) => ({ value: s, label: t(`ui.status.${s}`) }))} error={errors.fieldError('status')} />
-          <TextField id={ids.approved_by} label={t('ga.field.approvedBy')} hint={t('ga.contracts.approvedByHint')} value={f.approvedBy} onChange={(e) => setF({ ...f, approvedBy: e.target.value })} error={errors.fieldError('approved_by')} />
+          {f.status === 'signed' && <p className="thy-field__hint">{t('ga.contracts.signingNeeds')}</p>}
           {!signedTerms && (
             <>
               <TextField id={ids.total_contract_value_minor} label={t('ga.contracts.value', { currency: contract.currency })} hint={t('ga.contracts.valueHint', { currency: contract.currency })}
@@ -333,7 +332,7 @@ export function Commercial({ tenant }: { tenant: Tenant }) {
         <p className="ga-muted">{t('ga.contracts.currencyFromEnvironment')}</p>
         <Table caption={t('ga.contracts.caption')} rows={d.contracts} rowKey={(r) => r.id} empty={t('ga.contracts.none')}
           columns={[
-            { key: 'ref', header: t('ga.field.reference'), rowHeader: true, cell: (r) => <Code>{r.reference}</Code> },
+            { key: 'ref', header: t('ga.field.reference'), rowHeader: true, cell: (r) => <Link href={`/tenants/${tenant.id}/contracts/${r.id}`}><Code>{r.reference}</Code></Link> },
             { key: 'type', header: t('ga.field.contractType'), cell: (r) => t(`ga.contractType.${r.contract_type}`) },
             { key: 'status', header: t('ga.field.status'), cell: (r) => <StatusTag status={r.status} /> },
             { key: 'currency', header: t('ga.field.currency'), cell: (r) => <span data-contract-currency={r.currency}><Code>{r.currency}</Code> {fmt.displayName(r.currency, 'currency')}</span> },

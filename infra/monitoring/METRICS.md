@@ -110,9 +110,14 @@ install; the name is that exporter's).
 | `thyron_ai_gateway_requests_total` | counter | `provider`, `provider_region`, `outcome` (`allowed`, `blocked_residency`, `error`), `deployment_id`, `region`, `national_environment` | to be emitted | LLM provider gateway (`services/core-api/src/ai/gateway.ts`) |
 | `thyron_ai_spend_budget_ratio` | gauge | `tenant_id`, `deployment_id`, `region`, `national_environment` | to be emitted | AI worker or SQL exporter: spend in the budget period divided by the budget (ALR-15) |
 | `thyron_deployment_heartbeat_timestamp_seconds` | gauge | `deployment_status`, `deployment_id`, `region` | to be emitted | Global control plane exporter over `global.deployment_health` (`reported_at`) |
-| `thyron_licence_standing` | gauge | `standing` (`in_term`, `in_grace`, `ended`, `not_started`), `licence_model`, `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `commercial.licence_standing(term_start, term_end)` per active licence, value 1 for its standing |
-| `thyron_licence_term_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `term_end` (subscriptions only; perpetual licences have none) |
-| `thyron_licence_grace_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `term_end + commercial.licence_grace_days()` |
+| `thyron_licence_standing` | gauge | `standing` (`in_term`, `in_grace`, `ended`, `not_started`), `licence_model`, `licence_id`, `deployment_id`, `national_environment` | emitted | Global control plane (M18), the contract-lifecycle check's every round, from `commercial.lifecycle_snapshot()` (migration 0035): `commercial.licence_standing(term_start, term_end)` per active licence, value 1 for its standing; `national_environment` is the customer's country code |
+| `thyron_licence_term_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | emitted | As above: `term_end`, the start of the UTC day (subscriptions only; perpetual licences have none) |
+| `thyron_licence_grace_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | emitted | As above: `term_end + commercial.licence_grace_days()` |
+| `thyron_licence_maintenance_end_timestamp_seconds` | gauge | `maintenance_standing` (`current`, `lapsed`, `none`), `licence_id`, `deployment_id`, `national_environment` | emitted | As above: the end of a perpetual licence's latest maintenance period (exclusive), C-003 |
+| `thyron_licence_renewal_alerts_open` | gauge | `licence_id`, `deployment_id`, `national_environment` | emitted | As above: renewal alerts open or acknowledged, not yet renewed or lapsed (C-011) |
+| `thyron_commercial_lifecycle_last_run_timestamp_seconds` | gauge | `deployment_id`, `region` | emitted | As above: when the check last ran, from any control-plane region (`global.commercial_lifecycle_runs`) |
+| `thyron_commercial_lifecycle_checks_total` | counter | `status` (`ran`, `replica`, `busy`, `recent`), `deployment_id`, `region` | emitted | As above: rounds by outcome |
+| `thyron_commercial_lifecycle_failures_total` | counter | `deployment_id`, `region` | emitted | As above: rounds that failed |
 | `thyron_data_export_overdue_requests` | gauge | `tenant_id`, `deployment_id`, `region`, `national_environment` | to be emitted | Commercial exporter: requests in `requested` or `in_progress` with `due_at < now()` |
 
 ### Regions and autoscaling (M15)

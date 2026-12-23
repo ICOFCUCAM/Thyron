@@ -34,7 +34,7 @@ import type { Pool } from 'pg';
 import { AuthGuard, STAFF_VERIFIER, TOKEN_VERIFIER } from './auth/auth.guard';
 import { RolesGuard } from './auth/roles.guard';
 import type { TokenVerifier } from './auth/token-verifier';
-import { APP_CONFIG, partnerExpirySpacingSeconds, type AppConfig } from './config/config';
+import { APP_CONFIG, commercialLifecycleSpacingSeconds, partnerExpirySpacingSeconds, type AppConfig } from './config/config';
 import { DbService, PG_POOL } from './db/db.service';
 import { STAFF_POOL, StaffDbService } from './db/staff-db.service';
 import { GlobalAdminController } from './global/admin.controller';
@@ -53,6 +53,10 @@ import { FinanceController } from './global/finance.controller';
 import { CapacityController } from './commercial/capacity.controller';
 import { TenantRateLimitGuard } from './commercial/capacity';
 import { PARTNER_EXPIRY_POOL, PARTNER_EXPIRY_SETTINGS, PartnerExpiryRunner } from './global/partner-expiry.runner';
+import { ContractLifecycleController } from './global/contract-lifecycle.controller';
+import { COMMERCIAL_LIFECYCLE_POOL, COMMERCIAL_LIFECYCLE_SETTINGS, CommercialLifecycleRunner } from './global/commercial-lifecycle.runner';
+import { CommercialLifecycleController } from './organisation/commercial-lifecycle.controller';
+import { OwnMentionController } from './intelligence/own-mention.controller';
 
 export interface AppDeps {
   config: AppConfig;
@@ -72,6 +76,8 @@ export interface AppDeps {
   evidenceStore?: EvidenceStore;
   /** The partner-expiry check's own login (M16, migration 0032): the global control plane (and development). Without it, the check is off here. */
   partnerExpiryPool?: Pool | null;
+  /** The contract-lifecycle check's own login (M18, migration 0035): the global control plane (and development). Without it, the check is off here. */
+  commercialLifecyclePool?: Pool | null;
   /** Prometheus series of this process (M15). Default: a registry of its own. */
   metrics?: MetricsRegistry;
   /** Public-information collector types (M17, migration 0034). Default: feed, web page and platform API (adapters from configuration). */
@@ -91,7 +97,8 @@ export class AppModule {
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
-        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController],
+        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController,
+        ContractLifecycleController, CommercialLifecycleController, OwnMentionController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -126,6 +133,9 @@ export class AppModule {
         { provide: PARTNER_EXPIRY_SETTINGS, useValue: { noticeDays: deps.config.PARTNER_EXPIRY_NOTICE_DAYS, region: deps.config.THYRON_REGION ?? null,
           minSpacingSeconds: partnerExpirySpacingSeconds(deps.config) } },
         PartnerExpiryRunner,
+        { provide: COMMERCIAL_LIFECYCLE_POOL, useValue: deps.commercialLifecyclePool ?? null },
+        { provide: COMMERCIAL_LIFECYCLE_SETTINGS, useValue: { region: deps.config.THYRON_REGION ?? null, minSpacingSeconds: commercialLifecycleSpacingSeconds(deps.config) } },
+        CommercialLifecycleRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_GUARD, useClass: TenantRateLimitGuard },

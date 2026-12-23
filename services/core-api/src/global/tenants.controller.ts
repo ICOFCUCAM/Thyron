@@ -16,6 +16,8 @@ const reason = z.string().trim().min(5).max(500);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD');
 const TENANT_TYPES = ['government', 'enterprise', 'agency', 'ngo', 'international_organisation', 'political_organisation'] as const;
 const EDITIONS = ['institutional', 'enterprise', 'agency', 'national', 'sovereign'] as const;
+const AUTHORITIES = ['commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security',
+  'contract_and_security'] as const;
 
 const Onboard = z.strictObject({
   national_environment_id: z.guid(), tenant_type: z.enum(TENANT_TYPES), edition: z.enum(EDITIONS), legal_name: z.string().trim().min(2).max(200),
@@ -26,12 +28,22 @@ const TenantUpdate = z.strictObject({ legal_name: z.string().trim().min(2).max(2
   vetting_level: z.enum(['standard', 'enhanced']).optional(), vetted_by: z.string().trim().min(2).max(200).optional(), reason });
 const ContractCreate = z.strictObject({ tenant_id: z.guid(), reference: z.string().trim().min(1).max(80),
   contract_type: z.enum(['master_services', 'programme', 'agency_partner', 'enterprise', 'pilot']),
-  approval_authority: z.enum(['commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security']),
+  /** Optional: by default the authority the §16 matrix gives the contract's edition (global.approval_rules, migration 0035). A stricter one may be named. */
+  approval_authority: z.enum(AUTHORITIES).optional(),
+  /** Optional: the customer's edition by default. */
+  edition: z.enum(EDITIONS).optional(),
   status: z.enum(['draft', 'negotiation']).default('draft'), term_start: date.optional(), term_end: date.optional(),
-  currency: z.string().regex(/^[A-Z]{3}$/).optional(), total_contract_value_minor: z.number().int().min(0).optional() });
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(), total_contract_value_minor: z.number().int().min(0).optional(),
+  renewal_notice_days: z.array(z.number().int().min(1).max(365)).min(1).max(5).optional() });
+/**
+ * Who approved a contract is never typed in: signing needs the named approvals
+ * (POST /global/contracts/{id}/approvals) and the database writes approved_by
+ * from them (migration 0035).
+ */
 const ContractUpdate = z.strictObject({ status: z.enum(['negotiation', 'signed', 'active', 'expired', 'terminated']).optional(),
-  approved_by: z.string().trim().min(2).max(200).optional(), signed_at: z.iso.datetime({ offset: true }).optional(),
-  term_start: date.optional(), term_end: date.optional(), total_contract_value_minor: z.number().int().min(0).optional(), reason });
+  signed_at: z.iso.datetime({ offset: true }).optional(), approval_authority: z.enum(AUTHORITIES).optional(), edition: z.enum(EDITIONS).optional(),
+  term_start: date.optional(), term_end: date.optional(), total_contract_value_minor: z.number().int().min(0).optional(),
+  renewal_notice_days: z.array(z.number().int().min(1).max(365)).min(1).max(5).optional(), reason });
 const LicenceCreate = z.strictObject({ contract_id: z.guid(), licence_model: z.enum(['subscription', 'perpetual']), edition: z.enum(EDITIONS),
   licensed_entity: z.string().trim().min(2).max(200), licensed_version_scope: z.string().trim().min(1).max(40).optional(),
   term_months: z.union([z.literal(12), z.literal(36), z.literal(60)]).optional(), term_start: date,
@@ -69,8 +81,8 @@ async function patch(c: PoolClient, table: string, id: string, b: Record<string,
 
 const TENANT = `id, national_environment_id, tenant_type, edition, legal_name, registration_country, status, publishing_suspended,
   vetting_level, vetted_by, vetted_at, created_at`;
-const CONTRACT = `id, tenant_id, reference, contract_type, status, approval_authority, approved_by, signed_at, to_char(term_start, 'YYYY-MM-DD') AS term_start,
-  to_char(term_end, 'YYYY-MM-DD') AS term_end, currency, total_contract_value_minor, created_at`;
+const CONTRACT = `id, tenant_id, reference, contract_type, edition, status, approval_authority, approved_by, signed_at, to_char(term_start, 'YYYY-MM-DD') AS term_start,
+  to_char(term_end, 'YYYY-MM-DD') AS term_end, currency, total_contract_value_minor, renewal_notice_days, created_by, created_at`;
 const LICENCE = `id, tenant_id, contract_id, licence_model, edition, licensed_entity, licensed_version_scope, term_months, to_char(term_start, 'YYYY-MM-DD') AS term_start,
   to_char(term_end, 'YYYY-MM-DD') AS term_end, exclusive, transferable, status, created_at`;
 const TERMS = `licence_id, tenant_id, jurisdictions, environments, institutional_users, connected_accounts, api_requests_per_minute, data_limits, deployment_model,
@@ -159,17 +171,23 @@ export class TenantsController {
   async createContract(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentStaff() s: StaffPrincipal, @Body() body: unknown) {
     const b = parseBody(ContractCreate, body);
     const row = await this.db.tx(s, async (c) => {
-      const r = (await c.query(`INSERT INTO commercial.contracts (tenant_id, reference, contract_type, approval_authority, status, term_start, term_end, currency, total_contract_value_minor)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${CONTRACT}`, [b.tenant_id, b.reference, b.contract_type, b.approval_authority, b.status,
-        b.term_start ?? null, b.term_end ?? null, b.currency ?? null, b.total_contract_value_minor ?? null])).rows[0];
-      await auditStaff(c, req, s, { action: 'commercial.contract.created', objectType: 'contract', objectId: r.id, details: { tenant_id: r.tenant_id, reference: r.reference } });
+      const r = (await c.query(`INSERT INTO commercial.contracts (tenant_id, reference, contract_type, approval_authority, status, term_start, term_end, currency,
+          total_contract_value_minor, edition, renewal_notice_days) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::int[], '{90,30}'))
+        RETURNING ${CONTRACT}`, [b.tenant_id, b.reference, b.contract_type, b.approval_authority ?? null, b.status,
+        b.term_start ?? null, b.term_end ?? null, b.currency ?? null, b.total_contract_value_minor ?? null, b.edition ?? null, b.renewal_notice_days ?? null])).rows[0];
+      await auditStaff(c, req, s, { action: 'commercial.contract.created', objectType: 'contract', objectId: r.id,
+        details: { tenant_id: r.tenant_id, reference: r.reference, edition: r.edition, approval_authority: r.approval_authority } });
       return r;
     });
     res.status(201).setHeader('Location', `/api/v1/global/contracts/${row.id}`);
     return envelope(req, row);
   }
 
-  /** Negotiation, signature (with who approved it), activation and the end. Signed terms change only by amendment. */
+  /**
+   * Negotiation, signature, activation and the end. Signing needs the
+   * contract's §9.1 documents and the named approvals its authority needs on
+   * its current terms (migration 0035). Signed terms change only by amendment.
+   */
   @Patch('contracts/:contractId')
   @Staff('commercial_admin')
   async updateContract(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('contractId') id: string, @Body() body: unknown) {
@@ -177,7 +195,8 @@ export class TenantsController {
     const b = parseBody(ContractUpdate, body) as Record<string, unknown> & { reason: string };
     const changes = { ...b, signed_at: b.status === 'signed' && b.signed_at === undefined ? new Date().toISOString() : b.signed_at };
     const row = await this.db.tx(s, async (c) => {
-      const { row: r, cols } = await patch(c, 'commercial.contracts', id, changes, ['status', 'approved_by', 'signed_at', 'term_start', 'term_end', 'total_contract_value_minor'], CONTRACT);
+      const { row: r, cols } = await patch(c, 'commercial.contracts', id, changes, ['status', 'signed_at', 'approval_authority', 'edition', 'term_start', 'term_end',
+        'total_contract_value_minor', 'renewal_notice_days'], CONTRACT);
       await auditStaff(c, req, s, { action: 'commercial.contract.updated', objectType: 'contract', objectId: id, reason: b.reason, details: { tenant_id: r.tenant_id, fields: cols, status: r.status },
         event: b.status === 'signed' ? { type: 'commercial.contract.signed', aggregateId: id, payload: { contract_id: id, tenant_id: r.tenant_id, approved_by: r.approved_by, signed_at: r.signed_at } } : undefined });
       return r;

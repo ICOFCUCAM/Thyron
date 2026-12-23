@@ -19,6 +19,12 @@ import { isValidRange, isValidVersion, satisfies } from './semver';
  *    term_end + 30 days (exclusive).
  *  - perpetual: never expires (spec 10 §6.3, spec 11 §17); valid from
  *    term_start, and only for running versions inside licensed_version_scope.
+ *    Its maintenance (spec 11 §4.2, C-003; commercial.maintenance_periods,
+ *    migration 0035) decides which later releases it may install:
+ *    maintenance_until is the end (exclusive) of its latest maintenance
+ *    period, and a release published before that day is an update it is
+ *    entitled to (checkUpdateEntitlement). Without maintenance it keeps
+ *    running, with no updates.
  * Days are UTC calendar days.
  */
 
@@ -51,6 +57,13 @@ export interface Licence {
    * on a suspended or terminated contract for longer than that.
    */
   refresh_by?: string;
+  /**
+   * Perpetual licences only, optional: the end (exclusive) of the latest
+   * maintenance period, commercial.updates_entitled_until() (migration 0035).
+   * Releases published before it may be installed; the licence itself never
+   * depends on it.
+   */
+  maintenance_until?: string;
   deployment_model: (typeof DEPLOYMENT_MODELS)[number];
   jurisdictions: string[];
   environments: number;
@@ -116,6 +129,11 @@ export function checkLicenceShape(l: unknown): string[] {
     else if (isDate(l.term_start) && SUBSCRIPTION_TERMS.includes(l.term_months as never) && l.term_end !== addMonths(l.term_start, l.term_months as number))
       p.push(`term_end must be term_start plus ${String(l.term_months)} months (${addMonths(l.term_start, l.term_months as number)})`);
   }
+  if (l.maintenance_until !== undefined) {
+    if (l.licence_model !== 'perpetual') p.push('only a perpetual licence has maintenance_until: a subscription includes its updates');
+    else if (!isDate(l.maintenance_until)) p.push('maintenance_until must be a date (YYYY-MM-DD)');
+    else if (isDate(l.term_start) && l.maintenance_until <= l.term_start) p.push('maintenance_until must fall after term_start');
+  }
   if (l.refresh_by !== undefined) {
     if (l.licence_model !== 'subscription') p.push('only a subscription can have refresh_by: perpetual licences must keep running');
     else if (!isDate(l.refresh_by)) p.push('refresh_by must be a date (YYYY-MM-DD)');
@@ -151,6 +169,26 @@ export interface LicenceCheckOptions {
   module?: string;
   /** A verified cancellation list (verifyRevocationList): a licence it lists is refused from the entry's effective date. */
   revocations?: RevocationList;
+}
+
+export interface UpdateEntitlement { entitled: boolean; reason?: string }
+
+/**
+ * Whether a licence may install a release published on releasedOn
+ * (YYYY-MM-DD, UTC): a subscription in its term receives every release; a
+ * perpetual licence only those published while its maintenance was current
+ * (before maintenance_until), as commercial.release_entitlement decides
+ * (C-003). The release must also satisfy licensed_version_scope, which
+ * verifyLicence checks for the running version.
+ */
+export function checkUpdateEntitlement(l: Licence, releasedOn: string): UpdateEntitlement {
+  if (!isDate(releasedOn)) return { entitled: false, reason: 'the release date must be a date (YYYY-MM-DD)' };
+  if (l.licence_model === 'subscription') return { entitled: true };
+  if (l.maintenance_until === undefined) return { entitled: false, reason: 'the perpetual licence has no maintenance: it keeps running its licensed versions, without updates' };
+  if (releasedOn >= l.maintenance_until) {
+    return { entitled: false, reason: `the release was published on ${releasedOn}, after maintenance ended on ${l.maintenance_until}: renew maintenance to install it` };
+  }
+  return { entitled: true };
 }
 
 /** Days a subscription stays valid after term_end, by the owner's decision (ADR-0035). */

@@ -161,5 +161,8 @@
   "ui.status.paid": "Payée",
   "ui.status.recognised": "Comptabilisé",
   "ui.status.running": "En cours",
-  "ui.status.void": "Annulée"
+  "ui.status.void": "Annulée",
+  "ui.status.applied": "Appliqué",
+  "ui.status.lapsed": "Échu",
+  "ui.status.renewed": "Renouvelé"
 }

@@ -27,6 +27,19 @@ export type PartnerExpiringCertification = S['PartnerExpiringCertification'];
 export type PartnerExpiryResult = S['PartnerExpiryResult'];
 export type PartnerRegistryChange = S['PartnerRegistryChange'];
 export type SupportArrangement = S['SupportArrangement'];
+export type ApprovalMatrix = S['ApprovalMatrix'];
+export type ApproverCapacity = S['ApproverCapacity'];
+export type ContractLifecycle = S['ContractLifecycle'];
+export type ContractDocument = S['ContractDocument'];
+export type ContractApproval = S['ContractApproval'];
+export type ContractAmendment = S['ContractAmendment'];
+export type Milestone = S['Milestone'];
+export type SlaCommitment = S['SlaCommitment'];
+export type IpSchedule = S['IpSchedule'];
+export type Subcontract = S['Subcontract'];
+export type MaintenancePeriod = S['MaintenancePeriod'];
+export type ReleaseEntitlements = S['ReleaseEntitlements'];
+export type RenewalAlert = S['RenewalAlert'];
 
 /** The configuration package (national.configuration_package, migration 0014): the contract types it as an open object. */
 export interface ConfigurationPackage {

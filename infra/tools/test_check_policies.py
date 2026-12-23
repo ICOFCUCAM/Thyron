@@ -459,6 +459,15 @@ class RegionPolicies(unittest.TestCase):
         find(docs, "ExternalSecret", "worker")["spec"]["data"].append({"secretKey": "PARTNER_EXPIRY_DATABASE_URL", "remoteRef": {"key": "x"}})
         self.assertTrue(any("a data plane holds no PARTNER_EXPIRY_DATABASE_URL" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
 
+    def test_contract_lifecycle_check_runs_on_the_control_plane(self):
+        docs = copy.deepcopy(self.ca)
+        secret = find(docs, "ExternalSecret", "worker")
+        secret["spec"]["data"] = [x for x in secret["spec"]["data"] if x["secretKey"] != "COMMERCIAL_LIFECYCLE_DATABASE_URL"]
+        self.assertTrue(any("COMMERCIAL_LIFECYCLE_DATABASE_URL, the check's own login" in e for e in self.errors(docs, "control-plane-region-a", "K16")))
+        docs = copy.deepcopy(self.prod)
+        find(docs, "ExternalSecret", "worker")["spec"]["data"].append({"secretKey": "COMMERCIAL_LIFECYCLE_DATABASE_URL", "remoteRef": {"key": "x"}})
+        self.assertTrue(any("a data plane holds no COMMERCIAL_LIFECYCLE_DATABASE_URL" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+
     def test_one_control_plane_overlay_per_region(self):
         def check(planes):
             r = cp.Report()

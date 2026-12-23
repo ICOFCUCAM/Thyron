@@ -188,6 +188,15 @@ const schema = z.object({
   API_RATE_LIMIT_CACHE_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
   API_USAGE_FLUSH_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
   /**
+   * The contract-lifecycle check (M18, migration 0035): renewal alerts at the
+   * contracted notice windows, maintenance periods lapsing, amendments applied
+   * on their effective date, and the licence metrics. Its own login, a member
+   * of thyron_commercial_lifecycle only, on the global control plane (and in
+   * development); never on a data plane.
+   */
+  COMMERCIAL_LIFECYCLE_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
+  COMMERCIAL_LIFECYCLE_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
+  /**
    * Evidence (M9 part 2, M14; ADR-0033): where evidence objects and data
    * export files are kept, write-once. 'fs' keeps each object read-only under
    * EVIDENCE_STORE_DIR, named by tenant and SHA-256 (development and tests).
@@ -277,6 +286,9 @@ const schema = z.object({
   if (c.THYRON_PLANE === 'data' && c.PARTNER_EXPIRY_DATABASE_URL !== undefined) {
     ctx.addIssue({ code: 'custom', path: ['PARTNER_EXPIRY_DATABASE_URL'], message: 'the partner-expiry check runs on the global control plane, not a data plane' });
   }
+  if (c.THYRON_PLANE === 'data' && c.COMMERCIAL_LIFECYCLE_DATABASE_URL !== undefined) {
+    ctx.addIssue({ code: 'custom', path: ['COMMERCIAL_LIFECYCLE_DATABASE_URL'], message: 'the contract-lifecycle check runs on the global control plane, not a data plane' });
+  }
   if (c.THYRON_PLANE !== 'control' && c.CONTROL_PLANE_REGIONS.length > 0) {
     ctx.addIssue({ code: 'custom', path: ['CONTROL_PLANE_REGIONS'], message: 'only the control plane runs in several regions; a data plane stays in its own region' });
   }
@@ -362,6 +374,11 @@ export function isControlPlane(c: AppConfig): boolean {
  */
 export function partnerExpirySpacingSeconds(c: AppConfig): number {
   return Math.min(86400, Math.floor((c.PARTNER_EXPIRY_INTERVAL_MS * 0.9) / 1000));
+}
+
+/** The contract-lifecycle check's spacing (M18): as the partner-expiry check's, about once per interval across regions. */
+export function commercialLifecycleSpacingSeconds(c: AppConfig): number {
+  return Math.min(86400, Math.floor((c.COMMERCIAL_LIFECYCLE_INTERVAL_MS * 0.9) / 1000));
 }
 
 /** Validates the environment at start-up. Error text names fields, never values. */

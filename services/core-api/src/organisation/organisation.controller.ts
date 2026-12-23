@@ -47,8 +47,8 @@ const ENG = `id, tenant_id, client_organisation_id, services, scope, content_res
   to_char(ends_on, 'YYYY-MM-DD') AS ends_on, status, created_at`;
 const INV = 'id, tenant_id, workspace_id, email, role_code, status, invited_by, expires_at, created_at, accepted_at, revoked_at';
 const MEM = 'id, tenant_id, user_id, workspace_id, role_code, status, granted_by, granted_at, expires_at, revoked_by, revoked_at';
-const CONTRACT = `id, tenant_id, reference, contract_type, status, approval_authority, approved_by, signed_at, to_char(term_start, 'YYYY-MM-DD') AS term_start,
-  to_char(term_end, 'YYYY-MM-DD') AS term_end, currency, total_contract_value_minor, created_at`;
+const CONTRACT = `id, tenant_id, reference, contract_type, edition, status, approval_authority, approved_by, signed_at, to_char(term_start, 'YYYY-MM-DD') AS term_start,
+  to_char(term_end, 'YYYY-MM-DD') AS term_end, currency, total_contract_value_minor, renewal_notice_days, created_at`;
 const LICENCE = `id, tenant_id, contract_id, licence_model, edition, licensed_entity, licensed_version_scope, term_months, to_char(term_start, 'YYYY-MM-DD') AS term_start,
   to_char(term_end, 'YYYY-MM-DD') AS term_end, exclusive, transferable, status, created_at`;
 const ENTITLEMENT = 'id, tenant_id, licence_id, module_code, workspace_id, enabled, limits, activated_at, deactivated_at, charge_minor, charge_currency, charge_period';

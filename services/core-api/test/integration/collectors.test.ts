@@ -221,7 +221,9 @@ describe('collection', () => {
     first = await collectors().runDue(20);
     expect(first).toHaveLength(7);
     expect(by('news-feed')).toMatchObject({ outcome: 'collected', seen: 3, created: 2, duplicate: 0, unmatched: 1 });
-    expect(by('closed-page')).toMatchObject({ outcome: 'refused', reason: 'robots_disallowed', requests: 0 });   // robots.txt already read for this origin
+    // At most the origin's robots.txt: whichever source of this origin runs first reads it (sources run in id order), and it is cached for the rest.
+    expect(by('closed-page')).toMatchObject({ outcome: 'refused', reason: 'robots_disallowed' });
+    expect(by('closed-page').requests).toBeLessThanOrEqual(1);
     expect(by('big-feed')).toMatchObject({ outcome: 'refused', reason: 'oversize' });
     expect(by('wrong-type')).toMatchObject({ outcome: 'refused', reason: 'content_type' });
     expect(by('moved-feed')).toMatchObject({ outcome: 'refused', reason: 'redirect_not_allowed' });

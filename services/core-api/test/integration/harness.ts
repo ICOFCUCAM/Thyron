@@ -33,6 +33,7 @@ export const LOGIN_PASSWORD = 'integration-only';
 const STAFF_LOGIN_ROLE = 'thyron_staff_it';
 export const WORKER_LOGIN_ROLE = 'thyron_worker_it';
 const PARTNER_EXPIRY_LOGIN_ROLE = 'thyron_partner_expiry_it';
+const COMMERCIAL_LIFECYCLE_LOGIN_ROLE = 'thyron_commercial_lifecycle_it';
 
 const EXTRA_FIXTURES = `
 INSERT INTO identity.users (id, external_identity_id, email, display_name) VALUES
@@ -53,6 +54,9 @@ DO $$ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${PARTNER_EXPIRY_LOGIN_ROLE}') THEN
     CREATE ROLE ${PARTNER_EXPIRY_LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_partner_expiry;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${COMMERCIAL_LIFECYCLE_LOGIN_ROLE}') THEN
+    CREATE ROLE ${COMMERCIAL_LIFECYCLE_LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_commercial_lifecycle;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${STAFF_LOGIN_ROLE}') THEN
     CREATE ROLE ${STAFF_LOGIN_ROLE} LOGIN NOINHERIT PASSWORD '${LOGIN_PASSWORD}';
@@ -94,6 +98,8 @@ export interface HarnessOptions {
   worker?: boolean;
   /** Gives the partner-expiry check its own thyron_partner_expiry login (the control plane's, M16). */
   partnerExpiry?: boolean;
+  /** Gives the contract-lifecycle check its own thyron_commercial_lifecycle login (the control plane's, M18). */
+  commercialLifecycle?: boolean;
 }
 
 export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> {
@@ -131,7 +137,9 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     database: DB, user: WORKER_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 3 }) : null;
   const partnerExpiryPool = opts.partnerExpiry ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
     database: DB, user: PARTNER_EXPIRY_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 1 }) : null;
-  const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config), workerPool, partnerExpiryPool, llm: opts.llm ?? null,
+  const commercialLifecyclePool = opts.commercialLifecycle ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
+    database: DB, user: COMMERCIAL_LIFECYCLE_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 1 }) : null;
+  const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config), workerPool, partnerExpiryPool, commercialLifecyclePool, llm: opts.llm ?? null,
     staffPool, staffVerifier: opts.staff ? new TokenVerifier(staffVerifierConfig(config)) : null,
     vault: opts.vault ?? new MemoryVault(), connectors: opts.connectors ?? new ConnectorRegistry(new Map()) });
   await app.init();

@@ -56,13 +56,22 @@ export interface DeploymentWanted {
   ai_processing_locations?: string[]; customer_managed_keys?: boolean; vendor_access?: string; transfer_mechanism?: string | null;
 }
 
+export interface PilotDocument { document_type: string; storage_key: string; content_sha256: string; title?: string }
+
 export interface PilotDefinition {
   format: 'thyron.pilot/1';
   country: string;
   customer: { legal_name: string; tenant_type: string; edition: string; registration_country?: string; owner_email: string;
     vetting?: { level: 'standard' | 'enhanced'; vetted_by: string } };
-  contract: { reference: string; approval_authority: string; term_start: string; term_end: string; total_contract_value_minor?: number | null;
-    signature?: { approved_by: string; signed_at?: string } | null };
+  contract: { reference: string; approval_authority?: string; term_start: string; term_end: string; total_contract_value_minor?: number | null;
+    /**
+     * Set once the contract is signed by both parties. The documents are the
+     * signed §9.1 documents, recorded (by reference and SHA-256) if not yet
+     * recorded. Who approved it is never written here: the approvers record
+     * their own approvals in the global administration (migration 0035, §16),
+     * and the database derives approved_by from them.
+     */
+    signature?: { signed_at?: string; documents?: PilotDocument[] } | null };
   licence: { licence_model: 'subscription' | 'perpetual'; licensed_entity: string; term_months?: number; term_start: string; licensed_version_scope?: string;
     terms: { jurisdictions: string[]; environments: number; institutional_users: number; connected_accounts?: number; api_requests_per_minute?: number;
       data_limits?: Record<string, number>; deployment_model: string; affiliates?: string[]; subcontracting_rights?: string | null; partner_rights?: string | null;
@@ -623,8 +632,9 @@ async function run(api: Api, cfg: NationalConfig, pilot: PilotDefinition, tk: To
   const contracts = await api.list(`/global/contracts?tenant_id=${tenant.id}`, tk.commercial);
   let contract = contracts.find((x) => x.reference === k.reference);
   if (!contract) {
-    contract = await api.write('contract', 'create', `${k.reference}: pilot, ${k.term_start} to ${k.term_end}, in ${currency}, approval ${k.approval_authority}`, 'POST', '/global/contracts',
-      tk.commercial, { tenant_id: tenant.id, reference: k.reference, contract_type: 'pilot', approval_authority: k.approval_authority, term_start: k.term_start, term_end: k.term_end,
+    contract = await api.write('contract', 'create', `${k.reference}: pilot, ${k.term_start} to ${k.term_end}, in ${currency}${k.approval_authority ? `, approval ${k.approval_authority}` : ''}`,
+      'POST', '/global/contracts', tk.commercial, { tenant_id: tenant.id, reference: k.reference, contract_type: 'pilot',
+        ...(k.approval_authority ? { approval_authority: k.approval_authority } : {}), term_start: k.term_start, term_end: k.term_end,
         currency, ...(k.total_contract_value_minor != null ? { total_contract_value_minor: k.total_contract_value_minor } : {}) });
     if (!contract) contract = { id: null, status: 'draft', currency, term_start: k.term_start };
   } else {
@@ -642,9 +652,30 @@ async function run(api: Api, cfg: NationalConfig, pilot: PilotDefinition, tk: To
   }
   out.ids.contract = contract.id;
   if (['draft', 'negotiation'].includes(contract.status)) {
-    if (!k.signature) block(`contract ${k.reference} is ${contract.status}: record who approved and signed it (contract.signature) once it is signed, then run again`);
-    contract = (await api.write('contract', 'update', `${k.reference}: signed, approved by ${k.signature!.approved_by}`, 'PATCH', `/global/contracts/${contract.id}`, tk.commercial,
-      { status: 'signed', approved_by: k.signature!.approved_by, ...(k.signature!.signed_at ? { signed_at: k.signature!.signed_at } : {}), reason: pilotWhy })) ?? { ...contract, status: 'signed' };
+    if (!k.signature) block(`contract ${k.reference} is ${contract.status}: once it is signed, list its signed documents in contract.signature, then run again`);
+    if (!contract.id) block('dry run: the contract does not exist yet');
+    // The signed documents (§9.1), each recorded once.
+    const recorded = await api.list(`/global/contracts/${contract.id}/documents`, tk.commercial);
+    for (const d of k.signature!.documents ?? []) {
+      if (recorded.some((x) => x.document_type === d.document_type && x.content_sha256 === d.content_sha256)) {
+        api.note('contract document', 'unchanged', `${d.document_type} is recorded`);
+        continue;
+      }
+      await api.write('contract document', 'create', `${k.reference}: ${d.document_type}`, 'POST', `/global/contracts/${contract.id}/documents`, tk.commercial,
+        { document_type: d.document_type, storage_key: d.storage_key, content_sha256: d.content_sha256, ...(d.title ? { title: d.title } : {}), reason: pilotWhy });
+    }
+    if (!ctx.dry) {
+      const lc = await api.get(`/global/contracts/${contract.id}/lifecycle`, tk.commercial);
+      if (!lc.signable) {
+        const missing = lc.missing_documents.signature as string[];
+        const unmet = (lc.approval.unmet as { capacity: string }[]).map((u) => u.capacity);
+        block(`contract ${k.reference} cannot be signed yet: ${[missing.length ? `documents missing (${missing.join(', ')})` : '',
+          unmet.length ? `approvals to record in the global administration, by someone other than its recorder (${[...new Set(unmet)].join(', ')})` : '',
+          lc.draft_ip_schedules > 0 ? 'IP schedules to approve' : ''].filter(Boolean).join('; ')}; then run again`);
+      }
+    }
+    contract = (await api.write('contract', 'update', `${k.reference}: signed, under its recorded approvals`, 'PATCH', `/global/contracts/${contract.id}`, tk.commercial,
+      { status: 'signed', ...(k.signature!.signed_at ? { signed_at: k.signature!.signed_at } : {}), reason: pilotWhy })) ?? { ...contract, status: 'signed' };
   }
   if (contract.status === 'signed' && contract.term_start <= ctx.today) {
     contract = (await api.write('contract', 'update', `${k.reference}: active (its term has started)`, 'PATCH', `/global/contracts/${contract.id}`, tk.commercial,

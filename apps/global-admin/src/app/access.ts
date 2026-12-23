@@ -72,4 +72,6 @@ export const can = {
   commercial: (r: StaffRole) => r === 'commercial_admin',
   /** The partner registry and certifications (M15): super administrators keep them; every staff role reads them. */
   managePartners: (r: StaffRole) => r === 'platform_super_admin',
+  /** The approval matrix and the named approvers (M18): super administrators name them; commercial administrators read them. */
+  readApprovers: (r: StaffRole) => r === 'platform_super_admin' || r === 'commercial_admin',
 };

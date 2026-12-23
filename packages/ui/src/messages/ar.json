@@ -161,5 +161,8 @@
   "ui.status.paid": "مدفوعة",
   "ui.status.recognised": "معترف به",
   "ui.status.running": "جارٍ",
-  "ui.status.void": "ملغاة"
+  "ui.status.void": "ملغاة",
+  "ui.status.applied": "مطبَّق",
+  "ui.status.lapsed": "منتهٍ",
+  "ui.status.renewed": "مجدَّد"
 }

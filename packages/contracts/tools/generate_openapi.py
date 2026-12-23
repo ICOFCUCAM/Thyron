@@ -435,18 +435,31 @@ S['Report'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'report_type'
     ['id', 'workspace_id', 'report_type', 'title', 'status'])
 
 # ---------------------------------------------------------------- commercial
+AUTHORITIES = ('commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security', 'contract_and_security')
+NOTICE_DAYS = {'type': 'array', 'items': T('int', minimum=1, maximum=365), 'minItems': 1, 'maxItems': 5,
+    'description': 'Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment once signed'}
 S['Contract'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'reference': T('text'), 'contract_type': E('master_services', 'programme', 'agency_partner', 'enterprise', 'pilot'),
+    'edition': E(*EDITIONS, description='The edition the contract is for: the customer\'s by default. Its §16 approval authority follows from it.'),
     'status': E('draft', 'negotiation', 'signed', 'active', 'expired', 'terminated'),
-    'approval_authority': E('commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security'),
-    'approved_by': NUL(T('text')), 'signed_at': NUL(T('ts')), 'term_start': NUL(T('date')), 'term_end': NUL(T('date')), 'currency': T('cur'),
-    'total_contract_value_minor': NUL(T('int', minimum=0, description='Minor currency units')), 'created_at': T('ts')}, ['id', 'tenant_id', 'reference', 'contract_type', 'status', 'currency'])
+    'approval_authority': E(*AUTHORITIES),
+    'approved_by': NUL(T('text', description='Written by the database from the named approvals when the contract is signed (migration 0035)')),
+    'signed_at': NUL(T('ts')), 'term_start': NUL(T('date')), 'term_end': NUL(T('date')), 'currency': T('cur'),
+    'total_contract_value_minor': NUL(T('int', minimum=0, description='Minor currency units')), 'renewal_notice_days': NOTICE_DAYS,
+    'created_by': NUL(T('uuid', description='Staff only: the commercial administrator who recorded it, never one of its approvers')), 'created_at': T('ts')},
+    ['id', 'tenant_id', 'reference', 'contract_type', 'status', 'currency'])
 S['ContractCreate'] = obj({'tenant_id': T('uuid'), 'reference': T('text'), 'contract_type': E('master_services', 'programme', 'agency_partner', 'enterprise', 'pilot'),
-    'approval_authority': E('commercial_management', 'commercial_and_legal', 'executive_and_legal', 'board_or_delegated', 'board', 'executive_legal_security'),
-    'status': E('draft', 'negotiation'), 'term_start': T('date'), 'term_end': T('date'), 'currency': T('cur'), 'total_contract_value_minor': T('int', minimum=0)},
-    ['tenant_id', 'reference', 'contract_type', 'approval_authority'], 'A contract is recorded as a draft or in negotiation, then signed.')
-S['ContractUpdate'] = obj({'status': E('negotiation', 'signed', 'active', 'expired', 'terminated'), 'approved_by': T('text'), 'signed_at': T('ts', description='Default: now, when signing'),
-    'term_start': T('date'), 'term_end': T('date'), 'total_contract_value_minor': T('int', minimum=0), 'reason': T('text', minLength=5, maxLength=500)}, ['reason'],
-    'Signing needs approved_by. Once signed, the terms change only by amendment.')
+    'approval_authority': E(*AUTHORITIES, description='Default: the authority the §16 matrix gives the edition (GET /global/approval-matrix). A further authority may be named.'),
+    'edition': E(*EDITIONS, description='Default: the customer\'s edition'),
+    'status': E('draft', 'negotiation'), 'term_start': T('date'), 'term_end': T('date'), 'currency': T('cur'), 'total_contract_value_minor': T('int', minimum=0),
+    'renewal_notice_days': NOTICE_DAYS},
+    ['tenant_id', 'reference', 'contract_type'], 'A contract is recorded as a draft or in negotiation, then signed. Whoever records it never approves it.')
+S['ContractUpdate'] = obj({'status': E('negotiation', 'signed', 'active', 'expired', 'terminated'), 'signed_at': T('ts', description='Default: now, when signing'),
+    'approval_authority': E(*AUTHORITIES), 'edition': E(*EDITIONS),
+    'term_start': T('date'), 'term_end': T('date'), 'total_contract_value_minor': T('int', minimum=0), 'renewal_notice_days': NOTICE_DAYS,
+    'reason': T('text', minLength=5, maxLength=500)}, ['reason'],
+    'Signing needs the documents the contract type and edition require (`409 commercial.documents_missing`), approved IP schedules and the named approvals its '
+    'authority needs on its current terms (`409 commercial.approval_required`). Who approved it is written by the database; it is never sent. '
+    'Once signed, the terms change only by amendment.')
 S['Licence'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'contract_id': T('uuid'), 'licence_model': E('subscription', 'perpetual'), 'edition': E(*EDITIONS),
     'licensed_entity': T('text'), 'licensed_version_scope': NUL(T('text')), 'term_months': NUL({'type': 'integer', 'enum': [12, 36, 60]}),
     'term_start': T('date'), 'term_end': NUL(T('date', description='Always null for a perpetual licence: it never expires')),
@@ -544,10 +557,160 @@ S['TenantAdminView'] = obj({'id': T('uuid'), 'national_environment_id': T('uuid'
     'What staff see of a customer: its registration, never its content')
 S['UsageStatus'] = obj({'licence_id': T('uuid'), 'metric': T('text'), 'period': T('text'), 'contracted_limit': T('num'), 'alert_threshold_pct': T('num'),
     'hard_limit': T('bool'), 'used': T('num'), 'limit_reached': T('bool'), 'alert': T('bool')}, ['licence_id', 'metric', 'contracted_limit', 'used', 'limit_reached'])
-S['Milestone'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'sequence': T('int'), 'name': T('text'), 'payment_percentage': T('num', minimum=0, maximum=100),
-    'acceptance_criteria': T('text'), 'payment_requires_acceptance': T('bool'), 'accepted_at': NUL(T('ts')), 'accepted_by': NUL(T('text'))},
+S['UsageStatus']['properties']['limit_id'] = T('uuid', description='The contracted limit (commercial.usage_limits)')
+S['UsageStatus']['properties']['period'] = E('instant', 'day', 'month', 'year')
+S['Milestone'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'tenant_id': T('uuid', description='Staff reads only'), 'sequence': T('int'), 'name': T('text'),
+    'payment_percentage': T('num', minimum=0, maximum=100, description='A contract\'s milestones add up to at most 100%'),
+    'acceptance_criteria': T('text'), 'payment_requires_acceptance': T('bool'), 'due_on': NUL(T('date')), 'accepted_at': NUL(T('ts')),
+    'accepted_by': NUL(T('text', description='Written by the database: the accepting member and their role, or the THYRON staff member and the evidence')),
+    'acceptance_route': NUL(E('customer', 'staff_with_evidence')), 'accepted_by_user': NUL(T('uuid', description='Staff reads only')),
+    'accepted_by_operator': NUL(T('uuid', description='Staff reads only')), 'acceptance_evidence_ref': NUL(T('text')),
+    'acceptance_evidence_sha256': NUL(T('sha', description='Staff reads only')), 'acceptance_note': NUL(T('text')),
+    'created_by': NUL(T('uuid', description='Staff reads only')), 'created_at': T('ts', description='Staff reads only')},
     ['id', 'contract_id', 'sequence', 'name', 'payment_percentage', 'acceptance_criteria'])
-S['MilestoneAcceptance'] = obj({'accepted_by': T('text', description='Name and role of the customer signatory'), 'evidence_ref': T('text')}, ['accepted_by'])
+S['MilestoneAcceptance'] = obj({'evidence_ref': T('text', minLength=3, maxLength=200, description='The customer\'s own reference for its acceptance (a signed certificate, a board minute)'),
+    'note': T('text', minLength=1, maxLength=2000)}, [],
+    'The acceptor is the signed-in member, never a name sent: only a tenant-level tenant owner or contract manager (`403 commercial.acceptor_required`).')
+SHA = T('sha')
+LC_REASON = T('text', minLength=5, maxLength=500, description='Why; recorded in the platform audit chain')
+S['ApprovalMatrix'] = obj({
+    'capacities': {'type': 'array', 'items': obj({'code': E('commercial', 'legal', 'executive', 'security', 'board'), 'description': T('text')}, ['code', 'description'])},
+    'authorities': {'type': 'array', 'items': obj({'code': E(*AUTHORITIES), 'description': T('text'), 'required_capacities': T('texts'),
+        'delegable_to_executive': T('bool', description='An executive approval recorded as delegated, with its delegation reference, counts for the board')},
+        ['code', 'description', 'required_capacities', 'delegable_to_executive'])},
+    'rules': {'type': 'array', 'items': obj({'code': T('text'), 'decision': T('text'), 'subject': E('contract', 'licence', 'ip_schedule', 'subcontract'),
+        'condition': T('json', description='Facts that must match (a list: one of its values)'), 'authority': E(*AUTHORITIES), 'source': T('text')},
+        ['code', 'decision', 'subject', 'condition', 'authority', 'source'])},
+    'document_requirements': {'type': 'array', 'items': obj({'required_for': E('signature', 'maintenance'), 'contract_type': NUL(T('text')), 'edition': NUL(T('text')),
+        'document_type': T('text'), 'source': T('text')}, ['required_for', 'document_type', 'source'])},
+    'service_level_objectives': {'type': 'array', 'items': obj({'code': T('text'), 'objective': T('num'), 'window_days': T('int')}, ['code', 'objective', 'window_days'])}},
+    ['capacities', 'authorities', 'rules', 'document_requirements', 'service_level_objectives'],
+    'The approval authority matrix of specification 11 §16, the §9.1 documents each contract type and edition needs, and the platform SLOs: data, changed only by migration.')
+CAPACITY_CODES = E('commercial', 'legal', 'executive', 'security', 'board')
+S['ApproverCapacity'] = obj({'id': T('uuid'), 'operator_id': T('uuid'), 'operator_name': NUL(T('text')), 'capacity': CAPACITY_CODES, 'title': T('text'),
+    'status': E('active', 'revoked'), 'granted_by': T('uuid'), 'granted_at': T('ts'), 'grant_reason': T('text'), 'revoked_by': NUL(T('uuid')), 'revoked_at': NUL(T('ts')),
+    'revoke_reason': NUL(T('text'))}, ['id', 'operator_id', 'capacity', 'title', 'status', 'granted_by', 'granted_at'])
+S['ApproverCapacityGrant'] = obj({'operator_id': T('uuid', description='An active commercial administrator'), 'capacity': CAPACITY_CODES,
+    'title': T('text', minLength=2, maxLength=200, description='Their position, for example General Counsel'), 'reason': LC_REASON},
+    ['operator_id', 'capacity', 'title', 'reason'], 'Granted by the signed-in super administrator; one active grant per person and capacity.')
+S['ContractLifecycle'] = obj({'contract': ref('Contract'),
+    'required_documents': {'type': 'array', 'items': obj({'document_type': T('text'), 'required_for': E('signature', 'maintenance')}, ['document_type', 'required_for'])},
+    'missing_documents': obj({'signature': T('texts'), 'maintenance': T('texts')}, ['signature', 'maintenance']),
+    'approval': obj({'rules': {'type': 'array', 'items': obj({'rule_code': T('text'), 'decision': T('text'), 'authority': T('text')}, ['rule_code', 'decision', 'authority'])},
+        'authorities': T('texts', description='The matrix\'s authority for the edition and the one recorded on the contract'),
+        'unmet': {'type': 'array', 'items': obj({'authority': T('text'), 'capacity': T('text')}, ['authority', 'capacity'])},
+        'terms_digest': T('sha', description='What approvals are recorded against: the terms and the latest version of each document')},
+        ['rules', 'authorities', 'unmet', 'terms_digest']),
+    'draft_ip_schedules': T('int', minimum=0), 'signable': T('bool')},
+    ['contract', 'required_documents', 'missing_documents', 'approval', 'draft_ip_schedules', 'signable'])
+DOC_TYPES = ('master_services_agreement', 'software_licence_agreement', 'statement_of_work', 'implementation_acceptance_schedule', 'data_processing_agreement',
+    'security_data_residency_schedule', 'service_level_agreement', 'maintenance_support_agreement', 'infrastructure_hosting_schedule',
+    'training_knowledge_transfer_schedule', 'change_control_procedure', 'business_continuity_dr_schedule', 'audit_compliance_schedule', 'exit_transition_schedule')
+S['ContractDocument'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'tenant_id': T('uuid'), 'document_type': E(*DOC_TYPES), 'version': T('int', minimum=1),
+    'title': NUL(T('text')), 'storage_key': T('text', description='Where the signed document is kept (records system or object store key)'), 'content_sha256': SHA,
+    'amendment_id': NUL(T('uuid')), 'note': NUL(T('text')), 'recorded_by': NUL(T('uuid')), 'created_at': T('ts')},
+    ['id', 'contract_id', 'document_type', 'version', 'storage_key', 'content_sha256', 'created_at'])
+S['ContractDocumentCreate'] = obj({'document_type': E(*DOC_TYPES), 'title': T('text', minLength=2, maxLength=200), 'storage_key': T('text', minLength=3, maxLength=500, pattern=r'^\S+$'),
+    'content_sha256': SHA, 'amendment_id': T('uuid', description='Required once the contract is signed: a draft amendment of the contract'),
+    'note': T('text', maxLength=2000), 'reason': LC_REASON}, ['document_type', 'storage_key', 'content_sha256', 'reason'],
+    'Append-only: each record is a new version, numbered by the database.')
+S['ContractApproval'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'tenant_id': T('uuid'), 'subject': E('contract', 'amendment', 'ip_schedule', 'subcontract'),
+    'subject_id': NUL(T('uuid')), 'capacity': CAPACITY_CODES, 'decision': E('approved', 'refused'), 'delegated': T('bool'), 'decision_reference': NUL(T('text')),
+    'approver_id': T('uuid'), 'approver_name': T('text'), 'approver_title': T('text'), 'terms_digest': SHA, 'note': NUL(T('text')), 'decided_at': T('ts')},
+    ['id', 'contract_id', 'subject', 'capacity', 'decision', 'approver_id', 'approver_name', 'approver_title', 'terms_digest', 'decided_at'])
+S['ContractApprovalCreate'] = obj({'subject': E('contract', 'amendment', 'ip_schedule', 'subcontract', description='Default contract'),
+    'subject_id': T('uuid', description='The amendment, IP schedule or subcontract; omitted for the contract'), 'capacity': CAPACITY_CODES,
+    'decision': E('approved', 'refused'), 'delegated': T('bool', description='Executive only: under a recorded delegation of the board'),
+    'decision_reference': T('text', minLength=3, maxLength=200, description='Required for the board (its resolution or minute) and for a delegated approval'),
+    'note': T('text', maxLength=2000)}, ['capacity', 'decision'],
+    'The approver is the signed-in commercial administrator, in a capacity they hold (`403 commercial.capacity_required`); whoever recorded the subject cannot '
+    'approve it (`409 commercial.two_person_rule`). The database records the digest of the terms approved: a later change makes the approval stale.')
+S['ContractAmendment'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'tenant_id': T('uuid'), 'amendment_no': T('int', minimum=1), 'effective_at': T('date'),
+    'summary': T('text'), 'changes': T('json', description='{"contract": {term_end, total_contract_value_minor, renewal_notice_days}, "licence_terms": [{licence_id, set}]}'),
+    'previous': NUL(T('json', description='The values the amendment replaced, once applied')), 'status': E('draft', 'approved', 'applied', 'cancelled'),
+    'approved_by': NUL(T('text', description='Written by the database from the named approvals')), 'approved_at': NUL(T('ts')), 'applied_at': NUL(T('ts')),
+    'cancelled_at': NUL(T('ts')), 'cancel_reason': NUL(T('text')), 'recorded_by': NUL(T('uuid')), 'created_at': T('ts')},
+    ['id', 'contract_id', 'amendment_no', 'effective_at', 'summary', 'changes', 'status'])
+LICENCE_TERM_SET = {'type': 'object', 'additionalProperties': True, 'minProperties': 1,
+    'description': 'Licence terms to set: any of ' + ', '.join(('jurisdictions', 'environments', 'institutional_users', 'connected_accounts', 'api_requests_per_minute',
+        'data_limits', 'affiliates', 'subcontracting_rights', 'partner_rights', 'renewal_terms', 'support_entitlement', 'audit_rights'))}
+AMENDMENT_CHANGES = obj({'contract': obj({'term_end': T('date'), 'total_contract_value_minor': T('int', minimum=0), 'renewal_notice_days': NOTICE_DAYS}),
+    'licence_terms': {'type': 'array', 'minItems': 1, 'maxItems': 20, 'items': obj({'licence_id': T('uuid', description='A licence of this contract with recorded terms'),
+        'set': LICENCE_TERM_SET}, ['licence_id', 'set'])}}, desc='Empty for an amendment that only adds documents, SLA commitments or IP schedules')
+S['ContractAmendmentCreate'] = obj({'effective_at': T('date'), 'summary': T('text', minLength=5, maxLength=2000), 'changes': AMENDMENT_CHANGES, 'reason': LC_REASON},
+    ['effective_at', 'summary', 'reason'], 'Only a signed or active contract is amended; recorded as a draft, numbered by the database (C-008).')
+S['ContractAmendmentUpdate'] = obj({'effective_at': T('date'), 'summary': T('text', minLength=5, maxLength=2000), 'changes': AMENDMENT_CHANGES, 'reason': LC_REASON},
+    ['reason'], 'A draft only; approvals recorded before the change no longer count.')
+S['AmendmentsApplied'] = obj({'contract_id': T('uuid'), 'applied': {'type': 'array', 'items': obj({'amendment_id': T('uuid'), 'amendment_no': T('int'),
+    'effective_at': T('date')}, ['amendment_id', 'amendment_no', 'effective_at'])}, 'contract': ref('Contract')}, ['contract_id', 'applied', 'contract'])
+S['MilestoneCreate'] = obj({'sequence': T('int', minimum=1, maximum=1000), 'name': T('text', minLength=2, maxLength=200), 'payment_percentage': T('num', minimum=0, maximum=100),
+    'acceptance_criteria': T('text', minLength=5, maxLength=4000), 'payment_requires_acceptance': T('bool', description='Default true'), 'due_on': T('date'),
+    'reason': LC_REASON}, ['sequence', 'name', 'payment_percentage', 'acceptance_criteria', 'reason'],
+    'The contract\'s milestones add up to at most 100% (`409 commercial.milestones_over_100`).')
+S['MilestoneUpdate'] = obj({'sequence': T('int', minimum=1, maximum=1000), 'name': T('text', minLength=2, maxLength=200), 'payment_percentage': T('num', minimum=0, maximum=100),
+    'acceptance_criteria': T('text', minLength=5, maxLength=4000), 'payment_requires_acceptance': T('bool'), 'due_on': NUL(T('date')), 'reason': LC_REASON}, ['reason'],
+    'An accepted milestone never changes.')
+S['MilestoneStaffAcceptance'] = obj({'evidence_ref': T('text', minLength=3, maxLength=200, description='Reference of the customer\'s signed acceptance'),
+    'evidence_sha256': SHA, 'note': T('text', maxLength=2000), 'reason': LC_REASON}, ['evidence_ref', 'evidence_sha256', 'reason'],
+    'THYRON records a customer\'s acceptance only with its evidence; the recorder is the signed-in staff member.')
+S['SlaCommitment'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'tenant_id': T('uuid'), 'slo_code': NUL(T('text', description='The platform SLO it is measured by')),
+    'metric': T('text'), 'target': T('text'), 'target_value': NUL(T('num')), 'target_unit': NUL(E('percent', 'milliseconds', 'seconds', 'minutes', 'hours', 'days', 'count')),
+    'measurement_period': T('text'), 'service_credit': NUL(T('text')), 'service_credit_pct': NUL(T('num')), 'status': E('active', 'retired'),
+    'amendment_id': NUL(T('uuid')), 'recorded_by': NUL(T('uuid')), 'recorded_at': T('ts'), 'retired_at': NUL(T('ts')), 'retire_reason': NUL(T('text'))},
+    ['id', 'contract_id', 'metric', 'target', 'measurement_period', 'status'])
+S['SlaCommitmentCreate'] = obj({'slo_code': T('text', pattern=r'^[a-z][a-z0-9-]{1,60}$', description='One of the platform SLOs (GET /global/approval-matrix)'),
+    'metric': T('text', minLength=2, maxLength=200), 'target': T('text', minLength=1, maxLength=200), 'target_value': T('num', minimum=0),
+    'target_unit': E('percent', 'milliseconds', 'seconds', 'minutes', 'hours', 'days', 'count'), 'measurement_period': T('text', minLength=2, maxLength=100),
+    'service_credit': T('text', minLength=2, maxLength=500), 'service_credit_pct': T('num', exclusiveMinimum=0, maximum=100),
+    'amendment_id': T('uuid', description='Required once the contract is signed'), 'reason': LC_REASON}, ['metric', 'target', 'measurement_period', 'reason'])
+S['SlaCommitmentRetire'] = obj({'amendment_id': T('uuid', description='Required once the contract is signed'), 'reason': LC_REASON}, ['reason'])
+IP_OWNERSHIP = E('thyron_retained', 'customer_licensed_internal_use', 'assigned_to_customer')
+S['IpSchedule'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'tenant_id': T('uuid'), 'deliverable': T('text'), 'description': T('text'), 'ownership': IP_OWNERSHIP,
+    'reusable_platform_improvement': T('bool'), 'licence_terms': NUL(T('text')), 'licence_back': NUL(T('text')), 'valuation_reference': NUL(T('text')),
+    'agreement_reference': NUL(T('text')), 'agreement_sha256': NUL(SHA), 'status': E('draft', 'approved', 'withdrawn'), 'amendment_id': NUL(T('uuid')),
+    'recorded_by': NUL(T('uuid')), 'recorded_at': T('ts'), 'approved_at': NUL(T('ts')), 'approved_by': NUL(T('text')), 'withdrawn_at': NUL(T('ts')),
+    'withdraw_reason': NUL(T('text'))}, ['id', 'contract_id', 'deliverable', 'ownership', 'status'])
+S['IpScheduleCreate'] = obj({'deliverable': T('text', minLength=2, maxLength=200), 'description': T('text', minLength=5, maxLength=4000), 'ownership': IP_OWNERSHIP,
+    'reusable_platform_improvement': T('bool', description='Reusable platform improvements stay with THYRON (thyron_retained)'),
+    'licence_terms': T('text', minLength=5, maxLength=4000, description='Required for customer_licensed_internal_use'), 'licence_back': T('text', minLength=5, maxLength=4000),
+    'valuation_reference': T('text', minLength=3, maxLength=200), 'agreement_reference': T('text', minLength=3, maxLength=200), 'agreement_sha256': SHA,
+    'amendment_id': T('uuid', description='Required once the contract is signed'), 'reason': LC_REASON}, ['deliverable', 'description', 'ownership', 'reason'],
+    'An assignment needs its written agreement (reference and SHA-256) and a separate valuation (§10.3), and the board\'s approval (§16).')
+SUB_SERVICES = ('implementation', 'integration', 'hosting', 'managed_operations', 'support', 'training', 'development')
+S['Subcontract'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'tenant_id': T('uuid'), 'subcontractor_name': T('text'), 'partner_id': NUL(T('uuid')),
+    'services': {'type': 'array', 'items': E(*SUB_SERVICES)}, 'scope': T('text'), 'customer_data_access': E('none', 'metadata', 'customer_data'), 'locations': T('texts'),
+    'security_obligations': T('text'), 'major': T('bool', description='Customer data, hosting or managed operations make it major (§16)'),
+    'status': E('draft', 'approved', 'active', 'ended', 'withdrawn'), 'recorded_by': NUL(T('uuid')), 'recorded_at': T('ts'), 'approved_at': NUL(T('ts')),
+    'approved_by': NUL(T('text')), 'status_changed_at': T('ts'), 'status_reason': NUL(T('text'))},
+    ['id', 'contract_id', 'subcontractor_name', 'services', 'customer_data_access', 'major', 'status'])
+S['SubcontractCreate'] = obj({'subcontractor_name': T('text', minLength=2, maxLength=200), 'partner_id': T('uuid', description='A registered certified partner, if it is one'),
+    'services': {'type': 'array', 'items': E(*SUB_SERVICES), 'minItems': 1, 'maxItems': 7, 'uniqueItems': True}, 'scope': T('text', minLength=5, maxLength=4000),
+    'customer_data_access': E('none', 'metadata', 'customer_data'), 'locations': {'type': 'array', 'items': T('text', minLength=2, maxLength=64), 'maxItems': 20},
+    'security_obligations': T('text', minLength=5, maxLength=4000), 'reason': LC_REASON},
+    ['subcontractor_name', 'services', 'scope', 'customer_data_access', 'security_obligations', 'reason'])
+S['SubcontractStatusChange'] = obj({'status': E('approved', 'active', 'ended', 'withdrawn'), 'reason': LC_REASON}, ['status', 'reason'],
+    'draft to approved (with the approvals the matrix needs) or withdrawn; approved to active (under a signed contract) or withdrawn; active to ended.')
+MAINT_COVERS = ('security_updates', 'defect_corrections', 'minor_releases', 'compatibility_updates', 'technical_support')
+S['MaintenancePeriod'] = obj({'id': T('uuid'), 'licence_id': T('uuid'), 'tenant_id': T('uuid'), 'fee_percentage': T('num'), 'period_start': T('date'),
+    'period_end': T('date', description='Exclusive'), 'covers': {'type': 'array', 'items': E(*MAINT_COVERS)}, 'status': E('active', 'lapsed', 'renewed', 'cancelled'),
+    'recorded_by': NUL(T('uuid')), 'recorded_at': T('ts'), 'status_changed_at': T('ts'), 'status_reason': NUL(T('text'))},
+    ['id', 'licence_id', 'fee_percentage', 'covers', 'period_start', 'period_end', 'status'])
+S['MaintenancePeriodCreate'] = obj({'period_start': T('date'), 'period_end': T('date'), 'fee_percentage': T('num', minimum=0, maximum=100),
+    'covers': {'type': 'array', 'items': E(*MAINT_COVERS), 'minItems': 1, 'maxItems': 5, 'description': 'Default: all five'}, 'reason': LC_REASON},
+    ['period_start', 'period_end', 'fee_percentage', 'reason'],
+    'Perpetual licences only, under the contract\'s recorded Maintenance and Support Agreement; periods never overlap.')
+S['ReleaseEntitlements'] = obj({'licence_id': T('uuid'), 'licence_model': E('subscription', 'perpetual'), 'licensed_version_scope': NUL(T('text')),
+    'maintenance_standing': E('not_applicable', 'none', 'current', 'lapsed'), 'updates_entitled_until': NUL(T('date')),
+    'versions': {'type': 'array', 'items': obj({'product_version_id': T('uuid'), 'version': T('text'), 'channel': T('text'), 'released_at': T('ts'),
+        'entitlement': E('entitled', 'not_entitled', 'licence_inactive', 'not_released')}, ['product_version_id', 'version', 'released_at', 'entitlement'])}},
+    ['licence_id', 'licence_model', 'maintenance_standing', 'versions'],
+    'A perpetual licence stays valid without maintenance; it is entitled to the releases its maintenance covered (C-003).')
+S['RenewalAlert'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'licence_id': T('uuid'), 'contract_id': T('uuid'), 'licence_model': T('text'), 'edition': T('text'),
+    'subject': E('licence_term', 'maintenance_period'), 'maintenance_period_id': NUL(T('uuid')), 'due_at': T('date'), 'notice_days': NUL(T('int')),
+    'status': E('open', 'acknowledged', 'renewed', 'lapsed'), 'raised_at': T('ts'), 'acknowledged_by': NUL(T('uuid')), 'acknowledged_at': NUL(T('ts')),
+    'closed_at': NUL(T('ts')), 'last_check_at': NUL(T('ts', description='When the scheduled lifecycle check last ran'))},
+    ['id', 'tenant_id', 'licence_id', 'contract_id', 'licence_model', 'edition', 'subject', 'due_at', 'status', 'raised_at'],
+    'Raised by the scheduled contract-lifecycle check at the contract\'s renewal notice windows (C-011); closed by it as renewed or lapsed.')
 
 # ---------------------------------------------------------------- intelligence
 MODS_INTEL = ('psi', 'threat_detection', 'crime_intel', 'media_monitoring')
@@ -1254,6 +1417,82 @@ op('patch', '/global/deployment-registrations/{registrationId}', 'updateDeployme
    desc=REG_NOTE + ' Every change gives its reason and is logged with the values it replaced. Emits `deployment.status_changed` or `deployment.changed`.')
 op('get', '/global/deployment-registrations/{registrationId}/changes', 'listDeploymentRegistrationChangesForAdmin', 'A registration\'s change log', 'Global', CA,
    lst=True, resp='DeploymentRegistrationChange', ws=False, staff=True, source=M10, desc=CA_NOTE)
+# The contract lifecycle (M18, migration 0035; specification 11 §4.2, §9.1, §9.4, §10.3, §16, §17)
+M18 = 'editor (M18)'
+LC_NOTE = CA_NOTE + ' Who approves, records or accepts is the signed-in staff member; the database enforces the rules.'
+op('get', '/global/approval-matrix', 'getApprovalMatrix', 'The approval authority matrix and document requirements (11 §16, §9.1)', 'Global', CA + ['platform_super_admin'],
+   resp='ApprovalMatrix', ws=False, staff=True, source=M18, errors=('401', '403', '429'))
+op('get', '/global/approver-capacities', 'listApproverCapacities', 'Who may approve contracts, in which capacity', 'Global', CA + ['platform_super_admin'], lst=True,
+   resp='ApproverCapacity', ws=False, staff=True, source=M18, query=[q('status', E('active', 'revoked'), 'Only grants in this status')])
+op('post', '/global/approver-capacities', 'grantApproverCapacity', 'Name a commercial administrator as an approver in one capacity', 'Global', ['platform_super_admin'],
+   body='ApproverCapacityGrant', resp='ApproverCapacity', status='201', ws=False, staff=True, source=M18)
+op('post', '/global/approver-capacities/{capacityId}/revoke', 'revokeApproverCapacity', 'Revoke an approver capacity', 'Global', ['platform_super_admin'],
+   body='ChangeReason', resp='ApproverCapacity', ws=False, staff=True, source=M18)
+op('get', '/global/contracts/{contractId}/lifecycle', 'getContractLifecycle', 'Where a contract stands: documents and approvals still needed', 'Global', CA,
+   resp='ContractLifecycle', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('get', '/global/contracts/{contractId}/documents', 'listContractDocuments', 'A contract\'s documents (11 §9.1), every version', 'Global', CA, lst=True,
+   resp='ContractDocument', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/contracts/{contractId}/documents', 'recordContractDocument', 'Record a version of a contract document', 'Global', CA, body='ContractDocumentCreate',
+   resp='ContractDocument', status='201', ws=False, staff=True, source=M18, desc=LC_NOTE + ' After signature, only under a draft amendment (`409 commercial.amendment_required`).')
+op('get', '/global/contracts/{contractId}/approvals', 'listContractApprovals', 'Named approvals of a contract and its amendments, IP schedules and subcontracts', 'Global', CA,
+   lst=True, resp='ContractApproval', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/contracts/{contractId}/approvals', 'recordContractApproval', 'Record your approval or refusal (11 §16)', 'Global', CA, body='ContractApprovalCreate',
+   resp='ContractApproval', status='201', ws=False, staff=True, source=M18, desc=LC_NOTE + ' Append-only: the latest decision per capacity counts.')
+op('get', '/global/contracts/{contractId}/amendments', 'listContractAmendments', 'A contract\'s amendments, with the values each replaced', 'Global', CA, lst=True,
+   resp='ContractAmendment', ws=False, staff=True, source=M18 + ' (C-008)', desc=LC_NOTE)
+op('post', '/global/contracts/{contractId}/amendments', 'recordContractAmendment', 'Record an amendment (C-008)', 'Global', CA, body='ContractAmendmentCreate',
+   resp='ContractAmendment', status='201', ws=False, staff=True, source=M18 + ' (C-008)', desc=LC_NOTE)
+op('patch', '/global/amendments/{amendmentId}', 'updateContractAmendment', 'Change a draft amendment', 'Global', CA, body='ContractAmendmentUpdate',
+   resp='ContractAmendment', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/amendments/{amendmentId}/approve', 'approveContractAmendment', 'Approve an amendment once its approvals are recorded', 'Global', CA, body='ChangeReason',
+   resp='ContractAmendment', ws=False, staff=True, source=M18, desc=LC_NOTE + ' It applies on its effective date, never before.')
+op('post', '/global/amendments/{amendmentId}/cancel', 'cancelContractAmendment', 'Cancel an amendment not yet applied', 'Global', CA, body='ChangeReason',
+   resp='ContractAmendment', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/contracts/{contractId}/amendments/apply', 'applyDueAmendments', 'Apply the contract\'s approved amendments whose date has come', 'Global', CA,
+   body='ChangeReason', resp='AmendmentsApplied', ws=False, staff=True, source=M18 + ' (C-008)',
+   desc=LC_NOTE + ' The scheduled lifecycle check does the same every round. Emits `contract.amended` per amendment.')
+op('get', '/global/contracts/{contractId}/milestones', 'listContractMilestonesForAdmin', 'A contract\'s milestones', 'Global', CA, lst=True, resp='Milestone', ws=False,
+   staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/contracts/{contractId}/milestones', 'createContractMilestone', 'Record a milestone (11 §9.4)', 'Global', CA, body='MilestoneCreate', resp='Milestone',
+   status='201', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('patch', '/global/milestones/{milestoneId}', 'updateContractMilestone', 'Change a milestone not yet accepted', 'Global', CA, body='MilestoneUpdate', resp='Milestone',
+   ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/milestones/{milestoneId}/acceptance', 'recordMilestoneAcceptanceWithEvidence', 'Record a customer\'s acceptance from its signed evidence', 'Global', CA,
+   body='MilestoneStaffAcceptance', resp='Milestone', ws=False, staff=True, source=M18,
+   desc=LC_NOTE + ' Emits `milestone.accepted`. Milestone invoices wait for acceptance (migration 0004).')
+op('get', '/global/contracts/{contractId}/sla-commitments', 'listSlaCommitments', 'A contract\'s SLA commitments', 'Global', CA, lst=True, resp='SlaCommitment', ws=False,
+   staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/contracts/{contractId}/sla-commitments', 'recordSlaCommitment', 'Record an SLA commitment, linked to a platform SLO', 'Global', CA,
+   body='SlaCommitmentCreate', resp='SlaCommitment', status='201', ws=False, staff=True, source=M18, desc=LC_NOTE + ' After signature, only under an amendment.')
+op('post', '/global/sla-commitments/{commitmentId}/retire', 'retireSlaCommitment', 'Retire an SLA commitment', 'Global', CA, body='SlaCommitmentRetire',
+   resp='SlaCommitment', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('get', '/global/contracts/{contractId}/ip-schedules', 'listIpSchedules', 'A contract\'s IP schedule (11 §10.3)', 'Global', CA, lst=True, resp='IpSchedule', ws=False,
+   staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/contracts/{contractId}/ip-schedules', 'recordIpSchedule', 'Schedule who owns a custom deliverable (11 §10.3)', 'Global', CA, body='IpScheduleCreate',
+   resp='IpSchedule', status='201', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/ip-schedules/{scheduleId}/approve', 'approveIpSchedule', 'Approve an IP schedule once its approvals are recorded', 'Global', CA, body='ChangeReason',
+   resp='IpSchedule', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/ip-schedules/{scheduleId}/withdraw', 'withdrawIpSchedule', 'Withdraw an IP schedule', 'Global', CA, body='ChangeReason', resp='IpSchedule', ws=False,
+   staff=True, source=M18, desc=LC_NOTE)
+op('get', '/global/contracts/{contractId}/subcontracts', 'listSubcontracts', 'Subcontracting under a contract', 'Global', CA, lst=True, resp='Subcontract', ws=False,
+   staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/contracts/{contractId}/subcontracts', 'recordSubcontract', 'Record a subcontract', 'Global', CA, body='SubcontractCreate', resp='Subcontract',
+   status='201', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('post', '/global/subcontracts/{subcontractId}/status', 'changeSubcontractStatus', 'Approve, start, end or withdraw a subcontract', 'Global', CA,
+   body='SubcontractStatusChange', resp='Subcontract', ws=False, staff=True, source=M18, desc=LC_NOTE)
+op('get', '/global/licences/{licenceId}/maintenance-periods', 'listMaintenancePeriods', 'A perpetual licence\'s maintenance periods', 'Global', CA, lst=True,
+   resp='MaintenancePeriod', ws=False, staff=True, source=M18 + ' (C-003)', desc=LC_NOTE)
+op('post', '/global/licences/{licenceId}/maintenance-periods', 'recordMaintenancePeriod', 'Record a maintenance period (11 §4.2)', 'Global', CA,
+   body='MaintenancePeriodCreate', resp='MaintenancePeriod', status='201', ws=False, staff=True, source=M18 + ' (C-003)',
+   desc=LC_NOTE + ' Emits `maintenance.period.started`.')
+op('post', '/global/maintenance-periods/{periodId}/cancel', 'cancelMaintenancePeriod', 'Cancel a maintenance period', 'Global', CA, body='ChangeReason',
+   resp='MaintenancePeriod', ws=False, staff=True, source=M18, desc=LC_NOTE + ' Lapse and renewal are recorded by the scheduled lifecycle check.')
+op('get', '/global/licences/{licenceId}/release-entitlements', 'getReleaseEntitlements', 'Which product releases a licence is entitled to (C-003)', 'Global', CA,
+   resp='ReleaseEntitlements', ws=False, staff=True, source=M18 + ' (C-003)', desc=LC_NOTE)
+op('get', '/global/renewal-alerts', 'listRenewalAlerts', 'Renewal alerts (C-011)', 'Global', CA, lst=True, resp='RenewalAlert', ws=False, staff=True, source=M18 + ' (C-011)',
+   query=TQ + [q('status', E('open', 'acknowledged', 'renewed', 'lapsed'), 'Only alerts in this status')], desc=LC_NOTE)
+op('post', '/global/renewal-alerts/{alertId}/acknowledge', 'acknowledgeRenewalAlert', 'Acknowledge a renewal alert', 'Global', CA, body='ChangeReason',
+   resp='RenewalAlert', ws=False, staff=True, source=M18 + ' (C-011)', desc=LC_NOTE)
 # Certified-partner programme and in-country support (M15)
 M15 = 'editor (M15)'
 P_READ = ['platform_super_admin', 'platform_operator', 'commercial_admin', 'national_admin']
@@ -1594,9 +1833,12 @@ op('get', '/commercial/deployment-registrations', 'listDeploymentRegistrations',
 op('get', '/commercial/deployment-registrations/{registrationId}/changes', 'listDeploymentRegistrationChanges', 'A deployment registration\'s change log', 'Commercial',
    REG_READERS, lst=True, resp='DeploymentRegistrationChange', ws=False, source='editor (M10, C-009)')
 op('get', '/commercial/usage', 'getUsageStatus', 'Usage against contracted limits', 'Commercial', CR, lst=True, resp='UsageStatus', ws=False, source='editor (R-10)')
-op('get', '/commercial/milestones', 'listMilestones', 'Programme milestones', 'Commercial', CR, lst=True, resp='Milestone', ws=False, source='editor (R-10)')
-op('post', '/commercial/milestones/{milestoneId}/acceptance', 'acceptMilestone', 'Record customer acceptance of a milestone', 'Commercial', ['tenant_owner', 'contract_manager'],
-   body='MilestoneAcceptance', resp='Milestone', ws=False, desc='Milestone invoices are refused until acceptance is recorded (E section 9.4).', source='editor (R-10)')
+op('get', '/commercial/milestones', 'listMilestones', 'Programme milestones', 'Commercial', CR, lst=True, resp='Milestone', ws=False, source='editor (R-10)',
+   query=[q('contract_id', T('uuid'), 'Only this contract\'s milestones')])
+op('post', '/commercial/milestones/{milestoneId}/acceptance', 'acceptMilestone', 'Record your acceptance of a milestone', 'Commercial', ['tenant_owner', 'contract_manager'],
+   body='MilestoneAcceptance', resp='Milestone', ws=False, errors=('400', '401', '403', '404', '409', '429'),
+   desc='Milestone invoices are refused until acceptance is recorded (E section 9.4). The acceptor is the signed-in tenant owner or contract manager, as themselves; '
+        'an accepted milestone is `409 commercial.milestone_accepted`. Emits `milestone.accepted`.', source='editor (R-10, M18)')
 # Intelligence
 op('post', '/intelligence/own-mention-terms', 'addOwnMentionTerm', 'Add an own term to monitor (name, consenting candidate, official account, slogan, campaign, own published item)',
    'Intelligence', ['client_admin', 'tenant_owner'], module='own_mention_monitoring', body='OwnMentionTermCreate', resp='OwnMentionTerm', status='201', source='editor')

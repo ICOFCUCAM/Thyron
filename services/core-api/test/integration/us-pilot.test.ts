@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { checkLicenceShape } from '../../../../packages/release-tools/src/licence';
 import { provision, type NationalConfig, type PilotDefinition, type RunResult, type Tokens, type Transport } from '../../../../tools/pilot/provision';
+import { addApprover, makeSignable, sha } from './contract-signing';
 import { startHarness, type Harness } from './harness';
 
 // Milestone M12: national configurations applied and pilot customers
@@ -28,7 +29,9 @@ function pilotFor(file: string): PilotDefinition {
   // A pilot that starts today, signed, so that the licence is in its term.
   p.contract.term_start = today;
   p.contract.term_end = addMonths(today, 6);
-  p.contract.signature = { approved_by: 'Executive and legal approval (integration test)' };
+  // Signed: the signed documents are listed; the approvals are recorded by the approver, outside the tool.
+  p.contract.signature = { documents: ['software_licence_agreement', 'statement_of_work', 'implementation_acceptance_schedule', 'data_processing_agreement',
+    'exit_transition_schedule'].map((t) => ({ document_type: t, storage_key: `records/${p.contract.reference}/${t}.pdf`, content_sha256: sha(`${p.contract.reference}:${t}`) })) };
   p.licence.term_start = today;
   return p;
 }
@@ -66,6 +69,7 @@ beforeAll(async () => {
     INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code, status) VALUES
       ('99999999-0000-0000-0000-000000000c01', 'staff|commercial', 'Commercial', 'human', 'commercial_admin', 'active'),
       ('99999999-0000-0000-0000-000000000c02', 'staff|admin2', 'Second admin', 'human', 'platform_super_admin', 'active');`);
+  await addApprover(h, { capacities: ['executive', 'legal'] });
   countries.us = { iso: 'US', cfg: load<NationalConfig>('countries/us.json'), pilot: pilotFor('pilots/us-example.json'), ownerSub: 'idp|us-pilot-owner' };
   countries.gh = { iso: 'GH', cfg: load<NationalConfig>('countries/gh.json'), pilot: pilotFor('pilots/gh-example.json'), ownerSub: 'idp|gh-pilot-owner' };
   countries.ug = { iso: 'UG', cfg: load<NationalConfig>('countries/ug.json'), pilot: pilotFor('pilots/ug-example.json'), ownerSub: 'idp|ug-pilot-owner' };
@@ -76,6 +80,21 @@ const envId = (c: Country) => c.last!.ids.environment!;
 const tenantId = (c: Country) => c.last!.ids.tenant!;
 
 describe('first run: the configurations are applied, the pilots wait for counsel', () => {
+  it.each(['us', 'gh', 'ug'] as const)('%s: records the signed documents, then waits for the contract\'s approvers', async (k) => {
+    const c = countries[k];
+    const r = await runFor(c);
+    expect(r.outcome).toBe('blocked');
+    expect(r.blocked).toMatch(/cannot be signed yet: approvals to record in the global administration, by someone other than its recorder \((executive, legal|legal, executive)\)/);
+    expect(r.actions.filter((a) => a.step === 'contract document' && a.kind === 'create')).toHaveLength(5);
+    expect(r.secrets).toEqual([expect.objectContaining({ email: c.pilot.customer.owner_email, role_code: 'tenant_owner' })]);
+    c.ownerInvitation = r.secrets[0]!.token;   // kept by the operator (--secrets-out) and sent to the owner
+    // No token or invitation secret reaches the actions.
+    expect(JSON.stringify(r.actions)).not.toContain(r.secrets[0]!.token);
+    // The tool never approves: the approver records their own approvals.
+    const lc = await makeSignable(h, c.last!.ids.contract!, await h.staffToken('staff|commercial'));
+    expect(lc).toMatchObject({ signable: true, missing_documents: { signature: [] } });
+  });
+
   it.each(['us', 'gh', 'ug'] as const)('%s: applies the country, drafts the rules and provisions up to go-live', async (k) => {
     const c = countries[k];
     const r = await runFor(c);
@@ -95,10 +114,7 @@ describe('first run: the configurations are applied, the pilots wait for counsel
     expect(t).toMatchObject({ status: 'onboarding', tenant_type: 'government', edition: 'institutional' });
     const k2 = (await q('SELECT contract_type, status, currency, term_start::text, term_end::text FROM commercial.contracts WHERE tenant_id = $1', [tenantId(c)]));
     expect(k2).toEqual([{ contract_type: 'pilot', status: 'active', currency: c.cfg.environment.default_currency, term_start: today, term_end: addMonths(today, 6) }]);
-    expect(r.secrets).toEqual([expect.objectContaining({ email: c.pilot.customer.owner_email, role_code: 'tenant_owner' })]);
-    c.ownerInvitation = r.secrets[0]!.token;   // kept by the operator (--secrets-out) and sent to the owner
-    // No token or invitation secret reaches the actions.
-    expect(JSON.stringify(r.actions)).not.toContain(r.secrets[0]!.token);
+    expect(r.secrets).toEqual([]);   // the owner's invitation was issued by the first run
   });
 
   it('a second run, and a dry run, change nothing', async () => {

@@ -222,8 +222,27 @@ SELECT test.fails($$INSERT INTO commercial.contracts (tenant_id, reference, cont
 SELECT test.fails($$INSERT INTO commercial.licences (tenant_id, contract_id, licence_model, edition, licensed_entity, term_months, term_start, term_end)
   VALUES (current_setting('app.agency')::uuid, 'f0000000-0000-0000-0000-0000000c0001', 'subscription', 'agency', 'Agency X', 12, current_date, (current_date + interval '12 months')::date)$$,
   '23514', 'no licence under an unsigned contract');
-SELECT test.fails($$UPDATE commercial.contracts SET status = 'signed' WHERE id = 'f0000000-0000-0000-0000-0000000c0001'$$, '23514', 'signing records who approved it and when');
-SELECT test.succeeds($$UPDATE commercial.contracts SET status = 'signed', approved_by = 'Commercial and legal', signed_at = now() WHERE id = 'f0000000-0000-0000-0000-0000000c0001'$$, 'the contract is signed');
+SELECT test.fails($$UPDATE commercial.contracts SET status = 'signed' WHERE id = 'f0000000-0000-0000-0000-0000000c0001'$$, '23514', 'signing needs the contract''s documents (migration 0035)');
+INSERT INTO commercial.contract_documents (contract_id, tenant_id, document_type, storage_key, content_sha256)
+SELECT 'f0000000-0000-0000-0000-0000000c0001', current_setting('app.agency')::uuid, d, 'contracts/x-1/' || d || '.pdf', repeat('a', 64)
+  FROM unnest(ARRAY['master_services_agreement', 'software_licence_agreement', 'data_processing_agreement', 'exit_transition_schedule']) d;
+SELECT test.fails($$UPDATE commercial.contracts SET status = 'signed' WHERE id = 'f0000000-0000-0000-0000-0000000c0001'$$, '23514', 'and the approvals its authority needs');
+RESET ROLE;
+INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code) VALUES
+  ('99999999-0000-0000-0000-0000000000f4', 'staff|counsel', 'Counsel', 'human', 'commercial_admin');
+INSERT INTO global.approver_capacities (operator_id, capacity, title, granted_by, grant_reason) VALUES
+  ('99999999-0000-0000-0000-0000000000f4', 'commercial', 'Head of commercial', '99999999-0000-0000-0000-0000000000f1', 'Approver for the test'),
+  ('99999999-0000-0000-0000-0000000000f4', 'legal', 'General counsel', '99999999-0000-0000-0000-0000000000f1', 'Approver for the test');
+SET LOCAL ROLE thyron_commercial_admin;
+SELECT set_config('app.actor_id', '99999999-0000-0000-0000-0000000000f4', true);
+INSERT INTO commercial.contract_approvals (contract_id, tenant_id, capacity, decision, approver_id, approver_name, approver_title, terms_digest)
+SELECT 'f0000000-0000-0000-0000-0000000c0001', current_setting('app.agency')::uuid, c, 'approved', '99999999-0000-0000-0000-0000000000f4', '-', '-', repeat('0', 64)
+  FROM unnest(ARRAY['commercial', 'legal']) c;
+SELECT set_config('app.actor_id', '99999999-0000-0000-0000-0000000000f3', true);
+SELECT test.fails($$UPDATE commercial.contracts SET approved_by = 'Commercial and legal' WHERE id = 'f0000000-0000-0000-0000-0000000c0001'$$, '23514', 'nobody types who approved a contract');
+SELECT test.succeeds($$UPDATE commercial.contracts SET status = 'signed' WHERE id = 'f0000000-0000-0000-0000-0000000c0001'$$, 'the contract is signed');
+SELECT test.ok((SELECT approved_by = 'commercial: Counsel (Head of commercial); legal: Counsel (General counsel)' AND signed_at IS NOT NULL
+  FROM commercial.contracts WHERE id = 'f0000000-0000-0000-0000-0000000c0001'), 'who approved it is written from the approvals');
 SELECT test.fails($$UPDATE commercial.contracts SET total_contract_value_minor = 1 WHERE id = 'f0000000-0000-0000-0000-0000000c0001'$$, '23514', 'signed terms change only by amendment');
 SELECT test.succeeds($$INSERT INTO commercial.licences (id, tenant_id, contract_id, licence_model, edition, licensed_entity, term_months, term_start, term_end)
   VALUES ('f0000000-0000-0000-0000-0000000e0001', current_setting('app.agency')::uuid, 'f0000000-0000-0000-0000-0000000c0001', 'subscription', 'agency', 'Agency X', 12, current_date - 1, (current_date - 1 + interval '12 months')::date)$$,

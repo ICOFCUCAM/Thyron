@@ -161,5 +161,8 @@
   "ui.status.paid": "Paid",
   "ui.status.recognised": "Recognised",
   "ui.status.running": "Running",
-  "ui.status.void": "Void"
+  "ui.status.void": "Void",
+  "ui.status.applied": "Applied",
+  "ui.status.lapsed": "Lapsed",
+  "ui.status.renewed": "Renewed"
 }
