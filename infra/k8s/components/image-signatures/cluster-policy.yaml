@@ -1,0 +1,93 @@
+# Every Pod that runs a THYRON image (any registry, path .../thyron/<name>) is
+# admitted only when the image
+#   - is referenced by digest (tags are resolved to digests and pinned),
+#   - has a cosign signature by THYRON's image-signing key,
+#   - has a signed SLSA v1 build provenance attestation from THYRON's release
+#     build, and a signed SPDX SBOM attestation.
+# In THYRON's namespaces, every container image must be a THYRON image by digest.
+# The key is checked offline: rekor.ignoreTlog and ctlog.ignoreSCT are set,
+# because sovereign and private sites cannot reach public transparency logs;
+# the shared cloud can add the keyless check (../image-signatures-keyless).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: thyron-signed-images
+  labels:
+    app.kubernetes.io/part-of: thyron
+  annotations:
+    policies.kyverno.io/title: THYRON images are signed, attested and pinned by digest
+    policies.kyverno.io/category: Supply chain
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+spec:
+  validationFailureAction: Enforce
+  background: false
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: thyron-images-signed-and-attested
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      verifyImages:
+        - imageReferences: ["*/thyron/*"]
+          type: Cosign
+          failureAction: Enforce
+          required: true
+          verifyDigest: true
+          mutateDigest: true
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    # Replaced per site with THYRON's cosign public key (PEM), delivered with the trusted-keys file.
+                    publicKeys: THYRON-IMAGE-SIGNING-PUBLIC-KEY-PLACEHOLDER
+                    signatureAlgorithm: sha256
+                    rekor:
+                      ignoreTlog: true
+                    ctlog:
+                      ignoreSCT: true
+          attestations:
+            - type: https://slsa.dev/provenance/v1
+              attestors:
+                - count: 1
+                  entries:
+                    - keys:
+                        publicKeys: THYRON-IMAGE-SIGNING-PUBLIC-KEY-PLACEHOLDER
+                        signatureAlgorithm: sha256
+                        rekor:
+                          ignoreTlog: true
+                        ctlog:
+                          ignoreSCT: true
+              conditions:
+                - all:
+                    - key: "{{ buildDefinition.buildType }}"
+                      operator: Equals
+                      value: urn:thyron:build-type:release-images:v1
+            - type: https://spdx.dev/Document
+              attestors:
+                - count: 1
+                  entries:
+                    - keys:
+                        publicKeys: THYRON-IMAGE-SIGNING-PUBLIC-KEY-PLACEHOLDER
+                        signatureAlgorithm: sha256
+                        rekor:
+                          ignoreTlog: true
+                        ctlog:
+                          ignoreSCT: true
+    - name: thyron-namespaces-run-thyron-images-by-digest
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [thyron, thyron-link]
+      validate:
+        failureAction: Enforce
+        message: "Containers in THYRON's namespaces run THYRON images referenced by digest (registry/.../thyron/<name>@sha256:...)."
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "*/thyron/*@sha256:*"
+            containers:
+              - image: "*/thyron/*@sha256:*"

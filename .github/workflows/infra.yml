@@ -4,11 +4,11 @@ on:
   push:
     paths: ['infra/**', 'tests/e2e/fixtures/**', 'tools/dev-idp/*.json', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
             'services/core-api/Dockerfile.dockerignore', 'services/hybrid-link/Dockerfile', 'services/hybrid-link/Dockerfile.dockerignore',
-            'database/migrations/**', '.github/workflows/infra.yml']
+            'database/migrations/**', '.github/workflows/infra.yml', '.github/workflows/release-images.yml', 'tools/supply-chain/**']
   pull_request:
     paths: ['infra/**', 'tests/e2e/fixtures/**', 'tools/dev-idp/*.json', 'services/core-api/Dockerfile', 'services/core-api/.dockerignore',
             'services/core-api/Dockerfile.dockerignore', 'services/hybrid-link/Dockerfile', 'services/hybrid-link/Dockerfile.dockerignore',
-            'database/migrations/**', '.github/workflows/infra.yml']
+            'database/migrations/**', '.github/workflows/infra.yml', '.github/workflows/release-images.yml', 'tools/supply-chain/**']
 
 permissions:
   contents: read
@@ -85,6 +85,16 @@ jobs:
         run: python3 -I infra/tools/check_policies.py --rendered rendered/kubectl
       - name: Policy checks test suite
         run: python3 -I infra/tools/test_check_policies.py
+      - name: Components (rendered alone; Kyverno policies against the CRD catalogue)
+        run: |
+          set -euo pipefail
+          for component in infra/k8s/components/*/; do
+            python3 -I infra/tools/render_kustomize.py "$component" | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' -
+          done
+      - name: Supply-chain helpers (base image pins, provenance, image attestation)
+        run: python3 -I tools/supply-chain/test_supply_chain.py
       - name: Web application server (runtime configuration, headers, caching)
         run: |
           sudo apt-get update && sudo apt-get install -y nginx-light gettext-base

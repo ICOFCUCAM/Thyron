@@ -11,6 +11,7 @@ import { commandSigner, fileSigner, pkcs11Signer, SignerError, type Signer } fro
 import { formatSiteReport, verifySite, type KitChecks } from './site';
 import { describeWeights, signModelPack, verifyModelPack, type ModelPack } from './model-pack';
 import { createPublicKey } from 'node:crypto';
+import { IMAGE_ATTESTATION_FILE, signImageAttestation, verifyBundleImages, verifyImageAttestation, type ImageAttestation } from './image-attestation';
 
 /**
  * thyron-release: signed release bundles, offline licence files and the
@@ -28,7 +29,9 @@ const USAGE = `thyron-release <command> [options]
   bundle build --dir DIR --version V SIGNER [--components FILE] [--created-at TS]
                                               write thyron-release.json and thyron-release.sig.json into DIR
                                               (put the current thyron-revocations.json in DIR first, so it ships signed)
-  bundle verify --dir DIR --trusted-keys FILE verify a bundle: signature, and no added, missing or altered file
+  bundle verify --dir DIR --trusted-keys FILE [--require-signed-images]
+                                              verify a bundle: signature, and no added, missing or altered file; with
+                                              --require-signed-images also its signed image attestation (thyron-images.json)
   licence issue --in FILE SIGNER --out FILE
   licence verify --licence FILE --trusted-keys FILE [--revocations FILE [--state FILE]] [--running-version V] [--at TS]
                  [--entity NAME] [--module CODE]
@@ -42,6 +45,12 @@ const USAGE = `thyron-release <command> [options]
                                               weights files and digest are taken from DIR
   model-pack verify --pack FILE --trusted-keys FILE [--weights DIR] [--model NAME] [--at TS]
                                               verify a signed model pack, the weights on disk and the configured model
+  images sign --in FILE SIGNER --out FILE [--base DIR]
+                                              sign an image attestation (thyron.image-attestation/1: each image digest with
+                                              its SBOM and provenance); with --base, file hashes are taken from DIR and checked
+  images verify (--attestation FILE [--base DIR] [--release V] | --bundle DIR) --trusted-keys FILE
+                                              verify a signed image attestation offline (key trusted for "image"); with
+                                              --bundle, the bundle's own attestation against every image component
   certificate sign --in FILE SIGNER --out FILE
                                               sign a customer's deletion certificate (the API's certificate answer, saved
                                               to FILE); its hash must match the one the platform recorded
@@ -227,7 +236,15 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
           return 0;
         }
         if (sub === 'verify') {
-          const r = await verifyBundle(dir, await loadTrusted(need(opt, 'trusted-keys')));
+          const trusted = await loadTrusted(need(opt, 'trusted-keys'));
+          const r = await verifyBundle(dir, trusted);
+          if (opt['require-signed-images'] === true && r.valid) {
+            const im = await verifyBundleImages(dir, trusted);
+            const out = { ...r, valid: im.valid, problems: im.problems, images: im };
+            emit(out, im.valid ? `VALID bundle ${r.version}: ${r.files} files, signed by ${r.keyId} at ${r.signedAt}; ${im.images!.length} images signed with SBOM and provenance (${im.keyId})`
+              : `INVALID bundle images:\n  - ${im.problems.join('\n  - ')}`);
+            return im.valid ? 0 : 1;
+          }
           emit(r, r.valid ? `VALID bundle ${r.version}: ${r.files} files, signed by ${r.keyId} at ${r.signedAt}` : `INVALID bundle:\n  - ${r.problems.join('\n  - ')}`);
           return r.valid ? 0 : 1;
         }
@@ -302,6 +319,34 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
         }
         throw new UsageError('model-pack sign | model-pack verify');
       }
+      case 'images': {
+        if (sub === 'sign') {
+          const signer = await signerFrom(opt, err);
+          const att = (await readJson(need(opt, 'in'), 'image attestation')) as ImageAttestation;
+          let file;
+          try { file = await signImageAttestation(att, signer, { baseDir: typeof opt.base === 'string' ? path.resolve(opt.base) : undefined }); }
+          catch (e) { throw new UsageError((e as Error).message); }
+          await fs.writeFile(need(opt, 'out'), JSON.stringify(file, null, 2) + '\n');
+          emit(file, `signed image attestation for release ${file.attestation.release}: ${file.attestation.images.map((i) => `${i.name}@${i.digest.slice(0, 19)}...`).join(', ')}; signed by ${file.signature.key_id}`);
+          return 0;
+        }
+        if (sub === 'verify') {
+          const trusted = await loadTrusted(need(opt, 'trusted-keys'));
+          if (typeof opt.bundle === 'string') {
+            const r = await verifyBundleImages(path.resolve(opt.bundle), trusted);
+            emit(r, r.valid ? `VALID images: ${r.images!.map((i) => `${i.name}@${i.digest}`).join(', ')}; signed by ${r.keyId}`
+              : `${r.present ? 'INVALID' : 'UNSIGNED'} images:\n  - ${r.problems.join('\n  - ')}`);
+            return r.valid ? 0 : 1;
+          }
+          const text = await fs.readFile(need(opt, 'attestation'), 'utf8').catch(() => { throw new UsageError('cannot read the image attestation file'); });
+          const r = await verifyImageAttestation(text, { trustedKeys: trusted, baseDir: typeof opt.base === 'string' ? path.resolve(opt.base) : undefined,
+            release: typeof opt.release === 'string' ? opt.release : undefined });
+          emit(r, r.valid ? `VALID image attestation for release ${r.attestation!.release}: ${r.attestation!.images.length} images${r.filesChecked ? ', every file matches' : ' (files not checked: pass --base)'}; signed by ${r.keyId}`
+            : `INVALID image attestation:\n  - ${r.problems.join('\n  - ')}`);
+          return r.valid ? 0 : 1;
+        }
+        throw new UsageError('images sign | images verify');
+      }
       case 'certificate': {
         if (sub === 'sign') {
           const signer = await signerFrom(opt, err);
@@ -330,7 +375,15 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
         const kit: KitChecks = {};
         if (opt.bundle !== undefined || opt.licence !== undefined) {
           const trusted = await loadTrusted(need(opt, 'trusted-keys'));
-          if (typeof opt.bundle === 'string') kit.bundle = await verifyBundle(path.resolve(opt.bundle), trusted);
+          if (typeof opt.bundle === 'string') {
+            const b = path.resolve(opt.bundle);
+            const verified = await verifyBundle(b, trusted);
+            kit.bundle = verified;
+            // Signed images (M15): checked when the bundle carries images or an image attestation.
+            const carriesImages = (verified.components ?? []).some((c) => c.kind === 'image')
+              || await fs.access(path.join(b, IMAGE_ATTESTATION_FILE)).then(() => true, () => false);
+            if (verified.valid && carriesImages) kit.images = await verifyBundleImages(b, trusted);
+          }
           if (typeof opt.licence === 'string') {
             const text = await fs.readFile(opt.licence, 'utf8').catch(() => { throw new UsageError('cannot read the licence file'); });
             const listFile = typeof opt.revocations === 'string' ? opt.revocations

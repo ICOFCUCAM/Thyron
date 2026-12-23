@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 # THYRON web application image: one built application, served read-only by
 # an unprivileged nginx. Nothing deployment-specific is built in: the API,
 # identity provider and client id come from the environment at start
@@ -11,8 +11,9 @@
 #   docker run --read-only --tmpfs /tmp -p 8080:8080 \
 #     -e THYRON_API_BASE_URL=https://api.example/api/v1 -e THYRON_OIDC_ISSUER=https://id.example \
 #     -e THYRON_OIDC_CLIENT_ID=thyron-client-portal thyron/client-portal:<version>
-# The release pipeline pins the base image by digest.
-FROM nginxinc/nginx-unprivileged:1.28-alpine
+# The base image is pinned by tag and digest (policy K18); refresh it deliberately
+# (tools/supply-chain/README.md).
+FROM nginxinc/nginx-unprivileged:1.28-alpine@sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8
 
 ARG APP_DIST
 USER root

@@ -15,7 +15,7 @@ node packages/release-tools/dist/cli.js <command>     # or: npx thyron-release <
 | Command | Does |
 |---|---|
 | `keygen --private FILE --public FILE` | Ed25519 key pair; the private key is written with mode 0600 and never overwritten. Keep it on the offline signing host. |
-| `trust --keys FILE --public FILE --purposes release,licence [--valid-from TS] [--valid-until TS]` | Adds a public key to a trusted-keys file. Purposes: `release`, `licence`, `revocation`, `model_pack`. |
+| `trust --keys FILE --public FILE --purposes release,licence [--valid-from TS] [--valid-until TS]` | Adds a public key to a trusted-keys file. Purposes: `release`, `licence`, `revocation`, `model_pack`, `deletion`, `image`. |
 | `retire --keys FILE --key-id ID [--at TS]` | Ends a key's window: signatures dated from then on are refused; earlier ones still verify. |
 | `revoke --keys FILE --key-id ID` | Refuses every signature by the key (compromise). |
 
@@ -158,6 +158,52 @@ the platform recorded, or whose key step is missing. The signed file
 (`thyron.deletion-certificate-file/1`) is given to the customer, who can check
 it offline against THYRON's trusted keys. Signing is not an API: the key never
 sits with the platform.
+
+## Signed image attestations
+
+`images sign --in FILE SIGNER --out FILE [--base DIR]`;
+`images verify (--attestation FILE [--base DIR] [--release V] | --bundle DIR) --trusted-keys FILE`;
+`bundle verify --dir DIR --trusted-keys FILE --require-signed-images`.
+
+The release workflow ([`tools/supply-chain`](../../tools/supply-chain/README.md))
+builds each container image reproducibly, writes its SBOM (SPDX JSON) and
+build provenance (in-toto statement v1 with a SLSA provenance v1 predicate),
+signs it with cosign and exports it, and assembles the unsigned image
+attestation (`thyron.image-attestation/1`):
+
+```json
+{ "format": "thyron.image-attestation/1", "product": "THYRON", "release": "2.1.0",
+  "created_at": "...", "source": { "repository": "...", "commit": "<40 hex>", "ref": "refs/tags/v2.1.0" },
+  "builder": { "id": "<workflow URI>", "run_id": "..." },
+  "admission_keys": [ { "kind": "cosign", "sha256": "<SHA-256 of the cosign public key PEM>" } ],
+  "images": [ { "name": "core-api", "image": "registry.example.invalid/thyron/core-api", "digest": "sha256:...",
+                "archive": { "path": "images/core-api.oci.tar", "sha256": "..." },
+                "sbom": { "path": "sbom/core-api.spdx.json", "sha256": "...", "format": "spdx-json" },
+                "provenance": { "path": "provenance/core-api.intoto.json", "sha256": "...", "predicate_type": "https://slsa.dev/provenance/v1" },
+                "signature_archive": { "path": "signatures/core-api.sig.oci.tar", "sha256": "..." },
+                "attestations_archive": { "path": "signatures/core-api.att.oci.tar", "sha256": "..." },
+                "base_images": [ "node:22.12.0-bookworm-slim@sha256:..." ] } ] }
+```
+
+It is signed at the ceremony with a key trusted for the purpose `image`
+(`images sign --base DIR` hashes the files first); the signed file
+(`thyron.image-attestation-file/1`) goes into the bundle as
+`thyron-images.json`, so the bundle signature covers it as well. Verification
+checks, offline: the signature, key and purpose; every file's SHA-256; that
+the provenance is an in-toto v1 statement with a SLSA v1 predicate whose
+subject is the image digest; that the SBOM is SPDX or CycloneDX; that each OCI
+archive's `index.json` names the digest; and, with `--bundle`, that the
+attested images are exactly the bundle's image components with the same
+references, digests and archives, for the bundle's version. `images verify`
+prints `VALID`, `INVALID` (exit 1) or `UNSIGNED` (no `thyron-images.json`,
+exit 1). `verify-site --bundle` reports the result as the technical finding
+"signed images".
+
+The cosign signatures (made in CI with a key in a key management service)
+are what the cluster checks at admission
+([`infra/k8s/components/image-signatures`](../../infra/k8s/components/image-signatures/README.md));
+the Ed25519 attestation is what the installer and the site check, and it
+vouches for the cosign public key through `admission_keys`.
 
 ## Where signing keys are held
 

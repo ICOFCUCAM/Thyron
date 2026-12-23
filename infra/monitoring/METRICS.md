@@ -75,6 +75,7 @@ install; the name is that exporter's).
 | `kube_deployment_status_replicas_available` | gauge | `namespace`, `deployment`, `deployment_id`, `region` | third-party | kube-state-metrics |
 | `up` | gauge | `job`, `instance`, `deployment_id`, `region` | third-party | Prometheus scrape status |
 | `pg_replication_lag_seconds` | gauge | `instance`, `deployment_id`, `region` | third-party | postgres_exporter (name of recent versions; on a managed database use the provider's replica-lag metric relabelled to this name) |
+| `kyverno_policy_results_total` | counter | `policy_name`, `rule_name`, `rule_result` (`pass`, `fail`, `warn`, `error`, `skip`), `resource_namespace`, `resource_kind`, `deployment_id`, `region` | third-party | Kyverno (1.12 or later), where the image signature admission component is installed (M15; THY-MON-28). Verify the name against the installed Kyverno version's metrics; relabel if it differs |
 | `thyron_slo_objective` | gauge | `slo`, `deployment_id`, `region` | to be emitted | Configuration exporter: the contracted objective per deployment (0.999, 0.9995, 0.9999) |
 | `thyron_rpo_target_seconds` | gauge | `deployment_id`, `region` | to be emitted | Configuration exporter: contracted RPO (3,600 shared cloud, 900 dedicated) |
 | `thyron_publishing_start_delay_seconds` | histogram | `platform`, `deployment_id`, `region`, `national_environment` | to be emitted | Publishing worker, at each first attempt: now minus `COALESCE(scheduled_at, created_at)`. Buckets 5, 15, 30, 60, 120, 180, 300, 600, 1800 s |

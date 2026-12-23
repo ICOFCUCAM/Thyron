@@ -1,0 +1,38 @@
+name: assurance
+
+# M15 supply chain and independent assurance: the supply-chain helpers with
+# the real thyron-release CLI (image attestation signed and verified end to
+# end), the release-gate runner and the penetration test findings register,
+# and the certification readiness mappings with the evidence pack.
+on:
+  push:
+    paths: ['tools/supply-chain/**', 'tools/release-gates/**', 'tools/assurance/**', 'docs/certification/**',
+            'docs/legal-review/04-controls-evidence-index.md', 'packages/release-tools/**', '.github/workflows/assurance.yml']
+  pull_request:
+    paths: ['tools/supply-chain/**', 'tools/release-gates/**', 'tools/assurance/**', 'docs/certification/**',
+            'docs/legal-review/04-controls-evidence-index.md', 'packages/release-tools/**', '.github/workflows/assurance.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Supply-chain helpers (with the compiled thyron-release CLI)
+        run: python3 -I tools/supply-chain/test_supply_chain.py
+      - name: Release-gate runner and penetration test findings register
+        run: python3 -I tools/release-gates/test_release_gates.py
+      - name: Certification mappings (every control once, statuses, links)
+        run: python3 -I tools/assurance/check_mappings.py
+      - name: Mapping checker and evidence pack tests
+        run: python3 -I tools/assurance/test_assurance.py

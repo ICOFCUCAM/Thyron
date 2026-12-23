@@ -1,0 +1,40 @@
+# The release workflow's keyless signature: a Fulcio certificate for the
+# workflow's OIDC identity on a version tag, with the signature entered in
+# Rekor. Images must also be referenced by digest.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: thyron-keyless-signed-images
+  labels:
+    app.kubernetes.io/part-of: thyron
+  annotations:
+    policies.kyverno.io/title: THYRON images carry the release workflow's keyless signature
+    policies.kyverno.io/category: Supply chain
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+spec:
+  validationFailureAction: Enforce
+  background: false
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: thyron-images-keyless-signed
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      verifyImages:
+        - imageReferences: ["*/thyron/*"]
+          type: Cosign
+          failureAction: Enforce
+          required: true
+          verifyDigest: true
+          mutateDigest: true
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subjectRegExp: '^https://github\.com/ICOFCUCAM/Thyron/\.github/workflows/release-images\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+                    rekor:
+                      url: https://rekor.sigstore.dev

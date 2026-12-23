@@ -8,3 +8,4 @@ export * from './signer';
 export * from './revocation';
 export * from './model-pack';
 export * from './deletion-certificate';
+export * from './image-attestation';

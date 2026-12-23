@@ -15,6 +15,8 @@ release-evidence/
     scope.json                    optional: launch jurisdictions and platforms per jurisdiction
     records/*.json                sign-offs and measurements (format below), one file per record
     documents/...                 the reports the records cite (pen test, legal assessment, DR report, load results)
+    security/pentest-findings.json   the external penetration test findings register (thyron.pentest-findings/1;
+                                  ids, severities, dates, status only: docs/certification/penetration-testing.md)
     suites/<suite>.json, .log     automated suite results, written by the runner (--run)
     report/release-readiness.json, .md   written by the runner
 ```
@@ -27,7 +29,7 @@ The gates and their evidence are defined in `tools/release-gates/gates.json`:
 |---|---|
 | G-01 Architecture and database review | Sign-off `architecture-review` (architect or engineering lead, prepared by someone else); suite `database` |
 | G-02 Tenant isolation | Suites `database` (tests 01 and 20, the generated isolation suite) and `core-api-integration` (`isolation.test.ts`) |
-| G-03 Security assessment | Sign-off `security-assessment` (security lead; independent assessor as preparer; report attached; no unresolved critical finding); suites `database`, `core-api-unit`, `core-api-integration` (`security-acceptance.test.ts`), `infra-policies` |
+| G-03 Security assessment | Sign-off `security-assessment` (security lead; independent assessor as preparer; report attached; no unresolved critical finding); the findings register `security/pentest-findings.json` (fails while a critical or high finding is open past its SLA; missing evidence without an independent test in the last 365 days, or for a major release without a test of its major version); suites `database`, `core-api-unit`, `core-api-integration` (`security-acceptance.test.ts`), `infra-policies` |
 | G-04 Platform integration permissions | Sign-off `platform-permissions` **for every platform offered in every launch jurisdiction** (integration lead or compliance officer) |
 | G-05 Editorial and approval controls | Suites `database` (tests 02, 14, 15) and `core-api-integration` (`editorial`, `publishing`) |
 | G-06 Legal compliance assessment | Sign-off `legal-compliance-assessment` **for every launch jurisdiction** (legal counsel; assessment attached) |

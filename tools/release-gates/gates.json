@@ -188,6 +188,18 @@
       "max_age_days": 30
     }
   },
+  "findings_registers": {
+    "external-penetration-tests": {
+      "title": "External penetration test findings register (NFR-SE-06; docs/certification/penetration-testing.md): no critical or high finding open past its SLA, an independent test within the last year, and a test of every major release",
+      "path": "security/pentest-findings.json",
+      "blocking_severities": ["critical", "high"],
+      "sla_days": {"critical": 3, "high": 14, "medium": 60, "low": 180},
+      "retest_days": 30,
+      "max_test_age_days": 365,
+      "acceptance_roles": {"critical": ["product_owner"], "high": ["security_lead", "product_owner"], "medium": ["security_lead"], "low": ["security_lead"], "informational": ["security_lead"]},
+      "max_acceptance_days": 180
+    }
+  },
   "gates": [
     {
       "id": "G-01",
@@ -210,9 +222,10 @@
     {
       "id": "G-03",
       "title": "Security assessment passed",
-      "spec": "13 §9; 13 §4 (S-001 to S-010); NFR-SE-06",
+      "spec": "13 §9; 13 §4 (S-001 to S-010); NFR-SE-06; M15 recurring external penetration tests",
       "requires": [
         {"evidence": "security-assessment"},
+        {"findings_register": "external-penetration-tests"},
         {"suite": "database", "require_output": ["^test     05_audit_and_outbox\\.sql$"]},
         {"suite": "core-api-unit"},
         {"suite": "core-api-integration", "require_output": ["PASS .*security-acceptance\\.test\\.ts"]},

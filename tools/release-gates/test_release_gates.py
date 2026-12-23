@@ -515,5 +515,177 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+# ----------------------------------------------------------------- external penetration tests (M15)
+import pentest_register as pr  # noqa: E402
+
+
+def pt_test(tid="PT-2026-01", ended=-20, release="1.0.0-rc.1", **over):
+    t = {"id": tid, "provider": "Example testing firm", "independent": True, "deployment_models": ["shared_cloud", "sovereign"],
+         "release": release, "started_at": day(ended - 5), "ended_at": day(ended),
+         "report": {"reference": f"{tid}-REPORT", "sha256": "e" * 64}, "retest_of": None}
+    t.update(over)
+    return t
+
+
+def finding(n, severity="high", reported=-20, status="open", test="PT-2026-01", **over):
+    f = {"id": f"{test}-F{n:02d}", "test": test, "title": f"Finding {n}", "severity": severity, "reported_at": day(reported), "status": status}
+    f.update(over)
+    return f
+
+
+def register(findings=(), tests=None):
+    return {"format": pr.FORMAT, "tests": tests if tests is not None else [pt_test()], "findings": list(findings)}
+
+
+class PentestRegisterTest(unittest.TestCase):
+    def assess(self, reg, release=None):
+        self.assertEqual(pr.check(reg, NOW), [])
+        return pr.assess(reg, NOW, release)
+
+    def test_states_by_severity_sla(self):
+        r = self.assess(register([
+            finding(1, "critical", reported=-20),                     # 3 days (NFR-SE-05): past SLA
+            finding(2, "high", reported=-10),                         # 14 days: within SLA
+            finding(3, "medium", reported=-200),                      # past SLA, but not blocking
+            finding(4, "high", reported=-40, status="remediated", remediated_at=day(-5)),    # remediated after its due date
+            finding(5, "high", reported=-10, status="remediated", remediated_at=day(-5)),    # awaiting retest
+            finding(6, "critical", reported=-60, status="remediated", remediated_at=day(-58)),  # in time, but never retested
+            finding(7, "critical", reported=-10, status="verified_closed", remediated_at=day(-8),
+                    retest={"test": "PT-2026-01", "verified_at": day(-2), "outcome": "fixed"}),
+        ]))
+        states = {f["id"][-3:]: f["state"] for f in r["findings"]}
+        self.assertEqual(states, {"F01": "past_sla", "F02": "open", "F03": "past_sla", "F04": "past_sla", "F05": "awaiting_retest",
+                                  "F06": "retest_overdue", "F07": "resolved"})
+        self.assertEqual(sorted(b["id"][-3:] for b in r["blocking"]), ["F01", "F04", "F06"])
+        self.assertEqual(r["testing"], [])
+
+    def test_retest_overdue_blocks(self):
+        r = self.assess(register([finding(1, "high", reported=-50, status="remediated", remediated_at=day(-45))]))
+        self.assertEqual(r["blocking"][0]["state"], "retest_overdue")
+
+    def test_risk_acceptance(self):
+        acc = {"approved_by": {"name": "P. Owner", "role": "product_owner"}, "approved_at": day(-30), "expires_at": day(30), "reference": "RISK-1"}
+        r = self.assess(register([finding(1, "critical", reported=-60, status="risk_accepted", risk_acceptance=acc)]))
+        self.assertEqual((r["findings"][0]["state"], r["blocking"]), ("risk_accepted", []))
+        expired = dict(acc, approved_at=day(-90), expires_at=day(-1))
+        r = self.assess(register([finding(1, "critical", reported=-60, status="risk_accepted", risk_acceptance=expired)]))
+        self.assertEqual(r["blocking"][0]["state"], "past_sla")
+        wrong_role = dict(acc, approved_by={"name": "S. Lead", "role": "security_lead"})
+        self.assertTrue(any("may be accepted only by product_owner" in p for p in pr.check(register([finding(1, "critical", status="risk_accepted", risk_acceptance=wrong_role)]), NOW)))
+        too_long = dict(acc, expires_at=day(400))
+        self.assertTrue(any("at most 180 days" in p for p in pr.check(register([finding(1, "critical", status="risk_accepted", risk_acceptance=too_long)]), NOW)))
+
+    def test_cadence_and_major_release(self):
+        r = self.assess(register(tests=[pt_test(ended=-400)]))
+        self.assertTrue(r["testing"] and "more than 365 days" in r["testing"][0])
+        self.assertTrue(self.assess(register(tests=[]))["testing"])
+        r = self.assess(register(tests=[pt_test(release="1.4.0")]), release="2.0.0")
+        self.assertTrue(any("major release" in t for t in r["testing"]))
+        self.assertEqual(self.assess(register(tests=[pt_test(release="2.0.0-rc.1")]), release="2.0.0")["testing"], [])
+        self.assertEqual(self.assess(register(tests=[pt_test(release="1.4.0")]), release="1.5.0")["testing"], [])
+
+    def test_invalid_registers(self):
+        cases = [
+            ({"format": "x"}, "must be a"),
+            (register(tests=[pt_test(independent=False)]), "independent"),
+            (register(tests=[pt_test(report={"reference": "R"})]), "SHA-256"),
+            (register(tests=[pt_test(deployment_models=["somewhere"])]), "deployment_models"),
+            (register([finding(1, severity="severe")]), "severity"),
+            (register([finding(1, test="PT-2026-09")]), "test must name"),
+            (register([finding(1, status="verified_closed", remediated_at=day(-1))]), "retest"),
+            (register([finding(1, status="remediated")]), "remediated_at"),
+            (register([finding(1), finding(1)]), "listed twice"),
+            (register([finding(1, reported=5)]), "future"),
+        ]
+        for reg, want in cases:
+            probs = pr.check(reg, NOW)
+            self.assertTrue(any(want in p for p in probs), (want, probs))
+
+    def test_template_is_valid_and_passes_nothing(self):
+        reg = load(os.path.join(HERE, "templates", "pentest-findings.template.json"))
+        self.assertEqual(pr.check(reg, NOW), [])
+        self.assertEqual(pr.assess(reg, NOW)["testing"], ["no independent penetration test is recorded"])
+
+    def test_cli(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            p = os.path.join(tmp, "r.json")
+            save(register([finding(1, "critical", reported=-20)]), p)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(pr.main(["--register", p, "--at", AT]), 1)
+            self.assertIn("past_sla", out.getvalue())
+            save(register([finding(1, "low", reported=-20)]), p)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pr.main(["--register", p, "--at", AT]), 0)
+            save({"format": "x"}, p)
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(pr.main(["--register", p]), 2)
+        finally:
+            shutil.rmtree(tmp)
+
+
+class PentestGateTest(RunnerTest):
+    """The findings register as a gate requirement (G-03 in gates.json)."""
+
+    def setUp(self):
+        super().setUp()
+        real = load(os.path.join(HERE, "gates.json"))
+        self.cfg["findings_registers"] = real["findings_registers"]
+        self.cfg["gates"] = [{"id": "G-T", "title": "External penetration tests", "requires": [{"findings_register": "external-penetration-tests"}]}]
+
+    def write_register(self, reg):
+        p = os.path.join(self.release_dir, "security", "pentest-findings.json")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        save(reg, p)
+
+    def test_missing_register_is_missing_evidence(self):
+        _, rep = self.run_gates()
+        self.assertEqual(self.gate(rep, "G-T")["status"], "missing_evidence")
+        self.assertIn("no findings register", self.reasons(rep, "G-T"))
+
+    def test_high_finding_past_sla_blocks_the_release(self):
+        self.write_register(register([finding(1, "high", reported=-45), finding(2, "medium", reported=-200)]))
+        code, rep = self.run_gates()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.gate(rep, "G-T")["status"], "failed")
+        self.assertIn("PT-2026-01-F01 (high) is past sla", self.reasons(rep, "G-T"))
+        self.assertNotIn("F02", self.reasons(rep, "G-T"))
+
+    def test_findings_within_sla_pass_with_the_register_as_evidence(self):
+        self.write_register(register([finding(1, "high", reported=-10), finding(2, "medium", reported=-200)]))
+        code, rep = self.run_gates()
+        self.assertEqual(code, 0)
+        req = self.gate(rep, "G-T")["requirements"][0]
+        self.assertEqual(req["status"], "passed")
+        self.assertEqual(req["evidence_files"][0]["path"], "security/pentest-findings.json")
+
+    def test_overdue_testing_and_invalid_register_are_missing_evidence(self):
+        self.write_register(register(tests=[pt_test(ended=-400)]))
+        _, rep = self.run_gates()
+        self.assertEqual(self.gate(rep, "G-T")["status"], "missing_evidence")
+        self.write_register(register(tests=[pt_test(independent=False)]))
+        _, rep = self.run_gates()
+        self.assertEqual(self.gate(rep, "G-T")["status"], "missing_evidence")
+        self.assertIn("invalid", self.reasons(rep, "G-T"))
+
+    def test_real_gates_require_the_register_in_g03(self):
+        cfg = rg.load_config(os.path.join(HERE, "gates.json"))
+        g03 = next(g for g in cfg["gates"] if g["id"] == "G-03")
+        self.assertIn({"findings_register": "external-penetration-tests"}, g03["requires"])
+
+    def test_unknown_register_is_a_configuration_error(self):
+        self.cfg["gates"][0]["requires"] = [{"findings_register": "nope"}]
+        code, _ = self.run_gates()
+        self.assertEqual(code, 2)
+        self.assertIn("unknown findings register", self.stderr)
+
+
+# The runner's own tests are inherited for the helpers only; run them once, in RunnerTest.
+for _name in [n for n in vars(RunnerTest) if n.startswith("test")]:
+    if _name not in vars(PentestGateTest):
+        setattr(PentestGateTest, _name, None)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
