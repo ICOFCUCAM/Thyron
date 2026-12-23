@@ -25,7 +25,7 @@
 //   --accounts N per tenant (default 20); --items N per tenant (default 5)
 //   --issuer URL (default http://127.0.0.1:9400/); --audience A (default thyron-api); --ttl-minutes N (default 180)
 //   --out DIR            where jwks.json and tokens.json are written (default <tmp>/thyron-load-mc)
-//   --port N             idp: port (default 9400)
+//   --port N             idp: port (default 9400); --host H idp: interface (default 127.0.0.1)
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -197,6 +197,8 @@ async function seed(o: Record<string, string | boolean>) {
         reader: await sign(x.people.find((p) => p.role === 'analyst')!.sub),
         author: await sign(x.people.find((p) => p.role === 'content_creator')!.sub),
         publisher: await sign(x.people.find((p) => p.role === 'publishing_operator')!.sub),
+        // M17: the editorial manager, the second person of a review (the rehearsal's publishing step).
+        reviewer: await sign(x.people.find((p) => p.role === 'editorial_manager')!.sub),
       },
     });
     mkdirSync(out, { recursive: true });
@@ -220,11 +222,13 @@ async function seed(o: Record<string, string | boolean>) {
 function idp(o: Record<string, string | boolean>) {
   const out = str(o, 'out', join(tmpdir(), 'thyron-load-mc'));
   const port = int(o, 'port', 9400, 65535);
+  // M17: another interface only for a private network of test containers (infra/efficiency).
+  const host = str(o, 'host', '127.0.0.1');
   const jwks = readFileSync(join(out, 'jwks.json'), 'utf8');
   createServer((req, res) => {
     if (req.url === '/jwks') { res.setHeader('content-type', 'application/json'); res.end(jwks); return; }
     res.statusCode = 404; res.end();
-  }).listen(port, '127.0.0.1', () => process.stdout.write(`JWKS on http://127.0.0.1:${port}/jwks\n`));
+  }).listen(port, host, () => process.stdout.write(`JWKS on http://${host}:${port}/jwks\n`));
 }
 
 const [cmd, ...rest] = process.argv.slice(2);

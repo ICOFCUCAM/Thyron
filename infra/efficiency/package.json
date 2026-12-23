@@ -1,0 +1,11 @@
+{
+  "name": "@thyron/efficiency",
+  "version": "0.1.0",
+  "private": true,
+  "description": "THYRON efficiency test environment (M17): synthetic data, load, AI throughput and the rehearsal on any provider",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  }
+}
