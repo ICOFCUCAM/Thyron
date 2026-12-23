@@ -39,6 +39,8 @@ export function publicationText(j: Pick<JobDetails, 'title' | 'body' | 'ai_gener
 @Injectable()
 export class PublishingRunner implements OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
+  /** Set at shutdown: no new work is taken. */
+  private draining = false;
   private chain: Promise<number> = Promise.resolve(0);
 
   constructor(@Optional() @Inject(WORKER_POOL) private readonly pool: Pool | null,
@@ -63,6 +65,8 @@ export class PublishingRunner implements OnModuleDestroy {
   async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    // Scale-down protection (M15): the job in hand finishes; no new one is taken.
+    this.draining = true;
     await this.chain.catch(() => undefined);
   }
 
@@ -71,7 +75,7 @@ export class PublishingRunner implements OnModuleDestroy {
     if (!this.enabled) return Promise.resolve(0);
     this.chain = this.chain.catch(() => 0).then(async () => {
       let n = 0;
-      while (n < max && ((await this.nextJob()) || (await this.nextTakedown()))) n++;
+      while (n < max && !this.draining && ((await this.nextJob()) || (await this.nextTakedown()))) n++;
       return n;
     });
     return this.chain;

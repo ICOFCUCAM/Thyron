@@ -37,6 +37,15 @@ data:
   TENANT_DELETION_INTERVAL_MS: "3600000"
   TENANT_DELETION_BATCH_SIZE: "1000"
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4318
+  # Regions (M15). Each overlay names its plane and its region: a data plane serves only the
+  # tenants of the national environments whose data region is THYRON_REGION (and, where it names
+  # THYRON_DEPLOYMENT_CODE, whose deployment is this one); the control plane serves no tenant.
+  # The placeholder region is refused by the API.
+  THYRON_PLANE: data
+  THYRON_REGION: region.example.invalid
+  # Prometheus metrics on their own port (observability namespace only, allow-metrics-scrape).
+  METRICS_PORT: "9464"
+  QUEUE_METRICS_INTERVAL_MS: "15000"
   # The API does not run AI tasks; the worker Deployment does (see worker-config).
   AI_PROVIDER: none
 ---
@@ -50,3 +59,7 @@ data:
   # registration's ai_processing_locations; "none" keeps AI tasks queued.
   AI_PROVIDER: none
   AI_RUN_ON_REQUEST: "false"
+  # Scale-down protection (M15): at shutdown a worker takes no new work and gives the job in
+  # hand this long to finish (an AI call is then cancelled; a publishing attempt left running
+  # becomes ambiguous and is reconciled). Below terminationGracePeriodSeconds in worker.yaml.
+  WORKER_SHUTDOWN_GRACE_MS: "150000"

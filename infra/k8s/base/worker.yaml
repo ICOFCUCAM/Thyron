@@ -1,7 +1,8 @@
 # Workers: the same image as the API, running the AI, publishing and
 # monitoring runners (services/core-api/src/main.ts). No Service: nothing
 # connects to a worker. Each runner claims work with FOR UPDATE SKIP LOCKED,
-# so any number of replicas is safe.
+# so any number of replicas is safe. Prometheus scrapes their metrics port
+# (9464: queue depths, allow-metrics-scrape).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -30,7 +31,9 @@ spec:
     spec:
       serviceAccountName: worker
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 60
+      # Scale-down protection (M15): WORKER_SHUTDOWN_GRACE_MS (150 s, worker-config) for the job in
+      # hand, plus time to record its outcome, before the kubelet stops the process.
+      terminationGracePeriodSeconds: 180
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -51,6 +54,7 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 8080, protocol: TCP }
+            - { name: metrics, containerPort: 9464, protocol: TCP }
           envFrom:
             - configMapRef:
                 name: core-api-config
@@ -110,9 +114,16 @@ spec:
     matchLabels:
       app.kubernetes.io/name: worker
 ---
-# Workers: autoscaling pool (spec 10 section 4). CPU and memory for now; queue
-# depth (spec 23 section 8: depth above twice the worker count) needs an
-# external metrics adapter, not built yet.
+# Workers: autoscaling pool (spec 10 section 4), on queue depth (M15; spec 23
+# section 8: scale when a queue holds more than twice the worker count). Each
+# queue the workers drain is an External metric, thyron_queue_depth{queue},
+# published by the workers themselves (security.queue_depths, migration 0031)
+# and served to the autoscaler by the Prometheus adapter
+# (infra/k8s/platform/prometheus-adapter); the autoscaler takes the largest
+# replica count any metric asks for. CPU and memory stay as a floor for work
+# the queues do not show. Scale-up is quick; scale-down waits 10 minutes and
+# removes one worker every 2 minutes, and each leaving worker finishes the
+# job in hand (WORKER_SHUTDOWN_GRACE_MS).
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -126,8 +137,38 @@ spec:
     kind: Deployment
     name: worker
   minReplicas: 2
-  maxReplicas: 10
+  maxReplicas: 20
   metrics:
+    - type: External
+      external:
+        metric:
+          name: thyron_queue_depth
+          selector: { matchLabels: { queue: publishing } }
+        target: { type: AverageValue, averageValue: "2" }
+    - type: External
+      external:
+        metric:
+          name: thyron_queue_depth
+          selector: { matchLabels: { queue: ai_tasks } }
+        target: { type: AverageValue, averageValue: "2" }
+    - type: External
+      external:
+        metric:
+          name: thyron_queue_depth
+          selector: { matchLabels: { queue: takedowns } }
+        target: { type: AverageValue, averageValue: "2" }
+    - type: External
+      external:
+        metric:
+          name: thyron_queue_depth
+          selector: { matchLabels: { queue: monitoring } }
+        target: { type: AverageValue, averageValue: "2" }
+    - type: External
+      external:
+        metric:
+          name: thyron_queue_depth
+          selector: { matchLabels: { queue: data_exports } }
+        target: { type: AverageValue, averageValue: "2" }
     - type: Resource
       resource:
         name: cpu
@@ -136,3 +177,15 @@ spec:
       resource:
         name: memory
         target: { type: Utilization, averageUtilization: 80 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - { type: Pods, value: 4, periodSeconds: 60 }
+        - { type: Percent, value: 100, periodSeconds: 60 }
+    scaleDown:
+      stabilizationWindowSeconds: 600
+      selectPolicy: Min
+      policies:
+        - { type: Pods, value: 1, periodSeconds: 120 }

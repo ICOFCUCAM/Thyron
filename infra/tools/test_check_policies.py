@@ -21,6 +21,8 @@ PLANE_B = os.path.join(cp.OVERLAYS, "hybrid-plane-b")
 ON_PREM = os.path.join(cp.OVERLAYS, "on-premises")
 PRIVATE = os.path.join(cp.OVERLAYS, "private")
 PLANE_A = os.path.join(cp.OVERLAYS, "hybrid-plane-a")
+CONTROL_A = os.path.join(cp.OVERLAYS, "control-plane-region-a")
+CONTROL_B = os.path.join(cp.OVERLAYS, "control-plane-region-b")
 
 
 def find(docs, kind, name):
@@ -337,6 +339,128 @@ class LinkPolicies(unittest.TestCase):
         spec = find(docs, "Deployment", "core-api")["spec"]["template"]["spec"]
         spec["volumes"].append({"name": "link", "secret": {"secretName": "link-agent-tls"}})
         self.assertTrue(any("only link-agent may hold" in e for e in self.k11(docs, "hybrid-plane-b")))
+
+
+class RegionPolicies(unittest.TestCase):
+    """K15 and K16 (M15): residency per region, queue-based worker autoscaling, the multi-region control plane."""
+
+    def setUp(self):
+        self.prod = render_kustomize.render(PROD)
+        self.ca = render_kustomize.render(CONTROL_A)
+        self.cb = render_kustomize.render(CONTROL_B)
+
+    def errors(self, docs, overlay, rule):
+        r = cp.Report()
+        cp.check_overlay(r, overlay, docs)
+        return [e for e in r.errors if e.startswith(rule + " ")]
+
+    def config(self, docs, name="core-api-config"):
+        return find(docs, "ConfigMap", name)["data"]
+
+    def test_rendered_overlays_pass(self):
+        self.assertEqual(self.errors(self.prod, "shared-cloud-prod", "K15"), [])
+        for docs, o in ((self.ca, "control-plane-region-a"), (self.cb, "control-plane-region-b")):
+            r = cp.Report()
+            cp.check_overlay(r, o, docs)
+            self.assertEqual(r.errors, [], o)
+        r = cp.Report()
+        cp.check_control_planes(r, {"control-plane-region-a": cp.plane_of(self.ca), "control-plane-region-b": cp.plane_of(self.cb),
+                                    "shared-cloud-prod": cp.plane_of(self.prod)})
+        self.assertEqual(r.errors, [])
+
+    def test_plane_and_region_required(self):
+        docs = copy.deepcopy(self.prod)
+        del self.config(docs)["THYRON_PLANE"]
+        self.assertTrue(any("THYRON_PLANE" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+        docs = copy.deepcopy(self.prod)
+        self.config(docs)["THYRON_REGION"] = "region.example.invalid"
+        self.assertTrue(any("not a placeholder" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+
+    def test_data_plane_never_fails_over(self):
+        docs = copy.deepcopy(self.prod)
+        self.config(docs)["CONTROL_PLANE_REGIONS"] = "us-east-1,other-region-1"
+        self.assertTrue(any("lists no control-plane or failover regions" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+
+    def test_staff_settings_and_console_only_on_the_control_plane(self):
+        docs = copy.deepcopy(self.prod)
+        self.config(docs)["PLATFORM_OIDC_ISSUER"] = "https://staff.example.invalid/"
+        self.assertTrue(any("PLATFORM_OIDC_ISSUER" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+        docs = copy.deepcopy(self.prod) + [d for d in self.ca if d["metadata"]["name"] == "global-admin" and d["kind"] == "Deployment"]
+        self.assertTrue(any("staff console" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+
+    def test_vendor_operated_data_plane_names_its_deployment(self):
+        docs = copy.deepcopy(self.prod)
+        del self.config(docs)["THYRON_DEPLOYMENT_CODE"]
+        self.assertTrue(any("THYRON_DEPLOYMENT_CODE" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+        # A customer-operated site may leave it out.
+        private = render_kustomize.render(PRIVATE)
+        self.assertNotIn("THYRON_DEPLOYMENT_CODE", self.config(private))
+        self.assertEqual(self.errors(private, "private", "K15"), [])
+
+    def test_evidence_and_secrets_stay_in_the_region(self):
+        docs = copy.deepcopy(self.prod)
+        self.config(docs)["EVIDENCE_S3_REGION"] = "other-region-1"
+        self.assertTrue(any("evidence is kept in other-region-1" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+        docs = copy.deepcopy(self.prod)
+        find(docs, "SecretStore", "thyron")["spec"]["provider"]["aws"]["region"] = "other-region-1"
+        self.assertTrue(any("secret store is in other-region-1" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+
+    def test_workers_scale_on_every_queue(self):
+        docs = copy.deepcopy(self.prod)
+        hpa = find(docs, "HorizontalPodAutoscaler", "worker")
+        hpa["spec"]["metrics"] = [m for m in hpa["spec"]["metrics"]
+                                  if (m.get("external") or {}).get("metric", {}).get("selector", {}).get("matchLabels", {}).get("queue") != "ai_tasks"]
+        self.assertTrue(any("ai_tasks" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+        docs = copy.deepcopy(self.prod)
+        hpa = find(docs, "HorizontalPodAutoscaler", "worker")
+        hpa["spec"]["metrics"] = [m for m in hpa["spec"]["metrics"] if m["type"] == "Resource"]
+        self.assertTrue(any("do not scale on the depth" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+
+    def test_scale_down_protects_work_in_hand(self):
+        docs = copy.deepcopy(self.prod)
+        find(docs, "HorizontalPodAutoscaler", "worker")["spec"]["behavior"]["scaleDown"]["stabilizationWindowSeconds"] = 0
+        self.assertTrue(any("scale-down must wait" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+        docs = copy.deepcopy(self.prod)
+        find(docs, "Deployment", "worker")["spec"]["template"]["spec"]["terminationGracePeriodSeconds"] = 60
+        self.assertTrue(any("does not cover WORKER_SHUTDOWN_GRACE_MS" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+        docs = copy.deepcopy(self.prod)
+        del self.config(docs, "worker-config")["WORKER_SHUTDOWN_GRACE_MS"]
+        self.assertTrue(any("WORKER_SHUTDOWN_GRACE_MS is not set" in e for e in self.errors(docs, "shared-cloud-prod", "K15")))
+
+    def test_control_plane_runs_in_several_regions(self):
+        docs = copy.deepcopy(self.ca)
+        self.config(docs)["CONTROL_PLANE_REGIONS"] = "region-a"
+        self.assertTrue(any("at least two distinct regions" in e for e in self.errors(docs, "control-plane-region-a", "K16")))
+        docs = copy.deepcopy(self.ca)
+        self.config(docs)["CONTROL_PLANE_REGIONS"] = "region-b,region-c"
+        self.assertTrue(any("own THYRON_REGION" in e for e in self.errors(docs, "control-plane-region-a", "K16")))
+
+    def test_control_plane_holds_no_tenant_work(self):
+        for mutate, text in (
+            (lambda d: self.config(d, "worker-config").__setitem__("AI_PROVIDER", "self_hosted"), "AI_PROVIDER must be none"),
+            (lambda d: self.config(d).__setitem__("EVIDENCE_S3_BUCKET", "evidence-bucket"), "holds no evidence"),
+            (lambda d: self.config(d).__setitem__("THYRON_DEPLOYMENT_CODE", "shared-1"), "serves no tenant"),
+            (lambda d: find(d, "ExternalSecret", "worker")["spec"]["data"].append({"secretKey": "WORKER_DATABASE_URL", "remoteRef": {"key": "x"}}), "no workers' login"),
+            (lambda d: find(d, "ExternalSecret", "core-api")["spec"].__setitem__("dataFrom", [{"extract": {"key": "thyron/connectors"}}]), "connector settings"),
+            (lambda d: d.remove(find(d, "Deployment", "global-admin")), "staff console"),
+            (lambda d: self.config(d).__setitem__("PLATFORM_OIDC_ISSUER", "http://staff.example.invalid/"), "PLATFORM_OIDC_ISSUER"),
+            (lambda d: find(d, "SecretStore", "thyron")["spec"]["provider"]["aws"].__setitem__("region", "region-b"), "secret store is in region-b"),
+        ):
+            docs = copy.deepcopy(self.ca)
+            mutate(docs)
+            self.assertTrue(any(text in e for e in self.errors(docs, "control-plane-region-a", "K16")), text)
+
+    def test_one_control_plane_overlay_per_region(self):
+        def check(planes):
+            r = cp.Report()
+            cp.check_control_planes(r, planes)
+            return r.errors
+        a, b = cp.plane_of(self.ca), cp.plane_of(self.cb)
+        self.assertTrue(any("region region-b needs exactly one" in e for e in check({"control-plane-region-a": a})))
+        self.assertTrue(any("region region-a needs exactly one control-plane overlay, found 2" in e
+                            for e in check({"control-plane-region-a": a, "copy": a, "control-plane-region-b": b})))
+        other = (b[0], b[1], dict(b[2], CONTROL_PLANE_REGIONS="region-a,region-c"))
+        self.assertTrue(any("list different CONTROL_PLANE_REGIONS" in e for e in check({"control-plane-region-a": a, "control-plane-region-b": other})))
 
 
 class TerraformPolicies(unittest.TestCase):

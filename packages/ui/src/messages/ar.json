@@ -54,6 +54,8 @@
   "ui.problem.request.rate_limited": "طلبات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى.",
   "ui.problem.request.too_large": "الحجم أكبر من المسموح به.",
   "ui.problem.requestId": "المرجع:",
+  "ui.problem.residency.control_plane": "هذا العنوان ليس مخصصًا لعمل مؤسستك. استخدم العنوان الذي زُوّدت به مؤسستك.",
+  "ui.problem.residency.wrong_region": "تُخدَم مؤسستك من منطقة أخرى. استخدم العنوان الذي زُوّدت به مؤسستك.",
   "ui.shell.menu": "القائمة",
   "ui.shell.navigation": "التنقل الرئيسي",
   "ui.shell.skipToContent": "الانتقال إلى المحتوى الرئيسي",

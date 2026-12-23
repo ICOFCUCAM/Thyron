@@ -80,7 +80,7 @@ jobs:
           kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            rendered/kubectl/*.yaml
+            rendered/kubectl/*.yaml infra/k8s/platform/prometheus-adapter/adapter-config.yaml
       - name: Policy checks (on the kubectl render)
         run: python3 -I infra/tools/check_policies.py --rendered rendered/kubectl
       - name: Policy checks test suite

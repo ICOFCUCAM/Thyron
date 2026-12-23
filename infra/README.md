@@ -35,7 +35,9 @@ infra/
     base/                    namespace, policies, API, workers, web application, migration Job, external secrets
     overlays/                shared-cloud-{dev,staging,prod}, dedicated-cloud, private,
                              hybrid-plane-a, hybrid-plane-b, on-premises (M14: the customer's
-                             own Kubernetes, no cloud service; README inside)
+                             own Kubernetes, no cloud service; README inside),
+                             control-plane-region-{a,b} (M15: the global control plane, one per region)
+    platform/                cluster-wide add-ons THYRON configures: prometheus-adapter (worker queue metrics)
     components/              opt-in pieces an overlay adds as a resource: global-admin;
                              image-signatures (M15: Kyverno admission of signed, attested
                              THYRON images by digest, checked offline) and image-signatures-keyless
@@ -220,8 +222,12 @@ The base runs in namespace `thyron`:
   ingress from the ingress controller's namespace only and no egress beyond
   DNS, an `emptyDir` on `/tmp`.
 - **Workers** (`worker`): the same image, running the AI, publishing and
-  monitoring runners; 2 to 10 replicas by CPU and memory. Only workers get
-  the AI provider settings and key.
+  monitoring runners; 2 to 20 replicas, scaled on queue depth (below). Only
+  workers get the AI provider settings and key.
+- **Metrics.** The API and the workers serve Prometheus metrics on port
+  9464 (`METRICS_PORT`), reachable only from the namespace labelled
+  `thyron.io/role=observability` (policy `allow-metrics-scrape`); the
+  catalogue is `infra/monitoring/METRICS.md`.
 - **Migrations.** Job `db-migrate` runs `infra/migrate/migrate.sh` before
   the application rolls. `infra/tools/rollout.sh` applies everything except
   `thyron.io/phase=app`, waits for the Job, then applies the application.
@@ -231,6 +237,75 @@ The base runs in namespace `thyron`:
 - **Secrets.** Only ExternalSecrets (External Secrets Operator) appear; the
   values live in the deployment's secret store (AWS Secrets Manager, or the
   customer's Vault for private and Plane B).
+
+### Queue-based worker autoscaling (M15)
+
+The workers read the depth of each queue every `QUEUE_METRICS_INTERVAL_MS`
+(15 s) through `security.queue_depths()` (migration 0031, workers' login
+only) and publish `thyron_queue_depth{queue}` for publishing, AI tasks,
+takedowns, monitoring collection and data exports. The worker
+HorizontalPodAutoscaler (`base/worker.yaml`) scales on each queue as an
+External metric through the Prometheus adapter
+(`platform/prometheus-adapter/adapter-config.yaml`, rule
+`max by (queue)` over 2 minutes), aiming at no more than two due items per
+worker (specification 23, section 8), with CPU (70%) and memory (80%) as a
+floor:
+
+| Setting | Value | Why |
+|---|---|---|
+| Replicas | 2 to 20 | Two keep the queues served through a node loss. Each worker holds up to 3 workers' connections and up to `DATABASE_POOL_MAX` application connections, so 20 workers can hold 260 at the default of 10: check the database's `max_connections` (or a pooler) before raising the maximum |
+| Scale up | at once, by up to 4 pods or 100% a minute | A publishing burst is served within minutes |
+| Scale down | after 10 minutes below target, 1 pod each 2 minutes | No flapping; a worker leaving is never in the middle of a long job of a busy queue |
+| Shutdown | `WORKER_SHUTDOWN_GRACE_MS` 150 s, termination grace 180 s | A worker asked to stop takes no new work, finishes the job in hand, then exits; the last 30 s record the outcome |
+
+Without the adapter the External metrics are missing and the autoscaler
+falls back on CPU and memory; alert THY-MON-25 fires when the depths are not
+read or the workers are at their maximum with a backlog. Installing the
+adapter (the cluster's Prometheus and `prometheus-adapter` with this rule
+file) is a platform step outside these manifests.
+
+### Regions and the global control plane (M15)
+
+Each country's national environment has one data region
+(`national.environments.data_region`) and, when THYRON operates it, a
+deployment (`global.deployments`) in that region. A plane says what it is in
+`core-api-config`:
+
+- **Data plane** (`THYRON_PLANE=data`, every overlay except the two below):
+  serves only tenants whose national environment has `THYRON_REGION` as its
+  data region and, when `THYRON_DEPLOYMENT_CODE` is set, runs on that
+  deployment. Any other tenant is answered 421 (`residency.wrong_region`,
+  header `Thyron-Home-Region`) before any of its data is read, and a tenant
+  whose environment has no data region is refused too. The workers refuse to
+  start unless the deployment is registered, active and in `THYRON_REGION`,
+  and report tenants stored here but homed elsewhere (THY-MON-23). A data
+  plane takes no part in the control plane's multi-region operation: nothing
+  in its overlay names another region, its backup copies go only to the
+  backup locations its registration allows (checked by the deployment
+  contract, above), and recovering a data plane is a restore into an allowed
+  location, never a routing change that serves its tenants from elsewhere.
+- **Global control plane** (`THYRON_PLANE=control`,
+  `overlays/control-plane-region-a` and `-b`): the staff console
+  (`components/global-admin`, staff identity provider) and the global
+  registries, run active in every region of `CONTROL_PLANE_REGIONS`. It
+  refuses every customer route (421 `residency.control_plane`) and runs no
+  tenant work: no workers' login, no AI provider, no evidence bucket, no
+  connector settings. Its API is stateless; its database holds the global
+  registries only (no tenant data), with one writer and a replica in each
+  other control-plane region. If a region is lost, the edge sends staff to
+  the others and, if it held the writer, a replica is promoted (runbook
+  `docs/runbooks/control-plane-region-down.md`, THY-MON-22).
+
+`region-a`, `region-b`, the registries and the address ranges in the two
+control-plane overlays are placeholders: which provider regions host the
+control plane is an owner decision. The base sets `THYRON_REGION` to a
+placeholder the API refuses, so an overlay that forgets it does not start.
+The sovereign installer sets the on-premises site's region to the first
+processing location of its registration.
+
+Policy rules K15 (data planes) and K16 (the control plane, also across
+overlays: the same region list everywhere and one overlay per region)
+encode these rules; see the header of `tools/check_policies.py`.
 
 Overlays use only `resources`, `images` and JSON 6902 `patches`, so
 `infra/tools/render_kustomize.py` can render them where the kustomize binary
@@ -244,8 +319,8 @@ renderer and fails if they differ.
 | Format | `terraform fmt -check -recursive infra/terraform` |
 | Validate | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> validate` for every directory with `.tf` files (CI) |
 | Contract refusals | `terraform -chdir=infra/terraform/modules/deployment-contract test` |
-| Manifests | `kubeconform -strict` on every rendered overlay, Kubernetes 1.31, with the CRD catalogue for External Secrets |
-| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 onward and T1 to T7 in its header; M15 adds K17, the image signature admission policy and its offline key check, and K18, base images pinned by digest and the release workflow's reproducible, signed, attested builds) |
+| Manifests | `kubeconform -strict` on every rendered overlay and the prometheus-adapter rule file, Kubernetes 1.31, with the CRD catalogue for External Secrets |
+| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K18 and T1 to T7 in its header; M15 adds K15, regions and residency with queue-based worker autoscaling, K16, the global control plane, K17, the image signature admission policy and its offline key check, and K18, base images pinned by digest and the release workflow's reproducible, signed, attested builds) |
 | Components | `kubeconform -strict` on each rendered component under `k8s/components`, with the CRD catalogue for Kyverno |
 | Supply chain | `python3 -I tools/supply-chain/test_supply_chain.py` |
 | Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
@@ -284,10 +359,18 @@ its headers and `/config.json` checked).
   (`link-releases`, storage class `thyron-releases`), and the platform in
   Plane B reading the cancellation list the agent writes. The address ranges
   in `link-gateway-ingress` (Plane A) and `allow-control-plane-link`
-  (Plane B) are placeholders for the Terraform outputs. The API has no
-  control-plane-only mode, so Plane A currently runs the full API.
-- **Queue-depth autoscaling** for workers (spec 23, section 8) needs an
-  external metrics adapter. Workers scale on CPU and memory.
+  (Plane B) are placeholders for the Terraform outputs. The API now has a
+  control-plane mode (`THYRON_PLANE=control`, M15), but Plane A still runs
+  as a data plane; whether it becomes a control-plane instance is open.
+- **Multi-region control plane, the remaining parts** (M15). Not built:
+  Terraform for the control-plane stacks (cluster, database writer and
+  cross-region replicas per region), the global edge that routes staff to a
+  healthy region and customers to their home region, and automated
+  promotion of a replica. The control-plane overlays still contain the
+  base's customer web application and workers (idle: one worker replica,
+  no tenant work); a base without them would remove that.
+- **Prometheus adapter installation.** Only its rule file is here
+  (`k8s/platform/prometheus-adapter`).
 - **Further web applications.** The `web` component serves one
   application; the agency portal and global administration need their own
   copies (name, image, client id), global administration only on the

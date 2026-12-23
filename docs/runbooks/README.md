@@ -59,3 +59,7 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Licence term ending within 90 days](licence-approaching-end.md) | `ThyronLicenceApproachingEnd` | THY-MON-16 | Notice | commercial |
 | [Licence grace period ending within 7 days](licence-grace-ending.md) | `ThyronLicenceGraceEnding` | THY-MON-17 | SEV3 | commercial |
 | [Customer data export overdue](data-export-overdue.md) | `ThyronDataExportOverdue` | THY-MON-18 | SEV2 | platform-on-call |
+| [Global control plane lost a region](control-plane-region-down.md) | `ThyronControlPlaneRegionDown` | THY-MON-22 | SEV2 | platform-on-call |
+| [Tenants stored outside their home region](tenant-data-outside-home-region.md) | `ThyronTenantDataOutsideHomeRegion` | THY-MON-23 | SEV2 | compliance |
+| [Customer requests refused for the wrong region](residency-refusals.md) | `ThyronResidencyRefusals` | THY-MON-24 | SEV3 | platform-on-call |
+| [Worker autoscaler blind or at its maximum](worker-autoscaling-impaired.md) | `ThyronWorkerAutoscalingImpaired` | THY-MON-25 | SEV3 | platform-on-call |

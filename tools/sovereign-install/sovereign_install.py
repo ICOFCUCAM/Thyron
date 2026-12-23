@@ -73,6 +73,8 @@ IMAGE_ATTESTATION_FILE = "thyron-images.json"
 OVERLAY_IN_BUNDLE = os.path.join("k8s", "overlays", "on-premises")
 RENDERER_IN_BUNDLE = os.path.join("tools", "render_kustomize.py")
 POLICIES_IN_BUNDLE = os.path.join("tools", "check_policies.py")
+# A region code in the national configuration's vocabulary (the site's THYRON_REGION, M15).
+REGION_CODE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 KEY_PURPOSES = ("database", "object_storage", "vault", "backups")
 KEY_MANAGEMENT = ("kmip", "vault")
 SECRET_MODES = ("external_secrets", "customer_created")
@@ -107,6 +109,7 @@ REFUSALS = {
     "licence.site_mismatch": "the licence's deployment model or jurisdictions do not cover this site",
     "site.not_customer_operated": "the site is not a private, customer-operated deployment",
     "site.declared_failure": "the site description already fails a sovereignty check on its own declarations",
+    "site.no_region": "the registration names no processing location, so the site has no region (THYRON_REGION)",
     "keys.customer_keys_missing": "a sovereign site lacks customer-managed keys in the customer's own key management",
     "access.standing_vendor_access": "standing vendor access is requested or recorded",
     "ai.location_not_registered": "the inference server's location is not a registered AI processing location",
@@ -361,6 +364,9 @@ def site_refusals(site, licence, edition):
     if site.get("technical_mode") != "private" or site.get("deployment_model", "customer_operated") != "customer_operated":
         out.append(("site.not_customer_operated", f"technical_mode {site.get('technical_mode')!r} and deployment_model "
                     f"{site.get('deployment_model')!r}: this kit installs private, customer-operated sites only"))
+    locations = reg.get("processing_locations")
+    if not isinstance(locations, list) or not locations or not all(isinstance(x, str) and REGION_CODE.match(x) for x in locations):
+        out.append(("site.no_region", "the registration names no processing location: the site's region (THYRON_REGION) is its first"))
     sovereign = edition == "sovereign" or inst.get("edition") == "sovereign"
     if sovereign:
         km = inst.get("key_management") if isinstance(inst.get("key_management"), dict) else {}
@@ -581,6 +587,9 @@ def build_overlay(site, bundle_dir, overlay_dir, components, ca_pem, image_names
             {"op": "replace", "path": "/data/VAULT_ADDR", "value": inst["credential_vault"]},
             {"op": "replace", "path": "/data/OAUTH_REDIRECT_URIS", "value": f"{origin}/accounts/callback"},
             {"op": "replace", "path": "/data/WEB_ALLOWED_ORIGINS", "value": origin},
+            # The site's region (M15 residency): its first registered processing location. The API then
+            # serves only tenants whose national environment has it as data region.
+            {"op": "replace", "path": "/data/THYRON_REGION", "value": reg["processing_locations"][0]},
         ]),
         p("ConfigMap", "web-config", [
             {"op": "replace", "path": "/data/THYRON_API_BASE_URL", "value": f"{origin}/api/v1"},

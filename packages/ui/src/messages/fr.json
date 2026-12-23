@@ -54,6 +54,8 @@
   "ui.problem.request.rate_limited": "Trop de demandes. Patientez un instant puis réessayez.",
   "ui.problem.request.too_large": "La taille dépasse la limite autorisée.",
   "ui.problem.requestId": "Référence :",
+  "ui.problem.residency.control_plane": "Cette adresse ne sert pas au travail de votre organisation. Utilisez l’adresse qui lui a été communiquée.",
+  "ui.problem.residency.wrong_region": "Votre organisation est servie depuis une autre région. Utilisez l’adresse qui lui a été communiquée.",
   "ui.shell.menu": "Menu",
   "ui.shell.navigation": "Navigation principale",
   "ui.shell.skipToContent": "Aller au contenu principal",

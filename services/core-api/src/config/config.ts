@@ -114,6 +114,36 @@ const schema = z.object({
   DATA_EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(36500).optional(),
   EVIDENCE_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(26214400),
   EVIDENCE_EXPORT_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(209715200),
+  /**
+   * Regions (M15, multi-region control plane). THYRON_PLANE says what this
+   * process is: 'data' serves the tenants of the national environments whose
+   * data region is THYRON_REGION (and, with THYRON_DEPLOYMENT_CODE, whose
+   * deployment is this one) and refuses every other tenant; 'control' is the
+   * global control plane (staff console and global registries), run active in
+   * every region of CONTROL_PLANE_REGIONS, which serves no tenant data and
+   * runs no tenant workers. Regions use the national configuration's region
+   * vocabulary. No default: each deployment names its own plane and region.
+   */
+  THYRON_PLANE: z.enum(['data', 'control']).optional(),
+  THYRON_REGION: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/, 'must be a region code (lower-case letters, digits and hyphens)').optional(),
+  // global.deployments.code of this data plane.
+  THYRON_DEPLOYMENT_CODE: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/, 'must be a deployment code').optional(),
+  // Every region the global control plane runs in (a control plane only), comma-separated.
+  CONTROL_PLANE_REGIONS: z.string().default('')
+    .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
+    .pipe(z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/, 'must be region codes')).max(20)),
+  // How long a data plane remembers where a tenant is homed before it looks again.
+  RESIDENCY_CACHE_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+  /**
+   * Prometheus metrics (M15) on their own port, never the API's: the
+   * observability namespace scrapes it. Workers publish the queue depths the
+   * autoscaler reads (security.queue_depths, migration 0031) every
+   * QUEUE_METRICS_INTERVAL_MS. Unset: no metrics port.
+   */
+  METRICS_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  QUEUE_METRICS_INTERVAL_MS: z.coerce.number().int().min(1000).max(600000).default(15000),
+  // At shutdown (scale-down, rollout), workers stop taking new work and give work in hand this long to finish.
+  WORKER_SHUTDOWN_GRACE_MS: z.coerce.number().int().min(0).max(3600000).default(25000),
   // The AI worker's own database login, a member of thyron_worker only.
   WORKER_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
 }).superRefine((c, ctx) => {
@@ -124,6 +154,22 @@ const schema = z.object({
   }
   if (c.PLATFORM_OIDC_ISSUER !== undefined && c.PLATFORM_OIDC_ISSUER === c.OIDC_ISSUER) {
     ctx.addIssue({ code: 'custom', path: ['PLATFORM_OIDC_ISSUER'], message: 'staff must sign in through a different identity provider from customers' });
+  }
+  if (c.THYRON_PLANE !== undefined && c.THYRON_REGION === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['THYRON_REGION'], message: 'required when THYRON_PLANE is set: the region this process runs in' });
+  }
+  if (c.THYRON_PLANE === 'control') {
+    if (!c.PLATFORM_OIDC_ISSUER) ctx.addIssue({ code: 'custom', path: ['THYRON_PLANE'], message: 'the control plane needs the PLATFORM_* settings of the global control plane' });
+    if (c.THYRON_REGION !== undefined && !c.CONTROL_PLANE_REGIONS.includes(c.THYRON_REGION)) {
+      ctx.addIssue({ code: 'custom', path: ['CONTROL_PLANE_REGIONS'], message: 'must list THYRON_REGION, the region this control plane runs in' });
+    }
+    if (new Set(c.CONTROL_PLANE_REGIONS).size !== c.CONTROL_PLANE_REGIONS.length) ctx.addIssue({ code: 'custom', path: ['CONTROL_PLANE_REGIONS'], message: 'lists a region twice' });
+    if (c.THYRON_DEPLOYMENT_CODE !== undefined) ctx.addIssue({ code: 'custom', path: ['THYRON_DEPLOYMENT_CODE'], message: 'names a data plane; the control plane serves no tenant' });
+    if (c.AI_PROVIDER !== 'none') ctx.addIssue({ code: 'custom', path: ['AI_PROVIDER'], message: 'must be none on the control plane, which runs no tenant work' });
+    if (c.EVIDENCE_STORE === 's3') ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE'], message: 'the control plane holds no evidence: no evidence bucket is configured there' });
+  }
+  if (c.THYRON_PLANE !== 'control' && c.CONTROL_PLANE_REGIONS.length > 0) {
+    ctx.addIssue({ code: 'custom', path: ['CONTROL_PLANE_REGIONS'], message: 'only the control plane runs in several regions; a data plane stays in its own region' });
   }
   if (c.CREDENTIAL_VAULT === 'kv') {
     for (const k of ['VAULT_ADDR', 'VAULT_TOKEN'] as const) if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the kv credential vault' });
@@ -168,8 +214,10 @@ const schema = z.object({
       if (!c[k].startsWith('https://')) ctx.addIssue({ code: 'custom', path: [k], message: 'must use https in production' });
     }
     if (c.WEB_ALLOWED_ORIGINS.some((o) => !o.startsWith('https://'))) ctx.addIssue({ code: 'custom', path: ['WEB_ALLOWED_ORIGINS'], message: 'must use https in production' });
+    if (c.THYRON_PLANE === undefined) ctx.addIssue({ code: 'custom', path: ['THYRON_PLANE'], message: 'is required in production (data or control)' });
     if (!c.REQUIRE_MFA) ctx.addIssue({ code: 'custom', path: ['REQUIRE_MFA'], message: 'cannot be disabled in production' });
-    if (c.EVIDENCE_STORE !== 's3') ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE'], message: 'must be s3 (object-locked storage) in production' });
+    // The control plane holds no evidence (M15); every data plane keeps it on object-locked storage.
+    if (c.EVIDENCE_STORE !== 's3' && c.THYRON_PLANE !== 'control') ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE'], message: 'must be s3 (object-locked storage) in production' });
     if (c.EVIDENCE_STORE === 's3' && c.EVIDENCE_S3_KMS_KEY_ID === undefined) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_S3_KMS_KEY_ID'], message: 'is required in production' });
     if (c.EVIDENCE_S3_ENDPOINT !== undefined && !c.EVIDENCE_S3_ENDPOINT.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_S3_ENDPOINT'], message: 'must use https in production' });
   }
@@ -179,6 +227,11 @@ export type AppConfig = z.infer<typeof schema>;
 
 export function platformEnabled(c: AppConfig): boolean {
   return c.PLATFORM_OIDC_ISSUER !== undefined;
+}
+
+/** The global control plane (M15): staff routes only, no tenant data, no tenant workers. */
+export function isControlPlane(c: AppConfig): boolean {
+  return c.THYRON_PLANE === 'control';
 }
 
 /** Validates the environment at start-up. Error text names fields, never values. */

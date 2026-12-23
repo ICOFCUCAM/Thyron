@@ -7,7 +7,10 @@ import { TenantDeletionRunner } from './portability/deletion.runner';
 import { DataExportRunner } from './portability/export.runner';
 import { createApp } from './app';
 import { staffVerifierConfig, TokenVerifier } from './auth/token-verifier';
-import { loadConfig, platformEnabled } from './config/config';
+import { isControlPlane, loadConfig, platformEnabled } from './config/config';
+import { MetricsRegistry } from './metrics/registry';
+import { QueueSampler, residencyStartupProblems } from './metrics/queue-sampler';
+import { startMetricsServer } from './metrics/server';
 
 async function main() {
   const tracing = startTracing('core-api');
@@ -21,22 +24,48 @@ async function main() {
   staffPool?.on('error', (err) => logger.error({ err }, 'idle staff database client error'));
   // The workers (publishing, monitoring and reports, data exports; and AI where a provider is
   // configured, M6) run with their own login where it is configured. The AI worker also needs a provider.
-  const workerPool = config.WORKER_DATABASE_URL
+  // The control plane (M15) runs no tenant workers, whatever is configured.
+  const control = isControlPlane(config);
+  const workerPool = config.WORKER_DATABASE_URL && !control
     ? new Pool({ connectionString: config.WORKER_DATABASE_URL, max: 3, application_name: 'thyron-worker' }) : null;
   workerPool?.on('error', (err) => logger.error({ err }, 'idle worker database client error'));
+  // A data plane's workers start only on a deployment registered in their own region (M15).
+  if (workerPool && config.THYRON_PLANE === 'data') {
+    const problems = await residencyStartupProblems(workerPool, config.THYRON_REGION!, config.THYRON_DEPLOYMENT_CODE ?? null);
+    if (problems.length > 0) throw new Error(`residency: ${problems.join('; ')}`);
+  }
+  const metrics = new MetricsRegistry();
+  const draining = metrics.gauge('thyron_worker_draining', 'Set to 1 once this process has begun to shut down and takes no new work');
+  draining.set(0);
+  if (config.THYRON_PLANE) metrics.gauge('thyron_plane_info', 'The plane this process runs as, and its home region', { plane: config.THYRON_PLANE, home_region: config.THYRON_REGION! }).set(1);
+  if (control) metrics.gauge('thyron_control_plane_regions', 'How many regions the global control plane runs in (CONTROL_PLANE_REGIONS)').set(config.CONTROL_PLANE_REGIONS.length);
   const app = await createApp({
     config, logger, pool, verifier: new TokenVerifier(config),
-    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool,
+    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, metrics,
   });
   await app.listen(config.PORT, '0.0.0.0');
+  const sampler = workerPool
+    ? new QueueSampler(workerPool, metrics, logger, config.THYRON_PLANE === 'data' ? { region: config.THYRON_REGION!, deploymentCode: config.THYRON_DEPLOYMENT_CODE ?? null } : null)
+    : null;
+  const metricsServer = config.METRICS_PORT ? await startMetricsServer(metrics, config.METRICS_PORT) : null;
+  sampler?.start(config.QUEUE_METRICS_INTERVAL_MS);
   const runner = app.get(AiRunner);
   runner.start(config.AI_RUNNER_INTERVAL_MS);
   app.get(PublishingRunner).start(config.PUBLISHING_INTERVAL_MS);
   app.get(MonitoringRunner).start(config.MONITORING_INTERVAL_MS);
   app.get(DataExportRunner).start(config.DATA_EXPORT_INTERVAL_MS);
   app.get(TenantDeletionRunner).start(config.TENANT_DELETION_INTERVAL_MS);
-  logger.info({ port: config.PORT, global_control_plane: staff, ai_worker: runner.enabled, publishing_worker: runner.enabled }, 'core-api listening');
-  const stop = async () => { await app.close(); await tracing?.shutdown(); process.exit(0); };
+  logger.info({ port: config.PORT, plane: config.THYRON_PLANE ?? null, region: config.THYRON_REGION ?? null, global_control_plane: staff,
+    ai_worker: runner.enabled, workers: workerPool !== null, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
+  const stop = async () => {
+    draining.set(1);
+    // The sampler uses the workers' pool, which the AI runner ends at shutdown: stop it first.
+    await sampler?.stop();
+    await app.close();
+    metricsServer?.close();
+    await tracing?.shutdown();
+    process.exit(0);
+  };
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
 }

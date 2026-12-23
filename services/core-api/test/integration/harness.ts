@@ -29,9 +29,9 @@ export const W_B1 = 'b0000000-0000-0000-0000-00000000b001';
 export const T_P = 'c4000000-0000-0000-0000-000000000000';
 
 const LOGIN_ROLE = 'thyron_api_it';
-const LOGIN_PASSWORD = 'integration-only';
+export const LOGIN_PASSWORD = 'integration-only';
 const STAFF_LOGIN_ROLE = 'thyron_staff_it';
-const WORKER_LOGIN_ROLE = 'thyron_worker_it';
+export const WORKER_LOGIN_ROLE = 'thyron_worker_it';
 
 const EXTRA_FIXTURES = `
 INSERT INTO identity.users (id, external_identity_id, email, display_name) VALUES

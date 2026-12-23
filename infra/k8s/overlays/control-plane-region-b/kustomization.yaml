@@ -1,0 +1,153 @@
+# THYRON's global control plane (M15) in region-b: the staff console
+# (components/global-admin) and the API's staff routes over the global
+# registries (countries, national configurations, deployments, catalogue,
+# heartbeats). It runs active in every region of CONTROL_PLANE_REGIONS
+# (region-a,region-b); each region has an overlay like this one, and the edge sends
+# staff to the nearest healthy region. It holds no tenant data: the API runs
+# as THYRON_PLANE=control, refuses every customer route (421) and starts no
+# tenant workers; customers use the data plane of their own region.
+#
+# Its database holds the global registries only. It is one PostgreSQL writer
+# with a replica in each other control-plane region; DATABASE_URL and
+# PLATFORM_DATABASE_URL (secret store) name the writer endpoint, which moves
+# to the promoted replica on failover (docs/runbooks/control-plane-region-down.md).
+# Only the control plane fails over between regions: a data plane never does.
+#
+# Region codes, addresses and host names are placeholders: the owner chooses
+# the control-plane regions (an open decision), and the stack's outputs give
+# the address ranges.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ../../components/global-admin
+images:
+  - name: registry.example.invalid/thyron/core-api
+    newName: registry.region-b.thyron.example.invalid/thyron/core-api
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/migrate
+    newName: registry.region-b.thyron.example.invalid/thyron/migrate
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/web
+    newName: registry.region-b.thyron.example.invalid/thyron/web
+    newTag: 0.1.0
+  - name: registry.example.invalid/thyron/global-admin
+    newName: registry.region-b.thyron.example.invalid/thyron/global-admin
+    newTag: 0.1.0
+patches:
+  # The control-plane database's subnets in this region (writer or replica).
+  - target: { kind: NetworkPolicy, name: allow-database }
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock: { cidr: 198.51.100.128/26 }
+          - ipBlock: { cidr: 198.51.100.192/26 }
+  # Secrets of this region's control plane stay in this region's store.
+  - target: { kind: SecretStore, name: thyron }
+    patch: |-
+      - op: replace
+        path: /spec/provider/aws/region
+        value: region-b
+  # The staff login to the global registries (ADR-0025). No platform connector settings: the
+  # control plane publishes nothing for customers.
+  - target: { kind: ExternalSecret, name: core-api }
+    patch: |-
+      - op: add
+        path: /spec/data/-
+        value:
+          secretKey: PLATFORM_DATABASE_URL
+          remoteRef: { key: thyron/control-plane, property: PLATFORM_DATABASE_URL }
+      - op: remove
+        path: /spec/dataFrom
+  # No tenant worker: no workers' login, AI provider key or connector settings.
+  - target: { kind: ExternalSecret, name: worker }
+    patch: |-
+      - op: remove
+        path: /spec/data/1
+      - op: remove
+        path: /spec/dataFrom
+  - target: { kind: ConfigMap, name: core-api-config }
+    patch: |-
+      - op: replace
+        path: /data/THYRON_PLANE
+        value: control
+      - op: replace
+        path: /data/THYRON_REGION
+        value: region-b
+      - op: add
+        path: /data/CONTROL_PLANE_REGIONS
+        value: region-a,region-b
+      - op: add
+        path: /data/PLATFORM_OIDC_ISSUER
+        value: https://staff-identity.internal.thyron.example.invalid/
+      - op: add
+        path: /data/PLATFORM_OIDC_AUDIENCE
+        value: thyron-global-admin
+      - op: add
+        path: /data/PLATFORM_OIDC_JWKS_URI
+        value: https://staff-identity.internal.thyron.example.invalid/.well-known/jwks.json
+      - op: replace
+        path: /data/OIDC_ISSUER
+        value: https://identity.thyron.example.invalid/
+      - op: replace
+        path: /data/OIDC_JWKS_URI
+        value: https://identity.thyron.example.invalid/.well-known/jwks.json
+      - op: replace
+        path: /data/VAULT_ADDR
+        value: https://vault.region-b.internal.thyron.example.invalid
+      - op: replace
+        path: /data/OAUTH_REDIRECT_URIS
+        value: ""
+      - op: replace
+        path: /data/WEB_ALLOWED_ORIGINS
+        value: https://console.region-b.internal.thyron.example.invalid
+      # The control plane holds no evidence or exports.
+      - op: replace
+        path: /data/EVIDENCE_STORE
+        value: fs
+      - op: remove
+        path: /data/EVIDENCE_S3_BUCKET
+      - op: remove
+        path: /data/EVIDENCE_S3_REGION
+      - op: remove
+        path: /data/EVIDENCE_S3_KMS_KEY_ID
+      - op: remove
+        path: /data/EVIDENCE_RETENTION_DAYS
+      - op: remove
+        path: /data/DATA_EXPORT_RETENTION_DAYS
+  # The customer web component of the base is not used by customers here (they use their own
+  # region's data plane); it points at this control plane's own API.
+  - target: { kind: ConfigMap, name: web-config }
+    patch: |-
+      - op: replace
+        path: /data/THYRON_API_BASE_URL
+        value: https://api.region-b.internal.thyron.example.invalid/api/v1
+      - op: replace
+        path: /data/THYRON_OIDC_ISSUER
+        value: https://identity.thyron.example.invalid/
+  - target: { kind: ConfigMap, name: global-admin-config }
+    patch: |-
+      - op: replace
+        path: /data/THYRON_API_BASE_URL
+        value: https://api.region-b.internal.thyron.example.invalid/api/v1
+      - op: replace
+        path: /data/THYRON_OIDC_ISSUER
+        value: https://staff-identity.internal.thyron.example.invalid/
+  # No tenant workers run on the control plane (THYRON_PLANE=control): one idle worker, which the
+  # base requires, on CPU only (the control plane has no queues).
+  - target: { kind: HorizontalPodAutoscaler, name: worker }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 1
+      - op: replace
+        path: /spec/metrics
+        value:
+          - type: Resource
+            resource:
+              name: cpu
+              target: { type: Utilization, averageUtilization: 70 }

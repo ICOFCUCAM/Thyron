@@ -133,6 +133,7 @@ script):
 | `licence.in_grace` | The licence is in its grace period: no deployment goes live under it (ADR-0035) |
 | `licence.site_mismatch` | The licence's deployment model or jurisdictions do not cover the site |
 | `site.not_customer_operated` | The site is not private and customer-operated |
+| `site.no_region` | The registration names no processing location; the first is the site's region (`THYRON_REGION`, M15), and the API serves only tenants whose national environment has it as data region |
 | `site.declared_failure` | Sovereign edition: `verify-site` fails a declaration (for example a location outside the jurisdiction). Other editions: reported as a warning |
 | `keys.customer_keys_missing` | Sovereign edition without customer-managed keys declared in the registration, a KMIP or Vault key manager, and a customer-held key for each of database, object storage, the vault and backups |
 | `access.standing_vendor_access` | Standing vendor access is requested, or a grant without expiry is recorded |
