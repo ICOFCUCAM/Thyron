@@ -3,6 +3,29 @@ import { parseOrigin } from '../http/browser';
 
 const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
 
+/**
+ * RFC 8176 authentication methods that count as a second factor by default.
+ * A deployment narrows or widens the list for its identity provider
+ * (OIDC_MFA_AMR_VALUES); knowledge-only methods can never be listed.
+ */
+export const DEFAULT_MFA_AMR = ['mfa', 'otp', 'hwk', 'swk', 'sc', 'fpt', 'face', 'iris', 'retina', 'vbm'] as const;
+/**
+ * Methods that prove only something the person knows, or are not an
+ * authentication factor at all (presence, risk score, location): never a
+ * second factor on their own.
+ */
+export const SINGLE_FACTOR_AMR = ['pwd', 'pin', 'kba', 'user', 'wia', 'rba', 'geo'] as const;
+
+const commaList = (item: z.ZodString, max: number) => z.string()
+  .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
+  .pipe(z.array(item).max(max));
+const amrList = commaList(z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/, 'must be amr values (RFC 8176), comma-separated')
+  .refine((v) => !(SINGLE_FACTOR_AMR as readonly string[]).includes(v), 'lists a single-factor method (pwd, pin, kba and the like), which can never count as multi-factor'), 30);
+// acr values are strings or URIs (for example a level of assurance); commas separate them, so none may hold one.
+const acrList = commaList(z.string().regex(/^[\x21-\x2B\x2D-\x7E]{1,255}$/, 'must be acr values without spaces or commas'), 30);
+// A claim name: a plain name or a namespaced URI (some identity providers require namespaced custom claims).
+const claimName = z.string().regex(/^[A-Za-z0-9_.:/-]{1,200}$/, 'must be a claim name (letters, digits and _ . : / -)');
+
 /** Asymmetric algorithms only: `none` and shared-secret HMAC are never accepted. */
 export const ALLOWED_ALGS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'] as const;
 
@@ -20,6 +43,26 @@ const schema = z.object({
     .pipe(z.array(z.enum(ALLOWED_ALGS)).min(1)).default(['RS256', 'ES256']),
   OIDC_CLOCK_TOLERANCE_SECONDS: z.coerce.number().int().min(0).max(120).default(5),
   REQUIRE_MFA: bool.default(true),
+  /**
+   * Production identity providers (M16; docs/identity/requirements.md). How a
+   * token shows multi-factor sign-in: an `amr` value in OIDC_MFA_AMR_VALUES,
+   * or an `acr` value in OIDC_MFA_ACR_VALUES (identity providers that report
+   * a level of assurance instead). OIDC_MAX_AUTH_AGE_SECONDS, when set, also
+   * refuses a token whose sign-in (`auth_time`) is older (RFC 9470 max_age);
+   * OIDC_MAX_TOKEN_AGE_SECONDS refuses tokens issued longer ago (or in the
+   * future), whatever their expiry says. The tenant is read from
+   * OIDC_TENANT_CLAIM. Keys: the JWKS is cached for OIDC_JWKS_CACHE_SECONDS
+   * and fetched again at once for an unknown key id, at most once per
+   * OIDC_JWKS_COOLDOWN_SECONDS (key rotation).
+   */
+  OIDC_MFA_AMR_VALUES: amrList.default([...DEFAULT_MFA_AMR]),
+  OIDC_MFA_ACR_VALUES: acrList.default([]),
+  OIDC_MAX_AUTH_AGE_SECONDS: z.coerce.number().int().min(60).max(604800).optional(),
+  OIDC_MAX_TOKEN_AGE_SECONDS: z.coerce.number().int().min(60).max(86400).optional(),
+  OIDC_TENANT_CLAIM: claimName.default('tenant_id'),
+  OIDC_JWKS_CACHE_SECONDS: z.coerce.number().int().min(30).max(86400).default(600),
+  OIDC_JWKS_COOLDOWN_SECONDS: z.coerce.number().int().min(0).max(600).default(30),
+  OIDC_JWKS_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(5000),
   // Global control plane (M2, ADR-0025). THYRON staff sign in through THYRON's
   // own identity provider and use their own database login, a member of
   // thyron_platform_admin only. All four are set together or not at all; run
@@ -28,6 +71,10 @@ const schema = z.object({
   PLATFORM_OIDC_AUDIENCE: z.string().min(1).optional(),
   PLATFORM_OIDC_JWKS_URI: z.string().url().optional(),
   PLATFORM_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
+  // Staff sign-in strength (M16). Unset: the customer values above. Staff should accept phishing-resistant factors only (hwk, swk, sc, or such acr values).
+  PLATFORM_OIDC_MFA_AMR_VALUES: amrList.optional(),
+  PLATFORM_OIDC_MFA_ACR_VALUES: acrList.optional(),
+  PLATFORM_OIDC_MAX_AUTH_AGE_SECONDS: z.coerce.number().int().min(60).max(604800).optional(),
   // Account control plane (M5, ADR-0028). Platform tokens live in the
   // credential vault only; 'memory' is for tests and development.
   CREDENTIAL_VAULT: z.enum(['memory', 'kv']).default('memory'),
@@ -154,6 +201,14 @@ const schema = z.object({
   // The AI worker's own database login, a member of thyron_worker only.
   WORKER_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
 }).superRefine((c, ctx) => {
+  if (c.OIDC_MFA_AMR_VALUES.length === 0 && c.OIDC_MFA_ACR_VALUES.length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['OIDC_MFA_AMR_VALUES'], message: 'no amr or acr value would count as multi-factor sign-in: list at least one' });
+  }
+  if (c.PLATFORM_OIDC_MFA_AMR_VALUES !== undefined || c.PLATFORM_OIDC_MFA_ACR_VALUES !== undefined) {
+    const amr = c.PLATFORM_OIDC_MFA_AMR_VALUES ?? c.OIDC_MFA_AMR_VALUES;
+    const acr = c.PLATFORM_OIDC_MFA_ACR_VALUES ?? c.OIDC_MFA_ACR_VALUES;
+    if (amr.length === 0 && acr.length === 0) ctx.addIssue({ code: 'custom', path: ['PLATFORM_OIDC_MFA_AMR_VALUES'], message: 'no amr or acr value would count as multi-factor sign-in for staff: list at least one' });
+  }
   const platform = ['PLATFORM_OIDC_ISSUER', 'PLATFORM_OIDC_AUDIENCE', 'PLATFORM_OIDC_JWKS_URI', 'PLATFORM_DATABASE_URL'] as const;
   const set = platform.filter((k) => c[k] !== undefined);
   if (set.length > 0 && set.length < platform.length) {

@@ -74,7 +74,7 @@ export interface Harness {
   admin: Client;
   token(sub: string, extra?: Record<string, unknown>, opts?: { expiresAt?: number; amr?: string[] }): Promise<string>;
   /** A token from THYRON's own (staff) identity provider. */
-  staffToken(sub: string, opts?: { amr?: string[] | null }): Promise<string>;
+  staffToken(sub: string, opts?: { amr?: string[] | null; claims?: Record<string, unknown> }): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -141,7 +141,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
       return t;
     },
     async staffToken(sub, o = {}) {
-      const claims = o.amr === null ? {} : { amr: o.amr ?? ['pwd', 'hwk'] };
+      const claims = { ...(o.amr === null ? {} : { amr: o.amr ?? ['pwd', 'hwk'] }), ...o.claims };
       const t = await new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'staff-1' }).setSubject(sub)
         .setIssuer(`${base}/staff/`).setAudience('thyron-global-admin').setIssuedAt().setExpirationTime('5m')
         .sign(staffKeys.privateKey as KeyLike);

@@ -94,6 +94,10 @@ configuration and nginx's temporary files).
 The API allows browser calls only from the origins in `WEB_ALLOWED_ORIGINS`
 (core-api configuration, set by each overlay to the web address).
 
+## Identity providers
+
+Each data plane trusts one customer identity provider (core-api `OIDC_*`) and the global control plane THYRON's staff identity provider (`PLATFORM_OIDC_*`); the web images name theirs in `THYRON_OIDC_*`. The production product is an open owner decision: nothing here deploys one. For candidates, [docs/identity](../docs/identity/README.md) has the requirements, the guides and how to check one with `tools/idp-conformance`. `infra/identity/keycloak` writes production realm templates for the self-hosted Keycloak candidate (a reference, not a choice), without users, hardened beyond the test site's (`infra/test-site/id`, synthetic users, file database, for the test site only). The customer identity provider runs where the tenants' data is, one per data plane region, so identity data follows the national environment's residency; the staff one runs with the global control plane.
+
 ## Technical modes
 
 | Mode | Stack | Who applies it | Keys | THYRON access |
@@ -325,6 +329,7 @@ renderer and fails if they differ.
 | Supply chain | `python3 -I tools/supply-chain/test_supply_chain.py` |
 | Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
 | Policy tests | `python3 -I infra/tools/test_check_policies.py` |
+| Keycloak realm templates | `python3 -I infra/identity/keycloak/test_make_production_realms.py` (the reference production templates, M16) |
 | Migrations | `.github/workflows/infra.yml` runs the migration runner twice on PostgreSQL 16 as a non-superuser login |
 
 All of these run in `.github/workflows/infra.yml`, with image builds for the
@@ -369,6 +374,7 @@ its headers and `/config.json` checked).
   promotion of a replica. The control-plane overlays still contain the
   base's customer web application and workers (idle: one worker replica,
   no tenant work); a base without them would remove that.
+- **The production identity provider.** Not chosen (owner decision) and not deployed: no manifests or Terraform for it, and the overlays' `OIDC_*` addresses are placeholders. Requirements, guides, the Keycloak realm templates and the conformance checker are in `docs/identity`, `infra/identity` and `tools/idp-conformance`.
 - **Prometheus adapter installation.** Only its rule file is here
   (`k8s/platform/prometheus-adapter`).
 - **Further web applications.** The `web` component serves one

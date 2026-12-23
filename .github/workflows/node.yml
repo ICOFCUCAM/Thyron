@@ -3,10 +3,10 @@ name: node
 on:
   push:
     paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**',
-            'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
+            'tools/idp-conformance/**', 'docs/identity/requirements.md', 'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
   pull_request:
     paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**',
-            'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
+            'tools/idp-conformance/**', 'docs/identity/requirements.md', 'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
 
 permissions:
   contents: read
@@ -45,6 +45,8 @@ jobs:
       - run: npm run build
       - name: Unit tests
         run: npm test
+      - name: Identity-provider conformance checker (mock provider, core-api's verifier)
+        run: npm test --prefix tools/idp-conformance
       - name: Hybrid link end to end on 127.0.0.1 (CA, gateway, agent; the agent process holds no listening socket)
         run: npm test -w @thyron/hybrid-link -- test/e2e.test.ts
       - name: Integration tests (API against PostgreSQL)
