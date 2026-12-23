@@ -4,8 +4,15 @@
 #
 # On the first start (an empty /var/lib/thyron-test) it creates the database,
 # applies every migration, loads the synthetic test data, and generates the
-# passwords of the three database logins (kept in /var/lib/thyron-test/secrets,
-# readable by root only). Later starts apply any new migrations and keep the data.
+# passwords of the three database logins (kept in /var/lib/thyron-test/secrets).
+# Later starts apply any new migrations and keep the data.
+#
+# Everything runs as the image's postgres user, with no privileged step (hosts
+# such as DeployPro drop the capabilities to change owners or users). So on the
+# test site the database's role separation is not an operating-system boundary:
+# the superuser signs in by peer only while migrations run, after which
+# pg_hba.conf allows password logins alone and the superuser has no password,
+# but the API runs as the same account. Production runs them apart (infra/k8s).
 #
 # Settings:
 #   THYRON_TEST_ID_URL      the sign-in service, e.g. https://thyron-id.deploypro.us
@@ -30,42 +37,40 @@ for v in THYRON_TEST_ID_URL THYRON_TEST_CLIENT_URL THYRON_TEST_AGENCY_URL THYRON
 done
 ID="${THYRON_TEST_ID_URL%/}"
 
-mkdir -p "$DATA" "$SECRETS" "$DATA/evidence" "$DATA/log" "$SOCK"
-chmod 0700 "$SECRETS"
-chown postgres:postgres "$SOCK" "$DATA/log"
-chown thyron:thyron "$DATA/evidence"
-chmod 0700 "$DATA/evidence"
+[ "$(id -un)" = postgres ] || fail "must run as the postgres user (the image's USER)"
+umask 077
+mkdir -p "$DATA" "$SECRETS" "$DATA/evidence" "$DATA/log"
+chmod 0700 "$DATA" "$SECRETS" "$DATA/evidence" "$DATA/log"
 
-as_pg() { gosu postgres "$@"; }
-psql_db() { d=$1; shift; as_pg psql -X -q -v ON_ERROR_STOP=1 -d "$d" "$@"; }
+psql_db() { d=$1; shift; psql -X -q -v ON_ERROR_STOP=1 -d "$d" "$@"; }
+# Only the local socket, never the network. "setup": the superuser by peer, for migrations.
+hba() {
+  if [ "$1" = setup ]; then printf 'local all postgres peer\nlocal all all scram-sha-256\n'
+  else printf 'local all all scram-sha-256\n'; fi > "$PGDATA/pg_hba.conf"
+}
 
 first=0
 if [ ! -s "$PGDATA/PG_VERSION" ]; then
   first=1
-  mkdir -p "$PGDATA"; chown postgres:postgres "$PGDATA"; chmod 0700 "$PGDATA"
-  as_pg initdb -D "$PGDATA" --auth-local=peer --auth-host=reject --username=postgres --encoding=UTF8 --locale=C.UTF-8 >/dev/null
-  # Only the local socket: the superuser by peer (the postgres account), the
-  # application logins by password. Nothing listens on the network.
-  cat > "$PGDATA/pg_hba.conf" <<'EOF'
-local all postgres peer
-local all all scram-sha-256
-EOF
+  mkdir -p "$PGDATA"; chmod 0700 "$PGDATA"
+  initdb -D "$PGDATA" --auth-local=peer --auth-host=reject --username=postgres --encoding=UTF8 --locale=C.UTF-8 >/dev/null
   for login in app worker staff; do
     [ -s "$SECRETS/$login" ] || (umask 077; node -e "process.stdout.write(require('crypto').randomBytes(24).toString('base64url'))" > "$SECRETS/$login")
   done
 fi
 
-as_pg pg_ctl -D "$PGDATA" -o "-c listen_addresses='' -c unix_socket_directories=$SOCK" -w -l "$DATA/log/postgres.log" start >/dev/null
+hba setup
+pg_ctl -D "$PGDATA" -o "-c listen_addresses='' -c unix_socket_directories=$SOCK" -w -l "$DATA/log/postgres.log" start >/dev/null
 
 stop() {
   [ -n "${api:-}" ] && kill -TERM "$api" 2>/dev/null && wait "$api" 2>/dev/null || true
-  as_pg pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null || true
+  pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null || true
   exit 0
 }
 trap stop TERM INT
 
 # Migrations: each applied once, in order, recorded in a small ledger.
-as_pg psql -X -q -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = '$DB'" | grep -q 1 || as_pg createdb "$DB"
+psql -X -q -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = '$DB'" | grep -q 1 || createdb "$DB"
 psql_db "$DB" -c "CREATE TABLE IF NOT EXISTS public.thyron_test_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
 for f in /app/database/migrations/[0-9]*.sql; do
   n=$(basename "$f")
@@ -88,6 +93,10 @@ ALTER ROLE thyron_site_staff PASSWORD '$staff';
 EOF
 fi
 
+# Set-up done: from here on, password logins only (the superuser has none).
+hba run
+pg_ctl -D "$PGDATA" reload >/dev/null
+
 url() { printf 'postgres://%s:%s@localhost:5432/%s?host=%s' "$1" "$(cat "$SECRETS/$2")" "$DB" "$SOCK"; }
 
 cd /app/services/core-api
@@ -101,6 +110,6 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent \
   OIDC_ALGORITHMS=RS256 REQUIRE_MFA=true AI_PROVIDER=none CREDENTIAL_VAULT=memory \
   EVIDENCE_STORE=fs EVIDENCE_STORE_DIR="$DATA/evidence" \
   WEB_ALLOWED_ORIGINS="${THYRON_TEST_CLIENT_URL%/},${THYRON_TEST_AGENCY_URL%/},${THYRON_TEST_ADMIN_URL%/}" \
-  gosu thyron node dist/main.js &
+  node dist/main.js &
 api=$!
 wait "$api"

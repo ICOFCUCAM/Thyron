@@ -82,8 +82,11 @@ authenticator as using it. Every later sign-in is password and one-time code.
   26.4.5, so check the import again before moving to another version.
 - `core/start.sh` initialises the database on the first start (migrations, then the
   shared fixtures and the end-to-end fixtures), generates the three database logins'
-  passwords (kept on the volume, readable by root only), and applies new migrations on
-  later starts. PostgreSQL listens on its socket only. core-api runs with
+  passwords (kept on the volume), and applies new migrations on later starts.
+  PostgreSQL listens on its socket only. Everything runs as one unprivileged account
+  (DeployPro drops the capabilities to change owners or users), so the database's role
+  separation is not an operating-system boundary here: the superuser can sign in only
+  while migrations run, but the API runs as the same account. core-api runs with
   `NODE_ENV=test`: an in-memory credential store and evidence on the volume, which
   production refuses; AI is off.
 - The web images build the application from source, then serve it exactly as

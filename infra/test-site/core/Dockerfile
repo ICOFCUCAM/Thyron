@@ -24,7 +24,6 @@ RUN npm run build -w @thyron/observability -w @thyron/audit-sdk -w @thyron/core-
 
 FROM postgres:16-bookworm
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
-RUN useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin thyron
 WORKDIR /app
 COPY --from=build /src/node_modules node_modules
 COPY --from=build /src/packages/observability/package.json packages/observability/package.json
@@ -39,7 +38,11 @@ COPY tests/e2e/fixtures/e2e-extra.sql /app/database/fixtures/e2e-extra.sql
 COPY tests/e2e/fixtures/agency-portal/seed.sql /app/database/fixtures/agency-portal.sql
 COPY tests/e2e/fixtures/staff/staff.sql /app/database/fixtures/staff.sql
 COPY infra/test-site/core/start.sh /usr/local/bin/thyron-test-core
-RUN chmod 0555 /usr/local/bin/thyron-test-core
+# The volume's mount point, owned by the account everything runs as (a new
+# volume takes this owner): start.sh needs no privilege at all.
+RUN chmod 0555 /usr/local/bin/thyron-test-core \
+ && install -d -o postgres -g postgres -m 0700 /var/lib/thyron-test
+USER postgres
 ENV PORT=8080
 EXPOSE 8080
 STOPSIGNAL SIGTERM
