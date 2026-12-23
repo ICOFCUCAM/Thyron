@@ -87,6 +87,7 @@ Notes:
 | M15 | Global scale and partner ecosystem (D-25) |
 | M16 | Production readiness (D-30) |
 | M17 | Working product (D-33) |
+| M18 | Gap closure (D-34) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -121,6 +122,20 @@ M1 to M16 built the engines, and the test site runs them, but three of them cann
 | Milestone | Build | Specification | Acceptance | Decide first |
 |---|---|---|---|---|
 | **M17** Working product | AI switched on in the test environment through the existing provider gateway (key held server-side only), with drafting, summaries and the editorial rules working on synthetic content; the monitoring collectors for lawful public sources (news sites and feeds, official publications, platforms' public data through their official APIs), within each source's terms and each country's rules, feeding the existing analysis and alerts; one or two social platforms connected in their test or sandbox mode, so a post goes from draft through approval to the platform and back as a receipt; the analytics queries fixed to stay within NFR-PF-04 under load; a properly sized test environment (not the hosting service used for the test site) with synthetic data, the multi-country load test and the M16 rehearsal harness, and an efficiency report | [03](03-ai-agent-system.md), [04](04-accounts-connectors-publishing.md), [19](19-intelligence-modules.md), [20](20-non-functional-requirements.md), [tests/load](../../tests/load/README.md) | A draft written with AI help, approved by a second person and published to a sandbox account with its receipt; collected public items analysed and raising an alert; the analytics dashboard within its targets at 100 users; the load test at the multi-country target passing on the test environment; the efficiency report (throughput, latency, cost per tenant) | The AI provider for the test environment (an external service or a self-hosted model) and its key; which social platforms first, and THYRON's developer registrations with them; which public sources first; where the test environment runs (any provider, synthetic data only) |
+
+
+### 2.4 Milestone M18 (owner instruction, D-34)
+
+On 2026-12-23 the owner asked for everything specified to be compared with what is built and every gap closed, including a professional upgrade of the website. The [gap audit](../audit/2026-12-23/README.md) lists each requirement with its status and evidence. M18 closes the gaps that software can close; business and legal activities get the documents and templates they need.
+
+| Workstream | Build |
+|---|---|
+| Contract lifecycle (spec 11 §4, §9, §16, §17) | API and staff screens for amendments (taking effect on their date), contract documents and the §9.1 template set, maintenance periods, milestones with acceptance gating payment, SLA commitments, renewal alerts (job and metrics); the §16 approval matrix with a second approver; the three declared but missing contract operations, and a contract test that checks both directions |
+| Money and capacity (spec 11 §5–8, §11–13) | Price catalogue as data; fees on licences, maintenance and modules with the 3–5× perpetual and 18–22% maintenance guidance; invoices and payments; contracted, recognised, invoiced and collected kept apart; currency exposure; ARR, ACV, TCV, renewal, attachment, backlog and concentration; the §12 scenario model; pilot records; usage metering and enforcement of licence limits, including API rate limits; a customer licence and usage view |
+| Intelligence workspace (spec 19) | Customer screens for authorisations, sources and collectors, collection tasks, alerts, observations, threat indicators with minimum threat-detection rules, cases, findings, evidence and custody, court exports, and an auditor view; the source-verification and invitation-acceptance fixes |
+| Platform operations (specs 08, 20–23) | Outbox relay with dead-letter handling and notifications; authorisation expiry warnings; just-in-time staff access; kill-switch and staff-control screens; compliance screens (data-subject requests, legal holds, retention, audit log and chain verification); retention for every data class; session restore |
+| Website (spec 01, 11, BRAND) | A truthful, professional institutional site in `apps/web`: platform, editions, deployment models, capabilities, trust and security, responsible use, sovereign deployment, partners, procurement and contact, and legal pages; security headers, accessibility, multilingual, no country default |
+| Uganda and corrections | Uganda's country configuration, language pack and legal question pack (D-32); specs corrected where they still name the US as first market or give stale counts; traceability rows corrected |
 
 ---
 
