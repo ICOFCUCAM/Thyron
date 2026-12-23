@@ -253,6 +253,20 @@ The base runs in namespace `thyron`:
   values live in the deployment's secret store (AWS Secrets Manager, or the
   customer's Vault for private and Plane B).
 
+### Per-customer API rate limiting and usage metering (M18)
+
+core-api limits each customer's API requests to its licence's
+`api_requests_per_minute` (answering 429 `request.rate_limited` with
+`Retry-After` and `RateLimit-*` fields; staff and public routes are not
+limited) and records request counts in `commercial.usage_records` every
+`API_USAGE_FLUSH_MS`. `API_RATE_LIMIT_BACKEND=postgres` (the default) keeps a
+shared one-minute window per tenant in an unlogged table
+(`security.api_rate_take`, migration 0036), so every replica enforces one
+limit at the cost of one short database round trip per request; `memory`
+counts per process (N replicas allow N times the rate) and `off` disables it.
+`API_RATE_LIMIT_PER_MINUTE` applies where no licence in force records a
+rate. Refusals are counted in `thyron_api_rate_limited_total`.
+
 ### Queue-based worker autoscaling (M15)
 
 The workers read the depth of each queue every `QUEUE_METRICS_INTERVAL_MS`

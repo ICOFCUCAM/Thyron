@@ -153,5 +153,13 @@
   "ui.status.scheduled": "Planifié",
   "ui.status.false_positive": "Faux positif",
   "ui.status.collected": "Collecté",
-  "ui.status.not_modified": "Inchangé"
+  "ui.status.not_modified": "Inchangé",
+  "ui.status.concluded": "Terminé",
+  "ui.status.evaluating": "En évaluation",
+  "ui.status.issued": "Émise",
+  "ui.status.overdue": "En retard",
+  "ui.status.paid": "Payée",
+  "ui.status.recognised": "Comptabilisé",
+  "ui.status.running": "En cours",
+  "ui.status.void": "Annulée"
 }

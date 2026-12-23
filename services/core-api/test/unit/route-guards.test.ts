@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import 'reflect-metadata';
+import { TenantRateLimitGuard } from '../../src/commercial/capacity';
 import { RequestMethod } from '@nestjs/common';
 import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { APP_GUARD } from '@nestjs/core';
@@ -98,10 +99,10 @@ describe('route guards (S-001, S-007)', () => {
     expect(declared.filter((c) => !controllers.some((k) => k.name === c))).toEqual([]);
   });
 
-  it('AuthGuard and RolesGuard are global guards, and no controller replaces them', () => {
+  it('AuthGuard and RolesGuard are global guards (then the licence rate limit, M18), and no controller replaces them', () => {
     const guards = (appModule.providers ?? []).filter((p) => typeof p === 'object' && 'provide' in p && p.provide === APP_GUARD)
       .map((p) => (p as { useClass: unknown }).useClass);
-    expect(guards).toEqual([AuthGuard, RolesGuard]);
+    expect(guards).toEqual([AuthGuard, RolesGuard, TenantRateLimitGuard]);
     for (const ctl of controllers) {
       expect(Reflect.getMetadata(GUARDS_METADATA, ctl)).toBeUndefined();
       for (const name of Object.getOwnPropertyNames(ctl.prototype)) {

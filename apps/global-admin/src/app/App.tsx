@@ -8,6 +8,8 @@ import { Countries } from '../pages/Countries.js';
 import { EnvironmentPage } from '../pages/Environment.js';
 import { NotFound } from '../pages/NotFound.js';
 import { Overview } from '../pages/Overview.js';
+import { Finance } from '../pages/Finance.js';
+import { PriceCatalogue, PriceCatalogueVersionPage } from '../pages/PriceCatalogue.js';
 import { PartnerPage, Partners } from '../pages/Partners.js';
 import { RegistrationPage, Registrations } from '../pages/Registrations.js';
 import { SupportArrangementPage, SupportArrangements } from '../pages/SupportArrangements.js';
@@ -151,6 +153,9 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/partners/:partnerId" element={<PartnerPage />} />
               <Route path="/support-arrangements" element={<SupportArrangements />} />
               <Route path="/support-arrangements/:arrangementId" element={<SupportArrangementPage />} />
+              <Route path="/finance" element={<Finance />} />
+              <Route path="/price-catalogue" element={<PriceCatalogue />} />
+              <Route path="/price-catalogue/:versionId" element={<PriceCatalogueVersionPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </ErrorBoundary>

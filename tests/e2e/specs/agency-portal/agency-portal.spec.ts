@@ -123,3 +123,13 @@ test('signing out returns to the sign-in page', async ({ page, stack }) => {
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible({ timeout: 15_000 });
   await expectAccessible(page);
 });
+
+test('the owner reads the licence and usage against the real API, with no price (M18)', async ({ page, stack }) => {
+  await signInAs(page, stack.appUrl, OWNER);
+  await dashboardReady(page);
+  await openSection(page, 'Licence and usage');
+  await expect(page.getByRole('heading', { level: 1, name: 'Licence and usage' })).toBeFocused();
+  await expect(page.getByText(/API requests allowed per minute/)).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/_minor|price_/);
+  await expectAccessible(page);
+});

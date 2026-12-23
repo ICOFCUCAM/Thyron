@@ -1,5 +1,4 @@
 import { Checkbox, DateField, Select, StatusTag, Table, TextArea, TextField, useI18n, useToast } from '@thyron/ui';
-import { FALLBACK_LANGUAGE } from '@thyron/web-core';
 import { useState } from 'react';
 import { useSession } from '../../app/session.js';
 import { ActionForm } from '../../components/ActionForm.js';
@@ -7,6 +6,7 @@ import { Code, Facts, Loading, Section } from '../../components/Layout.js';
 import { LoadError } from '../../components/Problem.js';
 import { graceEnds, licenceStanding } from '../../lib/licence.js';
 import { all, splitList, todayIn, useLoad } from '../../lib/load.js';
+import { toMinor } from '../../lib/money.js';
 import type { Contract, Licence, LicenceTerms, ModuleEntitlement, ServiceModule, Tenant } from '../../lib/types.js';
 import { EDITIONS } from '../Tenants.js';
 
@@ -16,21 +16,6 @@ const CONTRACT_NEXT: Record<string, string[]> = {
   draft: ['negotiation', 'signed', 'terminated'], negotiation: ['signed', 'terminated'], signed: ['active', 'terminated'], active: ['expired', 'terminated'], expired: [], terminated: [],
 };
 const DEPLOYMENT_MODELS = ['vendor_operated', 'customer_operated', 'hybrid'] as const;
-
-/** Minor units of a currency (ISO 4217), from the platform's own number formatting. */
-function minorDigits(currency: string): number {
-  try { return new Intl.NumberFormat(FALLBACK_LANGUAGE, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; }
-}
-
-/** An amount typed in major units ("1250.50") as minor units, for a currency. */
-function toMinor(text: string, currency: string): number | null {
-  const s = text.trim().replace(/\s/g, '');
-  if (!/^\d+([.,]\d+)?$/.test(s)) return null;
-  const digits = minorDigits(currency);
-  const [whole, frac = ''] = s.split(/[.,]/);
-  if (frac.length > digits) return null;
-  return Number(whole) * 10 ** digits + Number(frac.padEnd(digits, '0') || 0);
-}
 
 function RecordContract({ tenant, onDone }: { tenant: Tenant; onDone: () => void }) {
   const { api } = useSession();

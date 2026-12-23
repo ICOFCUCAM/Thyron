@@ -10,6 +10,7 @@ import { LoadError } from '../components/Problem.js';
 import { all, useLoad } from '../lib/load.js';
 import type { NationalEnvironment, Tenant } from '../lib/types.js';
 import { Commercial } from './tenant/Commercial.js';
+import { Money } from './tenant/Money.js';
 
 export const TENANT_TYPES = ['government', 'public_institution', 'regulator', 'enterprise', 'agency', 'ngo', 'international_organisation', 'political_organisation'] as const;
 export const EDITIONS = ['institutional', 'enterprise', 'agency', 'national', 'sovereign'] as const;
@@ -183,6 +184,7 @@ export function TenantPage() {
             ]} />
           </Section>
           {can.commercial(role) && <Commercial tenant={tenant} />}
+          {can.commercial(role) && <Money tenant={tenant} />}
         </>
       )}
     </div>

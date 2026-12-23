@@ -62,6 +62,10 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `deployment.changed` | Editor (M10) | core-api (staff, commercial) | compliance, operations | `deployment_registration_id`, `tenant_id`, `status`, `changed_fields`, `previous`, `reason` |
 | `milestone.accepted` | Proposed | billing | billing (invoicing), notifications | `milestone_id`, `contract_id`, `sequence`, `accepted_by`, `accepted_at` |
 | `usage.limit.reached` | Proposed | billing (metering) | notifications, ai-orchestrator, publishing | `licence_id`, `metric`, `period`, `contracted_limit`, `used`, `hard_limit` |
+| `commercial.value_line.added` | Implemented (M18) | core-api (staff, commercial) | billing, analytics | `contract_id`, `tenant_id`, `category` (amounts stay in the staff audit record) |
+| `billing.invoice.issued` | Implemented (M18) | core-api (staff, commercial) | notifications, analytics | `tenant_id`, `contract_id`, `invoice_number` |
+| `billing.payment.recorded` | Implemented (M18) | core-api (staff, commercial) | notifications, analytics | `tenant_id`, `invoice_id`, `status` |
+| `commercial.pilot.decided` | Implemented (M18) | core-api (staff, commercial) | notifications, analytics | `tenant_id`, `decision`, `successor_contract_id` |
 
 ## Partner programme
 

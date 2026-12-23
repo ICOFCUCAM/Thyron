@@ -17,6 +17,7 @@ export type PlatformRateLimit = S['PlatformRateLimit'];
 export type PublishingJob = S['PublishingJob'];
 export type PublishingReceipt = S['PublishingReceipt'];
 export type AnalyticsOverview = S['AnalyticsOverview'];
+export type Capacity = S['Capacity'];
 export type AccountMetrics = S['AccountMetrics'];
 export type LanguagePack = S['LanguagePack'];
 export type OrganisationType = S['Organisation']['organisation_type'];

@@ -1,6 +1,7 @@
 import { AppShell, Badge, SignOutButton, TableReflowProvider, useAuth, useI18n, type NavItem } from '@thyron/ui';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { allows } from '../lib/roles.js';
 import { LanguagePicker } from './App.js';
 import { useSession } from './Session.js';
 
@@ -26,6 +27,8 @@ export function useNavigation(): NavEntry[] {
     { path: '/accounts', labelKey: 'app.nav.accounts', visible: s.can('listAccounts') },
     { path: '/calendar', labelKey: 'app.nav.calendar', visible: comms && s.can('listPublishingJobs') },
     { path: '/analytics', labelKey: 'app.nav.analytics', visible: s.moduleAvailable('analytics') && s.can('getAnalyticsOverview') },
+    // Licence and usage is the organisation's, so only its organisation-wide roles count.
+    { path: '/licence', labelKey: 'app.nav.licence', visible: allows('getCapacity', s.tenantRoles) },
   ];
 }
 

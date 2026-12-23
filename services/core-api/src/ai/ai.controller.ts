@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { CurrentPrincipal, Roles } from '../auth/decorators';
 import type { Principal } from '../auth/principal';
 import { DbService, type DbContext } from '../db/db.service';
+import { checkCapacity } from '../commercial/capacity';
 import { envelope } from '../http/envelope';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { Problems } from '../http/problem';
@@ -55,6 +56,8 @@ export class AiController {
   async create(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentPrincipal() p: Principal, @Body() body: unknown) {
     const b = parseBody(TaskCreate, body);
     const row = await this.db.withContext(ctxOf(p), async (c) => {
+      // No new AI work once the licence's AI tokens for the period are spent (migration 0036).
+      await checkCapacity(c, res, p.tenantId, 'ai_tokens', 0);
       const id = (await c.query(`INSERT INTO ai.tasks (tenant_id, workspace_id, task_type, input, asset_id, token_budget) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
         [p.tenantId, b.workspace_id, b.task_type, JSON.stringify(b.input), b.asset_id ?? null, b.token_budget ?? null])).rows[0].id;
       await c.query(`UPDATE ai.tasks SET status = 'validating' WHERE id = $1`, [id]);

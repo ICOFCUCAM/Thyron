@@ -13,6 +13,7 @@ import { ConnectCallbackPage } from '../pages/ConnectCallback.js';
 import { DashboardPage } from '../pages/Dashboard.js';
 import { JoinPage } from '../pages/Join.js';
 import { JobDetailPage } from '../pages/JobDetail.js';
+import { LicencePage } from '../pages/Licence.js';
 import { NotFoundPage } from '../pages/NotFound.js';
 import { PeoplePage } from '../pages/People.js';
 import { StructurePage } from '../pages/Structure.js';
@@ -112,6 +113,7 @@ function SignedIn({ api, auth, onMfa }: { api: ApiClient; auth: Auth; onMfa: (e:
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/calendar/jobs/:workspaceId/:jobId" element={<JobDetailPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/licence" element={<LicencePage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </ErrorBoundary>

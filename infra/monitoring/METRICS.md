@@ -129,6 +129,7 @@ each region's collector setting its own `region`.
 | `thyron_plane_info` | gauge | `plane` (`data`, `control`), `home_region`, `deployment_id`, `region` | emitted | Every core-api process with `THYRON_PLANE` set, value 1 |
 | `thyron_control_plane_regions` | gauge | `deployment_id`, `region` | emitted | Control-plane processes: how many regions `CONTROL_PLANE_REGIONS` lists |
 | `thyron_residency_refusals_total` | counter | `reason` (`other_region`, `other_deployment`, `unplaced`, `control_plane`), `deployment_id`, `region` | emitted | API: customer requests answered 421 because this plane is not the tenant's home (`src/region/residency.ts`) |
+| `thyron_api_rate_limited_total` | counter | `deployment_id`, `region` | emitted | API (M18): customer requests answered 429 `request.rate_limited` because the tenant passed its licence's requests per minute (`src/commercial/capacity.ts`). No tenant label (cardinality); the tenant is in the request log |
 | `thyron_residency_tenants_elsewhere` | gauge | `deployment_id`, `region` | emitted | Workers of a data plane, from `security.residency_summary()`: tenants in this database homed in another region or on another deployment |
 | `thyron_residency_tenants_unplaced` | gauge | `deployment_id`, `region` | emitted | As above: tenants whose national environment has no data region (no data plane serves them) |
 | `thyron_queue_sample_timestamp_seconds` | gauge | `deployment_id`, `region` | emitted | Workers: when the queue depths were last read |

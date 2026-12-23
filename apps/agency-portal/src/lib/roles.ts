@@ -11,6 +11,7 @@ export type InvitableRole = components['schemas']['MembershipInvite']['role_code
  */
 export const OPERATION_ROLES = {
   listOrganisations: ['tenant_owner', 'tenant_operator'],
+  getCapacity: ['tenant_owner', 'contract_manager', 'licence_admin', 'client_admin'],
   createOrganisation: ['tenant_owner'],
   getOrganisationHierarchy: ['tenant_owner', 'tenant_operator'],
   createUnitLevel: ['tenant_owner'],

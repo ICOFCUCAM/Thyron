@@ -153,5 +153,13 @@
   "ui.status.scheduled": "Scheduled",
   "ui.status.false_positive": "False positive",
   "ui.status.collected": "Collected",
-  "ui.status.not_modified": "Not modified"
+  "ui.status.not_modified": "Not modified",
+  "ui.status.concluded": "Concluded",
+  "ui.status.evaluating": "Evaluating",
+  "ui.status.issued": "Issued",
+  "ui.status.overdue": "Overdue",
+  "ui.status.paid": "Paid",
+  "ui.status.recognised": "Recognised",
+  "ui.status.running": "Running",
+  "ui.status.void": "Void"
 }
