@@ -100,7 +100,7 @@ function Root() {
   const needsStepUp = useStore(stepUp);
   const workspaceId = useStore(workspace);
   if (needsStepUp) return <StepUpPage />;
-  if (state.status === 'initial' || state.status === 'completing') return <Loading />;
+  if (state.status === 'initial' || state.status === 'completing' || state.status === 'redirecting') return <Loading />;
   if (state.status !== 'signed_in' && state.status !== 'renewing') return <SignInPage />;
   return (
     <SessionProvider loading={<Loading />} failed={(e, retry) => <SessionFailed error={e} retry={retry} />}>

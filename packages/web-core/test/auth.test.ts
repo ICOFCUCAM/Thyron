@@ -158,7 +158,7 @@ describe('sign-in with PKCE', () => {
       expect(await auth.getAccessToken()).toBe('at-1');
       expect(auth.getState()).toMatchObject({ status: 'signed_in', user: { subject: 'user-1', name: 'Amina', email: 'a@example.test', mfa: true } });
       expect(JSON.stringify(auth.getState())).not.toContain('at-1');
-      expect(idp.storage.map.size).toBe(0);
+      expect([...idp.storage.map.keys()]).toEqual(['thyron.session.active']); // the sign-in record is gone; only the non-secret session marker stays
       expect(localSet).not.toHaveBeenCalled();
       expect(idp.replaced).toEqual(['/']);
       expect(auth.isCallback(`${ORIGIN}/auth/callback?code=x&state=y`)).toBe(true);
@@ -296,7 +296,7 @@ describe('sign-in from an installed application (M16, device testing)', () => {
     const relaunched = createAuth(config, idp.deps);
     expect(await relaunched.initialise(`${ORIGIN}/auth/callback?code=abc&state=${state}&iss=${encodeURIComponent(ISSUER)}`)).toBe('/inbox');
     expect(relaunched.getState().status).toBe('signed_in');
-    expect(idp.storage.map.size).toBe(0);
+    expect([...idp.storage.map.keys()]).toEqual(['thyron.session.active']); // the sign-in record is gone; only the non-secret session marker stays
   });
 
   it('two sign-ins in progress (two tabs, or the app and a tab, sharing storage) do not overwrite each other', async () => {
@@ -314,7 +314,7 @@ describe('sign-in from an installed application (M16, device testing)', () => {
     idp.nextToken = () => ({ access_token: 'at-a', token_type: 'Bearer', expires_in: 600, id_token: idToken({ nonce: nonceA }) });
     expect(await a.completeSignIn(`${ORIGIN}/auth/callback?code=a&state=${stateA}&iss=${encodeURIComponent(ISSUER)}`)).toBe('/a');
     expect(await a.getAccessToken()).toBe('at-a');
-    expect(idp.storage.map.size).toBe(0);
+    expect([...idp.storage.map.keys()]).toEqual(['thyron.session.active']); // the sign-in record is gone; only the non-secret session marker stays
   });
 
   it('drops abandoned sign-ins after ten minutes and the single record of earlier versions; never keeps a token', async () => {
@@ -346,5 +346,71 @@ describe('sign-in from an installed application (M16, device testing)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('session restore after a reload (M18, specification 08)', () => {
+  it('a reload asks the identity provider again with prompt=none and returns to the same page; no token is stored', async () => {
+    const idp = fakeIdp();
+    const { auth } = await signedIn(idp);
+    const marker = JSON.parse(idp.storage.getItem('thyron.session.active')!);
+    expect(Object.keys(marker)).toEqual(['since']);
+    for (const v of idp.storage.map.values()) expect(v).not.toMatch(/at-1|rt-1|eyJ/);
+    auth.dispose();
+    // The page reloads: a new instance, the same tab's storage.
+    const reloaded = createAuth(config, idp.deps);
+    expect(await reloaded.initialise(`${ORIGIN}/content?tab=drafts`)).toBeNull();
+    expect(reloaded.getState().status).toBe('redirecting');
+    const silent = new URL(idp.navigated.at(-1)!);
+    expect(silent.searchParams.get('prompt')).toBe('none');
+    expect(silent.searchParams.get('code_challenge_method')).toBe('S256');
+    const state = silent.searchParams.get('state')!;
+    const again = createAuth(config, idp.deps);
+    expect(await again.initialise(`${ORIGIN}/auth/callback?code=def&state=${state}&iss=${encodeURIComponent(ISSUER)}`)).toBe('/content?tab=drafts');
+    expect(again.getState()).toMatchObject({ status: 'signed_in', user: { subject: 'user-1' } });
+    expect(await again.getAccessToken()).toBe('at-1');
+  });
+
+  it('when the provider needs the person, the restore signs out quietly on the same page and is not retried in a loop', async () => {
+    const idp = fakeIdp();
+    let t = Date.now();
+    const { auth } = await signedIn(idp, { now: () => t });
+    auth.dispose();
+    const reloaded = createAuth(config, { ...idp.deps, now: () => t });
+    await reloaded.initialise(`${ORIGIN}/reports`);
+    const state = new URL(idp.navigated.at(-1)!).searchParams.get('state')!;
+    const back = createAuth(config, { ...idp.deps, now: () => t });
+    expect(await back.initialise(`${ORIGIN}/auth/callback?error=login_required&state=${state}`)).toBe('/reports');
+    expect(back.getState()).toMatchObject({ status: 'signed_out', error: null });
+    expect(idp.storage.getItem('thyron.session.active')).toBeNull();
+    // Signed out: the next reload goes straight to the sign-in page.
+    const navigations = idp.navigated.length;
+    const next = createAuth(config, { ...idp.deps, now: () => t });
+    await next.initialise(`${ORIGIN}/reports`);
+    expect(next.getState().status).toBe('signed_out');
+    expect(idp.navigated).toHaveLength(navigations);
+    // A restore that never came back (the provider hung) is not tried again within a minute.
+    idp.storage.setItem('thyron.session.active', JSON.stringify({ since: t, attempt: t }));
+    const stuck = createAuth(config, { ...idp.deps, now: () => t + 30_000 });
+    await stuck.initialise(`${ORIGIN}/reports`);
+    expect(stuck.getState().status).toBe('signed_out');
+    expect(idp.navigated).toHaveLength(navigations);
+    t += 61_000;
+    const later = createAuth(config, { ...idp.deps, now: () => t });
+    await later.initialise(`${ORIGIN}/reports`);
+    expect(later.getState().status).toBe('redirecting');
+  });
+
+  it('signing out forgets the session marker; restore can be turned off', async () => {
+    const idp = fakeIdp();
+    const { auth } = await signedIn(idp);
+    await auth.signOut();
+    expect(idp.storage.getItem('thyron.session.active')).toBeNull();
+    const idp2 = fakeIdp();
+    const { auth: a2 } = await signedIn(idp2);
+    a2.dispose();
+    const off = createAuth(config, idp2.deps);
+    await off.initialise(`${ORIGIN}/`, { restore: false });
+    expect(off.getState().status).toBe('signed_out');
   });
 });

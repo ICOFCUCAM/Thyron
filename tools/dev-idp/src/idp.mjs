@@ -25,7 +25,7 @@ const CLIENT_ID = /^[A-Za-z0-9._:-]{1,128}$/;
  *   tenant_id?: string, locale?: string, zoneinfo?: string, description?: string }} DevUser
  * @typedef {{ client_id: string, redirect_uris: string[], post_logout_redirect_uris?: string[] }} DevClient
  * @typedef {{ users: DevUser[], clients: DevClient[], audience: string, port?: number,
- *   accessTokenSeconds?: number, idTokenSeconds?: number, codeSeconds?: number, refreshTokenSeconds?: number,
+ *   accessTokenSeconds?: number, idTokenSeconds?: number, codeSeconds?: number, refreshTokenSeconds?: number, sessionSeconds?: number,
  *   now?: () => number, env?: Record<string, string | undefined> }} DevIdpOptions
  */
 
@@ -108,6 +108,7 @@ export async function startDevIdp(options) {
     id: options.idTokenSeconds ?? 300,
     code: options.codeSeconds ?? 60,
     refresh: options.refreshTokenSeconds ?? 3600,
+    session: options.sessionSeconds ?? 8 * 3600,
   };
   const users = new Map(options.users.map((u) => [u.sub, u]));
   const clients = new Map(options.clients.map((c) => [c.client_id, c]));
@@ -119,6 +120,22 @@ export async function startDevIdp(options) {
 
   /** @type {Map<string, any>} */ const codes = new Map();
   /** @type {Map<string, any>} */ const refreshTokens = new Map();
+  /**
+   * The provider's own sign-in sessions (M18, session restore): an HttpOnly,
+   * SameSite=Lax cookie on the provider's origin names one, so that a
+   * `prompt=none` request after a page reload is answered without the page.
+   * @type {Map<string, { sub: string, auth_time: number, exp: number }>}
+   */
+  const sessions = new Map();
+  const SESSION_COOKIE = 'thyron_dev_idp_session';
+  const sessionCookie = (id, maxAge) => `${SESSION_COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+  function currentSession(req) {
+    const m = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([A-Za-z0-9_-]{16,128})`).exec(req.headers.cookie ?? '');
+    const s = m ? sessions.get(m[1]) : undefined;
+    if (!m || !s) return null;
+    if (now() >= s.exp || !users.has(s.sub)) { sessions.delete(m[1]); return null; }
+    return { id: m[1], ...s };
+  }
   /** Token families revoked because a code or refresh token was replayed. */
   const revokedFamilies = new Set();
   let issuer = '';
@@ -215,10 +232,16 @@ ${bodyHtml}</main></body></html>`, { 'Content-Type': 'text/html; charset=utf-8',
     return { ok: { client, redirect, state, scope: scope.join(' '), challenge: p.get('code_challenge'), nonce: p.get('nonce') } };
   }
 
-  function redirectWith(res, redirect, params) {
+  function redirectWith(res, redirect, params, headers = {}) {
     const u = new URL(redirect);
     for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined) u.searchParams.set(k, v);
-    send(res, 302, '', { Location: u.toString() });
+    send(res, 302, '', { Location: u.toString(), ...headers });
+  }
+  function issueCode(a, sub, authTime) {
+    const code = random(32);
+    codes.set(code, { client_id: a.client.client_id, redirect_uri: a.redirect, challenge: a.challenge, sub, nonce: a.nonce,
+      scope: a.scope, exp: now() + ttl.code, used: false, family: random(12), auth_time: authTime });
+    return code;
   }
 
   async function handle(req, res) {
@@ -243,10 +266,16 @@ ${bodyHtml}</main></body></html>`, { 'Content-Type': 'text/html; charset=utf-8',
       if (req.method === 'POST') {
         const sub = p.get('sub') ?? '';
         if (!users.has(sub)) return page(res, 400, 'Sign-in refused', '<p>Unknown test user.</p>');
-        const code = random(32);
-        codes.set(code, { client_id: a.client.client_id, redirect_uri: a.redirect, challenge: a.challenge, sub, nonce: a.nonce,
-          scope: a.scope, exp: now() + ttl.code, used: false, family: random(12), auth_time: now() });
-        return redirectWith(res, a.redirect, { code, state: a.state, iss: issuer });
+        const sid = random(24);
+        sessions.set(sid, { sub, auth_time: now(), exp: now() + ttl.session });
+        return redirectWith(res, a.redirect, { code: issueCode(a, sub, now()), state: a.state, iss: issuer }, { 'Set-Cookie': sessionCookie(sid, ttl.session) });
+      }
+      const prompt = (p.get('prompt') ?? '').split(' ');
+      if (prompt.includes('none')) {
+        // OIDC Core 3.1.2.1: answer without any page, from the provider's session, or say it needs the person.
+        const s = currentSession(req);
+        if (!s) return redirectWith(res, a.redirect, { error: 'login_required', state: a.state, iss: issuer });
+        return redirectWith(res, a.redirect, { code: issueCode(a, s.sub, s.auth_time), state: a.state, iss: issuer });
       }
       const hidden = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'nonce', 'code_challenge', 'code_challenge_method']
         .filter((k) => p.get(k) !== null)
@@ -300,11 +329,15 @@ ${bodyHtml}</main></body></html>`, { 'Content-Type': 'text/html; charset=utf-8',
     }
 
     if (path === '/logout' && req.method === 'GET') {
+      const ended = currentSession(req);
+      if (ended) sessions.delete(ended.id);
+      const clear = { 'Set-Cookie': sessionCookie('', 0) };
       const target = url.searchParams.get('post_logout_redirect_uri');
       const client = clients.get(url.searchParams.get('client_id') ?? '');
       if (target && client && (client.post_logout_redirect_uris ?? []).includes(target)) {
-        return redirectWith(res, target, { state: url.searchParams.get('state') });
+        return redirectWith(res, target, { state: url.searchParams.get('state') }, clear);
       }
+      res.setHeader('Set-Cookie', clear['Set-Cookie']);
       return page(res, 200, 'Signed out', '<p>You are signed out of the development sign-in provider.</p>');
     }
     return json(res, 404, { error: 'not_found' });
@@ -324,7 +357,7 @@ ${bodyHtml}</main></body></html>`, { 'Content-Type': 'text/html; charset=utf-8',
     port: addr.port,
     jwksUri: `${issuer}/jwks`,
     /** Test helper: pending codes and refresh tokens (no secrets beyond this process). */
-    stats: () => ({ codes: codes.size, refreshTokens: refreshTokens.size }),
+    stats: () => ({ codes: codes.size, refreshTokens: refreshTokens.size, sessions: sessions.size }),
     close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(() => resolve(undefined)); }),
   };
 }

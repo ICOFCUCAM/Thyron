@@ -224,3 +224,44 @@ describe('refresh', () => {
     assert.equal(payload.exp, clock + 300);
   });
 });
+
+describe('session restore with prompt=none (M18)', () => {
+  const get = (path, params, headers = {}) => fetch(`${idp.issuer}${path}?${form(params)}`, { redirect: 'manual', headers });
+  it('without a provider session the answer is login_required, never a page', async () => {
+    const r = await get('/authorize', authParams(verifierPair().challenge, { prompt: 'none' }));
+    assert.equal(r.status, 302);
+    const loc = new URL(r.headers.get('location'));
+    assert.equal(loc.searchParams.get('error'), 'login_required');
+    assert.equal(loc.searchParams.get('state'), 'st-1');
+    assert.equal(loc.searchParams.get('code'), null);
+  });
+  it('signing in sets an HttpOnly, SameSite=Lax session cookie; prompt=none then answers with a code for the same person', async () => {
+    const pair = verifierPair();
+    const r = await post('/authorize', { ...authParams(pair.challenge), sub: 'idp|author' });
+    const cookie = r.headers.get('set-cookie');
+    assert.match(cookie, /^thyron_dev_idp_session=[A-Za-z0-9_-]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+$/);
+    const jar = cookie.split(';')[0];
+    const again = verifierPair();
+    const s = await get('/authorize', authParams(again.challenge, { prompt: 'none', state: 'st-2', nonce: 'n-2' }), { cookie: jar });
+    const loc = new URL(s.headers.get('location'));
+    assert.equal(loc.searchParams.get('state'), 'st-2');
+    const t = await (await exchange(loc.searchParams.get('code'), again.verifier)).json();
+    assert.equal(decode(t.id_token).payload.sub, 'idp|author');
+    assert.equal(decode(t.id_token).payload.nonce, 'n-2');
+    // A forged or unknown cookie is not a session.
+    const forged = await get('/authorize', authParams(verifierPair().challenge, { prompt: 'none' }), { cookie: 'thyron_dev_idp_session=AAAAAAAAAAAAAAAAAAAAAAAA' });
+    assert.equal(new URL(forged.headers.get('location')).searchParams.get('error'), 'login_required');
+    // Signing out ends the session and clears the cookie.
+    const out = await get('/logout', { client_id: CLIENT, post_logout_redirect_uri: 'http://127.0.0.1:4173/' }, { cookie: jar });
+    assert.match(out.headers.get('set-cookie'), /Max-Age=0/);
+    const after = await get('/authorize', authParams(verifierPair().challenge, { prompt: 'none' }), { cookie: jar });
+    assert.equal(new URL(after.headers.get('location')).searchParams.get('error'), 'login_required');
+  });
+  it('the session ends after its lifetime', async () => {
+    const r = await post('/authorize', { ...authParams(verifierPair().challenge), sub: 'idp|plain' });
+    const jar = r.headers.get('set-cookie').split(';')[0];
+    clock += 9 * 3600;
+    const s = await get('/authorize', authParams(verifierPair().challenge, { prompt: 'none' }), { cookie: jar });
+    assert.equal(new URL(s.headers.get('location')).searchParams.get('error'), 'login_required');
+  });
+});
