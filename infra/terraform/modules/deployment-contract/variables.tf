@@ -200,3 +200,50 @@ variable "vendor_standing_access" {
     error_message = "a private (customer-operated) deployment gives THYRON no standing access; vendor support uses just-in-time access granted by the customer."
   }
 }
+
+# --- The national data plane this deployment is (M16) ------------------------
+# Set for a data plane THYRON operates for a country (deployments/shared_cloud
+# through the national_data_plane root). Null for a customer deployment that
+# does not name them. No country or region has a default.
+
+variable "country_code" {
+  description = "ISO 3166-1 alpha-2 code of the country whose national environment this data plane serves (global.countries.iso_code). Null when not a national data plane."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.country_code == null || can(regex("^[A-Z]{2}$", var.country_code))
+    error_message = "country_code must be an ISO 3166-1 alpha-2 code in capitals (global.countries.iso_code)."
+  }
+}
+
+variable "deployment_code" {
+  description = "Code of the platform deployment (global.deployments.code), the overlay's THYRON_DEPLOYMENT_CODE. Null when not a national data plane."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.deployment_code == null || can(regex("^[a-z0-9][a-z0-9-]{1,62}$", var.deployment_code))
+    error_message = "deployment_code must be lower-case letters, digits and hyphens (2 to 63), as THYRON_DEPLOYMENT_CODE."
+  }
+  validation {
+    condition     = (var.country_code == null) == (var.deployment_code == null)
+    error_message = "country_code and deployment_code are set together: a national data plane names both."
+  }
+}
+
+variable "data_region" {
+  description = "The national environment's data region (national.environments.data_region), the overlay's THYRON_REGION. Null when not a national data plane."
+  type        = string
+  default     = null
+  validation {
+    condition     = (var.deployment_code == null) == (var.data_region == null)
+    error_message = "data_region is set exactly when deployment_code is: a national data plane serves one data region."
+  }
+  validation {
+    condition     = var.data_region == null || (contains(var.data_storage_locations, coalesce(var.data_region, "-")) && contains(var.processing_locations, coalesce(var.data_region, "-")))
+    error_message = "data_region must be one of data_storage_locations and processing_locations: the country's data is stored and processed in its data region."
+  }
+  validation {
+    condition     = var.data_region == null || !contains(var.backup_locations, coalesce(var.data_region, "-"))
+    error_message = "the data region cannot also be the backup location: backups of a national data plane survive the loss of its region."
+  }
+}

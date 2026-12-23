@@ -12,6 +12,7 @@ The United States is the first market named in the roadmap ([12](../spec/12-road
 | [Country annex](countries.md) | The first market (United States) and the second worked example (Ghana), and what remains open in each |
 | [Backup locations](backup-locations.md) | For a country without its own cloud region (Ghana): the options, which checks pass or refuse each, and the decisions needed |
 | [Ghana launch checklist](launch-gh.md) | Every step from the owner's decision to go-live in Ghana (M14 candidate), each with its evidence |
+| [Production rehearsal: infrastructure](production-rehearsal-infrastructure.md) | M16: the control plane in its regions with a failover, the first country's data plane, the edge and worker autoscaling, each with its evidence |
 | [`tools/pilot/`](../../tools/pilot/README.md) | The provisioning tool, the country files and example pilot definitions |
 
 > Legal content in these documents is limited to naming requirement areas and questions. None of it states that a requirement applies or is met. A country's rules become usable only after qualified counsel for that country has reviewed them and a second THYRON super administrator has approved them, naming that counsel (migration 0014; [09 §3](../spec/09-governance-compliance.md#3-us-regulatory-configuration-source-c)).

@@ -1,0 +1,56 @@
+# THYRON production infrastructure (M16): the edge's origins, the global
+# control plane's single database writer, and the Prometheus adapter that the
+# worker autoscaler reads. Specification 10 §4.1, 23 §3.2 and §7; NFR-AV-01,
+# NFR-DR-04; docs/architecture/edge-and-dns-routing.md.
+groups:
+  - name: thyron-infrastructure-alerts
+    rules:
+      - alert: ThyronEdgeOriginUnhealthy
+        expr: |
+          max by (deployment_id, region, plane) (probe_success{job="thyron-edge-origins"}) == 0
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: THY-MON-29
+        annotations:
+          summary: "The edge's {{ $labels.plane }}-plane origin of {{ $labels.deployment_id }} ({{ $labels.region }}) fails its health check"
+          description: "/health/ready of the origin has failed from every probe location for 5 minutes, as the edge's own health check sees it. A control-plane origin is out of the staff rotation (the other regions serve staff; see THY-MON-22). A data-plane origin is not replaced by another region: the customers homed there cannot work until it is restored, by design (their data is served only in their home region)."
+          runbook_url: docs/runbooks/edge-origin-unhealthy.md
+
+      - alert: ThyronControlPlaneWriterNotSingle
+        expr: |
+          (
+            count by (deployment_id) (max by (deployment_id, region) (pg_replication_is_replica) == 0)
+              or on (deployment_id)
+            0 * max by (deployment_id) (thyron_control_plane_regions)
+          ) != 1
+          and on (deployment_id)
+          max by (deployment_id) (thyron_control_plane_regions)
+        for: 2m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: THY-MON-30
+        annotations:
+          summary: "The global control plane {{ $labels.deployment_id }} has {{ $value }} database writers instead of one"
+          description: "The control-plane databases report {{ $value }} writers (pg_is_in_recovery false). None: staff changes to the global registries fail until a replica is promoted. Two or more: a former writer came back as a writer after a promotion (split brain); writes may diverge. Customers are not affected."
+          runbook_url: docs/runbooks/control-plane-writer-not-single.md
+
+      - alert: ThyronMetricsAdapterUnavailable
+        expr: |
+          max by (deployment_id, region) (aggregator_unavailable_apiservice{name="v1beta1.external.metrics.k8s.io"}) > 0
+          or
+          max by (deployment_id, region) (up{job="prometheus-adapter"}) < 1
+        for: 10m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-31
+        annotations:
+          summary: "The External metrics API of {{ $labels.deployment_id }} ({{ $labels.region }}) is unavailable"
+          description: "The Kubernetes API server cannot reach the Prometheus adapter (APIService v1beta1.external.metrics.k8s.io unavailable), or the adapter is not scraped as up, for 10 minutes. The worker autoscaler cannot read thyron_queue_depth and scales on CPU and memory only: queued publishing and AI work may wait longer. Work is not lost."
+          runbook_url: docs/runbooks/metrics-adapter-unavailable.md

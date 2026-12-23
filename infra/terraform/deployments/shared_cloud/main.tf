@@ -39,6 +39,12 @@ module "contract" {
   licence_id           = null
   global_deployment_id = var.global_deployment_id
 
+  # A national data plane (infra/terraform/national_data_plane) names its
+  # country, deployment and data region; THYRON's own environments do not yet.
+  country_code    = var.country_code
+  deployment_code = var.deployment_code
+  data_region     = var.data_region
+
   allowed_data_locations          = var.allowed_data_locations
   allowed_processing_locations    = var.allowed_processing_locations
   allowed_backup_locations        = var.allowed_backup_locations

@@ -1,0 +1,6 @@
+# Placeholders: one state per control-plane region; never shared with a data plane.
+bucket         = "thyron-tfstate-control-plane-666666666666"
+key            = "control-plane/region-a.tfstate"
+region         = "region-a"
+dynamodb_table = "thyron-tfstate-lock-control-plane"
+encrypt        = true

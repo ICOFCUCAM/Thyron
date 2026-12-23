@@ -478,6 +478,7 @@ class TerraformPolicies(unittest.TestCase):
     def rules(self):
         r = cp.Report()
         cp.check_terraform(r)
+        cp.check_terraform_m16(r)
         return {e.split()[0] for e in r.errors}
 
     def edit(self, rel, pattern, repl):
@@ -527,6 +528,53 @@ class TerraformPolicies(unittest.TestCase):
         with open(os.path.join(self.tf, "modules/aws/postgres/main.tf"), "a", encoding="utf-8") as f:
             f.write('\nlocals {\n  password = "example-literal"\n}\n')
         self.assertIn("T7", self.rules())
+
+
+    # --- M16: control plane (T8), national data plane (T9), edge (T10) ---
+
+    def test_control_plane_region_with_default(self):
+        self.edit("deployments/control_plane/variables.tf", r'(variable "writer_region" \{\n  description = "[^"]*"\n  type        = string)', r'\1\n  default     = "region-a"')
+        self.assertIn("T8", self.rules())
+
+    def test_control_plane_missing_region_root(self):
+        shutil.rmtree(os.path.join(self.tf, "deployments/control_plane/example/region-b"))
+        self.assertIn("T8", self.rules())
+
+    def test_control_plane_root_with_other_regions(self):
+        self.edit("deployments/control_plane/example/region-b/main.tf", r'regions    = \["region-a", "region-b"\]', 'regions    = ["region-a", "region-c"]')
+        self.assertIn("T8", self.rules())
+
+    def test_control_plane_database_not_following_the_role(self):
+        self.edit("modules/aws/control-plane-region/main.tf", r"replicate_source_db = local\.writer \? null : var\.writer_database_reference", "replicate_source_db = null")
+        self.assertIn("T8", self.rules())
+
+    def test_control_plane_contract_without_overlay_check(self):
+        self.edit("modules/control-plane-contract/variables.tf", r"== toset\(var\.control_plane_regions\)", "!= toset([])")
+        self.assertIn("T8", self.rules())
+
+    def test_national_root_with_default_country(self):
+        self.edit("national_data_plane/variables.tf", r'(variable "country_code" \{\n  description = "[^"]*"\n  type        = string)', r'\1\n  default     = "XX"')
+        self.assertIn("T9", self.rules())
+
+    def test_national_root_with_literal_region(self):
+        self.edit("national_data_plane/providers.tf", r"region              = var\.data_region", 'region              = "data-region-1"')
+        self.assertIn("T9", self.rules())
+
+    def test_shared_cloud_dropping_the_country(self):
+        self.edit("deployments/shared_cloud/main.tf", r"\n  country_code    = var\.country_code", "")
+        self.assertIn("T9", self.rules())
+
+    def test_customer_record_with_failover(self):
+        self.edit("modules/aws/edge-dns/main.tf", r'(resource "aws_route53_record" "customer" \{\n)', r'\1  set_identifier = "primary"\n  failover_routing_policy {\n    type = "PRIMARY"\n  }\n')
+        self.assertIn("T10", self.rules())
+
+    def test_staff_record_without_health_check(self):
+        self.edit("modules/aws/edge-dns/main.tf", r"\n  health_check_id = aws_route53_health_check\.origin\[each\.value\.health_check\]\.id", "")
+        self.assertIn("T10", self.rules())
+
+    def test_edge_contract_without_readiness_path(self):
+        self.edit("modules/edge-contract/variables.tf", r'var\.health_check\.path == "/health/ready"', 'var.health_check.path != ""')
+        self.assertIn("T10", self.rules())
 
 
 class SupplyChainPolicies(unittest.TestCase):
@@ -674,6 +722,161 @@ class SupplyChainPolicies(unittest.TestCase):
         for unpinned in ("actions/checkout@v4", "actions/checkout@main", "actions/checkout@11d5960"):
             errs = self.release_builds(workflow_edit=(pinned, unpinned))
             self.assertTrue(any(e.startswith("K18") and "full commit SHA" in e and unpinned in e for e in errs), (unpinned, errs))
+
+
+class AdapterPolicies(unittest.TestCase):
+    """K19: the Prometheus adapter install."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = render_kustomize.render(cp.ADAPTER_DIR)
+        cls.hpa = render_kustomize.render(PROD)
+
+    def check(self, docs):
+        r = cp.Report()
+        pending = cp.check_adapter(r, docs=docs, hpa_docs=self.hpa)
+        return r.errors, pending
+
+    def dep(self, docs):
+        return find(docs, "Deployment", "prometheus-adapter")
+
+    def test_install_passes_with_its_image_pending(self):
+        errors, pending = self.check(copy.deepcopy(self.docs))
+        self.assertEqual(errors, [])
+        self.assertEqual(len(pending), 1)
+        self.assertIn("not pinned by digest", pending[0])
+
+    def test_digest_pinned_image_is_not_pending(self):
+        docs = copy.deepcopy(self.docs)
+        c = self.dep(docs)["spec"]["template"]["spec"]["containers"][0]
+        c["image"] = c["image"] + "@sha256:" + "0" * 64
+        errors, pending = self.check(docs)
+        self.assertEqual((errors, pending), ([], []))
+
+    def test_undeclared_tag_is_refused(self):
+        docs = copy.deepcopy(self.docs)
+        del self.dep(docs)["metadata"]["annotations"][cp.DIGEST_PENDING]
+        errors, _ = self.check(docs)
+        self.assertTrue(any(e.startswith("K19") and "pinned by digest" in e for e in errors), errors)
+
+    def test_metric_without_rule_is_refused(self):
+        docs = copy.deepcopy(self.docs)
+        cm = find(docs, "ConfigMap", cp.ADAPTER_CONFIGMAP)
+        cm["data"]["config.yaml"] = cm["data"]["config.yaml"].replace("as: thyron_queue_depth", "as: other_metric").replace("thyron_queue_depth{", "other_metric{")
+        errors, _ = self.check(docs)
+        self.assertTrue(any("thyron_queue_depth" in e and "no externalRules" in e for e in errors), errors)
+
+    def test_sum_instead_of_max_is_refused(self):
+        docs = copy.deepcopy(self.docs)
+        cm = find(docs, "ConfigMap", cp.ADAPTER_CONFIGMAP)
+        cm["data"]["config.yaml"] = cm["data"]["config.yaml"].replace("max by (queue)", "sum by (queue)")
+        errors, _ = self.check(docs)
+        self.assertTrue(any("max by (queue)" in e for e in errors), errors)
+
+    def test_skipping_tls_verification_is_refused(self):
+        docs = copy.deepcopy(self.docs)
+        api = find(docs, "APIService", cp.EXTERNAL_METRICS_API)
+        api["spec"]["insecureSkipTLSVerify"] = True
+        del api["metadata"]["annotations"]
+        errors, _ = self.check(docs)
+        self.assertTrue(any("TLS" in e for e in errors), errors)
+        self.assertTrue(any("CA bundle" in e for e in errors), errors)
+
+    def test_apiservice_elsewhere_is_refused(self):
+        docs = copy.deepcopy(self.docs)
+        find(docs, "APIService", cp.EXTERNAL_METRICS_API)["spec"]["service"]["name"] = "something-else"
+        errors, _ = self.check(docs)
+        self.assertTrue(any("does not point at the adapter" in e for e in errors), errors)
+
+    def test_autoscaler_without_read_access_is_refused(self):
+        docs = [d for d in copy.deepcopy(self.docs) if not (d["kind"] == "ClusterRoleBinding" and d["metadata"]["name"] == "thyron-external-metrics-reader")]
+        errors, _ = self.check(docs)
+        self.assertTrue(any("horizontal-pod-autoscaler" in e for e in errors), errors)
+
+    def test_rule_file_not_mounted_is_refused(self):
+        docs = copy.deepcopy(self.docs)
+        c = self.dep(docs)["spec"]["template"]["spec"]["containers"][0]
+        c["args"] = [a if not a.startswith("--config=") else "--config=/elsewhere/config.yaml" for a in c["args"]]
+        errors, _ = self.check(docs)
+        self.assertTrue(any("--config" in e for e in errors), errors)
+
+    def test_unhardened_or_single_adapter_is_refused(self):
+        docs = copy.deepcopy(self.docs)
+        d = self.dep(docs)
+        d["spec"]["replicas"] = 1
+        d["spec"]["template"]["spec"]["containers"][0]["securityContext"]["readOnlyRootFilesystem"] = False
+        errors, _ = self.check(docs)
+        self.assertTrue(any("2 replicas" in e for e in errors), errors)
+        self.assertTrue(any("readOnlyRootFilesystem" in e for e in errors), errors)
+
+    def test_release_mode_fails_on_pending_digest(self):
+        self.assertEqual(cp.main(["check_policies.py", "--release"]), 1)
+
+
+class EdgePolicies(unittest.TestCase):
+    """K20: edge routing against the overlays."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.planes = {o: cp.plane_of(render_kustomize.render(os.path.join(cp.OVERLAYS, o)))
+                      for o in sorted(os.listdir(cp.OVERLAYS)) if os.path.isdir(os.path.join(cp.OVERLAYS, o))}
+        with open(cp.EDGE_ROUTING, encoding="utf-8") as fh:
+            cls.routing = cp.yaml.safe_load(fh)
+
+    def check(self, routing=None, planes=None):
+        tmp = tempfile.mkdtemp()
+        try:
+            path = os.path.join(tmp, "routing.yaml")
+            with open(path, "w", encoding="utf-8") as fh:
+                cp.yaml.safe_dump(routing if routing is not None else self.routing, fh)
+            r = cp.Report()
+            cp.check_edge(r, routing_path=path, planes=planes if planes is not None else self.planes)
+            return r.errors
+        finally:
+            shutil.rmtree(tmp)
+
+    def mutated(self, fn):
+        routing = copy.deepcopy(self.routing)
+        fn(routing)
+        return self.check(routing)
+
+    def test_routing_passes(self):
+        self.assertEqual(self.check(), [])
+
+    def test_regions_differing_from_the_overlays(self):
+        errs = self.mutated(lambda x: x.update(control_plane_regions=["region-a", "region-c"]))
+        self.assertTrue(any("CONTROL_PLANE_REGIONS" in e for e in errs), errs)
+
+    def test_missing_staff_origin(self):
+        errs = self.mutated(lambda x: x["staff"]["origins"].pop("region-b"))
+        self.assertTrue(any("one origin per control-plane region" in e for e in errs), errs)
+
+    def test_liveness_instead_of_readiness(self):
+        errs = self.mutated(lambda x: x["health_check"].update(path="/health/live"))
+        self.assertTrue(any("/health/ready" in e for e in errs), errs)
+
+    def test_retrying_misdirected_requests(self):
+        errs = self.mutated(lambda x: x.update(misdirected_requests="retry"))
+        self.assertTrue(any("pass_through" in e for e in errs), errs)
+
+    def test_data_plane_failover(self):
+        errs = self.mutated(lambda x: x["data_planes"]["shared-cloud-prod"].update(failover={"host": "elsewhere.thyron.example.invalid"}))
+        self.assertTrue(any("no failover" in e for e in errs), errs)
+
+    def test_data_plane_without_overlay(self):
+        errs = self.mutated(lambda x: x["data_planes"]["shared-cloud-prod"].update(region="other-region-1"))
+        self.assertTrue(any("no data-plane overlay" in e for e in errs), errs)
+
+    def test_host_shared_by_staff_and_customers(self):
+        errs = self.mutated(lambda x: x["staff"]["hostnames"].append("api.thyron.example.invalid"))
+        self.assertTrue(any("also a staff host name" in e for e in errs), errs)
+
+    def test_overlay_not_accepting_the_staff_host(self):
+        planes = copy.deepcopy(self.planes)
+        cfg = planes["control-plane-region-a"][2]
+        cfg["WEB_ALLOWED_ORIGINS"] = "https://console.region-a.internal.thyron.example.invalid"
+        errs = self.check(planes=planes)
+        self.assertTrue(any("WEB_ALLOWED_ORIGINS" in e and "control-plane-region-a" in e for e in errs), errs)
 
 
 if __name__ == "__main__":

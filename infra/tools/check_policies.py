@@ -78,6 +78,27 @@ Kubernetes invariants (checked on every rendered overlay):
       of every one of them; every third-party action the release workflow uses
       is pinned by full commit SHA (M16)
 
+  K19 the Prometheus adapter (M16, infra/k8s/platform/prometheus-adapter):
+      it renders; its Deployment runs at least 2 hardened replicas (K3/K4
+      apart from the service account token it needs) with a disruption budget,
+      mounts the rule file where --config points and names --prometheus-url;
+      its image is pinned by digest, or declared in annotation
+      thyron.io/digest-pending, which is listed as pending and fails with
+      --release; every External metric the worker autoscaler uses is served by
+      an externalRules entry that maps namespaces and takes max by (queue);
+      the APIService v1beta1.external.metrics.k8s.io points at the adapter's
+      Service and port with TLS verified (a CA bundle, never
+      insecureSkipTLSVerify); kube-system/horizontal-pod-autoscaler may read
+      External metrics
+  K20 the edge (M16, terraform/deployments/edge/example/routing.yaml): its
+      control_plane_regions equal the overlays' CONTROL_PLANE_REGIONS, with
+      one staff origin per region; health checks use /health/ready; a 421 is
+      passed back (misdirected_requests pass_through); each data plane has one
+      origin and no failover, matches a data-plane overlay's deployment code
+      and region, and shares no host name with staff or another data plane;
+      every control-plane overlay's WEB_ALLOWED_ORIGINS lists the staff host
+      names
+
 Terraform invariants (checked on the source):
   T1  every deployment stack exports deployment_registration from the
       contract module, whose keys equal the columns of
@@ -91,6 +112,25 @@ Terraform invariants (checked on the source):
   T6  dev, staging and prod have separate state and separate accounts; every
       root module has a backend and pins allowed_account_ids
   T7  no literal credentials in Terraform
+  T8  the global control plane (M16): deployments/control_plane passes every
+      placement input (regions, region, writer, backup region; none with a
+      default) through modules/control-plane-contract, which checks the list
+      (at least two, own region and writer in it, equal to the overlays'
+      CONTROL_PLANE_REGIONS), and takes its database role from it; the AWS
+      reference builds the writer or a replica of the writer; there is
+      exactly one example root per region of the overlays' list, each with
+      that list, a backend and pinned accounts
+  T9  the national data plane root (M16): country, deployment code, data and
+      backup regions and the allowed lists are required inputs without
+      defaults, passed through deployments/shared_cloud to the deployment
+      contract, which validates them; provider regions come from inputs; the
+      root has a backend and pinned accounts
+  T10 the edge (M16): deployments/edge passes its routing through
+      modules/edge-contract (readiness path, 421 passed back, one staff origin
+      per control-plane region); the AWS reference health-checks over HTTPS,
+      gates staff records on health with one answer per region, and gives
+      each customer host one plain record (no routing policy or failover);
+      the example root reads routing.yaml and has a backend and pinned accounts
 """
 import os
 import re
@@ -914,6 +954,377 @@ def check_release_builds(r, repo=None, workflow=None):
                    f"action {m.group(1)} must be pinned by full commit SHA (owner/repo@<40 hex>), with its version in a comment")
 
 
+# --------------------------------------------------------------------------
+# Production infrastructure (M16): K19 the Prometheus adapter, K20 the edge
+# --------------------------------------------------------------------------
+
+PLATFORM = os.path.join(INFRA, "k8s", "platform")
+ADAPTER_DIR = os.path.join(PLATFORM, "prometheus-adapter")
+ADAPTER_CONFIGMAP = "prometheus-adapter-thyron"
+EXTERNAL_METRICS_API = "v1beta1.external.metrics.k8s.io"
+DIGEST_PENDING = "thyron.io/digest-pending"
+EDGE_ROUTING = os.path.join(TF, "deployments", "edge", "example", "routing.yaml")
+HEALTH_READY = "/health/ready"
+HOSTNAME = re.compile(r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
+
+
+def external_metrics_used(docs):
+    """Names of the External metrics the HorizontalPodAutoscalers of a render scale on."""
+    names = set()
+    for h in docs:
+        if h.get("kind") != "HorizontalPodAutoscaler":
+            continue
+        for m in (h.get("spec") or {}).get("metrics") or []:
+            if m.get("type") == "External":
+                names.add((((m.get("external") or {}).get("metric") or {}).get("name")))
+    return names - {None}
+
+
+def check_adapter(r, docs=None, hpa_docs=None, pending=None):
+    """K19: the Prometheus adapter install serves the worker autoscaler's External metrics. Returns pending images."""
+    pending = [] if pending is None else pending
+    where = "platform prometheus-adapter"
+    if docs is None:
+        try:
+            docs = render_kustomize.render(ADAPTER_DIR)
+        except (render_kustomize.RenderError, OSError) as e:
+            r.fail("K19", where, f"the adapter install does not render: {e}")
+            return pending
+    if hpa_docs is None:
+        hpa_docs = render_kustomize.render(os.path.join(OVERLAYS, "shared-cloud-prod"))
+    by = {}
+    for d in docs:
+        by.setdefault(d.get("kind"), []).append(d)
+    dep = next((d for d in by.get("Deployment", []) if d["metadata"]["name"] == "prometheus-adapter"), None)
+    if dep is None:
+        r.fail("K19", where, "no Deployment prometheus-adapter: the External metrics are not served")
+        return pending
+    ns = dep["metadata"].get("namespace")
+    dw = f"{where} {name_of(dep)}"
+    pod = pod_spec(dep) or {}
+    # The pod hardening of K3/K4, except that the adapter needs its service account token.
+    sub = Report()
+    check_pod(sub, dw, pod)
+    for e in sub.errors:
+        if "automountServiceAccountToken" not in e:
+            r.fail("K19", dw, e.split(": ", 1)[-1])
+    if int((dep.get("spec") or {}).get("replicas") or 1) < 2:
+        r.fail("K19", dw, "run at least 2 replicas: without the adapter the workers scale on CPU only")
+    if not any(p for p in by.get("PodDisruptionBudget", []) if p["metadata"].get("namespace") == ns):
+        r.fail("K19", where, "no PodDisruptionBudget for the adapter")
+    # Image pinned by digest, or declared pending (listed; fails with --release).
+    declared = ((dep["metadata"].get("annotations") or {}).get(DIGEST_PENDING) or "").split(",")
+    for c in pod.get("containers") or []:
+        image = c.get("image", "")
+        if "@sha256:" in image:
+            if not re.search(r"@sha256:[0-9a-f]{64}$", image):
+                r.fail("K19", dw, f"image {image} has a malformed digest")
+        elif image in [x.strip() for x in declared]:
+            pending.append(f"K19 {dw}: image {image} is not pinned by digest yet (annotation {DIGEST_PENDING})")
+        else:
+            r.fail("K19", dw, f"image {image} must be pinned by digest (name:tag@sha256:...), or declared in annotation {DIGEST_PENDING}")
+    # The rule file is mounted where --config points.
+    container = (pod.get("containers") or [{}])[0]
+    args = container.get("args") or []
+    config = next((a.split("=", 1)[1] for a in args if a.startswith("--config=")), None)
+    port = next((a.split("=", 1)[1] for a in args if a.startswith("--secure-port=")), None)
+    mounts = {m.get("name"): m.get("mountPath") for m in container.get("volumeMounts") or []}
+    vols = {v.get("name"): v for v in pod.get("volumes") or []}
+    config_vol = next((n for n, v in vols.items() if (v.get("configMap") or {}).get("name") == ADAPTER_CONFIGMAP), None)
+    if not config or not config_vol or mounts.get(config_vol) != os.path.dirname(config):
+        r.fail("K19", dw, f"--config must name a file in the mounted ConfigMap {ADAPTER_CONFIGMAP}")
+    if not any(a.startswith("--prometheus-url=") for a in args):
+        r.fail("K19", dw, "--prometheus-url is not set")
+    cm = next((d for d in by.get("ConfigMap", []) if d["metadata"]["name"] == ADAPTER_CONFIGMAP and d["metadata"].get("namespace") == ns), None)
+    served = {}
+    if cm is None:
+        r.fail("K19", where, f"the rule file ConfigMap {ADAPTER_CONFIGMAP} is not in the adapter's namespace")
+    else:
+        key = os.path.basename(config or "config.yaml")
+        try:
+            rules = (yaml.safe_load((cm.get("data") or {}).get(key) or "") or {}).get("externalRules") or []
+        except yaml.YAMLError as e:
+            r.fail("K19", where, f"the rule file does not parse: {e}")
+            rules = []
+        for rule in rules:
+            name = ((rule.get("name") or {}).get("as")) or (re.match(r"'?([a-zA-Z_:][a-zA-Z0-9_:]*)", rule.get("seriesQuery") or "") or [None, None])[1]
+            served[name] = rule
+    for metric in sorted(external_metrics_used(hpa_docs)):
+        rule = served.get(metric)
+        if rule is None:
+            r.fail("K19", where, f"the worker autoscaler scales on External metric {metric}, which no externalRules entry serves")
+            continue
+        over = ((rule.get("resources") or {}).get("overrides") or {}).get("namespace") or {}
+        if over.get("resource") != "namespace":
+            r.fail("K19", where, f"{metric}: the rule must map the namespace label to the namespace resource, so each namespace reads its own queues")
+        q = rule.get("metricsQuery") or ""
+        if not re.search(r"\bmax\s+by\s*\(\s*queue\s*\)", q) or re.search(r"\bsum\b", q):
+            r.fail("K19", where, f"{metric}: every worker reports the whole queue, so the rule takes max by (queue), never a sum")
+    # The External metrics API points at the adapter's Service, with TLS verified.
+    api = next((a for a in by.get("APIService", []) if a["metadata"]["name"] == EXTERNAL_METRICS_API), None)
+    if api is None:
+        r.fail("K19", where, f"no APIService {EXTERNAL_METRICS_API}")
+    else:
+        spec = api.get("spec") or {}
+        svc_ref = spec.get("service") or {}
+        svc = next((s for s in by.get("Service", []) if s["metadata"]["name"] == svc_ref.get("name") and s["metadata"].get("namespace") == svc_ref.get("namespace")), None)
+        if svc is None or svc_ref.get("namespace") != ns:
+            r.fail("K19", where, f"APIService {EXTERNAL_METRICS_API} does not point at the adapter's Service")
+        else:
+            sp = next((p for p in (svc.get("spec") or {}).get("ports") or [] if p.get("port") == svc_ref.get("port", 443)), None)
+            cports = {p.get("name"): p.get("containerPort") for p in container.get("ports") or []}
+            target = sp and (cports.get(sp.get("targetPort")) if isinstance(sp.get("targetPort"), str) else sp.get("targetPort"))
+            if not sp or str(target) != str(port):
+                r.fail("K19", where, "the adapter's Service does not reach its --secure-port")
+        if spec.get("insecureSkipTLSVerify"):
+            r.fail("K19", where, f"APIService {EXTERNAL_METRICS_API} must not skip TLS verification")
+        if not spec.get("caBundle") and "cert-manager.io/inject-ca-from" not in (api["metadata"].get("annotations") or {}):
+            r.fail("K19", where, f"APIService {EXTERNAL_METRICS_API} has no CA bundle (caBundle or cert-manager.io/inject-ca-from)")
+    # The autoscaler controller may read External metrics.
+    readers = {c["metadata"]["name"] for c in by.get("ClusterRole", [])
+               if any("external.metrics.k8s.io" in (rule.get("apiGroups") or []) for rule in c.get("rules") or [])}
+    if not any((b.get("roleRef") or {}).get("name") in readers and any(s.get("name") == "horizontal-pod-autoscaler" and s.get("namespace") == "kube-system"
+                                                                           for s in b.get("subjects") or [])
+               for b in by.get("ClusterRoleBinding", [])):
+        r.fail("K19", where, "the autoscaler controller (kube-system/horizontal-pod-autoscaler) is not allowed to read External metrics")
+    return pending
+
+
+def control_plane_region_lists(rendered_planes=None):
+    """{overlay: (region, [CONTROL_PLANE_REGIONS])} for the control-plane overlays."""
+    planes = rendered_planes
+    if planes is None:
+        planes = {}
+        for o in sorted(os.listdir(OVERLAYS)):
+            if os.path.isdir(os.path.join(OVERLAYS, o)):
+                try:
+                    planes[o] = plane_of(render_kustomize.render(os.path.join(OVERLAYS, o)))
+                except render_kustomize.RenderError:
+                    continue
+    return {o: (region, split_list(cfg.get("CONTROL_PLANE_REGIONS"))) for o, (plane, region, cfg) in planes.items() if plane == "control"}, planes
+
+
+def check_edge(r, routing_path=None, planes=None):
+    """K20: edge routing sends staff to every healthy control-plane region and customers to their home data plane only."""
+    routing_path = routing_path or EDGE_ROUTING
+    rel = os.path.relpath(routing_path, REPO)
+    if not os.path.isfile(routing_path):
+        r.fail("K20", rel, "the edge routing file is missing")
+        return
+    try:
+        routing = yaml.safe_load(read(routing_path)) or {}
+    except yaml.YAMLError as e:
+        r.fail("K20", rel, f"does not parse: {e}")
+        return
+    control, planes = control_plane_region_lists(planes)
+    regions = [str(x) for x in routing.get("control_plane_regions") or []]
+    listed = {tuple(sorted(set(v))) for _, v in control.values()}
+    if len(listed) == 1 and set(regions) != set(next(iter(listed))):
+        r.fail("K20", rel, f"control_plane_regions {','.join(regions)} differ from the overlays' CONTROL_PLANE_REGIONS {','.join(next(iter(listed)))}")
+    staff = routing.get("staff") or {}
+    origins = staff.get("origins") or {}
+    if set(origins) != set(regions):
+        r.fail("K20", rel, "staff.origins must have exactly one origin per control-plane region")
+    for region, o in origins.items():
+        if not HOSTNAME.match(str((o or {}).get("host", ""))) or not HOSTNAME.match(str((o or {}).get("health_check_host", ""))):
+            r.fail("K20", rel, f"staff origin {region} needs a host and a health_check_host")
+    hc = routing.get("health_check") or {}
+    if hc.get("path") != HEALTH_READY:
+        r.fail("K20", rel, f"health checks must use {HEALTH_READY} (readiness: the API answers only with its database)")
+    if routing.get("misdirected_requests") != "pass_through":
+        r.fail("K20", rel, "misdirected_requests must be pass_through: a 421 goes back to the caller, never to another origin")
+    data_overlays = {(cfg.get("THYRON_DEPLOYMENT_CODE"), region) for o, (plane, region, cfg) in planes.items() if plane == "data"}
+    staff_hosts = set(staff.get("hostnames") or [])
+    if not staff_hosts:
+        r.fail("K20", rel, "staff.hostnames is empty")
+    seen = {}
+    for code, p in (routing.get("data_planes") or {}).items():
+        p = p or {}
+        pw = f"{rel} data_planes.{code}"
+        for k in ("failover", "fallback", "secondary", "origins"):
+            if k in p:
+                r.fail("K20", pw, f"{k}: a data plane has one origin and no failover (its tenants are served only in their home region)")
+        if not isinstance(p.get("origin"), dict) or not HOSTNAME.match(str(p["origin"].get("host", ""))):
+            r.fail("K20", pw, "needs exactly one origin with a host")
+        if (code, p.get("region")) not in data_overlays:
+            r.fail("K20", pw, f"no data-plane overlay has THYRON_DEPLOYMENT_CODE {code} in THYRON_REGION {p.get('region')}")
+        for h in p.get("hostnames") or []:
+            if h in staff_hosts:
+                r.fail("K20", pw, f"{h} is also a staff host name")
+            if h in seen:
+                r.fail("K20", pw, f"{h} is routed to {seen[h]} too")
+            seen[h] = code
+    # Each control-plane overlay accepts browser calls from the staff host names the edge serves.
+    for o, (region, _) in control.items():
+        cfg = planes[o][2]
+        origins_ok = set(split_list(cfg.get("WEB_ALLOWED_ORIGINS")))
+        for h in sorted(staff_hosts):
+            if f"https://{h}" not in origins_ok:
+                r.fail("K20", f"overlay {o} ConfigMap/core-api-config", f"WEB_ALLOWED_ORIGINS does not list https://{h}, the staff host name the edge sends there")
+
+
+# --------------------------------------------------------------------------
+# Terraform for the control plane, the national data plane and the edge (M16)
+# --------------------------------------------------------------------------
+
+CONTROL_PLANE_STACK = os.path.join("deployments", "control_plane")
+NATIONAL_ROOT = "national_data_plane"
+EDGE_STACK = os.path.join("deployments", "edge")
+PLACEMENT_VARS = {
+    CONTROL_PLANE_STACK: ("control_plane_regions", "control_plane_regions_setting", "region", "writer_region", "backup_region"),
+    NATIONAL_ROOT: ("country_code", "deployment_code", "data_region", "backup_region", "allowed_data_locations",
+                    "allowed_processing_locations", "allowed_backup_locations"),
+}
+
+
+def variable_default(text, name):
+    body = next((b for m, b in blocks(text, rf'variable\s+"{name}"\s*\{{')), None)
+    if body is None:
+        return None, False
+    return body, bool(re.search(r"^\s*default\s*=", body, re.M))
+
+
+def hcl_string_list(body, key):
+    m = re.search(rf"^\s*{key}\s*=\s*\[([^\]]*)\]", body, re.M)
+    return re.findall(r'"([^"]+)"', m.group(1)) if m else None
+
+
+def check_terraform_m16(r, planes=None):
+    # T8: the control plane, one stack per region of CONTROL_PLANE_REGIONS.
+    d = os.path.join(TF, CONTROL_PLANE_STACK)
+    rel = os.path.relpath(d, TF)
+    if not os.path.isdir(d):
+        r.fail("T8", rel, "control-plane stack missing")
+    else:
+        text = tf_text(d)
+        call = next((b for m, b in blocks(text, r'module\s+"contract"\s*\{')), "")
+        if "modules/control-plane-contract" not in call:
+            r.fail("T8", rel, "does not pass its placement through modules/control-plane-contract")
+        for v in PLACEMENT_VARS[CONTROL_PLANE_STACK]:
+            body, has_default = variable_default(text, v)
+            if body is None:
+                r.fail("T8", rel, f"variable {v} missing")
+            elif has_default:
+                r.fail("T8", rel, f"variable {v} has a default: every control-plane region is a required input")
+            if not re.search(rf"^\s*{v}\s*=\s*var\.{v}\s*$", call, re.M):
+                r.fail("T8", rel, f"{v} is not passed to the contract")
+        if "module.contract.role" not in text:
+            r.fail("T8", rel, "the database role must come from the contract (module.contract.role)")
+        cc = tf_text(os.path.join(TF, "modules", "control-plane-contract"))
+        for needle, what in (("length(var.control_plane_regions) >= 2", "at least two regions"),
+                             ("contains(var.control_plane_regions, var.region)", "the stack's region in the list"),
+                             ("contains(var.control_plane_regions, var.writer_region)", "the writer in the list"),
+                             ("toset(var.control_plane_regions)", "the overlays' CONTROL_PLANE_REGIONS")):
+            if needle not in cc:
+                r.fail("T8", "modules/control-plane-contract", f"does not check {what}")
+        impl = tf_text(os.path.join(TF, "modules", "aws", "control-plane-region"))
+        db = next((b for m, b in blocks(impl, r'resource\s+"aws_db_instance"\s+"control_plane"\s*\{')), "")
+        if not re.search(r"replicate_source_db\s*=\s*local\.writer\s*\?\s*null\s*:\s*var\.writer_database_reference", db):
+            r.fail("T8", "modules/aws/control-plane-region", "the database must be the writer, or a replica of writer_database_reference")
+        # One example root per region of the overlays' CONTROL_PLANE_REGIONS, all with the same list.
+        control, _ = control_plane_region_lists(planes)
+        overlay_sets = {tuple(sorted(set(v))) for _, v in control.values()}
+        ex = os.path.join(d, "example")
+        roots = sorted(x for x in os.listdir(ex) if os.path.isdir(os.path.join(ex, x))) if os.path.isdir(ex) else []
+        seen_regions = []
+        for root in roots:
+            rt = tf_text(os.path.join(ex, root))
+            region = re.search(r'^\s*region\s*=\s*"([^"]+)"', next((b for m, b in blocks(rt, r'module\s+"control_plane"\s*\{')), ""), re.M)
+            regions = hcl_string_list(rt, "regions")
+            setting = re.search(r'control_plane_regions_setting\s*=\s*"([^"]*)"', rt)
+            if not region or regions is None or not setting:
+                r.fail("T8", f"{rel}/example/{root}", "must set region, local.regions and control_plane_regions_setting literally")
+                continue
+            seen_regions.append(region.group(1))
+            if set(split_list(setting.group(1))) != set(regions):
+                r.fail("T8", f"{rel}/example/{root}", "control_plane_regions_setting differs from control_plane_regions")
+            if len(overlay_sets) == 1 and set(regions) != set(next(iter(overlay_sets))):
+                r.fail("T8", f"{rel}/example/{root}", f"lists {','.join(regions)}, not the overlays' CONTROL_PLANE_REGIONS")
+            if not re.search(r'backend\s+"s3"\s*\{', rt):
+                r.fail("T8", f"{rel}/example/{root}", "root module has no backend")
+            for m, b in blocks(rt, r'provider\s+"aws"\s*\{'):
+                if "allowed_account_ids" not in b:
+                    r.fail("T8", f"{rel}/example/{root}", "aws provider does not pin allowed_account_ids")
+        if len(overlay_sets) == 1:
+            want = set(next(iter(overlay_sets)))
+            if sorted(seen_regions) != sorted(want):
+                r.fail("T8", f"{rel}/example", f"needs exactly one root per control-plane region ({','.join(sorted(want))}), found {','.join(sorted(seen_regions)) or 'none'}")
+
+    # T9: the national data plane root takes every placement as a required input and names no region.
+    d = os.path.join(TF, NATIONAL_ROOT)
+    if not os.path.isdir(d):
+        r.fail("T9", NATIONAL_ROOT, "national data plane root missing")
+    else:
+        text = tf_text(d)
+        for v in PLACEMENT_VARS[NATIONAL_ROOT]:
+            body, has_default = variable_default(text, v)
+            if body is None:
+                r.fail("T9", NATIONAL_ROOT, f"variable {v} missing")
+            elif has_default:
+                r.fail("T9", NATIONAL_ROOT, f"variable {v} has a default: no country, region or deployment is chosen in code")
+        for m, b in blocks(text, r'provider\s+"aws"\s*\{'):
+            if not re.search(r"^\s*region\s*=\s*var\.", b, re.M):
+                r.fail("T9", NATIONAL_ROOT, "a provider's region must come from an input, never a literal")
+            if "allowed_account_ids" not in b:
+                r.fail("T9", NATIONAL_ROOT, "aws provider does not pin allowed_account_ids")
+        if not re.search(r'backend\s+"s3"\s*\{', text):
+            r.fail("T9", NATIONAL_ROOT, "root module has no backend")
+        call = next((b for m, b in blocks(text, r'module\s+"shared_cloud"\s*\{')), "")
+        for v in ("country_code", "deployment_code", "data_region"):
+            if not re.search(rf"^\s*{v}\s*=\s*var\.{v}\s*$", call, re.M):
+                r.fail("T9", NATIONAL_ROOT, f"{v} is not passed on to the deployment contract")
+        contract = tf_text(os.path.join(TF, "modules", "deployment-contract"))
+        for v, needle in (("country_code", "^[A-Z]{2}$"), ("deployment_code", "^[a-z0-9][a-z0-9-]{1,62}$"),
+                          ("data_region", "contains(var.data_storage_locations")):
+            body = next((b for m, b in blocks(contract, rf'variable\s+"{v}"\s*\{{')), "")
+            if needle not in body:
+                r.fail("T9", "modules/deployment-contract", f"{v} is not validated")
+        sc = tf_text(os.path.join(TF, "deployments", "shared_cloud"))
+        sc_call = next((b for m, b in blocks(sc, r'module\s+"contract"\s*\{')), "")
+        for v in ("country_code", "deployment_code", "data_region"):
+            if not re.search(rf"^\s*{v}\s*=\s*var\.{v}\s*$", sc_call, re.M):
+                r.fail("T9", "deployments/shared_cloud", f"{v} is not passed to the contract")
+
+    # T10: the edge checks /health/ready, gates staff on health, and gives customers one origin.
+    d = os.path.join(TF, EDGE_STACK)
+    if not os.path.isdir(d):
+        r.fail("T10", EDGE_STACK, "edge stack missing")
+        return
+    text = tf_text(d)
+    if "modules/edge-contract" not in next((b for m, b in blocks(text, r'module\s+"contract"\s*\{')), ""):
+        r.fail("T10", EDGE_STACK, "does not pass its routing through modules/edge-contract")
+    ec = tf_text(os.path.join(TF, "modules", "edge-contract"))
+    for needle, what in (('var.health_check.path == "/health/ready"', "the readiness path"),
+                         ('var.misdirected_requests == "pass_through"', "that a 421 is passed back"),
+                         ("toset(keys(var.staff.origins)) == toset(var.control_plane_regions)", "one staff origin per control-plane region")):
+        if needle not in ec:
+            r.fail("T10", "modules/edge-contract", f"does not check {what}")
+    ex = os.path.join(d, "example")
+    if not os.path.isdir(ex):
+        r.fail("T10", f"{EDGE_STACK}/example", "example root missing")
+    else:
+        et = tf_text(ex)
+        if not re.search(r'backend\s+"s3"\s*\{', et):
+            r.fail("T10", f"{EDGE_STACK}/example", "root module has no backend")
+        for m, b in blocks(et, r'provider\s+"aws"\s*\{'):
+            if "allowed_account_ids" not in b:
+                r.fail("T10", f"{EDGE_STACK}/example", "aws provider does not pin allowed_account_ids")
+        if "routing.yaml" not in et:
+            r.fail("T10", f"{EDGE_STACK}/example", "must read its routing from routing.yaml (the file rule K20 checks)")
+    dns = tf_text(os.path.join(TF, "modules", "aws", "edge-dns"))
+    for m, b in blocks(dns, r'resource\s+"aws_route53_health_check"\s+"[^"]+"\s*\{'):
+        if not re.search(r'type\s*=\s*"HTTPS"', b) or "resource_path" not in b:
+            r.fail("T10", "modules/aws/edge-dns", "health checks are HTTPS checks of the contract's path")
+    staff = [b for m, b in blocks(dns, r'resource\s+"aws_route53_record"\s+"staff"\s*\{')]
+    if not staff or "health_check_id" not in staff[0] or "set_identifier" not in staff[0]:
+        r.fail("T10", "modules/aws/edge-dns", "staff records must carry a health check and one answer per region")
+    for b in [b for m, b in blocks(dns, r'resource\s+"aws_route53_record"\s+"customer"\s*\{')] or [None]:
+        if b is None:
+            r.fail("T10", "modules/aws/edge-dns", "no customer records")
+        elif re.search(r"(failover|latency|geolocation|geoproximity|weighted|multivalue)_routing_policy|health_check_id|set_identifier", b):
+            r.fail("T10", "modules/aws/edge-dns", "customer records have one origin: no routing policy, health-check failover or second answer")
+
+
 def check_kubernetes(r, rendered=None):
     overlays = sorted(d for d in os.listdir(OVERLAYS) if os.path.isdir(os.path.join(OVERLAYS, d)))
     if not overlays:
@@ -1131,23 +1542,36 @@ def check_terraform(r):
 
 def main(argv):
     rendered = None
-    if len(argv) == 3 and argv[1] == "--rendered":
-        rendered = argv[2]
-    elif len(argv) != 1:
-        print("usage: check_policies.py [--rendered DIR]", file=sys.stderr)
+    args = list(argv[1:])
+    # --release: what is only pending in development (an image not yet pinned by digest) fails.
+    release = "--release" in args
+    args = [a for a in args if a != "--release"]
+    if len(args) == 2 and args[0] == "--rendered":
+        rendered = args[1]
+    elif args:
+        print("usage: check_policies.py [--rendered DIR] [--release]", file=sys.stderr)
         return 2
     r = Report()
     overlays = check_kubernetes(r, rendered)
     components = check_components(r)
     check_release_builds(r)
+    pending = check_adapter(r)
+    check_edge(r)
     check_terraform(r)
+    check_terraform_m16(r)
+    for p in pending:
+        if release:
+            r.errors.append(p)
+        else:
+            print(f"pending: {p}")
     if r.errors:
         for e in r.errors:
             print(e)
         print(f"{len(r.errors)} policy violation(s)")
         return 1
     print(f"policy checks passed: {len(overlays)} Kubernetes overlays, {len(STACKS)} deployment stacks, {len(ENVIRONMENTS)} environments, "
-          f"{components} components, {len(RELEASE_DOCKERFILES)} release images")
+          f"{components} components, {len(RELEASE_DOCKERFILES)} release images, the Prometheus adapter, the edge routing"
+          + (f" ({len(pending)} pending, failing with --release)" if pending else ""))
     return 0
 
 

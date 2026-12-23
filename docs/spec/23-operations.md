@@ -84,6 +84,9 @@ Alerts added with the multi-region control plane and queue-based autoscaling (M1
 | THY-MON-23 | A data plane's database holds tenants homed in another region or on another deployment, for 15 min | SEV2 | Compliance; security on-call informed |
 | THY-MON-24 | Customer requests refused because they reached a plane that is not the tenant's home (or the control plane), in the last 15 min | SEV3 | On-call engineer |
 | THY-MON-25 | Queue depths not read for more than 2 min, or workers at their maximum while a queue holds more than twice their number, for 15 min | SEV3 | On-call engineer |
+| THY-MON-29 | An origin of the edge (a control-plane region or a data plane) fails its `/health/ready` check from every probe location, for 5 min (M16) | SEV2 | On-call engineer |
+| THY-MON-30 | The global control plane's databases report no writer, or more than one, for 2 min (M16) | SEV2 | On-call engineer |
+| THY-MON-31 | The External metrics API (Prometheus adapter) is unavailable, so workers scale on CPU and memory only, for 10 min (M16) | SEV3 | On-call engineer |
 
 ---
 
@@ -166,7 +169,7 @@ AI kill switch: on-call can stop all agent execution platform-wide (≤ 60 s) or
 | Vault | Encrypted snapshots, separate keys | Hourly |
 | Sample restore | Restore one tenant's data to an isolated environment and verify checksums | Monthly |
 | Full DR test | Fail over shared cloud to secondary region; measure RTO/RPO against NFR-DR-01 | Twice a year |
-| Control-plane region loss test (M15) | Take one control-plane region out; check the others keep serving staff, promote a replica if the writer was there, and restore the region (runbook `control-plane-region-down.md`) | Twice a year |
+| Control-plane region loss test (M15) | Take one control-plane region out; check the edge stops sending staff there and the others keep serving them, promote the replica of a healthy region with `infra/tools/control_plane_failover.py` if the writer was there (M16), check exactly one writer remains (THY-MON-30), and rebuild the region's database as a replica before it returns to the edge (runbook `control-plane-region-down.md`) | Twice a year |
 | Dedicated and sovereign DR test | As contracted; minimum quarterly, customer may witness | Quarterly |
 | DR test report | Results, measured RTO/RPO, issues and actions | After each test |
 

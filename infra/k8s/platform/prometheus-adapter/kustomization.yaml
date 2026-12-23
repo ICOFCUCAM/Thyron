@@ -1,0 +1,19 @@
+# The Prometheus adapter for THYRON's worker autoscaler (M16; rule K19).
+# Install once per cluster that runs a data plane, after Prometheus and
+# cert-manager:
+#   kubectl apply -k infra/k8s/platform/prometheus-adapter
+# (or: python3 -I infra/tools/render_kustomize.py infra/k8s/platform/prometheus-adapter | kubectl apply -f -)
+# It serves the External metrics API (v1beta1.external.metrics.k8s.io) from
+# the rule file adapter-config.yaml, so the worker HorizontalPodAutoscaler
+# (infra/k8s/base/worker.yaml) reads thyron_queue_depth per queue. Patch the
+# Prometheus address (--prometheus-url) and the Prometheus pod labels in the
+# NetworkPolicy for the cluster's Prometheus. README.md has the details.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - adapter-config.yaml
+  - rbac.yaml
+  - certificate.yaml
+  - deployment.yaml
+  - apiservice.yaml
+  - networkpolicy.yaml

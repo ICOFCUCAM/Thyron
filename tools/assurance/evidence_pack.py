@@ -47,7 +47,7 @@ import pentest_register  # noqa: E402
 FORMAT = "thyron.evidence-pack/1"
 PY = [sys.executable, "-I"]
 CHECKS = {
-    "policies": {"title": "Infrastructure policy rules K1-K18, T1-T7", "argv": PY + ["infra/tools/check_policies.py"]},
+    "policies": {"title": "Infrastructure policy rules K1-K20, T1-T10", "argv": PY + ["infra/tools/check_policies.py"]},
     "monitoring": {"title": "Monitoring configuration (alerts, runbooks, SLOs)", "argv": PY + ["infra/monitoring/check_monitoring.py"]},
     "mappings": {"title": "Certification readiness mappings", "argv": PY + ["tools/assurance/check_mappings.py"]},
 }

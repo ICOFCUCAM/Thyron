@@ -137,6 +137,22 @@ each region's collector setting its own `region`.
 | `kube_horizontalpodautoscaler_status_current_replicas` | gauge | `namespace`, `horizontalpodautoscaler`, `deployment_id`, `region` | third-party | kube-state-metrics |
 | `kube_horizontalpodautoscaler_spec_max_replicas` | gauge | `namespace`, `horizontalpodautoscaler`, `deployment_id`, `region` | third-party | kube-state-metrics |
 
+### Production infrastructure (M16)
+
+The edge's origins are probed like the public API (blackbox exporter, HTTP
+probe of `/health/ready` every 60 s from 3 locations), under job
+`thyron-edge-origins`, one target per origin of
+`infra/terraform/deployments/edge/example/routing.yaml`, with the labels
+`plane` (`control` or `data`), `region` and `deployment_id` set from that
+file; `probe_success` above is the series. The provider's own health-check
+status (on AWS, Route 53 `HealthCheckStatus`) may be relabelled to the same
+series instead.
+
+| Metric | Type | Labels | Status | Source and notes |
+|---|---|---|---|---|
+| `pg_replication_is_replica` | gauge | `instance`, `deployment_id`, `region` | third-party | postgres_exporter (1 when `pg_is_in_recovery()`), one exporter per control-plane region's database, writer and replicas alike (THY-MON-30) |
+| `aggregator_unavailable_apiservice` | gauge | `name`, `deployment_id`, `region` | third-party | kube-apiserver: 1 while an aggregated API (here `v1beta1.external.metrics.k8s.io`, the Prometheus adapter) is unavailable (THY-MON-31) |
+
 ### Hybrid link
 
 Emitted by `services/hybrid-link` (spec 10 §2, ADR-0035). The gateway runs

@@ -41,3 +41,8 @@ output "data_subnet_cidrs" {
 output "prometheus_remote_write_url" {
   value = module.data_plane.prometheus_remote_write_url
 }
+
+output "data_plane_settings" {
+  description = "For a national data plane: THYRON_PLANE, THYRON_REGION and THYRON_DEPLOYMENT_CODE for its overlay (null otherwise)."
+  value       = module.contract.data_plane_settings
+}

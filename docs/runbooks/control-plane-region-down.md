@@ -41,7 +41,14 @@ SEV2 (major). Page the on-call engineer; acknowledge within 15 minutes (specific
 
 1. Find the missing region: `count by (region) (thyron_plane_info{plane="control"})`.
 2. Check the edge has taken the region out of rotation (health checks on `/health/ready` of each region's internal API).
-3. If the region held the database writer and staff writes fail, promote the replica in a healthy region and move the writer endpoint (the name in `PLATFORM_DATABASE_URL` and `DATABASE_URL`) to it.
+3. If the region held the database writer and staff writes fail (THY-MON-30), promote the replica in a healthy region and move the writer endpoint (the host in `PLATFORM_DATABASE_URL` and `DATABASE_URL`) to it with the failover tool (M16). Run it first without `--execute` (a dry run that checks the plan):
+   ```sh
+   python3 -I infra/tools/control_plane_failover.py --regions <CONTROL_PLANE_REGIONS> \
+     --writer <lost region> --to <healthy region> --overlays infra/k8s/overlays \
+     --secret thyron/core-api:DATABASE_URL --secret thyron/control-plane:PLATFORM_DATABASE_URL
+   # then again with: --execute --confirm <healthy region>
+   ```
+   It refuses a region outside `CONTROL_PLANE_REGIONS`, a list that differs from the overlays, a target that is not an available replica of the writer, and a writer that is still available (`--planned` is a switchover after staff writes are stopped, with `--max-lag-seconds`). It promotes, waits for the new writer, rewrites only the host in the named secret properties of each reachable region's store (never printing them), and prints the follow-up steps: refresh the ExternalSecrets and restart the API in every region, then set `writer_region` (and `writer_database_reference`) in every region's Terraform root (`infra/terraform/deployments/control_plane`).
 4. Do not move any data plane: tenants stay in their own region.
 
 ## Diagnosis
@@ -68,7 +75,7 @@ Engineering lead after 30 minutes without a region restored or a writer promoted
 
 ## Recovery
 
-Restore the region, rebuild its database as a replica of the current writer, and return it to the edge's rotation. The alert clears when every listed region reports again. Decide with the engineering lead whether to move the writer back.
+Restore the region, rebuild its database as a replica of the current writer (snapshot it first, then `terraform apply -replace=module.control_plane.module.region.aws_db_instance.control_plane` in its root; any other replica that still follows the lost writer is rebuilt the same way), and return it to the edge's rotation: the edge's health check on `/health/ready` puts it back by itself ([edge design](../architecture/edge-and-dns-routing.md)). The alert clears when every listed region reports again. Decide with the engineering lead whether to move the writer back.
 
 ## Post-incident
 
