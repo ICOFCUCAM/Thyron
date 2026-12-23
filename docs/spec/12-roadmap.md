@@ -90,6 +90,7 @@ Notes:
 | M16 | Production readiness (D-30) |
 | M17 | Working product (D-33) |
 | M18 | Gap closure (D-34) |
+| M19 | Production providers (D-38) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -138,6 +139,17 @@ On 2026-12-23 the owner asked for everything specified to be compared with what 
 | Platform operations (specs 08, 20–23) | Outbox relay with dead-letter handling and notifications; authorisation expiry warnings; just-in-time staff access; kill-switch and staff-control screens; compliance screens (data-subject requests, legal holds, retention, audit log and chain verification); retention for every data class; session restore |
 | Website (spec 01, 11, BRAND) | A truthful, professional institutional site in `apps/web`: platform, editions, deployment models, capabilities, trust and security, responsible use, sovereign deployment, partners, procurement and contact, and legal pages; security headers, accessibility, multilingual, no country default |
 | Uganda and corrections | Uganda's country configuration, language pack and legal question pack (D-32); specs corrected where they still name the US as first market or give stale counts; traceability rows corrected |
+
+### 2.5 Milestone M19 (owner instruction, D-38)
+
+On 2026-12-23 the owner chose the production providers (D-37) and started M19 to build them. Nothing names a provider as a default: each deployment chooses in its settings.
+
+| Workstream | Build |
+|---|---|
+| AI providers | OpenAI and the Hetzner Inference API beside Claude in the provider gateway; an ordered fallback per deployment that moves to the next provider only on an outage or overload, never sends a task to a provider or region the customer's country does not permit, and records which provider served each task; simulators and tests for each provider |
+| Contabo infrastructure | The provider-neutral infrastructure contracts (M16) implemented for Contabo: servers for the global control plane, a self-run Kubernetes cluster and PostgreSQL with replicas and backups, object storage, and a check that its object lock meets the evidence rules (ADR-0033) or a documented alternative; countries that refuse Contabo keep their data plane in-country (M14) |
+| FlyttMail e-mail | A FlyttMail adapter for notification e-mail (its `/v1/emails` API, bearer key, idempotency keys), delivery events from its signed webhooks, and a simulator from its published contract; off until a deployment configures it |
+| Release signing | The key ceremony and runbooks updated for Wankong Inc as the holder of the release-signing keys; the HSM device and named holders remain the owner's choice |
 
 ---
 
