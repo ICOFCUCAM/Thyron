@@ -95,7 +95,7 @@ This specification set (`docs/spec/`) becomes the content of `docs/architecture/
 
 ### 1.1 The repository as built (2026-12-23)
 
-The tree above is source F's baseline. The repository as it stands on 2026-12-23 (M18 merged, awaiting the owner's decision on ADR-0043) is below; the gap audit ([operations-website §4](../audit/2026-12-23/operations-website.md)) asked for it to be shown. Differences from the baseline are not approved deviations: they are listed for the owner, and the stack differences are recorded in [05 §2.0](05-technical-architecture.md#20-as-built-stack-deviations-pending-owner-decision-gap-audit-2026-12-23).
+The tree above is source F's baseline. The repository as it stands on 2026-12-23 (M18 merged and approved, D-36) is below; the gap audit ([operations-website §4](../audit/2026-12-23/operations-website.md)) asked for it to be shown. Differences from the baseline are not approved deviations: they are listed for the owner, and the stack differences are recorded in [05 §2.0](05-technical-architecture.md#20-as-built-stack-deviations-pending-owner-decision-gap-audit-2026-12-23).
 
 ```text
 thyron/
