@@ -1,0 +1,13 @@
+{
+  "name": "@thyron/rehearsal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "THYRON production rehearsal (M16): the acceptance steps against one environment, with an evidence report",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "rehearse": "node rehearsal.ts",
+    "test": "node --test test/*.test.ts",
+    "local-stack": "node test/local-stack.ts"
+  }
+}

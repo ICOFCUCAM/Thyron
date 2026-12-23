@@ -2,10 +2,10 @@ name: node
 
 on:
   push:
-    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**',
+    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**', 'tools/rehearsal/**',
             'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
   pull_request:
-    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**',
+    paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**', 'tools/rehearsal/**',
             'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
 
 permissions:
@@ -53,3 +53,11 @@ jobs:
         run: npx tsc -p tests/reliability/tsconfig.json && npx jest -c tests/reliability/jest.config.js --runInBand
       - name: Load test scripts compile (k6 runs against staging, see tests/load/README.md)
         run: npx tsc -p tests/load/tsconfig.json && for f in tests/load/*.js tests/load/lib/*.js; do node --check "$f"; done
+      - name: Production rehearsal harness (tools/rehearsal) - type check, tests, and a run against a local stack
+        # Exit 3 is "incomplete": nothing failed, and the steps whose infrastructure is not built yet
+        # (control-plane failover, tenant exit) and the load step (no k6 here) are not available.
+        run: |
+          npx tsc -p tools/rehearsal/tsconfig.json
+          node --test tools/rehearsal/test/*.test.ts
+          rc=0; node tools/rehearsal/test/local-stack.ts || rc=$?
+          [ "$rc" = 3 ]
