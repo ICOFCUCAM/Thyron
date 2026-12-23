@@ -48,9 +48,13 @@ SELECT test.fails($$INSERT INTO billing.invoices (tenant_id, contract_id, milest
           'implementation', 100000, 'USD', current_date + 30)$$,
   '23514', 'an unaccepted milestone cannot be invoiced');
 RESET ROLE;
+INSERT INTO identity.memberships (tenant_id, user_id, workspace_id, role_code)
+VALUES ('a0000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000002', NULL, 'contract_manager');
 SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', NULL, '11111111-0000-0000-0000-000000000002', 'tenant');
-SELECT test.succeeds($$UPDATE commercial.contract_milestones SET accepted_at = now(), accepted_by = 'Customer programme board'
- WHERE id = 'a0000000-0000-0000-0000-0000000d0001'$$, 'the customer records its acceptance of a milestone');
+SELECT test.fails($$UPDATE commercial.contract_milestones SET accepted_at = now(), accepted_by = 'Customer programme board'
+ WHERE id = 'a0000000-0000-0000-0000-0000000d0001'$$, '42501', 'a customer never types an acceptance in (migration 0035)');
+SELECT test.succeeds($$SELECT commercial.accept_milestone('a0000000-0000-0000-0000-0000000d0001', 'Installation report IR-7', NULL)$$,
+  'the customer''s contract manager records its acceptance of a milestone');
 SELECT test.fails($$UPDATE commercial.contract_milestones SET payment_percentage = 1 WHERE id = 'a0000000-0000-0000-0000-0000000d0001'$$,
   '42501', 'but cannot change the milestone itself');
 RESET ROLE;

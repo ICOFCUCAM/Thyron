@@ -52,8 +52,8 @@ INSERT INTO intelligence.custody_events (tenant_id, workspace_id, evidence_id, s
 INSERT INTO compliance.stored_objects (tenant_id, ref, sha256, size_bytes, purpose, backend, version_id, retention_mode, retain_until) VALUES
   ('d2300000-0000-0000-0000-000000000000', 'worm://evidence/d2300000-0000-0000-0000-000000000000/' || repeat('1', 64), repeat('1', 64), 10, 'evidence', 's3',
    'v-evidence-1', 'COMPLIANCE', now() + interval '2 years');
-INSERT INTO commercial.contracts (id, tenant_id, reference, contract_type, status, approval_authority, currency) VALUES
-  ('d2300000-0000-0000-0000-0000000c0c01', 'd2300000-0000-0000-0000-000000000000', 'DM-1', 'programme', 'terminated', 'commercial_and_legal', 'EUR');
+INSERT INTO commercial.contracts (id, tenant_id, reference, contract_type, status, approval_authority, currency, edition) VALUES
+  ('d2300000-0000-0000-0000-0000000c0c01', 'd2300000-0000-0000-0000-000000000000', 'DM-1', 'programme', 'terminated', 'commercial_and_legal', 'EUR', 'institutional');
 INSERT INTO commercial.licences (id, tenant_id, contract_id, licence_model, edition, licensed_entity, term_start, term_months, term_end, status) VALUES
   ('d2300000-0000-0000-0000-0000000c0e01', 'd2300000-0000-0000-0000-000000000000', 'd2300000-0000-0000-0000-0000000c0c01', 'subscription', 'institutional',
    'Departed Ministry', current_date - 400, 12, current_date - 400 + interval '12 months', 'terminated');
