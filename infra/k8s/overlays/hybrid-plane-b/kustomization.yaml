@@ -80,7 +80,7 @@ patches:
         value: https://vault.customer.example.invalid
       - op: replace
         path: /data/OAUTH_REDIRECT_URIS
-        value: https://thyron.customer.example.invalid/accounts/callback
+        value: https://thyron.customer.example.invalid/accounts/connect/callback
       - op: replace
         path: /data/WEB_ALLOWED_ORIGINS
         value: https://thyron.customer.example.invalid

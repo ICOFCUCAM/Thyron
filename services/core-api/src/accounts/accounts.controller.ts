@@ -21,7 +21,7 @@ const reason = z.string().trim().min(5).max(500);
 const limits = z.record(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), z.number().int().min(0));
 
 const AccountCreate = z.strictObject({
-  workspace_id: z.guid(), platform: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/), account_name: z.string().trim().min(1).max(200),
+  workspace_id: z.guid(), platform: z.string().regex(/^[a-z][a-z0-9_]{0,30}$/), account_name: z.string().trim().min(1).max(200),
   account_type: z.enum(ACC_TYPES), public_identity: z.string().trim().min(2).max(300), external_account_id: z.string().trim().min(1).max(200).optional(),
   publishing_limits: limits.default({}),
 });
@@ -223,7 +223,7 @@ export class AccountsController {
     const tokens = await connector.exchangeCode({ code: b.code, codeVerifier: verifier.code_verifier, redirectUri: consent.redirect_uri, requestedScopes: consent.scopes });
     let profile: Awaited<ReturnType<SocialConnector['getAccountProfile']>>;
     try {
-      profile = await connector.getAccountProfile(tokens.accessToken);
+      profile = await connector.getAccountProfile(tokens.accessToken, { externalAccountId: consent.acc.external_account_id });
     } catch (e) {
       await connector.disconnect(tokens.refreshToken ?? tokens.accessToken);
       throw e;
@@ -289,7 +289,8 @@ export class AccountsController {
       detail = before.auth ? 'The token is no longer held in the vault' : 'The account has no active authorisation';
     } else {
       const expiresAt = before.auth.expires_at ? new Date(before.auth.expires_at).getTime() : null;
-      if (expiresAt !== null && expiresAt - Date.now() < EXPIRING_MS && tokens.refresh_token && expiresAt > Date.now()) {
+      // An expiring or already expired access token is refreshed while the platform's refresh token still works (X's last two hours).
+      if (expiresAt !== null && expiresAt - Date.now() < EXPIRING_MS && tokens.refresh_token) {
         const fresh = await connector.refreshAuthorisation(tokens.refresh_token).catch(() => null);
         if (fresh) {
           await this.replaceAuthorisation(req, p, before.acc, before.auth.token_reference, fresh);
@@ -297,7 +298,7 @@ export class AccountsController {
           refreshed = true;
         }
       }
-      const h = await connector.checkHealth(tokens.access_token!);
+      const h = await connector.checkHealth(tokens.access_token!, { externalAccountId: before.acc.external_account_id });
       status = h.status;
       detail = h.detail;
       if (h.profile && before.acc.external_account_id && h.profile.externalAccountId !== before.acc.external_account_id) {

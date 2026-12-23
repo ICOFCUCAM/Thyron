@@ -49,7 +49,7 @@ patches:
         value: https://vault.dev.thyron.example.invalid
       - op: replace
         path: /data/OAUTH_REDIRECT_URIS
-        value: https://app.dev.thyron.example.invalid/accounts/callback
+        value: https://app.dev.thyron.example.invalid/accounts/connect/callback
       - op: replace
         path: /data/WEB_ALLOWED_ORIGINS
         value: https://app.dev.thyron.example.invalid

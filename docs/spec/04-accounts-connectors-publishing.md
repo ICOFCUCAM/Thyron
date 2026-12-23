@@ -197,6 +197,8 @@ There is a separate connector for each platform. This allows one connector to be
 
 Do not assume every platform provides the same publishing, analytics, account-management or monitoring permissions.
 
+**Platform profiles (M17, editor).** Each provider above has a profile in `services/core-api/src/accounts/platforms/profiles.ts`: a template of its official API (OAuth endpoints, scopes, publishing, take-down and reconciliation endpoints, limits, test mode and review), applied only when the operator names it (`CONNECTOR_<PLATFORM>_PROFILE`) with THYRON's registration; none is configured by default and none is preferred. Where the generic connector cannot express a platform's flow, an adapter behind the interface of §6 does: Meta (page tokens, long-lived tokens, Instagram's two-step publishing), LinkedIn (versioned headers, organisation author, escaped text), YouTube (resumable video upload) and TikTok (creator options, Direct Post, status polling). Platforms without a lookup by idempotency key are reconciled by reading the account's newest posts and matching the exact text; for YouTube and TikTok a post not found stays unknown, so it is never posted twice. Instagram, YouTube and TikTok publish only media, which THYRON content does not hold yet. The facts are recorded from the platforms' documentation as known on 2026-12-23 and are marked unverified until checked at registration. Simulators of all six (`services/core-api/test/support/platform-simulator.ts`) run the whole path in tests; the owner's registration guides are in [docs/platforms](../platforms/README.md).
+
 ---
 
 ## 8. Publishing
