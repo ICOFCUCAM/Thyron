@@ -1,0 +1,38 @@
+# The adapter's serving certificate, from cert-manager (a platform
+# prerequisite, like the External Secrets Operator). The API server trusts it
+# through the APIService's CA bundle, which cert-manager's CA injector fills
+# from this certificate, so the API server never skips TLS verification.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: prometheus-adapter-self-signed
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: prometheus-adapter
+    app.kubernetes.io/part-of: thyron
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: prometheus-adapter-serving
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: prometheus-adapter
+    app.kubernetes.io/part-of: thyron
+spec:
+  secretName: prometheus-adapter-serving
+  commonName: prometheus-adapter.observability.svc
+  dnsNames:
+    - prometheus-adapter.observability.svc
+    - prometheus-adapter.observability.svc.cluster.local
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    kind: Issuer
+    name: prometheus-adapter-self-signed

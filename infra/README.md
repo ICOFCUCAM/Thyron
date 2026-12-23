@@ -15,7 +15,10 @@ documentation address ranges). Nothing secret is stored here.
 infra/
   terraform/
     modules/
-      deployment-contract/   provider-neutral: residency, keys and access rules; emits the registration
+      deployment-contract/   provider-neutral: residency, keys and access rules; emits the registration;
+                             a national data plane's country, deployment code and data region (M16)
+      control-plane-contract/ provider-neutral: the control plane's regions, writer and replicas (M16)
+      edge-contract/         provider-neutral: staff and customer routing, health checks (M16)
       aws/
         kms/                 THYRON-managed, customer-imported (BYOK) or customer-provided keys
         network/             public ingress, private application and isolated data tiers
@@ -27,9 +30,14 @@ infra/
         data-plane/          the above composed into one data plane
         link-service/        hybrid Plane A: PrivateLink service in front of the mTLS gateway
         link-endpoint/       hybrid Plane B: interface endpoint, outbound only
+        control-plane-region/ one control-plane region: cluster, database writer or cross-region replica (M16)
+        edge-dns/            Route 53 health checks and records for the edge (M16)
     deployments/             one stack per technical mode
       shared_cloud/  dedicated_cloud/  private/  hybrid/plane_a/  hybrid/plane_b/
+      control_plane/         the global control plane, one stack per region (example/region-a, region-b) (M16)
+      edge/                  edge and DNS routing; example/routing.yaml is the routing (M16)
       */example/             a root module to copy for each customer deployment
+    national_data_plane/     root for one country's THYRON-operated data plane; every placement an input (M16)
     environments/            THYRON's own shared cloud: dev, staging, prod
   k8s/
     base/                    namespace, policies, API, workers, web application, migration Job, external secrets
@@ -37,7 +45,7 @@ infra/
                              hybrid-plane-a, hybrid-plane-b, on-premises (M14: the customer's
                              own Kubernetes, no cloud service; README inside),
                              control-plane-region-{a,b} (M15: the global control plane, one per region)
-    platform/                cluster-wide add-ons THYRON configures: prometheus-adapter (worker queue metrics)
+    platform/                cluster-wide add-ons THYRON installs: prometheus-adapter (worker queue metrics, M16)
     components/              opt-in pieces an overlay adds as a resource: global-admin;
                              image-signatures (M15: Kyverno admission of signed, attested
                              THYRON images by digest, checked offline) and image-signatures-keyless
@@ -45,7 +53,8 @@ infra/
   migrate/migrate.sh         migration runner used by the Job
   docker/migrate.Dockerfile  migration image (PostgreSQL 16 client and the migrations)
   web/                       web application image: unprivileged nginx, runtime configuration, strict headers
-  tools/                     policy checks, Kustomize renderer, registration helper, rollout
+  tools/                     policy checks, Kustomize renderer, registration helper, rollout,
+                             control-plane failover (control_plane_failover.py, M16)
 ```
 
 The API image is built by `services/core-api/Dockerfile` from the repository
@@ -260,9 +269,20 @@ floor:
 
 Without the adapter the External metrics are missing and the autoscaler
 falls back on CPU and memory; alert THY-MON-25 fires when the depths are not
-read or the workers are at their maximum with a backlog. Installing the
-adapter (the cluster's Prometheus and `prometheus-adapter` with this rule
-file) is a platform step outside these manifests.
+read or the workers are at their maximum with a backlog, and THY-MON-31 when
+the External metrics API itself is unavailable.
+
+The adapter is installed by `platform/prometheus-adapter` (M16; `kubectl
+apply -k`, once per data-plane cluster, after Prometheus and cert-manager):
+two hardened replicas in the observability namespace, the rule file mounted as
+`--config`, the APIService `v1beta1.external.metrics.k8s.io` with TLS
+verified through a cert-manager CA bundle, and read access to External
+metrics for the autoscaler controller only. Rule K19 checks that it serves
+every External metric the worker autoscaler uses. Its image is pinned by tag
+only, declared pending (annotation `thyron.io/digest-pending`): the policy
+check lists it, and `check_policies.py --release` fails until it is pinned by
+digest. The platform directory's README has the install and verification
+commands.
 
 ### Regions and the global control plane (M15)
 
@@ -296,6 +316,68 @@ deployment (`global.deployments`) in that region. A plane says what it is in
   the others and, if it held the writer, a replica is promoted (runbook
   `docs/runbooks/control-plane-region-down.md`, THY-MON-22).
 
+### Global control plane: Terraform (M16)
+
+`deployments/control_plane` builds one control-plane region; there is one
+root per region of `CONTROL_PLANE_REGIONS` (`example/region-a`, `-b`). Every
+root passes the same `control_plane_regions` and the overlays'
+`CONTROL_PLANE_REGIONS` (`control_plane_regions_setting`), its own `region`,
+the `writer_region` and a `backup_region` through
+`modules/control-plane-contract`, which refuses a list of fewer than two
+regions, one that differs from the overlays, or a region, writer or backup
+outside it (no input has a default). The contract decides the region's
+database role; the provider module (AWS reference
+`modules/aws/control-plane-region`) builds a key, a network, a cluster with a
+private endpoint, and the database of the global registries as the writer
+(point-in-time recovery copied to the backup region) or as a cross-region
+read replica of the writer, encrypted with the region's own key. Apply the
+writer region first; each other root takes the writer's `database_reference`
+output as `writer_database_reference`.
+
+**Failover** is an operator's decision, scripted:
+`tools/control_plane_failover.py` checks the plan (dry run by default),
+refuses a target outside the list or not an available replica of the
+writer, and refuses while the writer is still available unless `--planned`;
+with `--execute --confirm <region>` it promotes the replica, waits for it,
+moves the writer host in the named secret-store URLs of each reachable
+region without printing them, and prints the follow-up: refresh the
+ExternalSecrets and restart the API, set `writer_region` in every root, and
+rebuild every other region's database as a replica of the new writer. The
+provider is an adapter; AWS (RDS, Secrets Manager, CloudWatch) is the
+reference. Runbooks `control-plane-region-down` (THY-MON-22) and
+`control-plane-writer-not-single` (THY-MON-30).
+
+### National data plane (M16)
+
+`national_data_plane/` is the root for one country's THYRON-operated data
+plane (technical mode `shared_cloud`, one per country), for the first launch
+country or any other. The country (`country_code`, ISO 3166-1 alpha-2), its
+`deployment_code` (`global.deployments.code`, the overlay's
+`THYRON_DEPLOYMENT_CODE`), its `data_region` and `backup_region`, and the
+jurisdiction profile's allowed lists are required inputs with no default;
+both providers take their region from them. Data is stored and processed in
+the data region only and backed up only to the backup region. The deployment
+contract validates the country code and deployment code, that the data
+region is a data and processing location and is not the backup location,
+and every location against its allowed list. The root outputs the
+registration and `data_plane_settings` (`THYRON_PLANE`, `THYRON_REGION`,
+`THYRON_DEPLOYMENT_CODE`) for the country's overlay. `example.tfvars` holds
+placeholders only (`XX`, `data-region-1`): no country is chosen.
+
+### Edge and DNS routing (M16)
+
+Staff go to any healthy control-plane region; customers go to their home
+region's data plane and only there; a 421 `residency.wrong_region` (with
+`Thyron-Home-Region`) is passed back to the caller, never retried on another
+origin. `deployments/edge` reads one routing file (`example/routing.yaml`)
+through `modules/edge-contract` and builds it with the AWS reference
+`modules/aws/edge-dns`: an HTTPS health check of `/health/ready` per origin,
+staff records per region gated by those checks, and one plain record per
+customer host name (no routing policy, no failover). Rule K20 checks the
+routing file against the overlays and T10 the modules. Design:
+[docs/architecture/edge-and-dns-routing.md](../docs/architecture/edge-and-dns-routing.md);
+alert THY-MON-29.
+
 `region-a`, `region-b`, the registries and the address ranges in the two
 control-plane overlays are placeholders: which provider regions host the
 control plane is an owner decision. The base sets `THYRON_REGION` to a
@@ -318,13 +400,14 @@ renderer and fails if they differ.
 |---|---|
 | Format | `terraform fmt -check -recursive infra/terraform` |
 | Validate | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> validate` for every directory with `.tf` files (CI) |
-| Contract refusals | `terraform -chdir=infra/terraform/modules/deployment-contract test` |
-| Manifests | `kubeconform -strict` on every rendered overlay and the prometheus-adapter rule file, Kubernetes 1.31, with the CRD catalogue for External Secrets |
-| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K18 and T1 to T7 in its header; M15 adds K15, regions and residency with queue-based worker autoscaling, K16, the global control plane, K17, the image signature admission policy and its offline key check, and K18, base images pinned by digest and the release workflow's reproducible, signed, attested builds) |
+| Terraform tests | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> test` in every directory with a `tests/` folder: the deployment, control-plane and edge contracts' refusals (no provider), and the control-plane, edge and national data plane stacks with a mocked AWS provider (CI). Modules that declare provider aliases are validated through the roots that call them |
+| Manifests | `kubeconform -strict` on every rendered overlay and the rendered `k8s/platform/prometheus-adapter`, Kubernetes 1.31, with the CRD catalogue (External Secrets, cert-manager) |
+| Policies | `python3 -I infra/tools/check_policies.py [--release]` (rules K1 to K20 and T1 to T10 in its header; M16 adds K19, the Prometheus adapter install, K20, the edge routing, and T8 to T10, the control plane, national data plane and edge Terraform; `--release` also fails on what is only pending, such as an image not yet pinned by digest; M15 adds K15, regions and residency with queue-based worker autoscaling, K16, the global control plane, K17, the image signature admission policy and its offline key check, and K18, base images pinned by digest and the release workflow's reproducible, signed, attested builds) |
 | Components | `kubeconform -strict` on each rendered component under `k8s/components`, with the CRD catalogue for Kyverno |
 | Supply chain | `python3 -I tools/supply-chain/test_supply_chain.py` |
 | Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
 | Policy tests | `python3 -I infra/tools/test_check_policies.py` |
+| Failover tool | `python3 -I infra/tools/test_control_plane_failover.py` (refusals, dry run, promotion and secret rewrite against a fake provider and a fake `aws` command) |
 | Migrations | `.github/workflows/infra.yml` runs the migration runner twice on PostgreSQL 16 as a non-superuser login |
 
 All of these run in `.github/workflows/infra.yml`, with image builds for the
@@ -362,15 +445,18 @@ its headers and `/config.json` checked).
   (Plane B) are placeholders for the Terraform outputs. The API now has a
   control-plane mode (`THYRON_PLANE=control`, M15), but Plane A still runs
   as a data plane; whether it becomes a control-plane instance is open.
-- **Multi-region control plane, the remaining parts** (M15). Not built:
-  Terraform for the control-plane stacks (cluster, database writer and
-  cross-region replicas per region), the global edge that routes staff to a
-  healthy region and customers to their home region, and automated
-  promotion of a replica. The control-plane overlays still contain the
-  base's customer web application and workers (idle: one worker replica,
-  no tenant work); a base without them would remove that.
-- **Prometheus adapter installation.** Only its rule file is here
-  (`k8s/platform/prometheus-adapter`).
+- **Multi-region control plane, the remaining parts.** Built in M16 and not
+  yet applied: the Terraform for each region, the edge, and the scripted
+  promotion (above). Not built: promotion without an operator (deliberately:
+  the tool refuses while the writer answers, so a partition cannot make two
+  writers), the web applications switching host on a 421, a private staff
+  edge (health checks of private addresses), and the edge's WAF and
+  certificates. The control-plane overlays still contain the base's customer
+  web application and workers (idle: one worker replica, no tenant work); a
+  base without them would remove that.
+- **Prometheus adapter: its image digest.** Installed by
+  `k8s/platform/prometheus-adapter` (M16), pinned by tag only until the
+  digest is resolved (`--release` fails); not yet run against a real cluster.
 - **Further web applications.** The `web` component serves one
   application; the agency portal and global administration need their own
   copies (name, image, client id), global administration only on the

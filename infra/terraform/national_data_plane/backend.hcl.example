@@ -1,0 +1,7 @@
+# Placeholders: the state of a country's data plane stays in that country's
+# account and data region.
+bucket         = "thyron-tfstate-xx-shared-1-777777777777"
+key            = "national/xx-shared-1.tfstate"
+region         = "data-region-1"
+dynamodb_table = "thyron-tfstate-lock-xx-shared-1"
+encrypt        = true

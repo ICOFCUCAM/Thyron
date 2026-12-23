@@ -66,7 +66,7 @@ period, which do not exist yet for any criterion. Abbreviations as in the
 | CC4.1 | Ongoing and separate evaluations | — | CI checks; release gates; [penetration testing programme](../penetration-testing.md) | THYRON | Partial | No internal audit; no external test yet |
 | CC4.2 | Communication of deficiencies | — | G-03 findings register with SLAs | THYRON | Partial | Penetration findings only |
 | CC5.1 | Control activities that mitigate risks | C-01–C-56 | | THYRON | Partial | See the statuses in 04 |
-| CC5.2 | General controls over technology | — | K1–K18, T1–T7 | THYRON | Partial | |
+| CC5.2 | General controls over technology | — | K1–K20, T1–T10 | THYRON | Partial | |
 | CC5.3 | Policies and procedures | — | [runbooks](../../runbooks/README.md) | THYRON | Not covered | No approved policies |
 | CC6.1 | Logical access security: software, infrastructure, architecture | C-01, C-03, C-14, C-47 | G-02; K-rules; KMS envelope encryption | THYRON | Built | |
 | CC6.2 | Registration and authorisation of users | C-02, C-05 | | THYRON | Built | Customer side; staff provisioning procedure not written |

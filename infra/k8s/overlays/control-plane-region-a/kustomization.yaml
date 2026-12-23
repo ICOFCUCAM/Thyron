@@ -99,9 +99,11 @@ patches:
       - op: replace
         path: /data/OAUTH_REDIRECT_URIS
         value: ""
+      # This region's console, and the staff host name the edge sends to any healthy region
+      # (infra/terraform/deployments/edge/example/routing.yaml, rule K20).
       - op: replace
         path: /data/WEB_ALLOWED_ORIGINS
-        value: https://console.region-a.internal.thyron.example.invalid
+        value: https://console.region-a.internal.thyron.example.invalid,https://console.internal.thyron.example.invalid
       # The control plane holds no evidence or exports.
       - op: replace
         path: /data/EVIDENCE_STORE

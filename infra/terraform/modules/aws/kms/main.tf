@@ -99,7 +99,7 @@ resource "aws_kms_replica_external_key" "backup" {
 resource "aws_kms_alias" "primary" {
   count         = local.create ? 1 : 0
   name          = "alias/${var.name}-data"
-  target_key_id = local.imported ? aws_kms_external_key.primary[0].key_id : aws_kms_key.primary[0].key_id
+  target_key_id = local.imported ? aws_kms_external_key.primary[0].id : aws_kms_key.primary[0].key_id
 }
 
 resource "aws_kms_alias" "backup" {

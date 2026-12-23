@@ -6,6 +6,24 @@ variable "global_deployment_id" {
   default     = null
 }
 
+variable "country_code" {
+  description = "For a national data plane: the ISO 3166-1 alpha-2 code of its country. Checked by the deployment contract."
+  type        = string
+  default     = null
+}
+
+variable "deployment_code" {
+  description = "For a national data plane: its global.deployments.code (THYRON_DEPLOYMENT_CODE)."
+  type        = string
+  default     = null
+}
+
+variable "data_region" {
+  description = "For a national data plane: the national environment's data region (THYRON_REGION)."
+  type        = string
+  default     = null
+}
+
 variable "allowed_data_locations" {
   description = "Locations where the contract and jurisdiction profile allow THYRON to store customer data."
   type        = list(string)

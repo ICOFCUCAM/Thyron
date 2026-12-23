@@ -1,0 +1,21 @@
+# Registers the adapter as the External metrics API. The CA bundle comes from
+# the serving certificate (cert-manager CA injector); TLS is verified.
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1beta1.external.metrics.k8s.io
+  labels:
+    app.kubernetes.io/name: prometheus-adapter
+    app.kubernetes.io/part-of: thyron
+  annotations:
+    cert-manager.io/inject-ca-from: observability/prometheus-adapter-serving
+spec:
+  group: external.metrics.k8s.io
+  version: v1beta1
+  service:
+    name: prometheus-adapter
+    namespace: observability
+    port: 443
+  insecureSkipTLSVerify: false
+  groupPriorityMinimum: 100
+  versionPriority: 100

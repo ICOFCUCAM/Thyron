@@ -35,6 +35,12 @@ jobs:
           set -euo pipefail
           status=0
           for dir in $(find infra/terraform -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u); do
+            # A module that declares configuration_aliases cannot be validated alone
+            # (its aliased provider comes from the caller); its callers validate it.
+            if grep -qs 'configuration_aliases' "$dir"/*.tf; then
+              echo "skip $dir (validated through the root modules that call it)"
+              continue
+            fi
             echo "::group::validate $dir"
             if terraform -chdir="$dir" init -backend=false -input=false -no-color >/dev/null \
                && terraform -chdir="$dir" validate -no-color; then
@@ -46,8 +52,15 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
-      - name: Contract tests (refused configurations)
-        run: terraform -chdir=infra/terraform/modules/deployment-contract test -no-color
+      - name: Terraform tests (contracts' refusals; stacks with mocked providers)
+        run: |
+          set -euo pipefail
+          for dir in $(find infra/terraform -name '*.tftest.hcl' -not -path '*/.terraform/*' -exec dirname {} \; | xargs -n1 dirname | sort -u); do
+            echo "::group::test $dir"
+            terraform -chdir="$dir" init -backend=false -input=false -no-color >/dev/null
+            terraform -chdir="$dir" test -no-color
+            echo "::endgroup::"
+          done
 
   kubernetes:
     runs-on: ubuntu-latest
@@ -73,6 +86,16 @@ jobs:
             kubectl kustomize "$overlay" > "rendered/kubectl/$name.yaml"
             python3 -I infra/tools/render_kustomize.py "$overlay" -o "rendered/python/$name.yaml"
           done
+      - name: Render platform add-ons (the Prometheus adapter, M16)
+        run: |
+          set -euo pipefail
+          mkdir -p rendered/platform rendered/platform-python
+          for platform in infra/k8s/platform/*/; do
+            name="$(basename "$platform")"
+            kubectl kustomize "$platform" > "rendered/platform/$name.yaml"
+            python3 -I infra/tools/render_kustomize.py "$platform" -o "rendered/platform-python/$name.yaml"
+          done
+          python3 -I infra/tools/compare_renders.py rendered/platform rendered/platform-python
       - name: Renderers agree
         run: python3 -I infra/tools/compare_renders.py rendered/kubectl rendered/python
       - name: kubeconform
@@ -80,11 +103,13 @@ jobs:
           kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            rendered/kubectl/*.yaml infra/k8s/platform/prometheus-adapter/adapter-config.yaml
+            rendered/kubectl/*.yaml rendered/platform/*.yaml
       - name: Policy checks (on the kubectl render)
         run: python3 -I infra/tools/check_policies.py --rendered rendered/kubectl
       - name: Policy checks test suite
         run: python3 -I infra/tools/test_check_policies.py
+      - name: Control-plane failover tool (M16)
+        run: python3 -I infra/tools/test_control_plane_failover.py
       - name: Components (rendered alone; Kyverno policies against the CRD catalogue)
         run: |
           set -euo pipefail

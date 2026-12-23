@@ -156,7 +156,7 @@ customer's.
 | A.8.6 | Capacity management | — | [spec 23 §8](../../spec/23-operations.md#8-capacity-management); G-07 load test; queue alerts | THYRON | Partial | Load test gate built; no load test recorded |
 | A.8.7 | Protection against malware | — | Distroless, non-root images (K-rules); signed images only at admission (K17) | THYRON | Partial | No malware scanning of uploads or images |
 | A.8.8 | Management of technical vulnerabilities | — | `npm audit` in CI ([`node.yml`](../../../.github/workflows/node.yml)); SBOM per image; NFR-SE-05; G-03 findings register | THYRON | Partial | No image vulnerability scanning against the SBOMs; no vulnerability register beyond penetration findings |
-| A.8.9 | Configuration management | C-46, C-47 | Kubernetes and Terraform as code; K1–K18 and T1–T7 in CI | THYRON | Built | Drift detection specified (NFR-MT-02) |
+| A.8.9 | Configuration management | C-46, C-47 | Kubernetes and Terraform as code; K1–K20 and T1–T10 in CI | THYRON | Built | Drift detection specified (NFR-MT-02) |
 | A.8.10 | Information deletion | C-31, C-44, C-45, C-49, C-50 | — | THYRON | Partial | C-45, C-50 *Specified* |
 | A.8.11 | Data masking | C-24 | Observation summaries exclude personal data | THYRON | Partial | AI path only |
 | A.8.12 | Data leakage prevention | C-14, C-24 | NFR-SE-04; THY-MON secret-in-logs alert ([runbook](../../runbooks/secret-in-logs.md)) | THYRON | Partial | Log scanning alert; no egress DLP |

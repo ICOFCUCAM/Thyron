@@ -63,3 +63,6 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Tenants stored outside their home region](tenant-data-outside-home-region.md) | `ThyronTenantDataOutsideHomeRegion` | THY-MON-23 | SEV2 | compliance |
 | [Customer requests refused for the wrong region](residency-refusals.md) | `ThyronResidencyRefusals` | THY-MON-24 | SEV3 | platform-on-call |
 | [Worker autoscaler blind or at its maximum](worker-autoscaling-impaired.md) | `ThyronWorkerAutoscalingImpaired` | THY-MON-25 | SEV3 | platform-on-call |
+| [Edge origin failing its health check](edge-origin-unhealthy.md) | `ThyronEdgeOriginUnhealthy` | THY-MON-29 | SEV2 | platform-on-call |
+| [Control plane without exactly one database writer](control-plane-writer-not-single.md) | `ThyronControlPlaneWriterNotSingle` | THY-MON-30 | SEV2 | platform-on-call |
+| [External metrics API unavailable](metrics-adapter-unavailable.md) | `ThyronMetricsAdapterUnavailable` | THY-MON-31 | SEV3 | platform-on-call |

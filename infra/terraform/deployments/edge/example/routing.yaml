@@ -1,0 +1,39 @@
+# THYRON edge routing (M16). Read by main.tf (Terraform) and checked by rule
+# K20 (infra/tools/check_policies.py) against the Kubernetes overlays. Every
+# value is a placeholder: the regions are those of the control-plane overlays
+# (region-a, region-b) and the data plane is the shared-cloud-prod overlay's.
+# Add one data_planes entry per data plane THYRON operates, under its
+# deployment code (THYRON_DEPLOYMENT_CODE), in its overlay's region.
+
+# Must equal CONTROL_PLANE_REGIONS in every control-plane overlay.
+control_plane_regions: [region-a, region-b]
+
+# Staff reach any healthy control-plane region (nearest first).
+staff:
+  hostnames: [console.internal.thyron.example.invalid]
+  origins:
+    region-a:
+      host: console.region-a.internal.thyron.example.invalid
+      health_check_host: api.region-a.internal.thyron.example.invalid
+    region-b:
+      host: console.region-b.internal.thyron.example.invalid
+      health_check_host: api.region-b.internal.thyron.example.invalid
+
+# Customers reach their home region's data plane only: one origin, no failover.
+data_planes:
+  shared-cloud-prod:
+    region: us-east-1
+    hostnames: [app.thyron.example.invalid, api.thyron.example.invalid]
+    origin:
+      host: ingress.shared-cloud-prod.thyron.example.invalid
+      health_check_host: api.thyron.example.invalid
+
+health_check:
+  path: /health/ready
+  port: 443
+  interval_seconds: 30
+  failure_threshold: 3
+
+# A 421 (residency.wrong_region, Thyron-Home-Region) goes back to the caller
+# unchanged; the edge never retries it on another origin.
+misdirected_requests: pass_through
