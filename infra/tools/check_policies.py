@@ -134,6 +134,16 @@ Terraform invariants (checked on the source):
       gates staff records on health with one answer per region, and gives
       each customer host one plain record (no routing policy or failover);
       the example root reads routing.yaml and has a backend and pinned accounts
+  T11 Contabo (M19, D-37): deployments/control_plane_contabo meets T8's
+      contract, placement and one-root-per-region rules;
+      deployments/shared_cloud_contabo passes every location kind to the
+      deployment contract as shared_cloud and checks its region, backup
+      region and evidence store's location; environments/contabo/{dev,
+      staging,prod} use it with separate state; in every Contabo directory no
+      region variable has a default, no provider sets credentials, every
+      server's region is var.contabo_region with no root password and
+      ignores the changes that make Contabo reinstall it, and every bucket
+      sets public_sharing = false
 """
 import os
 import re
@@ -1339,6 +1349,141 @@ def check_terraform_m16(r, planes=None):
             r.fail("T10", "modules/aws/edge-dns", "customer records have one origin: no routing policy, health-check failover or second answer")
 
 
+# --------------------------------------------------------------------------
+# Terraform on Contabo (M19, D-37): the same contracts, no default region
+# --------------------------------------------------------------------------
+
+CONTABO_CONTROL_PLANE_STACK = os.path.join("deployments", "control_plane_contabo")
+CONTABO_SHARED_CLOUD_STACK = os.path.join("deployments", "shared_cloud_contabo")
+CONTABO_ENVIRONMENTS = os.path.join("environments", "contabo")
+CONTABO_CREDENTIAL_ATTRS = ("oauth2_client_id", "oauth2_client_secret", "oauth2_user", "oauth2_pass")
+
+
+def contabo_dirs():
+    """Every directory of Terraform for Contabo (modules, stacks, roots, environments)."""
+    out = []
+    for dirpath, dirs, files in os.walk(TF):
+        dirs[:] = [x for x in dirs if x != ".terraform"]
+        parts = os.path.relpath(dirpath, TF).split(os.sep)
+        if any("contabo" in part for part in parts) and any(f.endswith(".tf") for f in files):
+            out.append(dirpath)
+    return sorted(out)
+
+
+def check_terraform_contabo(r, planes=None):
+    """T11: Contabo stacks meet the M16 contracts; no Contabo region, location or credential is chosen in code."""
+    # The control plane on Contabo: the contract, its placement, the role, one root per region.
+    d = os.path.join(TF, CONTABO_CONTROL_PLANE_STACK)
+    rel = os.path.relpath(d, TF)
+    if not os.path.isdir(d):
+        r.fail("T11", rel, "Contabo control-plane stack missing")
+    else:
+        text = tf_text(d)
+        call = next((b for m, b in blocks(text, r'module\s+"contract"\s*\{')), "")
+        if "modules/control-plane-contract" not in call:
+            r.fail("T11", rel, "does not pass its placement through modules/control-plane-contract")
+        for v in PLACEMENT_VARS[CONTROL_PLANE_STACK]:
+            body, has_default = variable_default(text, v)
+            if body is None or has_default:
+                r.fail("T11", rel, f"variable {v} missing or with a default")
+            if not re.search(rf"^\s*{v}\s*=\s*var\.{v}\s*$", call, re.M):
+                r.fail("T11", rel, f"{v} is not passed to the contract")
+        if not re.search(r"^\s*role\s*=\s*module\.contract\.role\s*$", text, re.M):
+            r.fail("T11", rel, "the database role must come from the contract (module.contract.role)")
+        control, _ = control_plane_region_lists(planes)
+        overlay_sets = {tuple(sorted(set(v))) for _, v in control.values()}
+        ex = os.path.join(d, "example")
+        roots = sorted(x for x in os.listdir(ex) if os.path.isdir(os.path.join(ex, x))) if os.path.isdir(ex) else []
+        seen = []
+        for root in roots:
+            rt = tf_text(os.path.join(ex, root))
+            region = re.search(r'^\s*region\s*=\s*"([^"]+)"', next((b for m, b in blocks(rt, r'module\s+"control_plane"\s*\{')), ""), re.M)
+            regions = hcl_string_list(rt, "regions")
+            if not region or regions is None:
+                r.fail("T11", f"{rel}/example/{root}", "must set region and local.regions literally")
+                continue
+            seen.append(region.group(1))
+            if len(overlay_sets) == 1 and set(regions) != set(next(iter(overlay_sets))):
+                r.fail("T11", f"{rel}/example/{root}", "lists other regions than the overlays' CONTROL_PLANE_REGIONS")
+            if not re.search(r'backend\s+"s3"\s*\{', rt):
+                r.fail("T11", f"{rel}/example/{root}", "root module has no backend")
+        if len(overlay_sets) == 1 and sorted(seen) != sorted(next(iter(overlay_sets))):
+            r.fail("T11", f"{rel}/example", "needs exactly one root per control-plane region")
+
+    # The shared cloud on Contabo: the deployment contract with every location kind.
+    d = os.path.join(TF, CONTABO_SHARED_CLOUD_STACK)
+    rel = os.path.relpath(d, TF)
+    if not os.path.isdir(d):
+        r.fail("T11", rel, "Contabo shared-cloud stack missing")
+    else:
+        text = tf_text(d)
+        outs = [b for m, b in blocks(text, r'output\s+"deployment_registration"\s*\{')]
+        if not outs or "module.contract.deployment_registration" not in outs[0]:
+            r.fail("T11", rel, "must output deployment_registration = module.contract.deployment_registration")
+        call = next((b for m, b in blocks(text, r'module\s+"contract"\s*\{')), "")
+        if "modules/deployment-contract" not in call or not re.search(r'technical_mode\s*=\s*"shared_cloud"', call):
+            r.fail("T11", rel, "does not call the deployment-contract module as shared_cloud")
+        for v, allowed in LOCATION_VARS.items():
+            for name in (v, allowed):
+                if not re.search(rf"^\s*{name}\s*=\s*var\.{name}\s*$", call, re.M):
+                    r.fail("T11", rel, f"{name} is not passed to the contract")
+        for v in ("region", "backup_region", "evidence_store"):
+            body, has_default = variable_default(text, v)
+            if body is None or has_default:
+                r.fail("T11", rel, f"variable {v} missing or with a default")
+        for c in ("contains(var.data_storage_locations, var.region)", "contains(var.backup_locations, var.backup_region)",
+                  "contains(var.data_storage_locations, var.evidence_store.location)"):
+            if c not in text:
+                r.fail("T11", rel, f"does not check {c}")
+
+    # Environments on Contabo: separate state per environment.
+    keys = {}
+    for env in ENVIRONMENTS:
+        d = os.path.join(TF, CONTABO_ENVIRONMENTS, env)
+        rel = os.path.relpath(d, TF)
+        if not os.path.isdir(d):
+            r.fail("T11", rel, "Contabo environment missing")
+            continue
+        text = tf_text(d)
+        if "deployments/shared_cloud_contabo" not in text:
+            r.fail("T11", rel, "does not use deployments/shared_cloud_contabo")
+        if not re.search(r'backend\s+"s3"\s*\{', text):
+            r.fail("T11", rel, "root module has no backend")
+        hcl = os.path.join(d, "backend.hcl")
+        if os.path.isfile(hcl):
+            b = re.search(r'^\s*bucket\s*=\s*"([^"]+)"', read(hcl), re.M)
+            k = re.search(r'^\s*key\s*=\s*"([^"]+)"', read(hcl), re.M)
+            keys[env] = (b and b.group(1), k and k.group(1))
+        else:
+            r.fail("T11", rel, "backend.hcl missing")
+    if len(set(keys.values())) != len(keys):
+        r.fail("T11", CONTABO_ENVIRONMENTS, "environments share a state bucket and key")
+
+    # Everywhere on Contabo: no default region, no credential, no in-place reinstall, no public bucket.
+    for d in contabo_dirs():
+        rel = os.path.relpath(d, TF)
+        text = tf_text(d)
+        for v in ("contabo_region", "region", "backup_region"):
+            body, has_default = variable_default(text, v)
+            if body is not None and has_default:
+                r.fail("T11", rel, f"variable {v} has a default: Contabo regions are the owner's choice")
+        for m, b in blocks(text, r'provider\s+"contabo"\s*\{'):
+            for a in CONTABO_CREDENTIAL_ATTRS:
+                if re.search(rf"^\s*{a}\s*=", b, re.M):
+                    r.fail("T11", rel, f"provider sets {a}: Contabo credentials come from the environment")
+        for m, b in blocks(text, r'resource\s+"contabo_instance"\s+"[^"]+"\s*\{'):
+            if not re.search(r"^\s*region\s*=\s*var\.contabo_region\s*$", b, re.M):
+                r.fail("T11", rel, "a server's region must be var.contabo_region (Contabo's default region is never used)")
+            if re.search(r"^\s*root_password\s*=", b, re.M):
+                r.fail("T11", rel, "a server has a root password: SSH keys only")
+            ign = re.search(r"ignore_changes\s*=\s*\[([^\]]*)\]", b)
+            if not ign or not all(x in ign.group(1) for x in ("user_data", "image_id", "ssh_keys")):
+                r.fail("T11", rel, "a server must ignore changes to user_data, image_id and ssh_keys (Contabo reinstalls on them)")
+        for m, b in blocks(text, r'resource\s+"contabo_object_storage_bucket"\s+"[^"]+"\s*\{'):
+            if not re.search(r"^\s*public_sharing\s*=\s*false\s*$", b, re.M):
+                r.fail("T11", rel, "a bucket must set public_sharing = false")
+
+
 def check_kubernetes(r, rendered=None):
     overlays = sorted(d for d in os.listdir(OVERLAYS) if os.path.isdir(os.path.join(OVERLAYS, d)))
     if not overlays:
@@ -1573,6 +1718,7 @@ def main(argv):
     check_edge(r)
     check_terraform(r)
     check_terraform_m16(r)
+    check_terraform_contabo(r)
     for p in pending:
         if release:
             r.errors.append(p)

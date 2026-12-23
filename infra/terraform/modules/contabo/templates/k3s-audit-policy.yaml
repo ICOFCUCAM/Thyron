@@ -1,0 +1,7 @@
+# Kubernetes API audit policy: metadata for everything, never request or
+# response bodies, so Secret values are never written to the audit log.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: ["RequestReceived"]
+rules:
+  - level: Metadata

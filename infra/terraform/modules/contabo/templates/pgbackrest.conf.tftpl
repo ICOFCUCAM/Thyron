@@ -1,0 +1,27 @@
+# THYRON pgBackRest settings (cloud-init). Keys and cipher passphrases are in
+# conf.d/secrets.conf, written by thyron-postgres backup from stdin.
+# Every repository is encrypted on the server before upload (aes-256-cbc), so
+# the object store never holds readable backups.
+[global]
+%{ for i, r in repos ~}
+repo${i + 1}-type=s3
+repo${i + 1}-s3-endpoint=${r.endpoint}
+repo${i + 1}-s3-bucket=${r.bucket}
+repo${i + 1}-s3-region=${r.signing_region}
+repo${i + 1}-s3-uri-style=path
+repo${i + 1}-path=/${stanza_path}
+repo${i + 1}-cipher-type=aes-256-cbc
+repo${i + 1}-retention-full-type=time
+repo${i + 1}-retention-full=${retention_days}
+repo${i + 1}-bundle=y
+repo${i + 1}-block=y
+%{ endfor ~}
+compress-type=zst
+start-fast=y
+archive-async=y
+spool-path=/var/spool/pgbackrest
+process-max=2
+log-level-file=detail
+
+[thyron]
+pg1-path=/var/lib/postgresql/16/main

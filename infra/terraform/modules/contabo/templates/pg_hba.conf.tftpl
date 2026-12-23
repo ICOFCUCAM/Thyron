@@ -1,0 +1,15 @@
+# THYRON pg_hba.conf (cloud-init). TLS and SCRAM for every network login.
+local   all          postgres                     peer
+local   all          all                          peer
+# The private network (nodes and the other database server of this region).
+hostssl replication  replicator  10.0.0.0/8      scram-sha-256
+hostssl replication  replicator  172.16.0.0/12   scram-sha-256
+hostssl replication  replicator  192.168.0.0/16  scram-sha-256
+hostssl all          all         10.0.0.0/8      scram-sha-256
+hostssl all          all         172.16.0.0/12   scram-sha-256
+hostssl all          all         192.168.0.0/16  scram-sha-256
+%{ for c in peer_cidrs ~}
+# Peer (another region's database server or cluster node), over the public network.
+hostssl replication  replicator  ${c}  scram-sha-256
+hostssl all          all         ${c}  scram-sha-256
+%{ endfor ~}
