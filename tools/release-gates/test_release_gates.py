@@ -168,7 +168,7 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(cfg["evidence"]["platform-permissions"]["per"], "platform_jurisdiction")
         # Nothing country-specific in the gate definitions.
         gates_text = text(os.path.join(HERE, "gates.json"))
-        self.assertNotRegex(gates_text, r'"(US|GH|GB|FR|NO)"')
+        self.assertNotRegex(gates_text, r'"(US|GH|UG|GB|FR|NO)"')
 
     # -- Ghana, the candidate second launch country (M14)
     def test_scope_example_takes_platforms_from_the_country_files(self):
@@ -244,6 +244,80 @@ class RunnerTest(unittest.TestCase):
         gh = next(q for q in self.gate(rep, "G-06")["requirements"] if q["unit"] == "GH")
         self.assertEqual(gh["status"], "missing_evidence")
         self.assertIn("may not sign this", " ".join(gh["reasons"]))
+
+    # -- Uganda, the first launch country chosen by the owner (D-32; M18)
+    def test_uganda_scope_example_takes_platforms_from_the_country_file(self):
+        """The Uganda scope example offers every platform ug.json does not mark unavailable (Facebook is unavailable there)."""
+        path = os.path.join(HERE, "templates", "scope-ug.example.json")
+        scope = load(path)
+        self.assertEqual(scope["jurisdictions"], ["UG"])
+        country = load(os.path.join(REPO, "tools", "pilot", "countries", "ug.json"))
+        offered = [p["platform"] for p in country["platform_availability"] if p["status"] != "unavailable"]
+        self.assertEqual(sorted(scope["platforms"]["UG"]), sorted(offered))
+        jur, platforms = rg.parse_scope(None, None, path)
+        self.assertEqual(jur, ["UG"])
+        self.assertNotIn("facebook", platforms["UG"])
+
+    def uganda_blank_records(self):
+        rdir = os.path.join(HERE, "templates", "ug", "records")
+        names = sorted(n for n in os.listdir(rdir) if n.endswith(".json"))
+        for n in names:
+            rec = load(os.path.join(rdir, n))
+            self.assertEqual(rec["format"], rg.EVIDENCE_FORMAT, n)
+            rec["release"] = RELEASE  # as if copied into the release folder, still unsigned
+            self.record(n, rec)
+        return names
+
+    def test_uganda_blank_records_are_never_signed(self):
+        rdir = os.path.join(HERE, "templates", "ug", "records")
+        for n in os.listdir(rdir):
+            rec = load(os.path.join(rdir, n))
+            for field in ("approver", "prepared_by", "outcome", "date", "reference"):
+                self.assertIsNone(rec[field], f"{n}: {field} must stay blank in the template")
+            self.assertEqual(rec["documents"], [], n)
+            scope = rec["scope"]
+            self.assertEqual(scope.get("jurisdiction") or scope.get("jurisdictions"), "UG" if "jurisdiction" in scope else ["UG"], n)
+
+    def test_uganda_blank_records_report_missing_evidence(self):
+        """With the real gates, the Uganda scope example and Uganda's blank records, no gate passes."""
+        names = self.uganda_blank_records()
+        self.assertEqual(len(names), 7)
+        code, rep = self.run_gates("--scope", os.path.join(HERE, "templates", "scope-ug.example.json"),
+                                   gates=os.path.join(HERE, "gates.json"), jurisdictions=None, platforms=None)
+        self.assertEqual(code, 1)
+        self.assertEqual(rep["overall"], "not_ready")
+        self.assertEqual(rep["summary"]["passed"], 0)
+        self.assertEqual(rep["jurisdictions"], ["UG"])
+        for gid, eid in (("G-04", "platform-permissions"), ("G-06", "legal-compliance-assessment"), ("G-10", "monitoring-operational")):
+            g = self.gate(rep, gid)
+            self.assertEqual(g["status"], "missing_evidence", gid)
+            units = [q for q in g["requirements"] if q.get("id") == eid]
+            self.assertTrue(units and all(q["unit"].endswith("UG") for q in units), gid)
+            for q in units:
+                self.assertEqual(q["status"], "missing_evidence", (gid, q["unit"]))
+                self.assertIn("invalid: no approver", " ".join(q["reasons"]))
+        g4 = self.gate(rep, "G-04")
+        self.assertEqual(sorted(q["unit"] for q in g4["requirements"] if q.get("id") == "platform-permissions"),
+                         sorted(f"{p}:UG" for p in ["instagram", "x", "linkedin", "tiktok", "youtube"]))
+        self.assertEqual(self.gate(rep, "G-12")["status"], "missing_evidence")
+
+    def test_uganda_record_signed_by_a_non_lawyer_still_does_not_pass(self):
+        self.uganda_blank_records()
+        path = os.path.join(self.release_dir, "records", "legal-compliance-assessment.UG.json")
+        rec = load(path)
+        rec.update({"outcome": "passed", "date": day(-1), "reference": "LEGAL-UG-TEST",
+                    "approver": {"name": "Somebody", "role": "compliance_officer"}, "documents": [self.document("documents/ug.pdf")]})
+        save(rec, path)
+        _, rep = self.run_gates("--scope", os.path.join(HERE, "templates", "scope-ug.example.json"),
+                                gates=os.path.join(HERE, "gates.json"), jurisdictions=None, platforms=None)
+        ug = next(q for q in self.gate(rep, "G-06")["requirements"] if q["unit"] == "UG")
+        self.assertEqual(ug["status"], "missing_evidence")
+        self.assertIn("may not sign this", " ".join(ug["reasons"]))
+
+    def test_no_country_is_a_default_of_the_runner(self):
+        """Uganda being the first launch country makes it no default: without a scope the runner names no country."""
+        src = text(os.path.join(HERE, "release_gates.py"))
+        self.assertNotRegex(src, r'["\'](US|GH|UG)["\']')
 
     # -- missing evidence
     def test_gate_with_missing_evidence(self):

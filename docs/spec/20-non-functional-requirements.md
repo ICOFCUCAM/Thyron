@@ -184,7 +184,7 @@ Latency is measured server-side at the API gateway, excluding client network tim
 | ID | Statement | Measure | Target | Verification |
 |---|---|---|---|---|
 | NFR-LC-01 | No user-visible string hard-coded in application logic (source D, F) | Strings outside translation catalogues | 0 | Lint rule in CI |
-| NFR-LC-02 | Interface languages at launch | Complete catalogues | English (en-US, en-GB), French, Norwegian Bokmål; further languages via language packs without code change | Catalogue completeness check |
+| NFR-LC-02 | Interface languages at launch | Complete catalogues | English (en-US, en-GB), French, Norwegian Bokmål; further languages via language packs without code change. For each launch country, the languages its counsel requires (for Uganda: English as `en-UG` and possibly Swahili, UG-7.3). Status 2026-12-23: the applications ship English, French and Arabic catalogues; Norwegian Bokmål and Swahili are not yet written | Catalogue completeness check |
 | NFR-LC-03 | Right-to-left scripts supported | Arabic and Hebrew layouts render correctly | All core screens mirrored correctly | Visual regression tests in RTL |
 | NFR-LC-04 | Content language tagged | Content versions without a BCP 47 language tag | 0 (F's `content.versions.language` is mandatory) | Database constraint |
 | NFR-LC-05 | Time zones, dates, numbers and currency follow the national environment (source F) | Formatting defects in locale tests | 0 | Locale test suite |
@@ -199,7 +199,7 @@ Latency is measured server-side at the API gateway, excluding client network tim
 | NFR-DRS-01 | Storage, processing, backup and AI-processing locations are recorded per deployment (source C, E) | Deployments without a complete deployment registration | 0 | Commercial-system test C-009 |
 | NFR-DRS-02 | Data stays in the registered region | Objects or rows found outside the registered region | 0 | Quarterly residency audit; cloud policy guardrails |
 | NFR-DRS-03 | AI processing respects residency | AI requests routed to a provider region not permitted for the tenant | 0; requests blocked at the LLM Provider Gateway | Gateway policy test |
-| NFR-DRS-04 | US-hosted option for the initial US launch (source C) | Availability of a US-only deployment | Available from M12 | Deployment acceptance |
+| NFR-DRS-04 | Hosting option within each launch country's permitted locations, starting with the first launch country chosen by the owner (currently Uganda, [D-32](17-decisions-log.md)); no country is a default. Source C asked for a US-hosted option for a US launch; that is one instance of this requirement | Availability of a deployment whose data, processing, backup and AI locations are all within the country's national configuration (for Uganda: an in-country location, or another location only if Ugandan counsel confirms it, UG-2.4 to UG-2.6) | Available before that country's national environment is activated | Deployment acceptance; the deployment contract's plan-time checks; `commercial.residency_violation` / `commercial.transfer_mechanism_required` |
 
 ---
 

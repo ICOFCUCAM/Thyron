@@ -1,0 +1,18 @@
+{
+  "format": "thyron.release-evidence/1",
+  "release": "<release version>",
+  "evidence": "platform-permissions",
+  "scope": {
+    "platform": "instagram",
+    "jurisdictions": [
+      "UG"
+    ]
+  },
+  "outcome": null,
+  "date": null,
+  "reference": null,
+  "approver": null,
+  "prepared_by": null,
+  "documents": [],
+  "notes": "Blank record for Uganda (UG), the first launch country chosen by the owner (D-32), prepared by engineering for milestone M18. NOT SIGNED: it has no approver, date, reference or outcome, so the release-gate runner reports it as missing evidence. Fill this record only when the named approver has signed. See docs/pilot/launch-ug.md. Platform instagram: marked unverified for Uganda in tools/pilot/countries/ug.json; record the platform's reachability on Ugandan networks, the app review or partner approval, scopes granted and terms version accepted for Uganda. Approver: integration lead or compliance officer."
+}

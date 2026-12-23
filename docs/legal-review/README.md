@@ -4,7 +4,7 @@
 |---|---|
 | Purpose | Factual briefing for qualified counsel assessing THYRON before launch in a jurisdiction |
 | Prepared by | THYRON engineering |
-| Status | Draft for counsel; jurisdiction instances: United States ([jurisdictions/us/](jurisdictions/us/README.md)), Ghana as candidate second launch country ([jurisdictions/gh/](jurisdictions/gh/README.md)) |
+| Status | Draft for counsel; jurisdiction instances: United States ([jurisdictions/us/](jurisdictions/us/README.md)), Ghana as candidate second launch country ([jurisdictions/gh/](jurisdictions/gh/README.md)), Uganda, the first launch country chosen by the owner (D-32) ([jurisdictions/ug/](jurisdictions/ug/README.md)) |
 | Classification | Confidential — internal and counsel |
 | Facts as of | 2026-12-22 (repository state at the commit that adds this pack) |
 | Release gate served | "Legal compliance assessment completed" for each launch jurisdiction (see §5) |
@@ -15,7 +15,7 @@
 
 ## 1. Why this pack exists
 
-THYRON is a global platform: one product, with an independently configured **national environment** for each country it is launched in ([02 §1.2](../spec/02-platform-architecture.md), [ADR-0026](../spec/adr/0026-national-configuration-engine.md)). The United States is the first launch market ([17 D-03, D-06](../spec/17-decisions-log.md)), not the only one.
+THYRON is a global platform: one product, with an independently configured **national environment** for each country it is launched in ([02 §1.2](../spec/02-platform-architecture.md), [ADR-0026](../spec/adr/0026-national-configuration-engine.md)). The first launch country is chosen by the owner: currently Uganda ([17 D-32](../spec/17-decisions-log.md)); the United States was the first market planned earlier (D-03, D-06). No country is a default, and each launch country needs its own assessment.
 
 The specification requires qualified counsel to review the legal rules before a national environment is activated, and says that the system must not claim legal compliance because a configuration profile has been selected ([09 §3](../spec/09-governance-compliance.md)). The database already depends on counsel's review in two places ([`0014_national_configuration_engine.sql`](../../database/migrations/0014_national_configuration_engine.sql), [ADR-0026 decisions 4–5](../spec/adr/0026-national-configuration-engine.md)):
 
@@ -39,6 +39,7 @@ The pack has a country-neutral part, which describes the platform once, and one 
 | [jurisdictions/TEMPLATE/](jurisdictions/TEMPLATE/README.md) | The question set to complete for any country, and its sign-off record | One copy per jurisdiction |
 | [jurisdictions/us/](jurisdictions/us/README.md) | The United States: the first completed instance of the template | United States |
 | [jurisdictions/gh/](jurisdictions/gh/README.md) | Ghana: the candidate second launch country (M14) | Ghana |
+| [jurisdictions/ug/](jurisdictions/ug/README.md) | Uganda: the first launch country chosen by the owner (D-32; M18) | Uganda |
 
 ## 3. How counsel should use the pack
 
@@ -83,6 +84,7 @@ The current text of [13 §9](../spec/13-acceptance-tests.md) reads "US legal com
 |---|---|---|---|---|
 | United States (federal, plus each state in which customers are onboarded) | [jurisdictions/us/](jurisdictions/us/README.md) | Not yet activated | Questions written; awaiting counsel | Open |
 | Ghana (national, plus each region and assembly in which customers are onboarded) — **candidate** second launch country (M14); launching needs the owner's decision | [jurisdictions/gh/](jurisdictions/gh/README.md) | Not yet created | Questions written; awaiting the owner's choice of launch countries, then counsel | Open |
+| Uganda (national, plus Kampala and each district in which customers are onboarded) — first launch country chosen by the owner (D-32); pilot customer not yet named | [jurisdictions/ug/](jurisdictions/ug/README.md) | Not yet created | Questions written; awaiting instruction of Ugandan counsel | Open |
 
 ### 5.2 Adding a jurisdiction
 

@@ -39,12 +39,12 @@
 | Idempotency key | A key that lets a write be retried without performing it twice |
 | Idempotent consumer | An event handler that produces the same result if the same event is delivered twice |
 | Jurisdiction profile | A versioned set of legal and regulatory rules for one jurisdiction, reviewed before deployment |
-| Kill switch | The `publishing_suspended` flag on a tenant or account, which stops all new publishing at once |
+| Kill switch | A switch that stops work at once. For publishing: the `publishing_suspended` flag on a tenant or account, which stops all new publishing (0003, 0005; queued jobs held at each attempt, 0019). For AI: the customer's AI suspension (`organisation.set_ai_suspension`) and THYRON staff switches for an agent or a task type, which stop new and running AI work (0017) |
 | KMS | Key management service |
 | Legal authorisation | The recorded legal basis (warrant, statute, mandate) that permits a specific intelligence activity for a set purpose and period |
-| LLM provider gateway | The single component through which AI workers reach any language model, enforcing provider independence, residency, budgets and the AI kill switch |
+| LLM provider gateway | The single component through which AI work reaches any language model, enforcing provider independence, residency, budgets and the AI kill switch. As built it is a module of the core API (`services/core-api/src/ai/gateway.ts`), used by the AI workers that run in the same service; the separate AI workers of 05 §2 are a deviation pending owner decision (05 §2.0) |
 | Maintenance | Annual support and updates for a perpetual licence, 18–22% of the licence fee |
-| Milestone (M1–M12) | One of source F's twelve development milestones; see 12 |
+| Milestone (M1–M18) | A development milestone of the roadmap ([12](12-roadmap.md)). M1–M12 are source F's twelve; M13 onwards were added by owner decisions (D-25, D-33, D-34). On 2026-12-23 M17 is merged and M18 is in progress |
 | National environment | A country-level configuration: rules, languages, platforms, data residency, entitlements |
 | OIDC | OpenID Connect |
 | Organisation unit | A node in a customer's configurable hierarchy (ministry, department, region, office…) |

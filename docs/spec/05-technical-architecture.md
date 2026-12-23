@@ -179,6 +179,21 @@ flowchart TB
 
 Note (reconciliation R-07): F's principle 8 requires provider-independent AI orchestration. The OpenAI API is therefore integrated as one adapter behind the LLM Provider Gateway, not hard-wired into the orchestrator. Source C's stack table and source A's technology choices are kept in the [appendix](appendix-superseded.md#5-earlier-technology-choices-sources-a-and-c).
 
+### 2.0 As built: stack deviations pending owner decision (gap audit, 2026-12-23)
+
+The [gap audit](../audit/2026-12-23/operations-website.md) (§1.3, D-09; §4 spec 00) found that the code differs from the stack table above in the rows below. Each is recorded here as a **deviation pending owner decision**: it is **not approved**, and the table above stays the baseline until the owner decides, for each row, either to keep the as-built choice (recorded as a decision and an ADR) or to build the baseline component. Until then, neither this section nor the code changes the baseline.
+
+| Component | Baseline (table above) | As built on 2026-12-23 | Evidence | Status |
+|---|---|---|---|---|
+| Frontend | Next.js | Vite with React 19, three single-page applications (`apps/client-portal`, `apps/agency-portal`, `apps/global-admin`) | `apps/*/package.json` | Deviation pending owner decision |
+| AI workers | Python | TypeScript workers inside the core API process (`services/core-api/src/ai/runner.ts`), with the provider gateway (`gateway.ts`) and the self-hosted adapter | `services/core-api/src/ai/` | Deviation pending owner decision |
+| Queue | Redis + BullMQ | Queues in PostgreSQL: work rows claimed under row locks by the workers' functions (`ai.next_queued_task`, 0017; `publishing.next_job`, 0019; the collectors' queue, 0034), with idempotency keys and attempt records. Redis is not used by any code; only a Terraform module exists (`infra/terraform/modules/aws/redis`) | migrations 0017, 0019, 0034; `services/core-api/src/publishing/runner.ts` | Deviation pending owner decision |
+| Event streaming | NATS JetStream | Not used. Events are written to the transactional outbox (`events.outbox`, 0007) and **nothing delivers them** yet; an outbox relay with dead-letter handling is being built in M18 (platform operations workstream), without NATS so far | `services/core-api/src/events/outbox.ts`; `tests/reliability/events.test.ts` | Deviation pending owner decision (relay: M18 in progress) |
+| Search | OpenSearch | Not used; there is no full-text search route (NFR-PF-03 is unmet) | — | Deviation pending owner decision |
+| Database extensions | pgvector | Not used; no embeddings are stored (22 §8.5 is therefore moot) | migrations | Deviation pending owner decision |
+
+The diagrams in §1.1 and the infrastructure list in §3.3 show the baseline, not the build. The owner's decision for each row is to be recorded in [17](17-decisions-log.md); it is not taken here.
+
 ### 2.1 Modular first (sources C, F)
 
 Begin with a modular NestJS application and independently deployable workers. Extract services into separate deployments as scale and operational requirements justify it. (Source F)

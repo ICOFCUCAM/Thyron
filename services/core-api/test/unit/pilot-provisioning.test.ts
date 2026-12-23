@@ -13,6 +13,8 @@ const us = () => read<NationalConfig>('countries/us.json');
 const gh = () => read<NationalConfig>('countries/gh.json');
 const usPilot = () => read<PilotDefinition>('pilots/us-example.json');
 const ghPilot = () => read<PilotDefinition>('pilots/gh-example.json');
+const ug = () => read<NationalConfig>('countries/ug.json');
+const ugPilot = () => read<PilotDefinition>('pilots/ug-example.json');
 
 describe('the files', () => {
   it('the example countries, the template and the example pilots are valid', () => {
@@ -21,6 +23,8 @@ describe('the files', () => {
     expect(validateNationalConfig(read('countries/TEMPLATE.json'))).toEqual([]);
     expect(validatePilot(usPilot(), us())).toEqual([]);
     expect(validatePilot(ghPilot(), gh())).toEqual([]);
+    expect(validateNationalConfig(ug())).toEqual([]);
+    expect(validatePilot(ugPilot(), ug())).toEqual([]);
   });
 
   it('the two example countries really differ', () => {
@@ -30,7 +34,7 @@ describe('the files', () => {
   });
 
   it('every rule is a draft for counsel, never a conclusion', () => {
-    for (const c of [us(), gh()]) {
+    for (const c of [us(), gh(), ug()]) {
       for (const p of c.jurisdiction_profiles) expect(p.rules).toMatchObject({ counsel_review_required: true, review_status: 'pending_counsel_review' });
     }
     const bad = us();
@@ -61,7 +65,7 @@ describe('the files', () => {
 
   it('the tool holds no country: no country, currency, region, language or time zone in its code', () => {
     const src = readFileSync(join(ROOT, 'provision.ts'), 'utf8');
-    for (const literal of ['US', 'GH', 'USD', 'GHS', 'EUR', 'en-US', 'en-GB', 'us-east-1', 'us-west-2', 'af-south-1', 'America/', 'Africa/']) {
+    for (const literal of ['US', 'GH', 'UG', 'USD', 'GHS', 'UGX', 'EUR', 'en-US', 'en-GB', 'en-UG', 'us-east-1', 'us-west-2', 'af-south-1', 'ug-incountry-1', 'America/', 'Africa/']) {
       expect(src).not.toMatch(new RegExp(`['"\`]${literal.replace('/', '\\/')}`));
     }
   });
@@ -248,5 +252,51 @@ describe('a dry run', () => {
     } };
     await expect(provision(us(), usPilot(), t, { admin: 'a', commercial: 'c' }, { dryRun: true }))
       .rejects.toMatchObject({ code: 'pilot.route_missing', message: expect.stringContaining('GET /api/v1/global/licences/{id}/terms') });
+  });
+});
+
+// Milestone M18: Uganda, the first launch country chosen by the owner (D-32;
+// docs/pilot/launch-ug.md). Uganda is data like any other country.
+describe('Uganda (M18)', () => {
+  it('follows its own file: English (Uganda) of migration 0039, Swahili listed, UGX, Africa/Kampala', () => {
+    const e = ug().environment;
+    expect(e.default_language).toBe('en-UG');
+    expect(e.additional_languages).toContain('sw');
+    expect(e.default_currency).toBe('UGX');
+    expect(e.time_zones).toEqual(['Africa/Kampala']);
+    expect(ug().country.iso_code).toBe('UG');
+  });
+
+  it('differs from the other example countries in language, currency, time zone and data region', () => {
+    for (const other of [us(), gh()]) {
+      const a = ug().environment, b = other.environment;
+      for (const k of ['default_language', 'default_currency', 'data_region'] as const) expect(a[k]).not.toEqual(b[k]);
+      expect(a.time_zones.some((z) => b.time_zones.includes(z))).toBe(false);
+    }
+  });
+
+  it('every intelligence module stays unavailable until counsel has reviewed, and Facebook is not offered', () => {
+    const mods = Object.fromEntries(ug().service_availability.map((m) => [m.module, m.status]));
+    for (const m of ['media_monitoring', 'psi', 'threat_detection', 'evidence', 'crime_intel', 'own_mention_monitoring']) expect(mods[m]).toBe('unavailable');
+    const fb = ug().platform_availability.find((p) => p.platform === 'facebook');
+    expect(fb?.status).toBe('unavailable');
+    expect(ug().platform_availability.some((p) => p.status === 'verified_available')).toBe(false);
+    // The example pilot asks only for modules the country makes available.
+    const offered = new Set(ug().service_availability.filter((m) => m.status !== 'unavailable').map((m) => m.module));
+    for (const m of ugPilot().modules) expect(offered.has(typeof m === 'string' ? m : m.code)).toBe(true);
+  });
+
+  it('the data region is an in-country placeholder and backups are an open decision', () => {
+    const residency = (ug().environment.configuration as { residency: Record<string, unknown> }).residency;
+    expect(residency.backup_region).toBeNull();
+    expect(String(residency.note)).toMatch(/placeholder/);
+    expect(residencyProblem(ug().environment, ugPilot().deployment)).toBeNull();
+    const abroad = { ...ugPilot().deployment, backup_locations: ['elsewhere-1'] };
+    expect(residencyProblem(ug().environment, abroad)).toEqual({ code: 'commercial.transfer_mechanism_required', outside: ['elsewhere-1'] });
+  });
+
+  it('a Uganda pilot does not validate against another country, and the other pilots not against Uganda', () => {
+    expect(validatePilot(ugPilot(), gh())).toEqual(expect.arrayContaining([expect.stringMatching(/the pilot is for UG, the national configuration for GH/)]));
+    expect(validatePilot(usPilot(), ug())).toEqual(expect.arrayContaining([expect.stringMatching(/the pilot is for US, the national configuration for UG/)]));
   });
 });
