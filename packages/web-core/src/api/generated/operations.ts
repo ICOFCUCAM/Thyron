@@ -166,6 +166,7 @@ export const OPERATIONS: readonly OperationInfo[] = [
   { operationId: "getMe", method: "GET", path: "/identity/me", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "listAlerts", method: "GET", path: "/intelligence/alerts", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
   { operationId: "updateAlert", method: "PATCH", path: "/intelligence/alerts/{alertId}", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "escalateAlert", method: "POST", path: "/intelligence/alerts/{alertId}/escalation", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "getCaseExportPackage", method: "GET", path: "/intelligence/case-exports/{exportId}/package", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "listCases", method: "GET", path: "/intelligence/cases", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
   { operationId: "openCase", method: "POST", path: "/intelligence/cases", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
@@ -203,6 +204,9 @@ export const OPERATIONS: readonly OperationInfo[] = [
   { operationId: "getLegalAuthorisation", method: "GET", path: "/intelligence/legal-authorisations/{authorisationId}", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "revokeLegalAuthorisation", method: "POST", path: "/intelligence/legal-authorisations/{authorisationId}/revocation", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "verifyLegalAuthorisation", method: "POST", path: "/intelligence/legal-authorisations/{authorisationId}/verification", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "listObservations", method: "GET", path: "/intelligence/observations", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
+  { operationId: "getObservation", method: "GET", path: "/intelligence/observations/{observationId}", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "getObservationSummary", method: "GET", path: "/intelligence/observations/summary", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "listOwnMentionTerms", method: "GET", path: "/intelligence/own-mention-terms", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
   { operationId: "addOwnMentionTerm", method: "POST", path: "/intelligence/own-mention-terms", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "approveOwnMentionTerm", method: "POST", path: "/intelligence/own-mention-terms/{termId}/approval", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
@@ -212,6 +216,15 @@ export const OPERATIONS: readonly OperationInfo[] = [
   { operationId: "updateSource", method: "PATCH", path: "/intelligence/sources/{sourceId}", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "listCollectionRuns", method: "GET", path: "/intelligence/sources/{sourceId}/collection-runs", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
   { operationId: "setSourceCollector", method: "PUT", path: "/intelligence/sources/{sourceId}/collector", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "listThreatIndicators", method: "GET", path: "/intelligence/threat-indicators", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
+  { operationId: "addThreatIndicator", method: "POST", path: "/intelligence/threat-indicators", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "getThreatIndicator", method: "GET", path: "/intelligence/threat-indicators/{indicatorId}", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "updateThreatIndicator", method: "PATCH", path: "/intelligence/threat-indicators/{indicatorId}", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "exportThreatIndicatorsStix", method: "GET", path: "/intelligence/threat-indicators/stix", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "listThreatRules", method: "GET", path: "/intelligence/threat-rules", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
+  { operationId: "createThreatRule", method: "POST", path: "/intelligence/threat-rules", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "activateThreatRule", method: "POST", path: "/intelligence/threat-rules/{ruleId}/activation", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "retireThreatRule", method: "POST", path: "/intelligence/threat-rules/{ruleId}/retirement", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "listInvitations", method: "GET", path: "/invitations", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
   { operationId: "revokeInvitation", method: "POST", path: "/invitations/{invitationId}/revoke", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
   { operationId: "acceptInvitation", method: "POST", path: "/invitations/accept", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
@@ -260,6 +273,6 @@ export const OPERATIONS: readonly OperationInfo[] = [
 ];
 
 /** Every status value the contract uses, for status labels. */
-export const STATUS_VALUES = ["abandoned","accepted","acknowledged","action_required","active","ambiguous","approved","archived","available","beta","blocked","cancelled","closed","completed","connected","created","decided","declared","decommissioned","decommissioning","degraded","delivered","deprecated","disabled","disconnected","dismissed","disputed","down","draft","ended","escalated","executed","executing","expired","extended","failed","generating","healthy","in_progress","in_review","investigating","invited","maintenance","negotiation","none","onboarding","open","paused","pending","pending_approval","pending_review","pending_validation","permission_lost","planned","preview","provisioning","published","queued","ready","received","refused","rejected","released","removed","requested","resolved","responding","restricted","retired","review_required","revoked","scheduled","signed","stabilised","started","stopped","superseded","supported","suspended","terminated","token_expiring","unavailable","under_review","unreachable","unsupported","unverified","validating","verified","verified_available","verifying","withdrawn"] as const;
+export const STATUS_VALUES = ["abandoned","accepted","acknowledged","action_required","active","ambiguous","approved","archived","available","beta","blocked","cancelled","closed","completed","connected","created","decided","declared","decommissioned","decommissioning","degraded","delivered","deprecated","disabled","disconnected","dismissed","disputed","down","draft","ended","escalated","executed","executing","expired","extended","failed","false_positive","generating","healthy","in_progress","in_review","investigating","invited","maintenance","negotiation","none","onboarding","open","paused","pending","pending_approval","pending_review","pending_validation","permission_lost","planned","preview","provisioning","published","queued","ready","received","refused","rejected","released","removed","requested","resolved","responding","restricted","retired","review_required","revoked","scheduled","signed","stabilised","started","stopped","superseded","supported","suspended","terminated","token_expiring","unavailable","under_review","unreachable","unsupported","unverified","validating","verified","verified_available","verifying","withdrawn"] as const;
 
 export type StatusValue = (typeof STATUS_VALUES)[number];

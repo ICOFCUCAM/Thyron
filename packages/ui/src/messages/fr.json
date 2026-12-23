@@ -150,5 +150,8 @@
   "ui.toast.dismiss": "Fermer le message",
   "ui.status.blocked": "Bloqué",
   "ui.status.executed": "Exécuté",
-  "ui.status.scheduled": "Planifié"
+  "ui.status.scheduled": "Planifié",
+  "ui.status.false_positive": "Faux positif",
+  "ui.status.collected": "Collecté",
+  "ui.status.not_modified": "Inchangé"
 }

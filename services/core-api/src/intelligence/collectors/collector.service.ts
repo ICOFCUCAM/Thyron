@@ -8,6 +8,7 @@ import { emitEvent } from '../../events/outbox';
 import { LOGGER } from '../../logger.provider';
 import { METRICS, type MetricsRegistry } from '../../metrics/registry';
 import { EVIDENCE_STORE, recordStoredObject, type EvidenceStore } from '../evidence-store';
+import { evaluateThreatRules } from '../threat-rules';
 import { canonicalBytes, containsPersonalData, matchesQuery, summaryOf, type TaskQuery } from './document';
 import { EgressFetcher, EgressMeter, type EgressPolicy } from './egress';
 import { CollectorFailure, CollectorRefusal, type FailureCode, type RefusalCode } from './errors';
@@ -179,6 +180,9 @@ export class CollectorService implements OnModuleDestroy {
                 [t.task_id, s.sourceId, observedAt, doc.language, stored.ref, stored.sha256, summaryOf(doc), s.credibilityBaseline, personal])).rows[0];
               if (x.duplicate) continue;
               any = true;
+              for (const hit of await evaluateThreatRules(c, s.tenantId, s.workspaceId, x.observation_id, [doc.title, doc.text].filter(Boolean).join('\n'), WORKER_ID)) {
+                if (hit.alertId) counts.alerts++;
+              }
               if (x.alert_id) {
                 counts.alerts++;
                 const a = (await c.query('SELECT module_code, severity, generated_by FROM intelligence.alerts WHERE id = $1', [x.alert_id])).rows[0];

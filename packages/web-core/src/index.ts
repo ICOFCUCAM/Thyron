@@ -6,7 +6,7 @@ export { createApiClient, operationInfo } from './api/client.js';
 export type { ApiClient, ApiClientOptions, ApiLogEvent, ApiLogger, RetryPolicy } from './api/client.js';
 export { ApiError, CLIENT_ERROR_CODES, isApiError, isMfaRequired, problemToError } from './api/errors.js';
 export type { FieldError, Problem } from './api/errors.js';
-export type { ApiResponse, CommonRequestOptions, ItemOf, Meta, Method, Operation, Page, PaginatedPaths, PathsWith, RequestOptions, ResponseData } from './api/types.js';
+export type { ApiResponse, BinaryBody, CommonRequestOptions, ItemOf, Meta, Method, Operation, Page, PaginatedPaths, PathsWith, RequestOptions, ResponseData } from './api/types.js';
 export type { OperationInfo } from './api/operation-info.js';
 export { CONTRACT_VERSION, OPERATIONS, STATUS_VALUES } from './api/generated/operations.js';
 export type { StatusValue } from './api/generated/operations.js';

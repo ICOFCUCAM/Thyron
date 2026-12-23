@@ -10521,6 +10521,714 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /intelligence/alerts/{alertId}/escalation:
+    post:
+      operationId: escalateAlert
+      summary: Escalate an alert to an incident and/or a case
+      description: Emits `intelligence.alert.escalated`, and `incident.declared` and `intelligence.case.opened` for what it creates. 409 unless
+        the alert is open or acknowledged.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - case_investigator
+      - incident_coordinator
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: alertId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertEscalation'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/observations:
+    get:
+      operationId: listObservations
+      summary: List observations (metadata; summaries only of items without personal data)
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - case_investigator
+      - compliance_officer
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: collection_task_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Filter
+      - name: source_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/observations/summary:
+    get:
+      operationId: getObservationSummary
+      summary: Observation counts by day, language and credibility
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - case_investigator
+      - compliance_officer
+      - auditor
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: collection_task_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationSummaryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/observations/{observationId}:
+    get:
+      operationId: getObservation
+      summary: Read one observation (audited drill-down)
+      description: Writes `intelligence.observation.read` to the audit log.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - case_investigator
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: observationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/threat-rules:
+    post:
+      operationId: createThreatRule
+      summary: Draft a detection rule
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - client_admin
+      - tenant_owner
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreatRuleCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatRuleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listThreatRules
+      summary: List detection rules
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - incident_coordinator
+      - case_investigator
+      - client_admin
+      - tenant_owner
+      - compliance_officer
+      - auditor
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - active
+          - retired
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatRuleListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/threat-rules/{ruleId}/activation:
+    post:
+      operationId: activateThreatRule
+      summary: Activate a draft rule
+      description: Emits `intelligence.threat_rule.activated`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - client_admin
+      - tenant_owner
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatRuleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/threat-rules/{ruleId}/retirement:
+    post:
+      operationId: retireThreatRule
+      summary: Retire a rule
+      description: Emits `intelligence.threat_rule.retired`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - client_admin
+      - tenant_owner
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatRuleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/threat-indicators:
+    post:
+      operationId: addThreatIndicator
+      summary: Add an indicator by hand
+      description: Emits `intelligence.threat_indicator.added`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - incident_coordinator
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreatIndicatorCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatIndicatorEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listThreatIndicators
+      summary: 'The threat board: indicators of the workspace'
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - incident_coordinator
+      - case_investigator
+      - client_admin
+      - tenant_owner
+      - compliance_officer
+      - auditor
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - active
+          - expired
+          - false_positive
+        description: Filter
+      - name: indicator_type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - disinformation_narrative
+          - impersonation
+          - coordinated_inauthentic_behaviour
+          - phishing_domain
+          - malicious_url
+          - threat_to_staff
+          - threat_to_facility
+          - public_safety
+          - cyber
+          - other
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatIndicatorListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/threat-indicators/stix:
+    get:
+      operationId: exportThreatIndicatorsStix
+      summary: Export the observable indicators as STIX 2.1
+      description: Active indicators only; false positives never. Sharing the bundle is the customer's decision under its sharing rules. Audited.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - incident_coordinator
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: tlp
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - white
+          - green
+          - amber
+          - red
+        description: The TLP marking of the bundle
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StixExportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/threat-indicators/{indicatorId}:
+    get:
+      operationId: getThreatIndicator
+      summary: Read an indicator with its recent sightings and alerts
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - incident_coordinator
+      - case_investigator
+      - client_admin
+      - tenant_owner
+      - compliance_officer
+      - auditor
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: indicatorId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatIndicatorDetailEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateThreatIndicator
+      summary: Change an indicator's status, confidence or description
+      description: Emits `intelligence.threat_indicator.status_changed` on a status change.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - incident_coordinator
+      x-thyron-module: threat_detection
+      x-thyron-source: editor (M18 F, specification 19 §2-§3; migration 0037)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: indicatorId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreatIndicatorUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreatIndicatorEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /intelligence/cases:
     post:
       operationId: openCase
@@ -11426,7 +12134,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CustodyEventEnvelope'
+                $ref: '#/components/schemas/CustodyLogEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -11587,7 +12295,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CaseExportEnvelope'
+                $ref: '#/components/schemas/CaseExportLogEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -19810,6 +20518,18 @@ components:
         created_at:
           type: string
           format: date-time
+        escalated_incident_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The incident the alert was escalated to (set once, M18)
+        escalated_case_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The case the alert was escalated to (set once, M18)
       required:
       - id
       - workspace_id
@@ -19839,7 +20559,763 @@ components:
           type: string
           maxLength: 2000
           description: Required to dismiss
+        false_positive:
+          type: boolean
+          description: 'With status dismissed and a note: the alert''s indicator becomes a false positive and is not sighted again'
       description: 'An alert does not go back: open, then acknowledged or escalated, then dismissed or closed.'
+      additionalProperties: false
+    AlertEscalation:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        incident:
+          type: object
+          properties:
+            incident_number:
+              type: string
+              minLength: 1
+              maxLength: 100
+            title:
+              type: string
+              minLength: 3
+              maxLength: 300
+            severity:
+              type: string
+              enum:
+              - SEV1
+              - SEV2
+              - SEV3
+              - SEV4
+            category:
+              type: string
+              enum:
+              - public_safety
+              - disinformation
+              - account_compromise
+              - unauthorised_publication
+              - data_breach
+              - service_outage
+              - threat_to_staff
+              - other
+            commander_id:
+              type: string
+              format: uuid
+          required:
+          - incident_number
+          - title
+          - severity
+          - category
+          - commander_id
+          description: Declared by an incident coordinator (403 otherwise), linked to the case opened with it, if any
+          additionalProperties: false
+        case:
+          type: object
+          properties:
+            case_number:
+              type: string
+              minLength: 1
+              maxLength: 100
+            case_type:
+              type: string
+              enum:
+              - threat_assessment
+              - disinformation
+              - crime_intelligence
+              - public_safety
+              - compliance
+              - other
+            title:
+              type: string
+              minLength: 3
+              maxLength: 300
+            classification:
+              type: string
+              enum:
+              - internal
+              - restricted
+              - confidential
+              - secret
+            authorisation_id:
+              type: string
+              format: uuid
+              description: Required for crime_intelligence
+          required:
+          - case_number
+          - case_type
+          - title
+          description: Opened by a case investigator, who becomes its lead (403 otherwise)
+          additionalProperties: false
+      required:
+      - note
+      description: Escalates an open or acknowledged alert; in the same transaction declares the incident and/or opens the case, each linked to
+        the alert.
+      additionalProperties: false
+    ThreatRuleCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        rule_code:
+          type: string
+          pattern: ^[A-Z]{3}-[0-9]{2}$
+          example: TDR-01
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+        indicator_type:
+          type: string
+          enum:
+          - disinformation_narrative
+          - impersonation
+          - coordinated_inauthentic_behaviour
+          - phishing_domain
+          - malicious_url
+          - threat_to_staff
+          - threat_to_facility
+          - public_safety
+          - cyber
+          - other
+        match_kind:
+          type: string
+          enum:
+          - keywords
+          - pattern
+        keywords:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+          minItems: 1
+          maxItems: 50
+          description: 'For match_kind keywords: whole words, any case; the first that matches is the indicator''s value'
+        pattern:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 'For match_kind pattern: a regular expression (case-insensitive); its first group, or the whole match, is the value'
+        max_credibility:
+          type: integer
+          minimum: 1
+          maximum: 6
+          description: Only observations at least this credible (admiralty score; 1 is confirmed)
+        min_sightings:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Sightings within the window that raise an alert (default 1)
+        window_minutes:
+          type: integer
+          minimum: 5
+          maximum: 43200
+          description: Default 1440
+        confidence:
+          type: integer
+          minimum: 0
+          maximum: 100
+        severity:
+          type: string
+          enum:
+          - info
+          - low
+          - medium
+          - high
+          - critical
+      required:
+      - workspace_id
+      - rule_code
+      - name
+      - indicator_type
+      - match_kind
+      - confidence
+      - severity
+      description: Drafted by an analyst or the workspace's administrators; never edited (retire it and draft another). An invalid pattern is
+        refused with 422 `intelligence.rule_invalid`; 403 `commercial.module_not_enabled` without threat_detection.
+      additionalProperties: false
+    ThreatRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        rule_code:
+          type: string
+        name:
+          type: string
+        indicator_type:
+          type: string
+          enum:
+          - disinformation_narrative
+          - impersonation
+          - coordinated_inauthentic_behaviour
+          - phishing_domain
+          - malicious_url
+          - threat_to_staff
+          - threat_to_facility
+          - public_safety
+          - cyber
+          - other
+        match_kind:
+          type: string
+          enum:
+          - keywords
+          - pattern
+        keywords:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+        pattern:
+          type:
+          - string
+          - 'null'
+        max_credibility:
+          type:
+          - integer
+          - 'null'
+        min_sightings:
+          type: integer
+        window_minutes:
+          type: integer
+        confidence:
+          type: integer
+        severity:
+          type: string
+          enum:
+          - info
+          - low
+          - medium
+          - high
+          - critical
+        status:
+          type: string
+          enum:
+          - draft
+          - active
+          - retired
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        activated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        activated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        retired_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        retired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        retire_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+      required:
+      - id
+      - workspace_id
+      - rule_code
+      - name
+      - indicator_type
+      - match_kind
+      - min_sightings
+      - window_minutes
+      - confidence
+      - severity
+      - status
+      description: A detection rule (spec 19 §3; migration 0037). The monitoring worker evaluates active rules against each new observation of
+        a topic-level task.
+      additionalProperties: false
+    ThreatIndicator:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        indicator_type:
+          type: string
+          enum:
+          - disinformation_narrative
+          - impersonation
+          - coordinated_inauthentic_behaviour
+          - phishing_domain
+          - malicious_url
+          - threat_to_staff
+          - threat_to_facility
+          - public_safety
+          - cyber
+          - other
+        value:
+          type: string
+        confidence:
+          type: integer
+        first_seen:
+          type: string
+          format: date-time
+          readOnly: true
+        last_seen:
+          type: string
+          format: date-time
+          readOnly: true
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - false_positive
+        origin:
+          type: string
+          enum:
+          - rule
+          - analyst
+          readOnly: true
+        rule_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        sightings:
+          type: integer
+          readOnly: true
+        description:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        status_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        status_changed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        status_changed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        open_alerts:
+          type: integer
+          readOnly: true
+      required:
+      - id
+      - workspace_id
+      - indicator_type
+      - value
+      - confidence
+      - status
+      - origin
+      - sightings
+      description: 'Unique per workspace, type and value: repeat sightings update one record. A false positive stays one.'
+      additionalProperties: false
+    IndicatorSighting:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        rule_id:
+          type: string
+          format: uuid
+        rule_code:
+          type: string
+        observation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Null once retention removed it
+        seen_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - rule_id
+      - seen_at
+      additionalProperties: false
+    ThreatIndicatorDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        indicator_type:
+          type: string
+          enum:
+          - disinformation_narrative
+          - impersonation
+          - coordinated_inauthentic_behaviour
+          - phishing_domain
+          - malicious_url
+          - threat_to_staff
+          - threat_to_facility
+          - public_safety
+          - cyber
+          - other
+        value:
+          type: string
+        confidence:
+          type: integer
+        first_seen:
+          type: string
+          format: date-time
+          readOnly: true
+        last_seen:
+          type: string
+          format: date-time
+          readOnly: true
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - false_positive
+        origin:
+          type: string
+          enum:
+          - rule
+          - analyst
+          readOnly: true
+        rule_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        sightings:
+          type: integer
+          readOnly: true
+        description:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        status_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        status_changed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        status_changed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        open_alerts:
+          type: integer
+          readOnly: true
+        recent_sightings:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndicatorSighting'
+        alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              severity:
+                type: string
+                enum:
+                - info
+                - low
+                - medium
+                - high
+                - critical
+              title:
+                type: string
+              status:
+                type: string
+                enum:
+                - open
+                - acknowledged
+                - escalated
+                - dismissed
+                - closed
+              created_at:
+                type: string
+                format: date-time
+              escalated_incident_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              escalated_case_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+            required:
+            - id
+            - severity
+            - status
+            additionalProperties: false
+      required:
+      - id
+      - workspace_id
+      - indicator_type
+      - value
+      - confidence
+      - status
+      - origin
+      - sightings
+      - recent_sightings
+      - alerts
+      additionalProperties: false
+    ThreatIndicatorCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        indicator_type:
+          type: string
+          enum:
+          - disinformation_narrative
+          - impersonation
+          - coordinated_inauthentic_behaviour
+          - phishing_domain
+          - malicious_url
+          - threat_to_staff
+          - threat_to_facility
+          - public_safety
+          - cyber
+          - other
+        value:
+          type: string
+          minLength: 1
+          maxLength: 500
+        confidence:
+          type: integer
+          minimum: 0
+          maximum: 100
+        description:
+          type: string
+          maxLength: 2000
+      required:
+      - workspace_id
+      - indicator_type
+      - value
+      - confidence
+      description: Added by an analyst or incident coordinator (for example from a partner or CERT notice). Domains and URL hosts are kept in
+        lower case.
+      additionalProperties: false
+    ThreatIndicatorUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - false_positive
+        confidence:
+          type: integer
+          minimum: 0
+          maximum: 100
+        description:
+          type: string
+          maxLength: 2000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+          description: Required with a status change
+      description: A false positive never becomes active again (409 `intelligence.invalid_transition`).
+      additionalProperties: false
+    StixExport:
+      type: object
+      properties:
+        format:
+          type: string
+          enum:
+          - stix-2.1
+        tlp:
+          type: string
+          enum:
+          - white
+          - green
+          - amber
+          - red
+        exported:
+          type: integer
+        not_observable:
+          type: integer
+          description: Active indicators that are text (narratives, impersonations, threats), not observables, and were left out
+        bundle:
+          type: object
+          additionalProperties: true
+          description: 'A STIX 2.1 bundle: the workspace as an identity, and one indicator per observable value (domain, URL, IP address) with
+            its TLP marking'
+      required:
+      - format
+      - tlp
+      - exported
+      - bundle
+      additionalProperties: false
+    Observation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        collection_task_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        source_id:
+          type: string
+          format: uuid
+        source_name:
+          type: string
+        observed_at:
+          type: string
+          format: date-time
+        language:
+          type:
+          - string
+          - 'null'
+        credibility:
+          type:
+          - integer
+          - 'null'
+        contains_personal_data:
+          type: boolean
+        retention_until:
+          type: string
+          format: date
+        created_at:
+          type: string
+          format: date-time
+        anonymised:
+          type: boolean
+        summary:
+          type:
+          - string
+          - 'null'
+          description: 'In the list, null for an item holding personal data: read it through GET /intelligence/observations/{observationId}, which
+            is audited'
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: In the drill-down only
+      required:
+      - id
+      - workspace_id
+      - source_id
+      - observed_at
+      - contains_personal_data
+      - retention_until
+      additionalProperties: false
+    ObservationSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        with_personal_data:
+          type: integer
+        by_day:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+                format: date
+              count:
+                type: integer
+            required:
+            - day
+            - count
+            additionalProperties: false
+        by_language:
+          type: object
+          additionalProperties:
+            type: integer
+        by_credibility:
+          type: object
+          additionalProperties:
+            type: integer
+      required:
+      - total
+      - with_personal_data
+      - by_day
+      - by_language
+      - by_credibility
       additionalProperties: false
     CaseCreate:
       type: object
@@ -24783,6 +26259,111 @@ components:
       - data
       - meta
       additionalProperties: false
+    ObservationListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Observation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ObservationSummaryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ObservationSummary'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ObservationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Observation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ThreatRuleEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ThreatRule'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ThreatRuleListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThreatRule'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ThreatIndicatorEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ThreatIndicator'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ThreatIndicatorListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThreatIndicator'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StixExportEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StixExport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ThreatIndicatorDetailEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ThreatIndicatorDetail'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     CaseEnvelope:
       type: object
       properties:
@@ -24901,6 +26482,22 @@ components:
       - data
       - meta
       additionalProperties: false
+    CustodyLog:
+      type: array
+      items:
+        $ref: '#/components/schemas/CustodyEvent'
+      description: Every custody event of the item, in order (not paged)
+    CustodyLogEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CustodyLog'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     ChainVerificationEnvelope:
       type: object
       properties:
@@ -24917,6 +26514,22 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/CaseExport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseExportLog:
+      type: array
+      items:
+        $ref: '#/components/schemas/CaseExport'
+      description: Every export of the case, oldest first (not paged)
+    CaseExportLogEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CaseExportLog'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

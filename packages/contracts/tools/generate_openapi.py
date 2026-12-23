@@ -646,11 +646,80 @@ S['Alert'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'module_code': T('
     'title': T('text'), 'observation_id': NUL(T('uuid')), 'indicator_id': NUL(T('uuid')), 'generated_by': E('rule', 'ai_agent', 'analyst'),
     'rule_code': NUL(T('text', example='ALR-09')), 'collection_task_id': NUL(T('uuid')),
     'status': E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': NUL(T('uuid')), 'note': NUL(T('text')),
-    'triaged_by': NUL(T('uuid')), 'triaged_at': NUL(T('ts')), 'created_at': T('ts')},
+    'triaged_by': NUL(T('uuid')), 'triaged_at': NUL(T('ts')), 'created_at': T('ts'),
+    'escalated_incident_id': NUL(T('uuid', description='The incident the alert was escalated to (set once, M18)')),
+    'escalated_case_id': NUL(T('uuid', description='The case the alert was escalated to (set once, M18)'))},
     ['id', 'workspace_id', 'module_code', 'severity', 'title', 'generated_by', 'status', 'created_at'],
     'Raised only by the monitoring worker\'s rules or an AI agent\'s proposal; people triage it. Its finding never changes.')
 S['AlertUpdate'] = obj({'status': E('acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': T('uuid', description='A member of the alert\'s workspace'),
-    'note': T('text', maxLength=2000, description='Required to dismiss')}, (), 'An alert does not go back: open, then acknowledged or escalated, then dismissed or closed.')
+    'note': T('text', maxLength=2000, description='Required to dismiss'),
+    'false_positive': T('bool', description='With status dismissed and a note: the alert\'s indicator becomes a false positive and is not sighted again')},
+    (), 'An alert does not go back: open, then acknowledged or escalated, then dismissed or closed.')
+INC_SEV = ('SEV1', 'SEV2', 'SEV3', 'SEV4')
+INC_CATS = ('public_safety', 'disinformation', 'account_compromise', 'unauthorised_publication', 'data_breach', 'service_outage', 'threat_to_staff', 'other')
+S['AlertEscalation'] = obj({'note': T('text', minLength=5, maxLength=2000),
+    'incident': obj({'incident_number': T('text', minLength=1, maxLength=100), 'title': T('text', minLength=3, maxLength=300), 'severity': E(*INC_SEV),
+        'category': E(*INC_CATS), 'commander_id': T('uuid')}, ['incident_number', 'title', 'severity', 'category', 'commander_id'],
+        'Declared by an incident coordinator (403 otherwise), linked to the case opened with it, if any'),
+    'case': obj({'case_number': T('text', minLength=1, maxLength=100), 'case_type': E('threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety',
+        'compliance', 'other'), 'title': T('text', minLength=3, maxLength=300), 'classification': E('internal', 'restricted', 'confidential', 'secret'),
+        'authorisation_id': T('uuid', description='Required for crime_intelligence')}, ['case_number', 'case_type', 'title'],
+        'Opened by a case investigator, who becomes its lead (403 otherwise)')},
+    ['note'], 'Escalates an open or acknowledged alert; in the same transaction declares the incident and/or opens the case, each linked to the alert.')
+INDICATOR_TYPES = ('disinformation_narrative', 'impersonation', 'coordinated_inauthentic_behaviour', 'phishing_domain', 'malicious_url', 'threat_to_staff',
+    'threat_to_facility', 'public_safety', 'cyber', 'other')
+ALERT_SEV = ('info', 'low', 'medium', 'high', 'critical')
+S['ThreatRuleCreate'] = obj({'workspace_id': T('uuid'), 'rule_code': T('text', pattern='^[A-Z]{3}-[0-9]{2}$', example='TDR-01'),
+    'name': T('text', minLength=3, maxLength=200), 'indicator_type': E(*INDICATOR_TYPES), 'match_kind': E('keywords', 'pattern'),
+    'keywords': {'type': 'array', 'items': T('text', minLength=1, maxLength=200), 'minItems': 1, 'maxItems': 50,
+                 'description': 'For match_kind keywords: whole words, any case; the first that matches is the indicator\'s value'},
+    'pattern': T('text', minLength=1, maxLength=200, description='For match_kind pattern: a regular expression (case-insensitive); its first group, or the whole match, is the value'),
+    'max_credibility': T('int', minimum=1, maximum=6, description='Only observations at least this credible (admiralty score; 1 is confirmed)'),
+    'min_sightings': T('int', minimum=1, maximum=100000, description='Sightings within the window that raise an alert (default 1)'),
+    'window_minutes': T('int', minimum=5, maximum=43200, description='Default 1440'), 'confidence': T('int', minimum=0, maximum=100), 'severity': E(*ALERT_SEV)},
+    ['workspace_id', 'rule_code', 'name', 'indicator_type', 'match_kind', 'confidence', 'severity'],
+    'Drafted by an analyst or the workspace\'s administrators; never edited (retire it and draft another). An invalid pattern is refused with 422 '
+    '`intelligence.rule_invalid`; 403 `commercial.module_not_enabled` without threat_detection.')
+S['ThreatRule'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'rule_code': T('text'), 'name': T('text'), 'indicator_type': E(*INDICATOR_TYPES),
+    'match_kind': E('keywords', 'pattern'), 'keywords': NUL({'type': 'array', 'items': T('text')}), 'pattern': NUL(T('text')), 'max_credibility': NUL(T('int')),
+    'min_sightings': T('int'), 'window_minutes': T('int'), 'confidence': T('int'), 'severity': E(*ALERT_SEV), 'status': RO(E('draft', 'active', 'retired')),
+    'created_by': RO(T('uuid')), 'created_at': RO(T('ts')), 'activated_by': RO(NUL(T('uuid'))), 'activated_at': RO(NUL(T('ts'))),
+    'retired_by': RO(NUL(T('uuid'))), 'retired_at': RO(NUL(T('ts'))), 'retire_reason': RO(NUL(T('text')))},
+    ['id', 'workspace_id', 'rule_code', 'name', 'indicator_type', 'match_kind', 'min_sightings', 'window_minutes', 'confidence', 'severity', 'status'],
+    'A detection rule (spec 19 §3; migration 0037). The monitoring worker evaluates active rules against each new observation of a topic-level task.')
+IND_FIELDS = {'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'indicator_type': E(*INDICATOR_TYPES), 'value': T('text'), 'confidence': T('int'),
+    'first_seen': RO(T('ts')), 'last_seen': RO(T('ts')), 'status': E('active', 'expired', 'false_positive'), 'origin': RO(E('rule', 'analyst')),
+    'rule_id': RO(NUL(T('uuid'))), 'sightings': RO(T('int')), 'description': NUL(T('text')), 'created_by': RO(NUL(T('uuid'))),
+    'status_reason': RO(NUL(T('text'))), 'status_changed_by': RO(NUL(T('uuid'))), 'status_changed_at': RO(NUL(T('ts'))), 'updated_at': RO(T('ts')),
+    'open_alerts': RO(T('int'))}
+IND_REQ = ['id', 'workspace_id', 'indicator_type', 'value', 'confidence', 'status', 'origin', 'sightings']
+S['ThreatIndicator'] = obj(IND_FIELDS, IND_REQ, 'Unique per workspace, type and value: repeat sightings update one record. A false positive stays one.')
+S['IndicatorSighting'] = obj({'id': T('uuid'), 'rule_id': T('uuid'), 'rule_code': T('text'), 'observation_id': NUL(T('uuid', description='Null once retention removed it')),
+    'seen_at': T('ts')}, ['id', 'rule_id', 'seen_at'])
+S['ThreatIndicatorDetail'] = obj({**IND_FIELDS, 'recent_sightings': {'type': 'array', 'items': ref('IndicatorSighting')},
+    'alerts': {'type': 'array', 'items': obj({'id': T('uuid'), 'severity': E(*ALERT_SEV), 'title': T('text'),
+        'status': E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'created_at': T('ts'), 'escalated_incident_id': NUL(T('uuid')),
+        'escalated_case_id': NUL(T('uuid'))}, ['id', 'severity', 'status'])}}, IND_REQ + ['recent_sightings', 'alerts'])
+S['ThreatIndicatorCreate'] = obj({'workspace_id': T('uuid'), 'indicator_type': E(*INDICATOR_TYPES), 'value': T('text', minLength=1, maxLength=500),
+    'confidence': T('int', minimum=0, maximum=100), 'description': T('text', maxLength=2000)}, ['workspace_id', 'indicator_type', 'value', 'confidence'],
+    'Added by an analyst or incident coordinator (for example from a partner or CERT notice). Domains and URL hosts are kept in lower case.')
+S['ThreatIndicatorUpdate'] = obj({'status': E('active', 'expired', 'false_positive'), 'confidence': T('int', minimum=0, maximum=100),
+    'description': T('text', maxLength=2000), 'reason': T('text', minLength=5, maxLength=2000, description='Required with a status change')}, (),
+    'A false positive never becomes active again (409 `intelligence.invalid_transition`).')
+S['StixExport'] = obj({'format': E('stix-2.1'), 'tlp': E('white', 'green', 'amber', 'red'), 'exported': T('int'),
+    'not_observable': T('int', description='Active indicators that are text (narratives, impersonations, threats), not observables, and were left out'),
+    'bundle': T('json', description='A STIX 2.1 bundle: the workspace as an identity, and one indicator per observable value (domain, URL, IP address) with its TLP marking')},
+    ['format', 'tlp', 'exported', 'bundle'])
+S['Observation'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'collection_task_id': NUL(T('uuid')), 'source_id': T('uuid'), 'source_name': T('text'),
+    'observed_at': T('ts'), 'language': NUL(T('text')), 'credibility': NUL(T('int')), 'contains_personal_data': T('bool'), 'retention_until': T('date'),
+    'created_at': T('ts'), 'anonymised': T('bool'),
+    'summary': NUL(T('text', description='In the list, null for an item holding personal data: read it through GET /intelligence/observations/{observationId}, which is audited')),
+    'content_sha256': T('sha', description='In the drill-down only')},
+    ['id', 'workspace_id', 'source_id', 'observed_at', 'contains_personal_data', 'retention_until'])
+S['ObservationSummary'] = obj({'total': T('int'), 'with_personal_data': T('int'),
+    'by_day': {'type': 'array', 'items': obj({'day': T('date'), 'count': T('int')}, ['day', 'count'])},
+    'by_language': {'type': 'object', 'additionalProperties': T('int')}, 'by_credibility': {'type': 'object', 'additionalProperties': T('int')}},
+    ['total', 'with_personal_data', 'by_day', 'by_language', 'by_credibility'])
 CASE_TYPES = ('threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety', 'compliance', 'other')
 CLASSIF = ('internal', 'restricted', 'confidential', 'secret')
 S['CaseCreate'] = obj({'workspace_id': T('uuid'), 'case_number': T('text', minLength=1, maxLength=100), 'case_type': E(*CASE_TYPES), 'title': T('text', minLength=3, maxLength=300),
@@ -1581,6 +1650,42 @@ op('get', '/intelligence/alerts', 'listAlerts', 'List alerts', 'Intelligence', [
    source='editor (R-11)')
 op('patch', '/intelligence/alerts/{alertId}', 'updateAlert', 'Triage an alert', 'Intelligence', ['analyst', 'case_investigator', 'incident_coordinator'], body='AlertUpdate',
    resp='Alert', source='editor (R-11)')
+S18F = 'editor (M18 F, specification 19 §2-§3; migration 0037)'
+TRIAGE_R = ['analyst', 'case_investigator', 'incident_coordinator']
+op('post', '/intelligence/alerts/{alertId}/escalation', 'escalateAlert', 'Escalate an alert to an incident and/or a case', 'Intelligence', TRIAGE_R,
+   body='AlertEscalation', resp='Alert', source=S18F,
+   desc='Emits `intelligence.alert.escalated`, and `incident.declared` and `intelligence.case.opened` for what it creates. 409 unless the alert is open or acknowledged.')
+op('get', '/intelligence/observations', 'listObservations', 'List observations (metadata; summaries only of items without personal data)', 'Intelligence',
+   ['analyst', 'case_investigator', 'compliance_officer'], lst=True, resp='Observation', source=S18F,
+   query=[q('collection_task_id', T('uuid'), 'Filter'), q('source_id', T('uuid'), 'Filter')])
+op('get', '/intelligence/observations/summary', 'getObservationSummary', 'Observation counts by day, language and credibility', 'Intelligence',
+   ['analyst', 'case_investigator', 'compliance_officer', 'auditor'], resp='ObservationSummary', source=S18F, query=[q('collection_task_id', T('uuid'), 'Filter')])
+op('get', '/intelligence/observations/{observationId}', 'getObservation', 'Read one observation (audited drill-down)', 'Intelligence',
+   ['analyst', 'case_investigator'], resp='Observation', source=S18F, desc='Writes `intelligence.observation.read` to the audit log.')
+TD_READ = ['analyst', 'incident_coordinator', 'case_investigator', 'client_admin', 'tenant_owner', 'compliance_officer', 'auditor']
+TD_RULES = ['analyst', 'client_admin', 'tenant_owner']
+TD_IND = ['analyst', 'incident_coordinator']
+op('post', '/intelligence/threat-rules', 'createThreatRule', 'Draft a detection rule', 'Intelligence', TD_RULES, module='threat_detection', body='ThreatRuleCreate',
+   resp='ThreatRule', status='201', source=S18F)
+op('get', '/intelligence/threat-rules', 'listThreatRules', 'List detection rules', 'Intelligence', TD_READ, module='threat_detection', lst=True, resp='ThreatRule',
+   source=S18F, query=[q('status', E('draft', 'active', 'retired'), 'Filter')])
+op('post', '/intelligence/threat-rules/{ruleId}/activation', 'activateThreatRule', 'Activate a draft rule', 'Intelligence', TD_RULES, module='threat_detection',
+   resp='ThreatRule', source=S18F, desc='Emits `intelligence.threat_rule.activated`.')
+op('post', '/intelligence/threat-rules/{ruleId}/retirement', 'retireThreatRule', 'Retire a rule', 'Intelligence', TD_RULES, module='threat_detection',
+   body='RevokeRequest', resp='ThreatRule', source=S18F, desc='Emits `intelligence.threat_rule.retired`.')
+op('post', '/intelligence/threat-indicators', 'addThreatIndicator', 'Add an indicator by hand', 'Intelligence', TD_IND, module='threat_detection',
+   body='ThreatIndicatorCreate', resp='ThreatIndicator', status='201', source=S18F, desc='Emits `intelligence.threat_indicator.added`.')
+op('get', '/intelligence/threat-indicators', 'listThreatIndicators', 'The threat board: indicators of the workspace', 'Intelligence', TD_READ,
+   module='threat_detection', lst=True, resp='ThreatIndicator', source=S18F,
+   query=[q('status', E('active', 'expired', 'false_positive'), 'Filter'), q('indicator_type', E(*INDICATOR_TYPES), 'Filter')])
+op('get', '/intelligence/threat-indicators/stix', 'exportThreatIndicatorsStix', 'Export the observable indicators as STIX 2.1', 'Intelligence', TD_IND,
+   module='threat_detection', resp='StixExport', source=S18F, query=[dict(q('tlp', E('white', 'green', 'amber', 'red'), 'The TLP marking of the bundle'), required=True)],
+   desc='Active indicators only; false positives never. Sharing the bundle is the customer\'s decision under its sharing rules. Audited.')
+op('get', '/intelligence/threat-indicators/{indicatorId}', 'getThreatIndicator', 'Read an indicator with its recent sightings and alerts', 'Intelligence', TD_READ,
+   module='threat_detection', resp='ThreatIndicatorDetail', source=S18F)
+op('patch', '/intelligence/threat-indicators/{indicatorId}', 'updateThreatIndicator', 'Change an indicator\'s status, confidence or description', 'Intelligence',
+   TD_IND, module='threat_detection', body='ThreatIndicatorUpdate', resp='ThreatIndicator', source=S18F,
+   desc='Emits `intelligence.threat_indicator.status_changed` on a status change.')
 S19 = 'editor (M9 part 2, specification 19 §4, §6; ADR-0033)'
 CASE_R = ['case_investigator', 'evidence_custodian', 'analyst', 'incident_coordinator']
 CUST = ['evidence_custodian']
@@ -1619,8 +1724,9 @@ op('get', '/intelligence/evidence/{evidenceId}', 'getEvidence', 'Read an evidenc
 op('post', '/intelligence/evidence/{evidenceId}/custody-events', 'recordCustodyEvent', 'Record handling of evidence', 'Intelligence', CASE_R,
    module='evidence', body='CustodyEventCreate', resp='CustodyEvent', status='201', source=S19,
    desc='On an integrity failure emits `intelligence.evidence.integrity_failed` and declares a SEV2 incident commanded by the case lead.')
+S['CustodyLog'] = {'type': 'array', 'items': ref('CustodyEvent'), 'description': 'Every custody event of the item, in order (not paged)'}
 op('get', '/intelligence/evidence/{evidenceId}/custody-events', 'listCustodyEvents', 'Chain of custody', 'Intelligence', CASE_R + ['auditor'],
-   module='evidence', resp='CustodyEvent', source=S19)
+   module='evidence', resp='CustodyLog', source=S19)
 op('post', '/intelligence/evidence/{evidenceId}/verification', 'verifyCustodyChain', 'Verify custody chain and stored object', 'Intelligence', CASE_R + ['auditor'],
    module='evidence', resp='ChainVerification', source=S19)
 op('post', '/intelligence/cases/{caseId}/exports', 'exportCase', 'Build a court export (disclosure package)', 'Intelligence', CUST, module='evidence',
@@ -1628,8 +1734,9 @@ op('post', '/intelligence/cases/{caseId}/exports', 'exportCase', 'Build a court 
    desc='Every item is re-read and its hash re-computed; an `exported` custody event is appended for each; every chain must verify (409 '
         '`intelligence.custody_broken`); the manifest (case, authorisation, released findings, items with hashes and full custody logs) is hashed and '
         'recorded, in one transaction. An object that no longer matches refuses the export (422 `evidence.integrity_failure`). Emits `intelligence.case.exported`.')
+S['CaseExportLog'] = {'type': 'array', 'items': ref('CaseExport'), 'description': 'Every export of the case, oldest first (not paged)'}
 op('get', '/intelligence/cases/{caseId}/exports', 'listCaseExports', 'List a case\'s exports', 'Intelligence', CASE_R + ['auditor'], module='evidence',
-   resp='CaseExport', source=S19)
+   resp='CaseExportLog', source=S19)
 op('get', '/intelligence/case-exports/{exportId}/package', 'getCaseExportPackage', 'Download a court export', 'Intelligence', CUST, module='evidence',
    resp='CaseExportPackage', source=S19, desc='The recorded manifest and the files, each re-checked against its hash. The download is audited.')
 S34 = 'editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)'

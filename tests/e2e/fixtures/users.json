@@ -1,6 +1,13 @@
 {
   "_comment": "Test users the end-to-end suite adds to tools/dev-idp/users.json; their subjects match fixtures/e2e-extra.sql. Synthetic people only; no passwords.",
   "users": [
-    { "sub": "idp|publisher", "name": "Publisher A", "email": "publisher@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, publishing operator" }
+    { "sub": "idp|publisher", "name": "Publisher A", "email": "publisher@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, publishing operator" },
+    { "sub": "idp|analyst", "name": "Analyst A", "email": "analyst@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, analyst (Intelligence)" },
+    { "sub": "idp|officer1", "name": "Authorisation Officer A1", "email": "officer1@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, authorisation officer (Intelligence)" },
+    { "sub": "idp|officer2", "name": "Authorisation Officer A2", "email": "officer2@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, authorisation officer (Intelligence)" },
+    { "sub": "idp|auditor", "name": "Auditor A", "email": "auditor@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, auditor (Intelligence)" },
+    { "sub": "idp|coordinator", "name": "Incident Coordinator A", "email": "coordinator@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, incident coordinator (Intelligence)" },
+    { "sub": "idp|clientadmin", "name": "Client Administrator A", "email": "clientadmin@a.test", "amr": ["pwd", "otp"], "description": "Tenant A, client administrator (Intelligence)" },
+    { "sub": "idp|invitee", "name": "Invitee A", "email": "invitee@a.test", "amr": ["pwd", "otp"], "description": "Not a member yet; holds an invitation to tenant A" }
   ]
 }

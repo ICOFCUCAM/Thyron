@@ -175,9 +175,15 @@ Implemented in M8 ([ADR-0031](../../../docs/spec/adr/0031-publishing-engine.md))
 | `intelligence.collection.started` | Editor | intelligence | collection workers, compliance | `collection_task_id`, `module_code`, `targets_individuals`, `authorisation_id`, `ends_at` |
 | `intelligence.collection.stopped` | Editor | intelligence | collection workers, compliance | `collection_task_id`, `status`, `reason` |
 | `intelligence.collection.refused` | Proposed (M9; named in 19 §11.2) | intelligence | compliance | `collection_task_id`, `module_code`, `reason` (the problem code) |
-| `intelligence.alert.raised` | Editor | intelligence (rules, AI agents) | notifications, incident | `alert_id`, `module_code`, `severity`, `generated_by`, `rule_code` |
+| `intelligence.alert.raised` | Editor | intelligence (rules, AI agents) | notifications, incident | `alert_id`, `module_code`, `severity`, `generated_by`, `rule_code`, `indicator_id` (threat rules) |
 | `intelligence.source.collection_enabled` | Editor (M17) | intelligence | compliance | `source_id`, `public_source_id`, `collection_enabled`, `reason` |
 | `intelligence.source.collection_disabled` | Editor (M17) | intelligence | compliance | as `collection_enabled` |
+| `intelligence.alert.escalated` | Editor (M18) | intelligence | notifications, incident | `alert_id`, `severity`, `incident_id`, `case_id` |
+| `intelligence.threat_rule.activated` | Editor (M18) | intelligence | compliance | `rule_id`, `rule_code`, `indicator_type`, `severity` |
+| `intelligence.threat_rule.retired` | Editor (M18) | intelligence | compliance | `rule_id`, `rule_code`, `reason` |
+| `intelligence.threat_indicator.detected` | Editor (M18) | intelligence (monitoring worker) | notifications | `indicator_id`, `rule_code`, `observation_id` |
+| `intelligence.threat_indicator.added` | Editor (M18) | intelligence | notifications | `indicator_id`, `indicator_type`, `origin` |
+| `intelligence.threat_indicator.status_changed` | Editor (M18) | intelligence | compliance | `indicator_id`, `from`, `to` |
 | `intelligence.collector.refused` | Editor (M17) | intelligence (collector worker) | compliance, operations | `source_id`, `public_source_id`, `run_id`, `collector_type`, `reason_code`, `http_status` |
 | `intelligence.collector.failed` | Editor (M17) | intelligence (collector worker) | operations | as `refused` |
 

@@ -15,3 +15,21 @@ export const INCIDENT_CATEGORIES = ['public_safety', 'disinformation', 'account_
 export const INCIDENT_STATUSES = ['declared', 'responding', 'stabilised', 'resolved', 'closed'] as const;
 export const INCIDENT_ACTION_TYPES = ['containment', 'communication', 'escalation', 'decision', 'note'] as const;
 export const EXPORT_FORMATS = ['jsonl+files', 'csv+files', 'sql_dump'] as const;
+
+// Intelligence (specification 19; milestone M18 F).
+export const INTEL_MODULES = ['psi', 'threat_detection', 'crime_intel', 'media_monitoring'] as const;
+export const SOURCE_TYPES = ['public_web', 'news_media', 'official_platform_api', 'public_social_post', 'licensed_feed', 'partner_feed', 'internal_report', 'citizen_submission'] as const;
+export const RELIABILITY = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+export const ALERT_SEVERITIES = ['info', 'low', 'medium', 'high', 'critical'] as const;
+export const ALERT_STATUSES = ['open', 'acknowledged', 'escalated', 'dismissed', 'closed'] as const;
+export const INDICATOR_TYPES = ['disinformation_narrative', 'impersonation', 'coordinated_inauthentic_behaviour', 'phishing_domain', 'malicious_url', 'threat_to_staff',
+  'threat_to_facility', 'public_safety', 'cyber', 'other'] as const;
+export const INDICATOR_STATUSES = ['active', 'expired', 'false_positive'] as const;
+export const RULE_STATUSES = ['draft', 'active', 'retired'] as const;
+export const TLP = ['white', 'green', 'amber', 'red'] as const;
+export const CASE_TYPES = ['threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety', 'compliance', 'other'] as const;
+export const CLASSIFICATIONS = ['internal', 'restricted', 'confidential', 'secret'] as const;
+export const CASE_STATUSES = ['open', 'suspended', 'closed', 'archived'] as const;
+export const ACCESS_LEVELS = ['read', 'contribute', 'manage'] as const;
+export const CONFIDENCE = ['low', 'moderate', 'high'] as const;
+export const CUSTODY_ACTIONS = ['accessed', 'copied', 'transferred', 'analysed', 'sealed', 'returned', 'disposed'] as const;

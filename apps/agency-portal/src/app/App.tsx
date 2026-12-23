@@ -11,6 +11,7 @@ import { AnalyticsPage } from '../pages/Analytics.js';
 import { CalendarPage } from '../pages/Calendar.js';
 import { ConnectCallbackPage } from '../pages/ConnectCallback.js';
 import { DashboardPage } from '../pages/Dashboard.js';
+import { JoinPage } from '../pages/Join.js';
 import { JobDetailPage } from '../pages/JobDetail.js';
 import { NotFoundPage } from '../pages/NotFound.js';
 import { PeoplePage } from '../pages/People.js';
@@ -94,6 +95,7 @@ function SignedIn({ api, auth, onMfa }: { api: ApiClient; auth: Auth; onMfa: (e:
   useEffect(() => { if (isApiError(session.error) && isMfaRequired(session.error)) onMfa(session.error); }, [session.error, onMfa]);
   const { t } = useI18n();
   if (session.loading && !session.data) return <Centered><Spinner label={t('app.session.loading')} /></Centered>;
+  if (!session.data && isApiError(session.error) && session.error.code === 'identity.not_provisioned') return <JoinPage api={api} onJoined={session.reload} />;
   if (!session.data) return <ErrorPage error={session.error} onRetry={session.reload} />;
   return (
     <SessionProvider api={api} auth={auth} data={session.data} reload={session.reload}>

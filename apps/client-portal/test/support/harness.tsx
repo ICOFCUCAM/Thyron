@@ -60,7 +60,8 @@ export function fakeFetch(routes: Record<string, Handler>) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/^\/api\/v1/, '');
     const text = req.method === 'GET' ? '' : await req.text();
-    const rec: Recorded = { method: req.method, path, query: url.searchParams, headers: req.headers, body: text ? JSON.parse(text) : undefined };
+    const json = (req.headers.get('content-type') ?? '').includes('json');
+    const rec: Recorded = { method: req.method, path, query: url.searchParams, headers: req.headers, body: text ? (json ? JSON.parse(text) : text) : undefined };
     calls.push(rec);
     const key = Object.keys(routes).find((k) => {
       const [m, p] = k.split(' ');

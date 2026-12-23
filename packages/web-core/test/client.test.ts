@@ -73,6 +73,14 @@ describe('envelope and requests', () => {
     expect(calls[1]!.headers.get('X-Workspace-Id')).toBeNull();
   });
 
+  it('sends a file\'s bytes unchanged as application/octet-stream (evidence uploads)', async () => {
+    const { client, calls } = setup([envelope({ upload_ref: 'u', sha256: 'a'.repeat(64), size_bytes: 3, version_id: null, retain_until: null, legal_hold: false })]);
+    const bytes = new Uint8Array([1, 2, 3]);
+    await client.post('/intelligence/cases/{caseId}/evidence-uploads', { path: { caseId: 'c-1' }, body: bytes });
+    expect(calls[0]!.headers.get('Content-Type')).toBe('application/octet-stream');
+    expect(calls[0]!.init.body).toBe(bytes);
+  });
+
   it('refuses a missing path parameter', async () => {
     const { client } = setup([]);
     await expect(client.get('/content/{contentId}', { path: { contentId: '' } })).rejects.toThrow(/Missing path parameter contentId/);

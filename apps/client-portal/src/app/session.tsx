@@ -13,6 +13,8 @@ export interface Session {
   workspaceId: string | null;
   workspace: Workspace | null;
   switchWorkspace: (id: string) => void;
+  /** Ask the API again who the member is (after accepting an invitation, say). */
+  reload: () => void;
   /** Modules the tenant has enabled, when the API told this member (else null: the API decides on each call). */
   modules: ReadonlySet<string> | null;
   access: (op: OperationId) => Access;
@@ -69,6 +71,7 @@ export function SessionProvider({ children, loading, failed }: { children: React
   }, [api, workspace, workspaceId, nonce]);
 
   const switchWorkspace = useCallback((id: string) => { setLoaded(null); workspace.set(id); }, [workspace]);
+  const reload = useCallback(() => { setLoaded(null); setNonce((n) => n + 1); }, []);
   const value = useMemo<Session | null>(() => {
     if (!loaded) return null;
     const { me, workspaces, modules } = loaded;
@@ -76,9 +79,9 @@ export function SessionProvider({ children, loading, failed }: { children: React
     return {
       api, me, workspaces, modules, workspaceId: me.workspace_id ?? workspaceId,
       workspace: workspaces.find((w) => w.id === (me.workspace_id ?? workspaceId)) ?? null,
-      switchWorkspace, access, can: (op) => access(op) === 'allowed',
+      switchWorkspace, reload, access, can: (op) => access(op) === 'allowed',
     };
-  }, [loaded, api, workspaceId, switchWorkspace]);
+  }, [loaded, api, workspaceId, switchWorkspace, reload]);
 
   if (error) return <>{failed(error, () => setNonce((n) => n + 1))}</>;
   if (!value) return <>{loading}</>;
