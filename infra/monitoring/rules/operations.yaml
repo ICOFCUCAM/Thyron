@@ -1,0 +1,49 @@
+# THYRON platform operations (M18, migration 0038): dead letters left
+# unresolved, the scheduled jobs (retention, authorisation expiry) and
+# notification e-mail delivery. Specification 23 §3; NFR-RL-05, NFR-PR-04.
+groups:
+  - name: thyron-operations-alerts
+    rules:
+      - alert: ThyronDeadLettersUnresolved
+        expr: |
+          max by (deployment_id, region) (thyron_dead_letters_open) > 0
+        for: 24h
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-47
+        annotations:
+          summary: "{{ $value }} dead letters unresolved for a day in {{ $labels.deployment_id }}"
+          description: "Events set aside by the outbox relay after its retries have been neither replayed nor discarded for 24 hours (NFR-RL-05, ALR-04). Their side effects (notices, analytics, audit copies) have not happened."
+          runbook_url: docs/runbooks/dead-letters-unresolved.md
+
+      - alert: ThyronScheduledJobStale
+        expr: |
+          (time() - max by (deployment_id, region, job) (thyron_scheduled_job_last_success_timestamp_seconds{job="retention"})) > 26 * 3600
+          or
+          (time() - max by (deployment_id, region, job) (thyron_scheduled_job_last_success_timestamp_seconds{job="authorisation_expiry"})) > 3 * 3600
+        for: 15m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-46
+        annotations:
+          summary: "Scheduled job {{ $labels.job }} has not completed for {{ $value | humanizeDuration }} in {{ $labels.deployment_id }}"
+          description: "The nightly retention round (NFR-PR-04) has not completed for more than 26 hours, or the authorisation expiry check (30 and 7 days' warning) for more than 3 hours. Data past its retention period is kept longer than the policy says, or an authorisation can lapse without warning."
+          runbook_url: docs/runbooks/scheduled-job-stale.md
+
+      - alert: ThyronNotificationEmailFailing
+        expr: |
+          max by (deployment_id, region) (thyron_notification_emails_failed_24h) > 0
+        for: 30m
+        labels:
+          severity: notice
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-45
+        annotations:
+          summary: "{{ $value }} notification e-mails given up in 24 hours in {{ $labels.deployment_id }}"
+          description: "The e-mail adapter refused notification e-mails five times and they were given up. The notices are still in the application; only the e-mail copy is missing."
+          runbook_url: docs/runbooks/notification-email-failing.md

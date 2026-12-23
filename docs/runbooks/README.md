@@ -70,3 +70,6 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [External metrics API unavailable](metrics-adapter-unavailable.md) | `ThyronMetricsAdapterUnavailable` | THY-MON-31 | SEV3 | platform-on-call |
 | [Public-information collector failing](collector-failing.md) | `ThyronCollectorFailing` | THY-MON-34 | SEV3 | integration |
 | [Public-information collection refused](collector-source-refusing.md) | `ThyronCollectorSourceRefusing` | THY-MON-35 | Notice | compliance |
+| [Notification e-mails given up](notification-email-failing.md) | `ThyronNotificationEmailFailing` | THY-MON-45 | Notice | platform-on-call |
+| [Retention round or authorisation expiry check not completing](scheduled-job-stale.md) | `ThyronScheduledJobStale` | THY-MON-46 | SEV3 | platform-on-call |
+| [Dead letters left unresolved for a day](dead-letters-unresolved.md) | `ThyronDeadLettersUnresolved` | THY-MON-47 | SEV3 | platform-on-call |

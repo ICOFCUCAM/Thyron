@@ -104,8 +104,12 @@ export class ComplianceOperationsController {
   @Roles(...READERS)
   async actions(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('requestId') id: string) {
     uuidParam('requestId', id);
-    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(
-      'SELECT a.id, a.action, a.performed_by, a.performed_at, a.summary FROM compliance.dsr_actions a WHERE a.request_id = $1 ORDER BY a.performed_at, a.id', [id])).rows));
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
+      // Another tenant's request (or none) is not found, never an empty list (S-001).
+      if ((await c.query('SELECT 1 FROM compliance.data_subject_requests WHERE id = $1', [id])).rowCount === 0) throw Problems.notFound();
+      return (await c.query(
+        'SELECT a.id, a.action, a.performed_by, a.performed_at, a.summary FROM compliance.dsr_actions a WHERE a.request_id = $1 ORDER BY a.performed_at, a.id', [id])).rows;
+    }));
   }
 
   // ---------------------------------------------------------------- retention

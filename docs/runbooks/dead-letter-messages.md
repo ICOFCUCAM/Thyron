@@ -30,6 +30,7 @@ SEV3 (minor). Ticket, no page. Respond within 4 hours (specification 23 §5.1). 
 1. Identify the consumer and the event type; read the consumer's error for the event (logs).
 2. Decide whether the event is malformed (fix the producer) or the consumer is wrong (fix the consumer).
 3. Do not delete dead-letter messages; they are replayed after the fix. Consumers are idempotent (`events.processed_events`), so replay is safe.
+4. Replay or discard from the staff console (Operations, Undelivered events) with a reason. A customer's event needs a live just-in-time `event_replay` grant for that customer, decided by a second super administrator; a platform event (no customer) does not.
 
 ## Diagnosis
 
@@ -45,9 +46,10 @@ Dead letters by consumer (PromQL):
 increase(thyron_dead_letter_messages_total{deployment_id="$DEPLOYMENT"}[1h])
 ```
 
-The event in the outbox:
+Open dead letters (migration 0038) and the event in the outbox:
 
 ```sql
+SELECT id, event_id, event_type, aggregate_type, attempts, left(last_error, 200), dead_at FROM events.dead_letters WHERE status = 'open' ORDER BY dead_at;
 SELECT id, event_type, event_version, occurred_at, attempts, last_error FROM events.outbox WHERE id = '$EVENT_ID';
 ```
 

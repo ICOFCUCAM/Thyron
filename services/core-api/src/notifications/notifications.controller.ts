@@ -93,8 +93,9 @@ export class NotificationsController {
 
   @Put('preferences/:kind')
   async setPreference(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('kind') kind: string, @Body() body: unknown) {
-    if (!KIND.test(kind) || kind.length > 100) throw Problems.validation([{ field: 'kind', message: 'is not a notification kind' }]);
+    // The body first: a body naming the tenant or an actor is refused as such (S-007).
     const b = parseBody(Preference, body);
+    if (!KIND.test(kind) || kind.length > 100) throw Problems.validation([{ field: 'kind', message: 'is not a notification kind' }]);
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(
       `INSERT INTO notifications.preferences (tenant_id, user_id, kind, in_app, email) VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (tenant_id, user_id, kind) DO UPDATE SET in_app = EXCLUDED.in_app, email = EXCLUDED.email

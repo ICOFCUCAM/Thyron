@@ -29,12 +29,10 @@ What does exist:
 | Registered locations | `commercial.deployment_registrations` (`data_storage_locations`, `processing_locations`, `backup_locations`, `access_locations`, `ai_processing_locations`, migration 0023) | `thyron_deployment_registered_location_info` |
 | Backup restoration check | `database/scripts/verify-restore.sh`, run in CI by `database/tests/restore_check.sh` | `thyron_restore_check_*` once it runs on a schedule in each deployment |
 
-Not built, so their metrics have no source yet: the outbox relay to NATS
-JetStream (nothing sets `events.outbox.published_at`), the dead-letter
-stream, a scheduled daily audit-chain verification job (NFR-SE-07), the
+Built in M18 (migration 0038): the outbox relay (`services/core-api/src/events/relay.ts`, in-process subscribers and an optional message-broker adapter) and its dead-letter table `events.dead_letters`, the notification service, and the scheduled retention and authorisation expiry jobs. Not built, so their metrics have no source yet: a scheduled daily audit-chain verification job (NFR-SE-07), the
 LLM provider gateway's residency routing metrics, the cloud inventory of
 resource locations, the log scanner for secret patterns, the backup monitor,
-and the THYRON notification service that receives customer notices.
+and a provider for notification e-mail (an adapter interface only).
 
 ## Labels for many countries
 
@@ -91,10 +89,19 @@ install; the name is that exporter's).
 | `thyron_ai_task_queue_latency_seconds` | histogram | `task_type`, `deployment_id`, `region`, `national_environment` | to be emitted | AI worker, QUEUED to EXECUTING (NFR-PF-09). Buckets 1, 2, 5, 10, 20, 30, 60 s |
 | `thyron_worker_lease_expired_total` | counter | `queue`, `deployment_id`, `region` | to be emitted | Publishing worker, when `publishing.next_job` returns a job still `started` (taken back after the 15-minute lease) |
 | `thyron_worker_leases_overdue` | gauge | `queue`, `deployment_id`, `region` | to be emitted | SQL exporter: started jobs whose lease has passed and that no worker has taken back yet |
-| `thyron_dead_letter_messages_total` | counter | `stream`, `consumer`, `deployment_id`, `region` | to be emitted | Event consumers or the JetStream advisory for max deliveries (not built) |
-| `thyron_outbox_oldest_unpublished_age_seconds` | gauge | `deployment_id`, `region` | to be emitted | Outbox relay or SQL exporter: `now() - min(occurred_at)` over `events.outbox` where `published_at IS NULL` |
-| `thyron_event_delivery_lag_seconds` | histogram | `event_type`, `consumer`, `deployment_id`, `region` | to be emitted | Event consumers, outbox commit to acknowledgement (NFR-PF-10). Buckets 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60 s |
-| `thyron_events_emitted_total` | counter | `event_type`, `deployment_id`, `region`, `national_environment` | to be emitted | Outbox relay, per event published (or SQL exporter counting `events.outbox` rows by `event_type`) |
+| `thyron_dead_letter_messages_total` | counter | `stream` (`outbox`), `consumer`, `deployment_id`, `region` | emitted | Outbox relay (M18), when an event is set aside after `RELAY_MAX_ATTEMPTS`; `consumer` is the subscriber that failed last |
+| `thyron_outbox_oldest_unpublished_age_seconds` | gauge | `deployment_id`, `region` | emitted | Outbox relay (M18), each round from `events.relay_health()`: age of the oldest event neither delivered nor dead-lettered |
+| `thyron_outbox_pending_events` | gauge | `deployment_id`, `region` | emitted | Outbox relay (M18): events not yet delivered, including those waiting for a retry |
+| `thyron_outbox_retrying_events` | gauge | `deployment_id`, `region` | emitted | Outbox relay (M18): events waiting for their next attempt (exponential back-off) |
+| `thyron_outbox_deliveries_total` | counter | `outcome` (`delivered`, `retry`, `dead_lettered`), `deployment_id`, `region` | emitted | Outbox relay (M18), per delivery attempt |
+| `thyron_dead_letters_open` | gauge | `deployment_id`, `region` | emitted | Outbox relay (M18): dead letters neither replayed nor discarded (THY-MON-47) |
+| `thyron_event_delivery_lag_seconds` | histogram | `consumer` (`relay`), `deployment_id`, `region` | emitted | Outbox relay (M18), outbox commit to delivery to every subscriber (NFR-PF-10). Buckets 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60 s. No `event_type` label (bounded cardinality) |
+| `thyron_scheduled_job_last_success_timestamp_seconds` | gauge | `job` (`retention`, `authorisation_expiry`, `email`), `deployment_id`, `region` | emitted | Core API scheduled operations (M18, `services/core-api/src/compliance/operations.runner.ts`) at each completed run (THY-MON-46) |
+| `thyron_scheduled_job_failures_total` | counter | `job`, `deployment_id`, `region` | emitted | As above, per failed run |
+| `thyron_notification_emails_total` | counter | `outcome` (`sent`, `failed`), `deployment_id`, `region` | emitted | Notification e-mail dispatch (M18), only where an e-mail adapter is configured |
+| `thyron_notification_emails_pending` | gauge | `deployment_id`, `region` | emitted | As above: e-mails waiting to be sent |
+| `thyron_notification_emails_failed_24h` | gauge | `deployment_id`, `region` | emitted | As above: e-mails given up after five attempts in the last 24 hours (THY-MON-45) |
+| `thyron_events_emitted_total` | counter | `event_type`, `deployment_id`, `region`, `national_environment` | emitted | Outbox relay (M18), per event delivered (`national_environment` not yet set by the relay) |
 | `thyron_audit_chain_verifications_total` | counter | `result` (`intact`, `broken`), `deployment_id`, `region`, `national_environment` | to be emitted | Daily audit-chain verification job (not built) and the compliance API's verification |
 | `thyron_audit_chain_last_verified_timestamp_seconds` | gauge | `deployment_id`, `region` | to be emitted | Daily verification job, at each complete run |
 | `thyron_custody_verifications_total` | counter | `result` (`intact`, `broken`), `deployment_id`, `region`, `national_environment` | to be emitted | Calls of `intelligence.verify_custody_chain` |
