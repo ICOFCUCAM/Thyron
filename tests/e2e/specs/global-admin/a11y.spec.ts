@@ -11,7 +11,7 @@ test('every super administrator screen is accessible, in English and in Arabic (
   await page.screenshot({ path: screenshotPath('overview.png'), fullPage: true });
   await expectAccessible(page);
 
-  const screens: [string | RegExp, string][] = [['Countries', 'Countries and national environments'], ['Registries', 'Registries'], ['Customers', 'Customers']];
+  const screens: [string | RegExp, string][] = [['Countries', 'Countries and national environments'], ['Registries', 'Registries'], ['Customers', 'Customers'], ['Approvers', 'Approval authority']];
   for (const [link, title] of screens) {
     await go(page, link);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeFocused();

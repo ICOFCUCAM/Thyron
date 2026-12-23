@@ -54,13 +54,14 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `licence.issued` | Implemented (M4) | billing | identity, notifications, analytics | `licence_id`, `contract_id`, `licence_model`, `edition`, `term_start`, `term_end` |
 | `licence.entitlement.changed` | Implemented (M4: licence status changes) | billing | all services (entitlement cache) | `licence_id`, `changed_fields` |
 | `commercial.contract.signed` | Implemented (M4) | core-api (staff) | billing, notifications | `contract_id`, `tenant_id`, `approved_by`, `signed_at` |
-| `contract.amended` | Proposed | billing | compliance, notifications | `contract_id`, `amendment_no`, `effective_at` |
-| `maintenance.period.started` | Proposed | billing | notifications | `maintenance_period_id`, `licence_id`, `starts_on`, `ends_on` |
-| `maintenance.period.expiring` | Proposed | billing (scheduler) | notifications | `maintenance_period_id`, `licence_id`, `ends_on`, `days_remaining` |
+| `contract.amended` | Implemented (M18) | database (`commercial.apply_due_amendments`, run by the contract-lifecycle check or by staff) | compliance, notifications | `contract_id`, `tenant_id`, `amendment_id`, `amendment_no`, `effective_at`, `changed` |
+| `maintenance.period.started` | Implemented (M18) | core-api (staff, commercial) | notifications | `maintenance_period_id`, `licence_id`, `contract_id`, `tenant_id`, `period_start`, `period_end`, `covers`. Emitted when the period is recorded |
+| `maintenance.period.expiring` | Implemented (M18) | database (contract-lifecycle check, control plane) | notifications | `renewal_alert_id`, `maintenance_period_id`, `licence_id`, `tenant_id`, `ends_on`, `notice_days`, `days_remaining`. Once per contracted notice window |
+| `licence.renewal_due` | Implemented (M18) | database (contract-lifecycle check, control plane) | notifications | `renewal_alert_id`, `licence_id`, `tenant_id`, `contract_id`, `term_end`, `notice_days`, `days_remaining`. Subscription licences, once per contracted notice window |
 | `deployment.registered` | Implemented (M10) | core-api (staff, commercial) | billing, compliance | `deployment_registration_id`, `tenant_id`, `licence_id`, `commercial_model`, `technical_mode`, `region`, `status`, `global_deployment_id`, the five location lists, `customer_managed_keys`, `vendor_access` |
 | `deployment.status_changed` | Editor (M10) | core-api (staff, commercial) | billing, compliance, operations | `deployment_registration_id`, `tenant_id`, `from`, `to`, `changed_fields`, `reason` |
 | `deployment.changed` | Editor (M10) | core-api (staff, commercial) | compliance, operations | `deployment_registration_id`, `tenant_id`, `status`, `changed_fields`, `previous`, `reason` |
-| `milestone.accepted` | Proposed | billing | billing (invoicing), notifications | `milestone_id`, `contract_id`, `sequence`, `accepted_by`, `accepted_at` |
+| `milestone.accepted` | Implemented (M18) | core-api (customer acceptor, or staff with the customer's signed acceptance) | billing (invoicing), notifications | `milestone_id`, `contract_id`, `tenant_id`, `route`, `accepted_at`, `payment_percentage` |
 | `usage.limit.reached` | Proposed | billing (metering) | notifications, ai-orchestrator, publishing | `licence_id`, `metric`, `period`, `contracted_limit`, `used`, `hard_limit` |
 
 ## Partner programme

@@ -81,6 +81,12 @@ file is `{ "format": "thyron.licence-file/1", "licence": {...}, "signature": {..
   a fresh licence file must be issued. From that day it runs in grace, and 30
   days later it stops, so a site cut off from THYRON cannot run on a suspended
   or terminated contract for longer. Perpetual licences cannot carry it.
+- A perpetual licence may carry `maintenance_until` (M18): the end, exclusive,
+  of its latest maintenance period (`commercial.updates_entitled_until`,
+  migration 0035). `checkUpdateEntitlement(licence, releasedOn)` says whether a
+  release published on that day may be installed: a subscription receives every
+  release; a perpetual licence only those published before `maintenance_until`.
+  The licence itself keeps running without maintenance (C-003).
 - Verification returns `{ valid, reasons, warnings }` and never throws on bad input.
 
 ## Cancellation lists

@@ -1,4 +1,6 @@
 # THYRON commercial standing: licences and customer data exports.
+# The licence series are published by the global control plane's
+# contract-lifecycle check (M18, migration 0035) on every round.
 # Licence standing from commercial.licence_standing() (migration 0024, ADR-0035:
 # a subscription keeps its modules for 30 days after term_end and stops on
 # day 31); renewal alert C-011; data exports due within 30 days (migration
@@ -73,3 +75,33 @@ groups:
           summary: "A customer data export is past its due date in {{ $labels.deployment_id }} ({{ $labels.national_environment }})"
           description: "Tenant {{ $labels.tenant_id }} has a data export request that is not delivered and is past its due_at (30 days from the request; NFR-PO-03; C-010). This breaches the customer's contractual right to its data. The account manager is informed."
           runbook_url: docs/runbooks/data-export-overdue.md
+
+      - alert: ThyronLicenceMaintenanceEnding
+        expr: |
+          (
+            max by (deployment_id, national_environment, licence_id) (thyron_licence_maintenance_end_timestamp_seconds{maintenance_standing="current"}) - time()
+          ) < 7776000
+        for: 1h
+        labels:
+          severity: notice
+          page: "false"
+          team: commercial
+          alert_id: THY-MON-40
+        annotations:
+          summary: "Maintenance of perpetual licence {{ $labels.licence_id }} ends in {{ $value | humanizeDuration }} ({{ $labels.national_environment }})"
+          description: "The perpetual licence's current maintenance period ends within 90 days (specification 11 §4.2, C-003). The licence stays valid without maintenance, but its deployments are entitled only to releases published while maintenance was current. Agree the next period with the customer; the renewal alerts for it are on the Renewals page."
+          runbook_url: docs/runbooks/licence-maintenance-ending.md
+
+      - alert: ThyronCommercialLifecycleCheckStale
+        expr: |
+          (time() - max by (deployment_id) (thyron_commercial_lifecycle_last_run_timestamp_seconds)) > 10800
+        for: 30m
+        labels:
+          severity: sev3
+          page: "false"
+          team: commercial
+          alert_id: THY-MON-41
+        annotations:
+          summary: "The contract-lifecycle check has not run for {{ $value | humanizeDuration }} in {{ $labels.deployment_id }}"
+          description: "No control-plane region has completed the contract-lifecycle check for over three hours (COMMERCIAL_LIFECYCLE_INTERVAL_MS is one hour by default). Until it runs, no renewal alert is raised at its notice window, approved amendments are not applied on their effective date, ended maintenance periods are not marked lapsed or renewed, and the licence series above go stale."
+          runbook_url: docs/runbooks/commercial-lifecycle-check-stale.md

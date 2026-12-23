@@ -65,6 +65,7 @@
   "ui.status.action_required": "يتطلب إجراءً",
   "ui.status.active": "نشط",
   "ui.status.ambiguous": "غير محسوم",
+  "ui.status.applied": "مطبَّق",
   "ui.status.approved": "معتمد",
   "ui.status.archived": "مؤرشف",
   "ui.status.available": "متاح",
@@ -150,5 +151,7 @@
   "ui.toast.dismiss": "إغلاق الرسالة",
   "ui.status.blocked": "محظور",
   "ui.status.executed": "منفّذ",
+  "ui.status.lapsed": "منتهٍ",
+  "ui.status.renewed": "مجدَّد",
   "ui.status.scheduled": "مجدول"
 }

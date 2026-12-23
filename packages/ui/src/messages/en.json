@@ -65,6 +65,7 @@
   "ui.status.action_required": "Action required",
   "ui.status.active": "Active",
   "ui.status.ambiguous": "Ambiguous",
+  "ui.status.applied": "Applied",
   "ui.status.approved": "Approved",
   "ui.status.archived": "Archived",
   "ui.status.available": "Available",
@@ -150,5 +151,7 @@
   "ui.toast.dismiss": "Dismiss message",
   "ui.status.blocked": "Blocked",
   "ui.status.executed": "Executed",
+  "ui.status.lapsed": "Lapsed",
+  "ui.status.renewed": "Renewed",
   "ui.status.scheduled": "Scheduled"
 }

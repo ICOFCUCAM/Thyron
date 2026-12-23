@@ -7,6 +7,7 @@ import { CollectorService } from './intelligence/collectors/collector.service';
 import { TenantDeletionRunner } from './portability/deletion.runner';
 import { DataExportRunner } from './portability/export.runner';
 import { PartnerExpiryRunner } from './global/partner-expiry.runner';
+import { CommercialLifecycleRunner } from './global/commercial-lifecycle.runner';
 import { createApp } from './app';
 import { staffVerifierConfig, TokenVerifier } from './auth/token-verifier';
 import { isControlPlane, loadConfig, platformEnabled } from './config/config';
@@ -35,6 +36,10 @@ async function main() {
   const partnerExpiryPool = config.PARTNER_EXPIRY_DATABASE_URL && config.THYRON_PLANE !== 'data'
     ? new Pool({ connectionString: config.PARTNER_EXPIRY_DATABASE_URL, max: 1, application_name: 'thyron-partner-expiry' }) : null;
   partnerExpiryPool?.on('error', (err) => logger.error({ err }, 'idle partner-expiry database client error'));
+  // The contract-lifecycle check (M18) likewise: its own login, on the control plane (and in development).
+  const commercialLifecyclePool = config.COMMERCIAL_LIFECYCLE_DATABASE_URL && config.THYRON_PLANE !== 'data'
+    ? new Pool({ connectionString: config.COMMERCIAL_LIFECYCLE_DATABASE_URL, max: 1, application_name: 'thyron-commercial-lifecycle' }) : null;
+  commercialLifecyclePool?.on('error', (err) => logger.error({ err }, 'idle contract-lifecycle database client error'));
   // A data plane's workers start only on a deployment registered in their own region (M15).
   if (workerPool && config.THYRON_PLANE === 'data') {
     const problems = await residencyStartupProblems(workerPool, config.THYRON_REGION!, config.THYRON_DEPLOYMENT_CODE ?? null);
@@ -47,7 +52,7 @@ async function main() {
   if (control) metrics.gauge('thyron_control_plane_regions', 'How many regions the global control plane runs in (CONTROL_PLANE_REGIONS)').set(config.CONTROL_PLANE_REGIONS.length);
   const app = await createApp({
     config, logger, pool, verifier: new TokenVerifier(config),
-    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, partnerExpiryPool, metrics,
+    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, partnerExpiryPool, commercialLifecyclePool, metrics,
   });
   await app.listen(config.PORT, '0.0.0.0');
   const sampler = workerPool
@@ -65,8 +70,10 @@ async function main() {
   app.get(TenantDeletionRunner).start(config.TENANT_DELETION_INTERVAL_MS);
   const partnerExpiry = app.get(PartnerExpiryRunner);
   partnerExpiry.start(config.PARTNER_EXPIRY_INTERVAL_MS);
+  const lifecycle = app.get(CommercialLifecycleRunner);
+  lifecycle.start(config.COMMERCIAL_LIFECYCLE_INTERVAL_MS);
   logger.info({ port: config.PORT, plane: config.THYRON_PLANE ?? null, region: config.THYRON_REGION ?? null, global_control_plane: staff,
-    ai_worker: runner.enabled, workers: workerPool !== null, partner_expiry: partnerExpiry.enabled, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
+    ai_worker: runner.enabled, workers: workerPool !== null, partner_expiry: partnerExpiry.enabled, commercial_lifecycle: lifecycle.enabled, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
   const stop = async () => {
     draining.set(1);
     // The sampler uses the workers' pool, which the AI runner ends at shutdown: stop it first.

@@ -322,6 +322,7 @@ SELECT test.fails($$SELECT * FROM commercial.apply_due_amendments('b3500000-0000
 SELECT test.ok((SELECT run_status = 'ran' AND (results ->> 'alerts_opened')::integer >= 2 AND (results ->> 'maintenance_lapsed')::integer = 1
   FROM commercial.run_lifecycle_check('region-a', 0)), 'it runs: alerts at the windows, the ended maintenance period lapses');
 SELECT test.ok((SELECT run_status FROM commercial.run_lifecycle_check('region-b', 3600)) = 'recent', 'a second region within the spacing does nothing');
+SELECT test.ok(commercial.lifecycle_last_run() IS NOT NULL, 'the last run is readable for the staleness alert');
 SELECT test.ok((SELECT standing = 'in_term' AND maintenance_standing = 'not_applicable' AND open_alerts = 1 AND national_environment = 'ZZ' AND last_run_at IS NOT NULL
   FROM commercial.lifecycle_snapshot() WHERE licence_id = 'b3500000-0000-0000-0000-0000000e0001'), 'the licence metrics: standing, alerts and the last run');
 SELECT test.ok((SELECT maintenance_standing = 'current' AND maintenance_end = current_date + 20 AND term_end IS NULL

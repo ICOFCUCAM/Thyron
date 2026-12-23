@@ -14,11 +14,13 @@ export function navigationFor(role: StaffRole): NavEntry[] {
   const tenants = { href: '/tenants', labelKey: 'ga.nav.tenants', match: /^\/tenants/ };
   const registrations = { href: '/registrations', labelKey: 'ga.nav.registrations', match: /^\/registrations/ };
   const partners = { href: '/partners', labelKey: 'ga.nav.partners', match: /^\/(partners|support-arrangements)/ };
+  const renewals = { href: '/renewals', labelKey: 'ga.nav.renewals', match: /^\/renewals/ };
+  const approvers = { href: '/approvers', labelKey: 'ga.nav.approvers', match: /^\/approvers/ };
   switch (role) {
-    case 'platform_super_admin':
+    case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers];
     case 'platform_operator': return [overview, countries, registries, tenants, partners];
     case 'national_admin': return [overview, countries, partners];
-    case 'commercial_admin': return [overview, tenants, registrations, partners];
+    case 'commercial_admin': return [overview, tenants, registrations, renewals, approvers, partners];
   }
 }
 

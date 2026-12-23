@@ -723,6 +723,8 @@ def check_regions(r, overlay, docs, by_kind):
         for e in by_kind.get("ExternalSecret", []):
             if "PARTNER_EXPIRY_DATABASE_URL" in {(x.get("secretKey") or "") for x in (e.get("spec") or {}).get("data") or []}:
                 r.fail("K15", f"{where} {name_of(e)}", "the partner-expiry check runs on the global control plane: a data plane holds no PARTNER_EXPIRY_DATABASE_URL")
+            if "COMMERCIAL_LIFECYCLE_DATABASE_URL" in {(x.get("secretKey") or "") for x in (e.get("spec") or {}).get("data") or []}:
+                r.fail("K15", f"{where} {name_of(e)}", "the contract-lifecycle check runs on the global control plane: a data plane holds no COMMERCIAL_LIFECYCLE_DATABASE_URL")
         check_worker_scaling(r, where, by_kind, worker_cfg)
         return
     # The global control plane.
@@ -758,6 +760,8 @@ def check_regions(r, overlay, docs, by_kind):
     worker_keys = {(x.get("secretKey") or "") for x in ((worker_secret or {}).get("spec") or {}).get("data") or []}
     if "PARTNER_EXPIRY_DATABASE_URL" not in worker_keys:
         r.fail("K16", f"{where} ExternalSecret/worker", "the control plane runs the partner-expiry check: its worker needs PARTNER_EXPIRY_DATABASE_URL, the check's own login")
+    if "COMMERCIAL_LIFECYCLE_DATABASE_URL" not in worker_keys:
+        r.fail("K16", f"{where} ExternalSecret/worker", "the control plane runs the contract-lifecycle check: its worker needs COMMERCIAL_LIFECYCLE_DATABASE_URL, the check's own login")
 
 
 def check_control_planes(r, planes):

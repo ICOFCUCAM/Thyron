@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { addApprover, makeSignable } from './contract-signing';
 import { startHarness, T_A, T_B, W_A1, W_A2, type Harness } from './harness';
 
 // Milestone M4: customer onboarding, organisation structure, agency clients,
@@ -16,6 +17,7 @@ beforeAll(async () => {
       ('11111111-0000-0000-0000-0000000000c1', 'idp|wsadmin-a', 'wsadmin@a.test', 'Workspace admin A');
     INSERT INTO identity.memberships (tenant_id, user_id, workspace_id, role_code) VALUES
       ('${T_A}', '11111111-0000-0000-0000-0000000000c1', '${W_A1}', 'client_admin');`);
+  await addApprover(h);
 });
 afterAll(async () => { await h?.close(); });
 
@@ -193,9 +195,16 @@ describe('commercial administration and module entitlements (F-004, F-005)', () 
     const early = await http().post('/api/v1/global/licences').set(as(await commercial()))
       .send({ contract_id: contract, licence_model: 'subscription', edition: 'agency', licensed_entity: 'Northlight Agency', term_months: 12, term_start: '2027-01-01' }).expect(409);
     expect(early.body.code).toBe('commercial.contract_not_signed');
+    // Who approved is never typed in (migration 0035): it comes from the recorded approvals.
+    expect((await http().patch(`/api/v1/global/contracts/${contract}`).set(as(await commercial()))
+      .send({ status: 'signed', approved_by: 'Commercial and legal', reason: 'Signed by both parties' }).expect(400)).body.code).toBe('request.invalid');
+    expect((await http().patch(`/api/v1/global/contracts/${contract}`).set(as(await commercial()))
+      .send({ status: 'signed', reason: 'Signed by both parties' }).expect(409)).body.code).toBe('commercial.documents_missing');
+    expect((await makeSignable(h, contract, await commercial())).signable).toBe(true);
     const signed = await http().patch(`/api/v1/global/contracts/${contract}`).set(as(await commercial()))
-      .send({ status: 'signed', approved_by: 'Commercial and legal', reason: 'Signed by both parties' }).expect(200);
+      .send({ status: 'signed', reason: 'Signed by both parties' }).expect(200);
     expect(signed.body.data.signed_at).toBeTruthy();
+    expect(signed.body.data.approved_by).toBe('commercial: Counsel (Head of commercial); legal: Counsel (Head of legal)');
     expect((await http().patch(`/api/v1/global/contracts/${contract}`).set(as(await commercial())).send({ total_contract_value_minor: 5, reason: 'Change the price' }).expect(409)).body.code)
       .toBe('commercial.contract_signed');
     const today = new Date().toISOString().slice(0, 10);

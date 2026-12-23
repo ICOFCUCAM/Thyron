@@ -176,7 +176,7 @@ INSERT INTO global.service_level_objectives (code, objective, window_days) VALUE
   ('api-availability', 0.999, 30), ('api-latency-interactive-read', 0.95, 30), ('api-latency-interactive-write', 0.95, 30),
   ('api-latency-search', 0.95, 30), ('api-latency-analytics', 0.95, 30), ('api-latency-async-submission', 0.95, 30),
   ('api-latency-authentication', 0.95, 30), ('publishing-start-delay', 0.95, 30), ('ai-task-queue-latency', 0.95, 30),
-  ('event-delivery', 0.99, 30), ('recovery-point', 0.99, 30), ('audit-chain-integrity', 1, 30), ('data-export-timeliness', 1, 30);
+  ('event-delivery', 0.95, 30), ('recovery-point', 1, 30), ('audit-chain-integrity', 1, 30), ('data-export-timeliness', 1, 30);
 
 DO $$
 DECLARE t text;
@@ -1653,6 +1653,19 @@ BEGIN
 END
 $$;
 REVOKE ALL ON FUNCTION commercial.lifecycle_snapshot() FROM PUBLIC;
+
+-- When the check last ran, from any region (THY-MON-41), even with no licence to report.
+CREATE OR REPLACE FUNCTION commercial.lifecycle_last_run() RETURNS timestamptz
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NOT security.commercial_lifecycle_session() THEN
+    RAISE EXCEPTION 'read by the control plane''s lifecycle login' USING ERRCODE = 'insufficient_privilege', HINT = 'commercial.not_permitted';
+  END IF;
+  RETURN (SELECT max(x.ran_at) FROM global.commercial_lifecycle_runs x);
+END
+$$;
+REVOKE ALL ON FUNCTION commercial.lifecycle_last_run() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION commercial.lifecycle_last_run() TO thyron_commercial_lifecycle;
 GRANT EXECUTE ON FUNCTION commercial.lifecycle_snapshot() TO thyron_commercial_lifecycle;
 GRANT USAGE ON SCHEMA commercial, global, compliance TO thyron_commercial_lifecycle;
 GRANT INSERT ON compliance.audit_events TO thyron_commercial_lifecycle;

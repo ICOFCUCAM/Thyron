@@ -37,6 +37,7 @@ The pack has a country-neutral part, which describes the platform once, and one 
 | [04 — Controls evidence index](04-controls-evidence-index.md) | Each control mapped to its evidence in the repository, for counsel and auditors | All jurisdictions |
 | [05 — Open decisions](05-open-decisions.md) | Decisions the owner must make with counsel, with options and consequences | All jurisdictions |
 | [jurisdictions/TEMPLATE/](jurisdictions/TEMPLATE/README.md) | The question set to complete for any country, and its sign-off record | One copy per jurisdiction |
+| [templates/](templates/README.md) | The fourteen contract document templates of spec 11 §9.1, for counsel to adapt; each requires legal review and sets no governing law or jurisdiction | All jurisdictions |
 | [jurisdictions/us/](jurisdictions/us/README.md) | The United States: the first completed instance of the template | United States |
 | [jurisdictions/gh/](jurisdictions/gh/README.md) | Ghana: the candidate second launch country (M14) | Ghana |
 

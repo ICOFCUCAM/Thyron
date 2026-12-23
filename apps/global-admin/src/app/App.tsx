@@ -4,14 +4,17 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactN
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router';
 import { appCatalogues, staffLocale } from '../i18n/locale.js';
 import { all } from '../lib/load.js';
+import { Approvers } from '../pages/Approvers.js';
 import { Countries } from '../pages/Countries.js';
 import { EnvironmentPage } from '../pages/Environment.js';
 import { NotFound } from '../pages/NotFound.js';
 import { Overview } from '../pages/Overview.js';
 import { PartnerPage, Partners } from '../pages/Partners.js';
 import { RegistrationPage, Registrations } from '../pages/Registrations.js';
+import { Renewals } from '../pages/Renewals.js';
 import { SupportArrangementPage, SupportArrangements } from '../pages/SupportArrangements.js';
 import { Registries } from '../pages/Registries.js';
+import { ContractPage } from '../pages/tenant/ContractLifecycle.js';
 import { TenantPage, Tenants } from '../pages/Tenants.js';
 import { detectAccess, type Access } from './access.js';
 import { SessionProvider } from './session.js';
@@ -145,6 +148,9 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/registries" element={<Registries />} />
               <Route path="/tenants" element={<Tenants />} />
               <Route path="/tenants/:tenantId" element={<TenantPage />} />
+              <Route path="/tenants/:tenantId/contracts/:contractId" element={<ContractPage />} />
+              <Route path="/renewals" element={<Renewals />} />
+              <Route path="/approvers" element={<Approvers />} />
               <Route path="/registrations" element={<Registrations />} />
               <Route path="/registrations/:registrationId" element={<RegistrationPage />} />
               <Route path="/partners" element={<Partners />} />

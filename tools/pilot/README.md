@@ -43,7 +43,7 @@ node tools/pilot/provision.ts ... --secrets-out ./pilot-secrets-2.json
 6. Platform and module availability (`PUT .../platforms/{id}`, `PUT .../modules/{id}`); a module needing legal authorisation is not made available without an approved intelligence-law profile.
 7. Activation once an approved data-protection profile is in force (`POST .../activate`); otherwise the run says it waits for counsel.
 8. Customer onboarded (`POST /global/tenants`); add-ons switched on if listed (`PUT /global/tenants/{id}/addons/own_mention_monitoring`).
-9. Pilot contract in the national environment's currency (`POST`/`PATCH /global/contracts`); signed once `contract.signature` names who approved it; active from its start date.
+9. Pilot contract in the national environment's currency (`POST`/`PATCH /global/contracts`). Once `contract.signature` lists its signed documents, the tool records them (`POST /global/contracts/{id}/documents`) and signs the contract when its approvals are recorded; until then it stops and names the documents and approvals missing (`GET /global/contracts/{id}/lifecycle`). Approvers record their own approvals in the global administration: the tool never approves, and never names an approver (specification 11 §16, migration 0035). Active from its start date.
 10. Subscription licence (`POST /global/licences`) and its terms (`PUT /global/licences/{id}/terms`, added in M12).
 11. Module entitlements, only where the country makes the module available and the customer's category may hold it (`POST /global/entitlements`).
 12. Deployment registration, planned, after the tool's own residency check (`POST /global/deployment-registrations`); the database checks again.

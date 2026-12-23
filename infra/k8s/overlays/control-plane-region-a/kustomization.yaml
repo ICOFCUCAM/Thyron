@@ -75,6 +75,12 @@ patches:
         value:
           secretKey: PARTNER_EXPIRY_DATABASE_URL
           remoteRef: { key: thyron/control-plane, property: PARTNER_EXPIRY_DATABASE_URL }
+      # The contract-lifecycle check (M18): its own login, a member of thyron_commercial_lifecycle only (migration 0035).
+      - op: add
+        path: /spec/data/-
+        value:
+          secretKey: COMMERCIAL_LIFECYCLE_DATABASE_URL
+          remoteRef: { key: thyron/control-plane, property: COMMERCIAL_LIFECYCLE_DATABASE_URL }
   - target: { kind: ConfigMap, name: core-api-config }
     patch: |-
       - op: replace

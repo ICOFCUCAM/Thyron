@@ -660,6 +660,624 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/global/approval-matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval authority matrix and document requirements (11 §16, §9.1)
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getApprovalMatrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/approver-capacities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may approve contracts, in which capacity
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listApproverCapacities"];
+        put?: never;
+        /**
+         * Name a commercial administrator as an approver in one capacity
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["grantApproverCapacity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/approver-capacities/{capacityId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an approver capacity
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["revokeApproverCapacity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a contract stands: documents and approvals still needed
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getContractLifecycle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's documents (11 §9.1), every version
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listContractDocuments"];
+        put?: never;
+        /**
+         * Record a version of a contract document
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. After signature, only under a draft amendment (`409 commercial.amendment_required`).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordContractDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Named approvals of a contract and its amendments, IP schedules and subcontracts
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listContractApprovals"];
+        put?: never;
+        /**
+         * Record your approval or refusal (11 §16)
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. Append-only: the latest decision per capacity counts.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordContractApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/amendments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's amendments, with the values each replaced
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listContractAmendments"];
+        put?: never;
+        /**
+         * Record an amendment (C-008)
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/amendments/{amendmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a draft amendment
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updateContractAmendment"];
+        trace?: never;
+    };
+    "/global/amendments/{amendmentId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an amendment once its approvals are recorded
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. It applies on its effective date, never before.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["approveContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/amendments/{amendmentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an amendment not yet applied
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["cancelContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/amendments/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the contract's approved amendments whose date has come
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. The scheduled lifecycle check does the same every round. Emits `contract.amended` per amendment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["applyDueAmendments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's milestones
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listContractMilestonesForAdmin"];
+        put?: never;
+        /**
+         * Record a milestone (11 §9.4)
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["createContractMilestone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/milestones/{milestoneId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a milestone not yet accepted
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updateContractMilestone"];
+        trace?: never;
+    };
+    "/global/milestones/{milestoneId}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a customer's acceptance from its signed evidence
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. Emits `milestone.accepted`. Milestone invoices wait for acceptance (migration 0004).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordMilestoneAcceptanceWithEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/sla-commitments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's SLA commitments
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listSlaCommitments"];
+        put?: never;
+        /**
+         * Record an SLA commitment, linked to a platform SLO
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. After signature, only under an amendment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordSlaCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/sla-commitments/{commitmentId}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire an SLA commitment
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["retireSlaCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/ip-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's IP schedule (11 §10.3)
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listIpSchedules"];
+        put?: never;
+        /**
+         * Schedule who owns a custom deliverable (11 §10.3)
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordIpSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/ip-schedules/{scheduleId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an IP schedule once its approvals are recorded
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["approveIpSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/ip-schedules/{scheduleId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw an IP schedule
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["withdrawIpSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/subcontracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subcontracting under a contract
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listSubcontracts"];
+        put?: never;
+        /**
+         * Record a subcontract
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordSubcontract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/subcontracts/{subcontractId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, start, end or withdraw a subcontract
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["changeSubcontractStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/licences/{licenceId}/maintenance-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A perpetual licence's maintenance periods
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listMaintenancePeriods"];
+        put?: never;
+        /**
+         * Record a maintenance period (11 §4.2)
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. Emits `maintenance.period.started`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordMaintenancePeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/maintenance-periods/{periodId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a maintenance period
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules. Lapse and renewal are recorded by the scheduled lifecycle check.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["cancelMaintenancePeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/licences/{licenceId}/release-entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which product releases a licence is entitled to (C-003)
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getReleaseEntitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/renewal-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Renewal alerts (C-011)
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listRenewalAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/renewal-alerts/{alertId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge a renewal alert
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Who approves, records or accepts is the signed-in staff member; the database enforces the rules.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["acknowledgeRenewalAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/global/partners": {
         parameters: {
             query?: never;
@@ -2851,8 +3469,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record customer acceptance of a milestone
-         * @description Milestone invoices are refused until acceptance is recorded (E section 9.4).
+         * Record your acceptance of a milestone
+         * @description Milestone invoices are refused until acceptance is recorded (E section 9.4). The acceptor is the signed-in tenant owner or contract manager, as themselves; an accepted milestone is `409 commercial.milestone_accepted`. Emits `milestone.accepted`.
          */
         post: operations["acceptMilestone"];
         delete?: never;
@@ -5409,10 +6027,16 @@ export interface components {
             reference: string;
             /** @enum {string} */
             contract_type: "master_services" | "programme" | "agency_partner" | "enterprise" | "pilot";
+            /**
+             * @description The edition the contract is for: the customer's by default. Its §16 approval authority follows from it.
+             * @enum {string}
+             */
+            edition?: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
             /** @enum {string} */
             status: "draft" | "negotiation" | "signed" | "active" | "expired" | "terminated";
             /** @enum {string} */
-            approval_authority?: "commercial_management" | "commercial_and_legal" | "executive_and_legal" | "board_or_delegated" | "board" | "executive_legal_security";
+            approval_authority?: "commercial_management" | "commercial_and_legal" | "executive_and_legal" | "board_or_delegated" | "board" | "executive_legal_security" | "contract_and_security";
+            /** @description Written by the database from the named approvals when the contract is signed (migration 0035) */
             approved_by?: string | null;
             /** Format: date-time */
             signed_at?: string | null;
@@ -5423,18 +6047,33 @@ export interface components {
             currency: string;
             /** @description Minor currency units */
             total_contract_value_minor?: number | null;
+            /** @description Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment once signed */
+            renewal_notice_days?: number[];
+            /**
+             * Format: uuid
+             * @description Staff only: the commercial administrator who recorded it, never one of its approvers
+             */
+            created_by?: string | null;
             /** Format: date-time */
             created_at?: string;
         };
-        /** @description A contract is recorded as a draft or in negotiation, then signed. */
+        /** @description A contract is recorded as a draft or in negotiation, then signed. Whoever records it never approves it. */
         ContractCreate: {
             /** Format: uuid */
             tenant_id: string;
             reference: string;
             /** @enum {string} */
             contract_type: "master_services" | "programme" | "agency_partner" | "enterprise" | "pilot";
-            /** @enum {string} */
-            approval_authority: "commercial_management" | "commercial_and_legal" | "executive_and_legal" | "board_or_delegated" | "board" | "executive_legal_security";
+            /**
+             * @description Default: the authority the §16 matrix gives the edition (GET /global/approval-matrix). A further authority may be named.
+             * @enum {string}
+             */
+            approval_authority?: "commercial_management" | "commercial_and_legal" | "executive_and_legal" | "board_or_delegated" | "board" | "executive_legal_security" | "contract_and_security";
+            /**
+             * @description Default: the customer's edition
+             * @enum {string}
+             */
+            edition?: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
             /** @enum {string} */
             status?: "draft" | "negotiation";
             /** Format: date */
@@ -5443,22 +6082,29 @@ export interface components {
             term_end?: string;
             currency?: string;
             total_contract_value_minor?: number;
+            /** @description Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment once signed */
+            renewal_notice_days?: number[];
         };
-        /** @description Signing needs approved_by. Once signed, the terms change only by amendment. */
+        /** @description Signing needs the documents the contract type and edition require (`409 commercial.documents_missing`), approved IP schedules and the named approvals its authority needs on its current terms (`409 commercial.approval_required`). Who approved it is written by the database; it is never sent. Once signed, the terms change only by amendment. */
         ContractUpdate: {
             /** @enum {string} */
             status?: "negotiation" | "signed" | "active" | "expired" | "terminated";
-            approved_by?: string;
             /**
              * Format: date-time
              * @description Default: now, when signing
              */
             signed_at?: string;
+            /** @enum {string} */
+            approval_authority?: "commercial_management" | "commercial_and_legal" | "executive_and_legal" | "board_or_delegated" | "board" | "executive_legal_security" | "contract_and_security";
+            /** @enum {string} */
+            edition?: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
             /** Format: date */
             term_start?: string;
             /** Format: date */
             term_end?: string;
             total_contract_value_minor?: number;
+            /** @description Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment once signed */
+            renewal_notice_days?: number[];
             reason: string;
         };
         Licence: {
@@ -5848,32 +6494,666 @@ export interface components {
             /** Format: uuid */
             licence_id: string;
             metric: string;
-            period?: string;
+            /** @enum {string} */
+            period?: "instant" | "day" | "month" | "year";
             contracted_limit: number;
             alert_threshold_pct?: number;
             hard_limit?: boolean;
             used: number;
             limit_reached: boolean;
             alert?: boolean;
+            /**
+             * Format: uuid
+             * @description The contracted limit (commercial.usage_limits)
+             */
+            limit_id?: string;
         };
         Milestone: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             contract_id: string;
+            /**
+             * Format: uuid
+             * @description Staff reads only
+             */
+            tenant_id?: string;
+            sequence: number;
+            name: string;
+            /** @description A contract's milestones add up to at most 100% */
+            payment_percentage: number;
+            acceptance_criteria: string;
+            payment_requires_acceptance?: boolean;
+            /** Format: date */
+            due_on?: string | null;
+            /** Format: date-time */
+            accepted_at?: string | null;
+            /** @description Written by the database: the accepting member and their role, or the THYRON staff member and the evidence */
+            accepted_by?: string | null;
+            /** @enum {string|null} */
+            acceptance_route?: "customer" | "staff_with_evidence" | null;
+            /**
+             * Format: uuid
+             * @description Staff reads only
+             */
+            accepted_by_user?: string | null;
+            /**
+             * Format: uuid
+             * @description Staff reads only
+             */
+            accepted_by_operator?: string | null;
+            acceptance_evidence_ref?: string | null;
+            /** @description Staff reads only */
+            acceptance_evidence_sha256?: string | null;
+            acceptance_note?: string | null;
+            /**
+             * Format: uuid
+             * @description Staff reads only
+             */
+            created_by?: string | null;
+            /**
+             * Format: date-time
+             * @description Staff reads only
+             */
+            created_at?: string;
+        };
+        /** @description The acceptor is the signed-in member, never a name sent: only a tenant-level tenant owner or contract manager (`403 commercial.acceptor_required`). */
+        MilestoneAcceptance: {
+            /** @description The customer's own reference for its acceptance (a signed certificate, a board minute) */
+            evidence_ref?: string;
+            note?: string;
+        };
+        /** @description The approval authority matrix of specification 11 §16, the §9.1 documents each contract type and edition needs, and the platform SLOs: data, changed only by migration. */
+        ApprovalMatrix: {
+            capacities: {
+                /** @enum {string} */
+                code: "commercial" | "legal" | "executive" | "security" | "board";
+                description: string;
+            }[];
+            authorities: {
+                /** @enum {string} */
+                code: "commercial_management" | "commercial_and_legal" | "executive_and_legal" | "board_or_delegated" | "board" | "executive_legal_security" | "contract_and_security";
+                description: string;
+                required_capacities: string[];
+                /** @description An executive approval recorded as delegated, with its delegation reference, counts for the board */
+                delegable_to_executive: boolean;
+            }[];
+            rules: {
+                code: string;
+                decision: string;
+                /** @enum {string} */
+                subject: "contract" | "licence" | "ip_schedule" | "subcontract";
+                /** @description Facts that must match (a list: one of its values) */
+                condition: {
+                    [key: string]: unknown;
+                };
+                /** @enum {string} */
+                authority: "commercial_management" | "commercial_and_legal" | "executive_and_legal" | "board_or_delegated" | "board" | "executive_legal_security" | "contract_and_security";
+                source: string;
+            }[];
+            document_requirements: {
+                /** @enum {string} */
+                required_for: "signature" | "maintenance";
+                contract_type?: string | null;
+                edition?: string | null;
+                document_type: string;
+                source: string;
+            }[];
+            service_level_objectives: {
+                code: string;
+                objective: number;
+                window_days: number;
+            }[];
+        };
+        ApproverCapacity: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            operator_id: string;
+            operator_name?: string | null;
+            /** @enum {string} */
+            capacity: "commercial" | "legal" | "executive" | "security" | "board";
+            title: string;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            /** Format: uuid */
+            granted_by: string;
+            /** Format: date-time */
+            granted_at: string;
+            grant_reason?: string;
+            /** Format: uuid */
+            revoked_by?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            revoke_reason?: string | null;
+        };
+        /** @description Granted by the signed-in super administrator; one active grant per person and capacity. */
+        ApproverCapacityGrant: {
+            /**
+             * Format: uuid
+             * @description An active commercial administrator
+             */
+            operator_id: string;
+            /** @enum {string} */
+            capacity: "commercial" | "legal" | "executive" | "security" | "board";
+            /** @description Their position, for example General Counsel */
+            title: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        ContractLifecycle: {
+            contract: components["schemas"]["Contract"];
+            required_documents: {
+                document_type: string;
+                /** @enum {string} */
+                required_for: "signature" | "maintenance";
+            }[];
+            missing_documents: {
+                signature: string[];
+                maintenance: string[];
+            };
+            approval: {
+                rules: {
+                    rule_code: string;
+                    decision: string;
+                    authority: string;
+                }[];
+                /** @description The matrix's authority for the edition and the one recorded on the contract */
+                authorities: string[];
+                unmet: {
+                    authority: string;
+                    capacity: string;
+                }[];
+                /** @description What approvals are recorded against: the terms and the latest version of each document */
+                terms_digest: string;
+            };
+            draft_ip_schedules: number;
+            signable: boolean;
+        };
+        ContractDocument: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** @enum {string} */
+            document_type: "master_services_agreement" | "software_licence_agreement" | "statement_of_work" | "implementation_acceptance_schedule" | "data_processing_agreement" | "security_data_residency_schedule" | "service_level_agreement" | "maintenance_support_agreement" | "infrastructure_hosting_schedule" | "training_knowledge_transfer_schedule" | "change_control_procedure" | "business_continuity_dr_schedule" | "audit_compliance_schedule" | "exit_transition_schedule";
+            version: number;
+            title?: string | null;
+            /** @description Where the signed document is kept (records system or object store key) */
+            storage_key: string;
+            content_sha256: string;
+            /** Format: uuid */
+            amendment_id?: string | null;
+            note?: string | null;
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description Append-only: each record is a new version, numbered by the database. */
+        ContractDocumentCreate: {
+            /** @enum {string} */
+            document_type: "master_services_agreement" | "software_licence_agreement" | "statement_of_work" | "implementation_acceptance_schedule" | "data_processing_agreement" | "security_data_residency_schedule" | "service_level_agreement" | "maintenance_support_agreement" | "infrastructure_hosting_schedule" | "training_knowledge_transfer_schedule" | "change_control_procedure" | "business_continuity_dr_schedule" | "audit_compliance_schedule" | "exit_transition_schedule";
+            title?: string;
+            storage_key: string;
+            content_sha256: string;
+            /**
+             * Format: uuid
+             * @description Required once the contract is signed: a draft amendment of the contract
+             */
+            amendment_id?: string;
+            note?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        ContractApproval: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** @enum {string} */
+            subject: "contract" | "amendment" | "ip_schedule" | "subcontract";
+            /** Format: uuid */
+            subject_id?: string | null;
+            /** @enum {string} */
+            capacity: "commercial" | "legal" | "executive" | "security" | "board";
+            /** @enum {string} */
+            decision: "approved" | "refused";
+            delegated?: boolean;
+            decision_reference?: string | null;
+            /** Format: uuid */
+            approver_id: string;
+            approver_name: string;
+            approver_title: string;
+            terms_digest: string;
+            note?: string | null;
+            /** Format: date-time */
+            decided_at: string;
+        };
+        /** @description The approver is the signed-in commercial administrator, in a capacity they hold (`403 commercial.capacity_required`); whoever recorded the subject cannot approve it (`409 commercial.two_person_rule`). The database records the digest of the terms approved: a later change makes the approval stale. */
+        ContractApprovalCreate: {
+            /**
+             * @description Default contract
+             * @enum {string}
+             */
+            subject?: "contract" | "amendment" | "ip_schedule" | "subcontract";
+            /**
+             * Format: uuid
+             * @description The amendment, IP schedule or subcontract; omitted for the contract
+             */
+            subject_id?: string;
+            /** @enum {string} */
+            capacity: "commercial" | "legal" | "executive" | "security" | "board";
+            /** @enum {string} */
+            decision: "approved" | "refused";
+            /** @description Executive only: under a recorded delegation of the board */
+            delegated?: boolean;
+            /** @description Required for the board (its resolution or minute) and for a delegated approval */
+            decision_reference?: string;
+            note?: string;
+        };
+        ContractAmendment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            amendment_no: number;
+            /** Format: date */
+            effective_at: string;
+            summary: string;
+            /** @description {"contract": {term_end, total_contract_value_minor, renewal_notice_days}, "licence_terms": [{licence_id, set}]} */
+            changes: {
+                [key: string]: unknown;
+            };
+            /** @description The values the amendment replaced, once applied */
+            previous?: {
+                [key: string]: unknown;
+            } | null;
+            /** @enum {string} */
+            status: "draft" | "approved" | "applied" | "cancelled";
+            /** @description Written by the database from the named approvals */
+            approved_by?: string | null;
+            /** Format: date-time */
+            approved_at?: string | null;
+            /** Format: date-time */
+            applied_at?: string | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
+            cancel_reason?: string | null;
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        /** @description Only a signed or active contract is amended; recorded as a draft, numbered by the database (C-008). */
+        ContractAmendmentCreate: {
+            /** Format: date */
+            effective_at: string;
+            summary: string;
+            /** @description Empty for an amendment that only adds documents, SLA commitments or IP schedules */
+            changes?: {
+                contract?: {
+                    /** Format: date */
+                    term_end?: string;
+                    total_contract_value_minor?: number;
+                    /** @description Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment once signed */
+                    renewal_notice_days?: number[];
+                };
+                licence_terms?: {
+                    /**
+                     * Format: uuid
+                     * @description A licence of this contract with recorded terms
+                     */
+                    licence_id: string;
+                    /** @description Licence terms to set: any of jurisdictions, environments, institutional_users, connected_accounts, api_requests_per_minute, data_limits, affiliates, subcontracting_rights, partner_rights, renewal_terms, support_entitlement, audit_rights */
+                    set: {
+                        [key: string]: unknown;
+                    };
+                }[];
+            };
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        /** @description A draft only; approvals recorded before the change no longer count. */
+        ContractAmendmentUpdate: {
+            /** Format: date */
+            effective_at?: string;
+            summary?: string;
+            /** @description Empty for an amendment that only adds documents, SLA commitments or IP schedules */
+            changes?: {
+                contract?: {
+                    /** Format: date */
+                    term_end?: string;
+                    total_contract_value_minor?: number;
+                    /** @description Renewal notice windows, days before a subscription term or maintenance period ends (default 90 and 30); changed by amendment once signed */
+                    renewal_notice_days?: number[];
+                };
+                licence_terms?: {
+                    /**
+                     * Format: uuid
+                     * @description A licence of this contract with recorded terms
+                     */
+                    licence_id: string;
+                    /** @description Licence terms to set: any of jurisdictions, environments, institutional_users, connected_accounts, api_requests_per_minute, data_limits, affiliates, subcontracting_rights, partner_rights, renewal_terms, support_entitlement, audit_rights */
+                    set: {
+                        [key: string]: unknown;
+                    };
+                }[];
+            };
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        AmendmentsApplied: {
+            /** Format: uuid */
+            contract_id: string;
+            applied: {
+                /** Format: uuid */
+                amendment_id: string;
+                amendment_no: number;
+                /** Format: date */
+                effective_at: string;
+            }[];
+            contract: components["schemas"]["Contract"];
+        };
+        /** @description The contract's milestones add up to at most 100% (`409 commercial.milestones_over_100`). */
+        MilestoneCreate: {
             sequence: number;
             name: string;
             payment_percentage: number;
             acceptance_criteria: string;
+            /** @description Default true */
             payment_requires_acceptance?: boolean;
-            /** Format: date-time */
-            accepted_at?: string | null;
-            accepted_by?: string | null;
+            /** Format: date */
+            due_on?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
         };
-        MilestoneAcceptance: {
-            /** @description Name and role of the customer signatory */
-            accepted_by: string;
-            evidence_ref?: string;
+        /** @description An accepted milestone never changes. */
+        MilestoneUpdate: {
+            sequence?: number;
+            name?: string;
+            payment_percentage?: number;
+            acceptance_criteria?: string;
+            payment_requires_acceptance?: boolean;
+            /** Format: date */
+            due_on?: string | null;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        /** @description THYRON records a customer's acceptance only with its evidence; the recorder is the signed-in staff member. */
+        MilestoneStaffAcceptance: {
+            /** @description Reference of the customer's signed acceptance */
+            evidence_ref: string;
+            evidence_sha256: string;
+            note?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        SlaCommitment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** @description The platform SLO it is measured by */
+            slo_code?: string | null;
+            metric: string;
+            target: string;
+            target_value?: number | null;
+            /** @enum {string|null} */
+            target_unit?: "percent" | "milliseconds" | "seconds" | "minutes" | "hours" | "days" | "count" | null;
+            measurement_period: string;
+            service_credit?: string | null;
+            service_credit_pct?: number | null;
+            /** @enum {string} */
+            status: "active" | "retired";
+            /** Format: uuid */
+            amendment_id?: string | null;
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            recorded_at?: string;
+            /** Format: date-time */
+            retired_at?: string | null;
+            retire_reason?: string | null;
+        };
+        SlaCommitmentCreate: {
+            /** @description One of the platform SLOs (GET /global/approval-matrix) */
+            slo_code?: string;
+            metric: string;
+            target: string;
+            target_value?: number;
+            /** @enum {string} */
+            target_unit?: "percent" | "milliseconds" | "seconds" | "minutes" | "hours" | "days" | "count";
+            measurement_period: string;
+            service_credit?: string;
+            service_credit_pct?: number;
+            /**
+             * Format: uuid
+             * @description Required once the contract is signed
+             */
+            amendment_id?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        SlaCommitmentRetire: {
+            /**
+             * Format: uuid
+             * @description Required once the contract is signed
+             */
+            amendment_id?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        IpSchedule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            deliverable: string;
+            description?: string;
+            /** @enum {string} */
+            ownership: "thyron_retained" | "customer_licensed_internal_use" | "assigned_to_customer";
+            reusable_platform_improvement?: boolean;
+            licence_terms?: string | null;
+            licence_back?: string | null;
+            valuation_reference?: string | null;
+            agreement_reference?: string | null;
+            agreement_sha256?: string | null;
+            /** @enum {string} */
+            status: "draft" | "approved" | "withdrawn";
+            /** Format: uuid */
+            amendment_id?: string | null;
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            recorded_at?: string;
+            /** Format: date-time */
+            approved_at?: string | null;
+            approved_by?: string | null;
+            /** Format: date-time */
+            withdrawn_at?: string | null;
+            withdraw_reason?: string | null;
+        };
+        /** @description An assignment needs its written agreement (reference and SHA-256) and a separate valuation (§10.3), and the board's approval (§16). */
+        IpScheduleCreate: {
+            deliverable: string;
+            description: string;
+            /** @enum {string} */
+            ownership: "thyron_retained" | "customer_licensed_internal_use" | "assigned_to_customer";
+            /** @description Reusable platform improvements stay with THYRON (thyron_retained) */
+            reusable_platform_improvement?: boolean;
+            /** @description Required for customer_licensed_internal_use */
+            licence_terms?: string;
+            licence_back?: string;
+            valuation_reference?: string;
+            agreement_reference?: string;
+            agreement_sha256?: string;
+            /**
+             * Format: uuid
+             * @description Required once the contract is signed
+             */
+            amendment_id?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        Subcontract: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            subcontractor_name: string;
+            /** Format: uuid */
+            partner_id?: string | null;
+            services: ("implementation" | "integration" | "hosting" | "managed_operations" | "support" | "training" | "development")[];
+            scope?: string;
+            /** @enum {string} */
+            customer_data_access: "none" | "metadata" | "customer_data";
+            locations?: string[];
+            security_obligations?: string;
+            /** @description Customer data, hosting or managed operations make it major (§16) */
+            major: boolean;
+            /** @enum {string} */
+            status: "draft" | "approved" | "active" | "ended" | "withdrawn";
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            recorded_at?: string;
+            /** Format: date-time */
+            approved_at?: string | null;
+            approved_by?: string | null;
+            /** Format: date-time */
+            status_changed_at?: string;
+            status_reason?: string | null;
+        };
+        SubcontractCreate: {
+            subcontractor_name: string;
+            /**
+             * Format: uuid
+             * @description A registered certified partner, if it is one
+             */
+            partner_id?: string;
+            services: ("implementation" | "integration" | "hosting" | "managed_operations" | "support" | "training" | "development")[];
+            scope: string;
+            /** @enum {string} */
+            customer_data_access: "none" | "metadata" | "customer_data";
+            locations?: string[];
+            security_obligations: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        /** @description draft to approved (with the approvals the matrix needs) or withdrawn; approved to active (under a signed contract) or withdrawn; active to ended. */
+        SubcontractStatusChange: {
+            /** @enum {string} */
+            status: "approved" | "active" | "ended" | "withdrawn";
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        MaintenancePeriod: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            licence_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            fee_percentage: number;
+            /** Format: date */
+            period_start: string;
+            /**
+             * Format: date
+             * @description Exclusive
+             */
+            period_end: string;
+            covers: ("security_updates" | "defect_corrections" | "minor_releases" | "compatibility_updates" | "technical_support")[];
+            /** @enum {string} */
+            status: "active" | "lapsed" | "renewed" | "cancelled";
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            recorded_at?: string;
+            /** Format: date-time */
+            status_changed_at?: string;
+            status_reason?: string | null;
+        };
+        /** @description Perpetual licences only, under the contract's recorded Maintenance and Support Agreement; periods never overlap. */
+        MaintenancePeriodCreate: {
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            fee_percentage: number;
+            /** @description Default: all five */
+            covers?: ("security_updates" | "defect_corrections" | "minor_releases" | "compatibility_updates" | "technical_support")[];
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        /** @description A perpetual licence stays valid without maintenance; it is entitled to the releases its maintenance covered (C-003). */
+        ReleaseEntitlements: {
+            /** Format: uuid */
+            licence_id: string;
+            /** @enum {string} */
+            licence_model: "subscription" | "perpetual";
+            licensed_version_scope?: string | null;
+            /** @enum {string} */
+            maintenance_standing: "not_applicable" | "none" | "current" | "lapsed";
+            /** Format: date */
+            updates_entitled_until?: string | null;
+            versions: {
+                /** Format: uuid */
+                product_version_id: string;
+                version: string;
+                channel?: string;
+                /** Format: date-time */
+                released_at: string;
+                /** @enum {string} */
+                entitlement: "entitled" | "not_entitled" | "licence_inactive" | "not_released";
+            }[];
+        };
+        /** @description Raised by the scheduled contract-lifecycle check at the contract's renewal notice windows (C-011); closed by it as renewed or lapsed. */
+        RenewalAlert: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id: string;
+            /** Format: uuid */
+            licence_id: string;
+            /** Format: uuid */
+            contract_id: string;
+            licence_model: string;
+            edition: string;
+            /** @enum {string} */
+            subject: "licence_term" | "maintenance_period";
+            /** Format: uuid */
+            maintenance_period_id?: string | null;
+            /** Format: date */
+            due_at: string;
+            notice_days?: number | null;
+            /** @enum {string} */
+            status: "open" | "acknowledged" | "renewed" | "lapsed";
+            /** Format: date-time */
+            raised_at: string;
+            /** Format: uuid */
+            acknowledged_by?: string | null;
+            /** Format: date-time */
+            acknowledged_at?: string | null;
+            /** Format: date-time */
+            closed_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When the scheduled lifecycle check last ran
+             */
+            last_check_at?: string | null;
         };
         /** @description Recorded with status `pending`; a second person activates it through the verify operation. */
         LegalAuthorisationCreate: {
@@ -7786,6 +9066,102 @@ export interface components {
             data: components["schemas"]["DeploymentRegistrationChange"][];
             meta: components["schemas"]["Meta"];
         };
+        ApprovalMatrixEnvelope: {
+            data: components["schemas"]["ApprovalMatrix"];
+            meta: components["schemas"]["Meta"];
+        };
+        ApproverCapacityListEnvelope: {
+            data: components["schemas"]["ApproverCapacity"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ApproverCapacityEnvelope: {
+            data: components["schemas"]["ApproverCapacity"];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractLifecycleEnvelope: {
+            data: components["schemas"]["ContractLifecycle"];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractDocumentListEnvelope: {
+            data: components["schemas"]["ContractDocument"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractDocumentEnvelope: {
+            data: components["schemas"]["ContractDocument"];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractApprovalListEnvelope: {
+            data: components["schemas"]["ContractApproval"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractApprovalEnvelope: {
+            data: components["schemas"]["ContractApproval"];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractAmendmentListEnvelope: {
+            data: components["schemas"]["ContractAmendment"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractAmendmentEnvelope: {
+            data: components["schemas"]["ContractAmendment"];
+            meta: components["schemas"]["Meta"];
+        };
+        AmendmentsAppliedEnvelope: {
+            data: components["schemas"]["AmendmentsApplied"];
+            meta: components["schemas"]["Meta"];
+        };
+        MilestoneListEnvelope: {
+            data: components["schemas"]["Milestone"][];
+            meta: components["schemas"]["Meta"];
+        };
+        MilestoneEnvelope: {
+            data: components["schemas"]["Milestone"];
+            meta: components["schemas"]["Meta"];
+        };
+        SlaCommitmentListEnvelope: {
+            data: components["schemas"]["SlaCommitment"][];
+            meta: components["schemas"]["Meta"];
+        };
+        SlaCommitmentEnvelope: {
+            data: components["schemas"]["SlaCommitment"];
+            meta: components["schemas"]["Meta"];
+        };
+        IpScheduleListEnvelope: {
+            data: components["schemas"]["IpSchedule"][];
+            meta: components["schemas"]["Meta"];
+        };
+        IpScheduleEnvelope: {
+            data: components["schemas"]["IpSchedule"];
+            meta: components["schemas"]["Meta"];
+        };
+        SubcontractListEnvelope: {
+            data: components["schemas"]["Subcontract"][];
+            meta: components["schemas"]["Meta"];
+        };
+        SubcontractEnvelope: {
+            data: components["schemas"]["Subcontract"];
+            meta: components["schemas"]["Meta"];
+        };
+        MaintenancePeriodListEnvelope: {
+            data: components["schemas"]["MaintenancePeriod"][];
+            meta: components["schemas"]["Meta"];
+        };
+        MaintenancePeriodEnvelope: {
+            data: components["schemas"]["MaintenancePeriod"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReleaseEntitlementsEnvelope: {
+            data: components["schemas"]["ReleaseEntitlements"];
+            meta: components["schemas"]["Meta"];
+        };
+        RenewalAlertListEnvelope: {
+            data: components["schemas"]["RenewalAlert"][];
+            meta: components["schemas"]["Meta"];
+        };
+        RenewalAlertEnvelope: {
+            data: components["schemas"]["RenewalAlert"];
+            meta: components["schemas"]["Meta"];
+        };
         PartnerListEnvelope: {
             data: components["schemas"]["Partner"][];
             meta: components["schemas"]["Meta"];
@@ -8100,14 +9476,6 @@ export interface components {
         };
         UsageStatusListEnvelope: {
             data: components["schemas"]["UsageStatus"][];
-            meta: components["schemas"]["Meta"];
-        };
-        MilestoneListEnvelope: {
-            data: components["schemas"]["Milestone"][];
-            meta: components["schemas"]["Meta"];
-        };
-        MilestoneEnvelope: {
-            data: components["schemas"]["Milestone"];
             meta: components["schemas"]["Meta"];
         };
         OwnMentionTermEnvelope: {
@@ -9879,6 +11247,1371 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getApprovalMatrix: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalMatrixEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listApproverCapacities: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only grants in this status */
+                status?: "active" | "revoked";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproverCapacityListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    grantApproverCapacity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproverCapacityGrant"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproverCapacityEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokeApproverCapacity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                capacityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproverCapacityEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getContractLifecycle: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractLifecycleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listContractDocuments: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDocumentListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordContractDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractDocumentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDocumentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listContractApprovals: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractApprovalListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordContractApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractApprovalCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractApprovalEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listContractAmendments: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendmentListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractAmendmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendmentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractAmendmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendmentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    approveContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendmentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    cancelContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendmentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    applyDueAmendments: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmendmentsAppliedEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listContractMilestonesForAdmin: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createContractMilestone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MilestoneCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateContractMilestone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                milestoneId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MilestoneUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordMilestoneAcceptanceWithEvidence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                milestoneId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MilestoneStaffAcceptance"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSlaCommitments: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaCommitmentListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordSlaCommitment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaCommitmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaCommitmentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    retireSlaCommitment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                commitmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaCommitmentRetire"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaCommitmentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listIpSchedules: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpScheduleListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordIpSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IpScheduleCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpScheduleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    approveIpSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpScheduleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    withdrawIpSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpScheduleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSubcontracts: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubcontractListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordSubcontract: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubcontractCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubcontractEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    changeSubcontractStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                subcontractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubcontractStatusChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubcontractEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMaintenancePeriods: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                licenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePeriodListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordMaintenancePeriod: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                licenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenancePeriodCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePeriodEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    cancelMaintenancePeriod: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                periodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePeriodEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getReleaseEntitlements: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                licenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseEntitlementsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listRenewalAlerts: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this customer's records */
+                tenant_id?: string;
+                /** @description Only alerts in this status */
+                status?: "open" | "acknowledged" | "renewed" | "lapsed";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalAlertListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    acknowledgeRenewalAlert: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalAlertEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -15100,6 +17833,8 @@ export interface operations {
                 /** @description Opaque cursor from meta.next_cursor */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
+                /** @description Only this contract's milestones */
+                contract_id?: string;
             };
             header?: {
                 /** @description Correlation id */
