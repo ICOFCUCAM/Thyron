@@ -118,7 +118,7 @@ thyron/
 │   ├── ui/                    design system: tokens, accessible React components, bindings of web-core
 │   └── web-core/              typed API client, OIDC sign-in, locale and formatting (no React)
 ├── database/
-│   ├── migrations/            0001–0039 on this date
+│   ├── migrations/            0001–0041 on this date
 │   ├── scripts/               reset-db.sh
 │   └── tests/                 SQL test files, run.sh, restore_check.sh, fixtures/
 ├── infra/                     (the baseline calls it infrastructure/)
