@@ -286,6 +286,8 @@ SELECT test.ok((SELECT (data->>'observations')::int >= 6 AND data->'alerts_by_se
   'counting observations and alerts, naming no subject and no observation');
 SELECT test.fails($$SELECT analytics.record_metric('voter_turnout', '{}', 1, now())$$, '23514', 'only the catalogue''s metrics are recorded');
 SELECT test.fails($$SELECT analytics.record_metric('reach', '{"person_id": "x"}', 1, now())$$, '23514', 'metrics are never per person');
+-- In the account's own workspace (migration 0033).
+SELECT test.as_actor('thyron_worker', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', NULL);
 SELECT test.succeeds($$SELECT analytics.record_metric('reach', '{"account_id": "a0000000-0000-0000-0000-00000000ac01"}', 1200, now())$$,
   'the worker records an account''s reach');
 SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a002', '11111111-0000-0000-0000-0000000016e1');

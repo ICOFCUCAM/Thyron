@@ -3,8 +3,9 @@
 // Creates, in one workspace: 1,000 verified, connected official accounts,
 // 100 dashboard users (analyst), 10 authors, 10 publishing operators, one
 // editorial manager, approved content items for publishing bursts, and 30
-// days of platform metrics; and, for a local stack, signs test tokens with
-// a key of its own and serves its JWKS. Synthetic data only: never run it
+// days of platform metrics per account and per item; and, for a local
+// stack, a publication history of the items and test tokens signed with a
+// key of its own, whose JWKS it serves. Synthetic data only: never run it
 // against a database that holds customer data.
 //
 // Runs with Node 22's type stripping (no build step):
@@ -39,6 +40,7 @@ const FIXTURE_TENANT = 'a0000000-0000-0000-0000-000000000000';
 const FIXTURE_WORKSPACE = 'a0000000-0000-0000-0000-00000000a001';
 const FIXTURE_LICENCE = 'a0000000-0000-0000-0000-0000000e0001';
 /** A login for a local core-api, member of thyron_app as in production. Local development value only. */
+const PUBLISHED_PER_ITEM = 10;
 const LOCAL_APP_LOGIN = { user: 'thyron_load_app', password: 'load-local-only' };
 
 function options(argv: string[]) {
@@ -146,7 +148,31 @@ async function seed(o: Record<string, string | boolean>) {
     await c.query(`INSERT INTO analytics.metrics (tenant_id, workspace_id, metric_code, dimension, value, measured_at)
       SELECT $1, $2, m, jsonb_build_object('account_id', a), (random() * 5000)::int, date_trunc('day', now()) - make_interval(days => d)
         FROM unnest($3::uuid[]) a, generate_series(0, 29) d, unnest(ARRAY['impressions', 'engagements']) m`, [tenant, workspace, accounts]);
+    // And per content item.
+    await c.query(`INSERT INTO analytics.metrics (tenant_id, workspace_id, metric_code, dimension, value, measured_at)
+      SELECT $1, $2, m, jsonb_build_object('asset_id', a), (random() * 5000)::int, date_trunc('day', now()) - make_interval(days => d)
+        FROM unnest($3::uuid[]) a, generate_series(0, 29) d, unnest(ARRAY['impressions', 'engagements']) m`, [tenant, workspace, assets]);
+    let published = 0;
+    if (o.reset) {
+      // Local only: a publication history for the analytics counts, each item published to PUBLISHED_PER_ITEM accounts within the
+      // period. Written past the tables' own rules (only the publishing worker may complete a job or write a receipt), so never in
+      // an environment.
+      await c.query('SET LOCAL session_replication_role = replica');
+      published = (await c.query(`WITH j AS (
+          INSERT INTO publishing.jobs (tenant_id, workspace_id, version_id, account_id, approval_id, idempotency_key, status, created_by, created_at, started_at, finished_at)
+          SELECT $1, $2, x.v, ($5::uuid[])[(1 + (x.o * ${PUBLISHED_PER_ITEM} + k) % cardinality($5::uuid[]))::int], x.p, 'load-history-' || x.o || '-' || k, 'completed', $6,
+                 t, t, t
+            FROM unnest($3::uuid[], $4::uuid[]) WITH ORDINALITY AS x(v, p, o), generate_series(0, ${PUBLISHED_PER_ITEM - 1}) k,
+                 LATERAL (SELECT now() - make_interval(hours => ((x.o * 7 + k * 13) % 696)::int)) AS tt(t)
+          RETURNING id, created_at)
+        INSERT INTO publishing.receipts (tenant_id, workspace_id, job_id, external_post_id, published_at)
+        SELECT $1, $2, id, 'load-history-' || id, created_at FROM j`,
+        [tenant, workspace, versions, approvals, accounts, people.find((p) => p.role === 'publishing_operator')!.id])).rowCount ?? 0;
+      await c.query('SET LOCAL session_replication_role = origin');
+    }
     await c.query('COMMIT');
+    // Statistics as a database in steady state has them (autovacuum would gather them later).
+    await c.query('ANALYZE analytics.metrics, publishing.jobs, publishing.receipts, accounts.social_accounts, content.assets, content.versions');
 
     if (o.reset) {
       await c.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${LOCAL_APP_LOGIN.user}') THEN
@@ -176,7 +202,7 @@ async function seed(o: Record<string, string | boolean>) {
     }
     writeFileSync(join(out, 'tokens.json'), JSON.stringify(data));
     process.stdout.write(`seeded ${database}: ${accounts.length} accounts, ${people.length} users (${nDashboard} dashboard), ${nItems} approved items, ` +
-      `${accounts.length * 60} metric rows\nwrote ${join(out, 'tokens.json')}${o['no-tokens'] ? ' (no tokens)' : ` and ${join(out, 'jwks.json')}`}\n`);
+      `${(accounts.length + nItems) * 60} metric rows, ${published} past publications\nwrote ${join(out, 'tokens.json')}${o['no-tokens'] ? ' (no tokens)' : ` and ${join(out, 'jwks.json')}`}\n`);
     if (o.reset) {
       process.stdout.write(`local core-api: DATABASE_URL=postgres://${LOCAL_APP_LOGIN.user}:${LOCAL_APP_LOGIN.password}@<host>:<port>/${database}\n`);
     }

@@ -115,9 +115,9 @@ export class AnalyticsController {
         `SELECT a.id AS asset_id,
                 (SELECT count(*) FROM publishing.receipts x JOIN publishing.jobs j ON j.id = x.job_id JOIN content.versions v ON v.id = j.version_id
                   WHERE v.asset_id = a.id AND x.published_at >= now() - make_interval(days => $1))::int AS publications,
-                (SELECT sum(m.value) FROM analytics.metrics m WHERE m.tenant_id = a.tenant_id AND m.dimension ? 'asset_id' AND m.dimension->>'asset_id' = a.id::text AND m.metric_code = 'impressions'
+                (SELECT sum(m.value) FROM analytics.metrics m WHERE m.tenant_id = a.tenant_id AND m.workspace_id = a.workspace_id AND m.asset_id = a.id AND m.metric_code = 'impressions'
                   AND m.measured_at >= now() - make_interval(days => $1)) AS impressions,
-                (SELECT sum(m.value) FROM analytics.metrics m WHERE m.tenant_id = a.tenant_id AND m.dimension ? 'asset_id' AND m.dimension->>'asset_id' = a.id::text AND m.metric_code = 'engagements'
+                (SELECT sum(m.value) FROM analytics.metrics m WHERE m.tenant_id = a.tenant_id AND m.workspace_id = a.workspace_id AND m.asset_id = a.id AND m.metric_code = 'engagements'
                   AND m.measured_at >= now() - make_interval(days => $1)) AS engagements, now() AS last_updated
            FROM content.assets a WHERE ($2::uuid IS NULL OR a.id > $2::uuid) ORDER BY a.id LIMIT $3`, [days, after, limit + 1])).rows;
     });
@@ -177,11 +177,11 @@ export class AnalyticsController {
       `SELECT s.id AS account_id,
               (SELECT count(*) FROM publishing.receipts x JOIN publishing.jobs j ON j.id = x.job_id
                 WHERE j.account_id = s.id AND x.published_at >= now() - make_interval(days => $1))::int AS publications,
-              (SELECT sum(m.value) FROM analytics.metrics m WHERE m.tenant_id = s.tenant_id AND m.dimension ? 'account_id' AND m.dimension->>'account_id' = s.id::text AND m.metric_code = 'impressions'
+              (SELECT sum(m.value) FROM analytics.metrics m WHERE m.tenant_id = s.tenant_id AND m.workspace_id = s.workspace_id AND m.account_id = s.id AND m.metric_code = 'impressions'
                 AND m.measured_at >= now() - make_interval(days => $1)) AS impressions,
-              (SELECT sum(m.value) FROM analytics.metrics m WHERE m.tenant_id = s.tenant_id AND m.dimension ? 'account_id' AND m.dimension->>'account_id' = s.id::text AND m.metric_code = 'engagements'
+              (SELECT sum(m.value) FROM analytics.metrics m WHERE m.tenant_id = s.tenant_id AND m.workspace_id = s.workspace_id AND m.account_id = s.id AND m.metric_code = 'engagements'
                 AND m.measured_at >= now() - make_interval(days => $1)) AS engagements,
-              (SELECT max(m.measured_at) FROM analytics.metrics m WHERE m.tenant_id = s.tenant_id AND m.dimension ? 'account_id' AND m.dimension->>'account_id' = s.id::text) AS measured_at, now() AS now
+              (SELECT max(m.measured_at) FROM analytics.metrics m WHERE m.tenant_id = s.tenant_id AND m.workspace_id = s.workspace_id AND m.account_id = s.id) AS measured_at, now() AS now
          FROM accounts.social_accounts s
         WHERE ($2::uuid IS NULL OR s.id > $2::uuid) AND ($3::uuid IS NULL OR s.id = $3::uuid) ORDER BY s.id LIMIT $4`, [days, after, only, limit])).rows;
   }

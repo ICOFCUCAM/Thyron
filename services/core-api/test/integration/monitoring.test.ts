@@ -51,6 +51,40 @@ describe('analytics (F-012)', () => {
     expect((await http().get('/api/v1/analytics/overview?period=custom').set(as(t, W_A1))).status).toBe(400);
   });
 
+  it('sums each account\'s and each item\'s metrics of the period in their own workspace only (migration 0033)', async () => {
+    const A_ACCOUNT = 'a0000000-0000-0000-0000-00000000ac01';
+    const A_ITEM = 'a0000000-0000-0000-0000-00000000c001';
+    const t = await tok('idp|analyst-a1');
+    const before = await http().get(`/api/v1/analytics/accounts/${A_ACCOUNT}`).set(as(t, W_A1));
+    expect(before.body.data).toMatchObject({ source: 'thyron', metrics: { impressions: null, engagements: null } });
+    // As the analytics collectors would have written them (superuser, past record_metric's own checks), with rows that must not count.
+    await h.admin.query(`INSERT INTO analytics.metrics (tenant_id, workspace_id, metric_code, dimension, value, measured_at) VALUES
+      ($1, $2, 'impressions', jsonb_build_object('account_id', $4::text), 100, now() - interval '1 day'),
+      ($1, $2, 'impressions', jsonb_build_object('account_id', $4::text, 'platform', 'x'), 20, now() - interval '20 days'),
+      ($1, $2, 'impressions', jsonb_build_object('account_id', $4::text), 7, now() - interval '40 days'),
+      ($1, $2, 'engagements', jsonb_build_object('account_id', $4::text, 'asset_id', $5::text), 9, now() - interval '2 days'),
+      ($1, $2, 'impressions', jsonb_build_object('asset_id', $5::text), 300, now() - interval '3 days'),
+      ($1, $2, 'impressions', jsonb_build_object('account_id', upper($4::text)), 1000, now() - interval '1 day'),
+      ($1, $3, 'impressions', jsonb_build_object('account_id', $4::text, 'asset_id', $5::text), 5000, now() - interval '1 day'),
+      ($6, $7, 'impressions', jsonb_build_object('account_id', $4::text, 'asset_id', $5::text), 9000, now() - interval '1 day')`,
+    [TENANT, W_A1, W_A2, A_ACCOUNT, A_ITEM, 'b0000000-0000-0000-0000-000000000000', 'b0000000-0000-0000-0000-00000000b001']);
+    const one = await http().get(`/api/v1/analytics/accounts/${A_ACCOUNT}`).set(as(t, W_A1));
+    expect(one.status).toBe(200);
+    expect(one.body.data).toMatchObject({ account_id: A_ACCOUNT, period: 'last_30_days', source: 'platform_api',
+      metrics: { publications: 0, impressions: 120, engagements: 9 } });
+    const week = await http().get(`/api/v1/analytics/accounts?period=last_7_days`).set(as(t, W_A1));
+    expect(week.body.data).toEqual([expect.objectContaining({ account_id: A_ACCOUNT, metrics: { publications: 0, impressions: 100, engagements: 9 } })]);
+    const items = await http().get('/api/v1/analytics/content').set(as(t, W_A1));
+    expect(items.status).toBe(200);
+    expect(items.body.data.find((r: { asset_id: string }) => r.asset_id === A_ITEM)).toMatchObject({ impressions: 300, engagements: 9, publications: 0 });
+    // Another workspace of the same tenant neither sees the account nor counts its rows for it.
+    const t2 = await tok('idp|analyst-a2');
+    expect((await http().get(`/api/v1/analytics/accounts/${A_ACCOUNT}`).set(as(t2))).status).toBe(404);
+    const a2 = await http().get('/api/v1/analytics/content').set(as(t2));
+    expect(a2.body.data.map((r: { asset_id: string }) => r.asset_id)).not.toContain(A_ITEM);
+    await h.admin.query(`DELETE FROM analytics.metrics WHERE dimension ? 'account_id' OR dimension ? 'asset_id'`);
+  });
+
   it('builds a report from the catalogue with only aggregates of the workspace\'s own data', async () => {
     const t = await tok('idp|analyst-a1');
     const body = { workspace_id: W_A1, report_type: 'communications_summary', title: 'December summary' };
