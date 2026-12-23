@@ -16,7 +16,8 @@
     "apps/agency-portal",
     "services/core-api",
     "services/hybrid-link",
-    "apps/global-admin"
+    "apps/global-admin",
+    "apps/web"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",

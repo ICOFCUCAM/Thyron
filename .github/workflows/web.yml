@@ -65,6 +65,17 @@ jobs:
       - name: Build web packages and applications
         if: steps.present.outputs.workspaces != ''
         run: npm run build ${{ steps.present.outputs.workspaces }} --if-present
+      - name: Public website server and image (apps/web; headers on every response, caching, real 404s)
+        if: hashFiles('apps/web/package.json') != ''
+        env:
+          THYRON_WEB_SITE_URL: http://127.0.0.1:18080
+          THYRON_WEB_INDEXING: allow
+          THYRON_WEB_SECURITY_CONTACT: mailto:security@thyron.example
+        run: |
+          npm run build -w @thyron/web
+          python3 -I apps/web/test/test_nginx.py
+          docker build -f apps/web/Dockerfile -t thyron/web:ci .
+          THYRON_WEB_IMAGE=thyron/web:ci python3 -I apps/web/test/test_nginx.py
       - name: Development sign-in provider tests
         run: npm test --prefix tools/dev-idp
       - name: Build the core API (the e2e stack runs the built service)
@@ -101,6 +112,14 @@ jobs:
         env:
           THYRON_E2E_WEB_SERVER: nginx
         run: npx playwright test -c playwright.global-admin.config.ts --trace off
+      - name: End-to-end tests of the public website (every page and language, axe, right to left)
+        if: hashFiles('apps/web/package.json') != ''
+        env:
+          THYRON_WEB_SITE_URL: http://127.0.0.1:18080
+          THYRON_WEB_INDEXING: allow
+        run: |
+          npm run build -w @thyron/web
+          cd tests/e2e && npx playwright test -c playwright.web.config.ts --trace off
       - name: Keep the e2e logs and report
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

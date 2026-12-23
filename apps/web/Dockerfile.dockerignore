@@ -1,0 +1,5 @@
+# Build context for apps/web/Dockerfile: the server configuration and the built site only.
+**
+!apps/web/nginx/nginx.conf
+!apps/web/nginx/security-headers.conf
+!apps/web/dist/**
