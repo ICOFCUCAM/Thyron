@@ -474,5 +474,8 @@
   "app.join.tokenHint": "43 letters, digits, hyphens or underscores.",
   "app.join.tokenShape": "This is not an invitation code: check that you copied all of it.",
   "app.join.accept": "Join",
-  "app.join.joined": "You joined the organisation."
+  "app.join.joined": "You joined the organisation.",
+  "app.nav.notifications": "Notification choices",
+  "app.notifications.title": "Notification choices",
+  "app.notifications.description": "How your notices arrive, per kind. Notices about severe incidents and a suspension of publishing are always shown."
 }

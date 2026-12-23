@@ -1,6 +1,6 @@
 # THYRON event catalogue
 
-Every event is carried in the envelope defined by [`event-envelope.schema.json`](event-envelope.schema.json) and written to `events.outbox` in the same transaction as the state change ([migration 0007](../../../database/migrations/0007_analytics_compliance_events.sql)). The relay publishes each event to NATS JetStream on subject `thyron.<event_type>`, partitioned by tenant. Consumers are idempotent: they record each processed event id in `events.processed_events`. After 5 failed deliveries a message goes to the dead-letter stream and raises alert ALR-04 ([specification 23](../../../docs/spec/23-operations.md)).
+Every event is carried in the envelope defined by [`event-envelope.schema.json`](event-envelope.schema.json) and written to `events.outbox` in the same transaction as the state change ([migration 0007](../../../database/migrations/0007_analytics_compliance_events.sql)). The outbox relay (M18, `services/core-api/src/events/relay.ts`, migration 0038) delivers each event at least once, in order per aggregate, to the in-process subscribers (the notifications service) and to any message-broker adapter a deployment supplies (none is built in; a broker such as NATS JetStream would receive subject `<event_type>` with the event id as message id). Consumers are idempotent: they record each processed event id in `events.processed_events`. After 5 failed deliveries (exponential back-off) an event is set aside in `events.dead_letters`, raises alert ALR-04 ([specification 23](../../../docs/spec/23-operations.md)) and is replayed or discarded by THYRON staff.
 
 Status values:
 
@@ -207,6 +207,18 @@ Implemented in M9 part 1 ([ADR-0032](../../../docs/spec/adr/0032-monitoring-and-
 Implemented in M9 part 2 ([ADR-0033](../../../docs/spec/adr/0033-cases-evidence-and-court-export.md)): the case, finding, evidence and export events above. An integrity failure is announced after the refusal, in a transaction of its own, with the incident declared for it.
 
 Implemented in M9 part 3 ([ADR-0034](../../../docs/spec/adr/0034-incidents-and-compliance-operations.md)): the three incident events above, and `compliance.case.opened` and `.closed`, `compliance.dsr.received`, `compliance.legal_hold.placed` and `.released`, and `compliance.audit_chain.broken`. `incident.declared` is announced for incidents people declare; an integrity incident is announced by `intelligence.evidence.integrity_failed`, which names it.
+
+## Platform operations (M18)
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `intelligence.authorisation.expiring` | Implemented (M18) | intelligence (scheduled expiry check, worker) | notifications (who recorded and verified it, authorisation officers) | `authorisation_id`, `reference`, `valid_until`, `days_remaining`, `threshold_days` (30 or 7). Once per threshold |
+| `organisation.tenant.publishing_suspended` | Implemented (M18) | organisation (tenant owner) or core-api (staff) | publishing (no job queued or started), notifications (tenant owners) | `suspended`, `by_staff` |
+| `organisation.tenant.publishing_resumed` | Implemented (M18) | organisation or core-api (staff) | publishing, notifications | `suspended`, `by_staff` |
+| `compliance.staff_access.granted` | Implemented (M18) | core-api (staff, second super administrator) | notifications (tenant owners, compliance officers) | `grant_id`, `scopes`, `expires_at`. Tenant event: the customer is told of THYRON staff access (NFR-SE-09) |
+| `compliance.dsr.subject_erased` | Implemented (M18) | compliance (core-api) | notifications, analytics | `data_subject_request_id`, `identity_anonymised` |
+
+The notifications service turns these and earlier events into notices by `notifications.rules` (migration 0038): `publishing.job.failed` (outcome `failed` and not retried, or `ambiguous`) for the job's requester; `content.review.requested` for the workspace's deciders; `content.approved` and `content.rejected` for the review's requester; `incident.declared` and `incident.severity.changed` at SEV1 or SEV2 for the incident's responders (always in the application); `intelligence.authorisation.expiring`; `organisation.tenant.publishing_suspended`; `compliance.staff_access.granted`; and, where a commercial producer emits it, `commercial.renewal_alert.raised` (`licence.renewal_due`, for the tenant owner, contract manager and licence administrator). Staff notices (dead letters, access requests and decisions) are written by the database functions themselves (`global.staff_notifications`), not through the outbox.
 
 ## Versioning rules
 

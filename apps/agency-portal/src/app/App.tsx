@@ -15,6 +15,7 @@ import { JoinPage } from '../pages/Join.js';
 import { JobDetailPage } from '../pages/JobDetail.js';
 import { LicencePage } from '../pages/Licence.js';
 import { NotFoundPage } from '../pages/NotFound.js';
+import { NotificationsPage } from '../pages/Notifications.js';
 import { PeoplePage } from '../pages/People.js';
 import { StructurePage } from '../pages/Structure.js';
 import { loadSession, SessionProvider } from './Session.js';
@@ -114,6 +115,7 @@ function SignedIn({ api, auth, onMfa }: { api: ApiClient; auth: Auth; onMfa: (e:
             <Route path="/calendar/jobs/:workspaceId/:jobId" element={<JobDetailPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/licence" element={<LicencePage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </ErrorBoundary>

@@ -57,6 +57,12 @@ import { ContractLifecycleController } from './global/contract-lifecycle.control
 import { COMMERCIAL_LIFECYCLE_POOL, COMMERCIAL_LIFECYCLE_SETTINGS, CommercialLifecycleRunner } from './global/commercial-lifecycle.runner';
 import { CommercialLifecycleController } from './organisation/commercial-lifecycle.controller';
 import { OwnMentionController } from './intelligence/own-mention.controller';
+import { PlatformOperationsController } from './global/operations.controller';
+import { ComplianceOperationsController } from './compliance/operations.controller';
+import { OPERATIONS_SETTINGS, OperationsRunner } from './compliance/operations.runner';
+import { EVENT_SUBSCRIBERS, OutboxRelay, RELAY_POOL, RELAY_SETTINGS, type EventSubscriber } from './events/relay';
+import { EMAIL_ADAPTER, NotificationsSubscriber, type EmailAdapter } from './notifications/notifications';
+import { NotificationsController, StaffNotificationsController } from './notifications/notifications.controller';
 
 export interface AppDeps {
   config: AppConfig;
@@ -82,6 +88,12 @@ export interface AppDeps {
   metrics?: MetricsRegistry;
   /** Public-information collector types (M17, migration 0034). Default: feed, web page and platform API (adapters from configuration). */
   collectors?: Collector[];
+  /** The outbox relay's own login (M18; a member of thyron_relay). Without it, no relay runs here. */
+  relayPool?: Pool | null;
+  /** Further subscribers of the relay, after the built-in notifications service (for example brokerSubscriber(adapter)). */
+  eventSubscribers?: EventSubscriber[];
+  /** Notification e-mail (M18). None is built in: without an adapter, no e-mail is queued or sent. */
+  emailAdapter?: EmailAdapter | null;
 }
 
 /**
@@ -98,7 +110,8 @@ export class AppModule {
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
         TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController,
-        ContractLifecycleController, CommercialLifecycleController, OwnMentionController],
+        ContractLifecycleController, CommercialLifecycleController, OwnMentionController, NotificationsController, StaffNotificationsController,
+        PlatformOperationsController, ComplianceOperationsController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -136,6 +149,17 @@ export class AppModule {
         { provide: COMMERCIAL_LIFECYCLE_POOL, useValue: deps.commercialLifecyclePool ?? null },
         { provide: COMMERCIAL_LIFECYCLE_SETTINGS, useValue: { region: deps.config.THYRON_REGION ?? null, minSpacingSeconds: commercialLifecycleSpacingSeconds(deps.config) } },
         CommercialLifecycleRunner,
+        { provide: EMAIL_ADAPTER, useValue: deps.emailAdapter ?? null },
+        { provide: RELAY_POOL, useValue: deps.relayPool ?? null },
+        { provide: RELAY_SETTINGS, useValue: { batch: deps.config.RELAY_BATCH, maxAttempts: deps.config.RELAY_MAX_ATTEMPTS, backoffSeconds: deps.config.RELAY_BACKOFF_SECONDS } },
+        { provide: EVENT_SUBSCRIBERS, useValue: [
+          ...(deps.workerPool ? [new NotificationsSubscriber(deps.workerPool, Boolean(deps.emailAdapter), deps.logger)] : []),
+          ...(deps.eventSubscribers ?? []),
+        ] },
+        OutboxRelay,
+        { provide: OPERATIONS_SETTINGS, useValue: { expiryIntervalMs: deps.config.AUTHORISATION_EXPIRY_INTERVAL_MS, retentionIntervalMs: deps.config.RETENTION_INTERVAL_MS,
+          retentionBatch: deps.config.RETENTION_BATCH, emailIntervalMs: deps.config.NOTIFICATION_EMAIL_INTERVAL_MS } },
+        OperationsRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_GUARD, useClass: TenantRateLimitGuard },

@@ -1,4 +1,4 @@
-import { AppShell, Badge, SignOutButton, TableReflowProvider, useAuth, useI18n, type NavItem } from '@thyron/ui';
+import { AppShell, Badge, NotificationCenter, SignOutButton, TableReflowProvider, useAuth, useI18n, type NavItem, type Notice } from '@thyron/ui';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { allows } from '../lib/roles.js';
@@ -29,7 +29,33 @@ export function useNavigation(): NavEntry[] {
     { path: '/analytics', labelKey: 'app.nav.analytics', visible: s.moduleAvailable('analytics') && s.can('getAnalyticsOverview') },
     // Licence and usage is the organisation's, so only its organisation-wide roles count.
     { path: '/licence', labelKey: 'app.nav.licence', visible: allows('getCapacity', s.tenantRoles) },
+    { path: '/notifications', labelKey: 'app.nav.notifications', visible: true },
   ];
+}
+
+/** Where a notice leads in this portal: its workspace's job or account, else nowhere (the notice says enough). */
+export function noticeHref(n: Notice & { workspace_id?: string | null }): string | null {
+  if (n.subject_type === 'publishing_job' && n.workspace_id && n.subject_id) return `/calendar/jobs/${n.workspace_id}/${n.subject_id}`;
+  if (n.subject_type === 'tenant') return '/';
+  return null;
+}
+
+/** The notification centre: the member's notices for the workspace shown, and organisation-wide ones. */
+function Notifications() {
+  const s = useSession();
+  const navigate = useNavigate();
+  const ws = s.workspaceId;
+  return (
+    <NotificationCenter
+      key={ws ?? ''}
+      source={{
+        list: async (unread, signal) => (await s.api.page('/notifications', { query: { limit: 30, ...(unread ? { unread: true } : {}) }, workspaceId: ws, ...(signal ? { signal } : {}) })).items,
+        summary: (signal) => s.api.get('/notifications/summary', { workspaceId: ws, ...(signal ? { signal } : {}) }),
+        markRead: (id) => s.api.post('/notifications/{notificationId}/read', { path: { notificationId: id }, workspaceId: ws }),
+        markAllRead: () => s.api.post('/notifications/read-all', { workspaceId: ws }),
+      }}
+      hrefFor={noticeHref} onNavigate={(href) => { void navigate(href); }} />
+  );
 }
 
 function isCurrent(path: string, pathname: string) {
@@ -85,6 +111,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {workspaceOptions.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
             </div>
+            <Notifications />
             <LanguagePicker />
             <span className="app-user">
               <span className="app-user__name">{state.user?.name ?? s.me.user.display_name}</span>

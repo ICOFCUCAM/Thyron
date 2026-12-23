@@ -5,9 +5,11 @@ import { BrowserRouter, Route, Routes, useNavigate } from 'react-router';
 import { appCatalogues, staffLocale } from '../i18n/locale.js';
 import { all } from '../lib/load.js';
 import { Approvers } from '../pages/Approvers.js';
+import { Controls } from '../pages/Controls.js';
 import { Countries } from '../pages/Countries.js';
 import { EnvironmentPage } from '../pages/Environment.js';
 import { NotFound } from '../pages/NotFound.js';
+import { Operations } from '../pages/Operations.js';
 import { Overview } from '../pages/Overview.js';
 import { Finance } from '../pages/Finance.js';
 import { PriceCatalogue, PriceCatalogueVersionPage } from '../pages/PriceCatalogue.js';
@@ -162,6 +164,8 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/finance" element={<Finance />} />
               <Route path="/price-catalogue" element={<PriceCatalogue />} />
               <Route path="/price-catalogue/:versionId" element={<PriceCatalogueVersionPage />} />
+              <Route path="/operations" element={<Operations />} />
+              <Route path="/controls" element={<Controls />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </ErrorBoundary>

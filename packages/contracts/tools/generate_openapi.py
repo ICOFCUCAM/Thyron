@@ -1277,7 +1277,8 @@ ERR = {'400': 'BadRequest', '401': 'Unauthorized', '403': 'Forbidden', '404': 'N
        '413': 'PayloadTooLarge', '415': 'UnsupportedMediaType'}
 
 def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=None, status='200', lst=False, idem=False,
-       desc=None, query=None, errors=('400', '401', '403', '404', '429'), ws=True, source='F', staff=False):
+       desc=None, query=None, errors=('400', '401', '403', '404', '429'), ws=True, source='F', staff=False, arr=False):
+    # arr: the whole (small) collection in one answer, a list envelope without cursor parameters (M18).
     params = [{'$ref': '#/components/parameters/RequestId'}]
     if ws: params.append({'$ref': '#/components/parameters/WorkspaceId'})
     if idem: params.append({'$ref': '#/components/parameters/IdempotencyKey'})
@@ -1310,9 +1311,9 @@ def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=No
     if resp is None:
         rs[status] = {'description': 'Done', 'headers': hdr}
     else:
-        nm = resp + ('List' if lst else '') + 'Envelope'
+        nm = resp + ('List' if lst or arr else '') + 'Envelope'
         if nm not in S:
-            S[nm] = envlist(resp) if lst else env(resp)
+            S[nm] = envlist(resp) if lst or arr else env(resp)
         if status == '201':
             hdr = dict(hdr); hdr['Location'] = {'$ref': '#/components/headers/Location'}
         rs[status] = {'description': {'200': 'OK', '201': 'Created', '202': 'Accepted'}[status], 'headers': hdr,
@@ -2372,6 +2373,146 @@ for (pth, meth, nm, sch) in [('/global/price-catalogue-items/{itemId}/bands/{cur
     for prm in paths[pth][meth]['parameters']:
         if prm.get('name') == nm: prm['schema'] = sch
 
+# ---------------------------------------------------------------- platform operations (M18, migration 0038)
+PO = 'editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)'
+SEVERITY = E('info', 'warning', 'critical')
+S['Notification'] = obj({'id': T('uuid'), 'workspace_id': NUL(T('uuid')), 'kind': T('text', example='publishing.failed'), 'severity': SEVERITY,
+    'subject_type': T('text'), 'subject_id': T('uuid'), 'params': T('json', description='Identifiers, codes and dates from the event; never content'),
+    'created_at': T('ts'), 'read_at': NUL(T('ts'))}, ['id', 'kind', 'severity', 'subject_type', 'subject_id', 'params', 'created_at'],
+    'A notice for the caller, rendered by the application in the reader\'s language from `kind` and `params`.')
+S['NotificationSummary'] = obj({'unread': T('int'), 'unread_critical': T('int')}, ['unread', 'unread_critical'])
+S['NotificationsMarked'] = obj({'marked': T('int')}, ['marked'])
+S['NotificationPreference'] = obj({'kind': T('text'), 'severity': SEVERITY, 'mandatory': T('bool', description='Always delivered in the application (SEV1 and SEV2 incidents)'),
+    'email_default': T('bool'), 'in_app': T('bool'), 'email': T('bool'), 'chosen': T('bool', description='The caller has made a choice for this kind')},
+    ['kind', 'severity', 'mandatory', 'in_app', 'email'])
+S['NotificationPreferenceChange'] = obj({'in_app': T('bool'), 'email': T('bool', description='Used only where the deployment has an e-mail adapter')}, ['in_app', 'email'])
+S['NotificationPreferenceSaved'] = obj({'kind': T('text'), 'in_app': T('bool'), 'email': T('bool'), 'updated_at': T('ts')}, ['kind', 'in_app', 'email'])
+S['StaffNotification'] = obj({'id': T('uuid'), 'kind': T('text', example='events.dead_lettered'), 'severity': SEVERITY, 'subject_type': T('text'), 'subject_id': T('uuid'),
+    'params': T('json'), 'created_at': T('ts'), 'read_at': NUL(T('ts'))}, ['id', 'kind', 'severity', 'subject_type', 'subject_id', 'created_at'])
+ACCESS_SCOPES = ('support_read', 'event_replay', 'tenant_deletion')
+GRANT_ST = ('requested', 'approved', 'expired', 'lapsed', 'refused', 'revoked')
+S['StaffAccessRequest'] = obj({'tenant_id': T('uuid'), 'scopes': {'type': 'array', 'items': E(*ACCESS_SCOPES), 'minItems': 1, 'maxItems': 3},
+    'reason': T('text', minLength=10, maxLength=1000), 'duration_minutes': T('int', minimum=15, maximum=240, description='At most 4 hours (NFR-SE-09)')},
+    ['tenant_id', 'scopes', 'reason', 'duration_minutes'],
+    'support_read: the customer\'s support summary; event_replay: its dead letters\' payloads and replay; tenant_deletion: scheduling its deletion.')
+S['StaffAccessDecision'] = obj({'approve': T('bool'), 'reason': T('text', minLength=5, maxLength=500)}, ['approve', 'reason'])
+S['StaffAccessGrant'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'tenant_name': T('text'), 'requested_by': T('uuid'), 'scopes': {'type': 'array', 'items': E(*ACCESS_SCOPES)},
+    'reason': T('text'), 'duration_minutes': T('int'), 'requested_at': T('ts'), 'decided_by': NUL(T('uuid')), 'decided_at': NUL(T('ts')), 'decision_reason': NUL(T('text')),
+    'starts_at': NUL(T('ts')), 'expires_at': NUL(T('ts')), 'revoked_by': NUL(T('uuid')), 'revoked_at': NUL(T('ts')), 'revoke_reason': NUL(T('text')), 'status': E(*GRANT_ST)},
+    ['id', 'tenant_id', 'requested_by', 'scopes', 'reason', 'duration_minutes', 'requested_at', 'status'],
+    'lapsed: not decided within 24 hours; expired: past expires_at. Never deleted.')
+S['TenantStaffAccessGrant'] = obj({'id': T('uuid'), 'scopes': {'type': 'array', 'items': E(*ACCESS_SCOPES)}, 'reason': T('text'), 'duration_minutes': T('int'),
+    'requested_at': T('ts'), 'decided_at': NUL(T('ts')), 'decision_reason': NUL(T('text')), 'starts_at': NUL(T('ts')), 'expires_at': NUL(T('ts')),
+    'revoked_at': NUL(T('ts')), 'revoke_reason': NUL(T('text')), 'status': E(*GRANT_ST)}, ['id', 'scopes', 'reason', 'requested_at', 'status'],
+    'THYRON staff access to the caller\'s tenant: what, why and for how long.')
+S['TenantSupportSummary'] = obj({'tenant_id': T('uuid'), 'tenant': T('json'), 'workspaces': T('json'), 'memberships': T('json'), 'accounts': T('json'),
+    'publishing_jobs_7d': T('json'), 'ai_tasks_7d': T('json'), 'open_incidents': T('json'), 'events': T('json')}, ['tenant_id'],
+    'Counts and states only: no content, credentials or people\'s details.')
+S['DeadLetter'] = obj({'id': T('uuid'), 'event_id': T('uuid'), 'tenant_id': NUL(T('uuid')), 'event_type': T('text'), 'aggregate_type': T('text'), 'aggregate_id': T('uuid'),
+    'attempts': T('int'), 'last_error': NUL(T('text')), 'dead_at': T('ts'), 'status': E('open', 'replayed', 'discarded'), 'resolved_by': NUL(T('uuid')),
+    'resolved_at': NUL(T('ts')), 'resolution_reason': NUL(T('text'))}, ['id', 'event_id', 'event_type', 'aggregate_type', 'aggregate_id', 'attempts', 'dead_at', 'status'])
+S['DeadLetterPayload'] = obj({'id': T('uuid'), 'payload': T('json')}, ['id', 'payload'])
+S['PublishingSuspension'] = obj({'suspended': T('bool'), 'reason': NUL(T('text')), 'suspended_at': NUL(T('ts')),
+    'by_staff': T('bool', description='Suspended by THYRON; only THYRON lifts it')}, ['suspended', 'by_staff'])
+S['PublishingSuspensionChange'] = obj({'suspended': T('bool'), 'reason': T('text', minLength=5, maxLength=500)}, ['suspended', 'reason'])
+S['TenantPublishingSuspension'] = obj({'tenant_id': T('uuid'), 'suspended': T('bool'), 'reason': T('text'), 'by_staff': T('bool')}, ['tenant_id', 'suspended', 'reason', 'by_staff'])
+S['SubjectSearch'] = obj({'email': T('text', format='email', maxLength=320), 'user_id': T('uuid'), 'name': T('text', minLength=3, maxLength=200,
+    description='Searched in observation summaries (public-source monitoring)')}, (), 'At least one identifier.')
+S['SubjectLocation'] = obj({'data_class': E(*DATA_CLASSES), 'table_name': T('text'), 'records': T('int'), 'ids': T('texts', description='At most 200')},
+    ['data_class', 'table_name', 'records', 'ids'])
+S['SubjectSearchResult'] = obj({'request_id': T('uuid'), 'action_id': T('uuid'), 'user_ids': T('texts'), 'results': {'type': 'array', 'items': ref('SubjectLocation')}},
+    ['request_id', 'action_id', 'user_ids', 'results'])
+S['SubjectExportRequest'] = obj({'email': T('text', format='email', maxLength=320), 'user_id': T('uuid')}, (), 'At least one identifier.')
+S['SubjectExport'] = obj({'request_id': T('uuid'), 'format': E('jsonl'), 'records': T('int'), 'sha256': T('sha'),
+    'body': T('text', description='JSON Lines: one {"table", "record"} object per line')}, ['request_id', 'format', 'records', 'sha256', 'body'])
+S['SubjectErasureRequest'] = obj({'user_id': T('uuid'), 'confirm': {'type': 'boolean', 'enum': [True]}}, ['user_id', 'confirm'])
+S['SubjectErasure'] = obj({'request_id': T('uuid'), 'user_id': T('uuid'), 'memberships_revoked': T('int'), 'invitations_erased': T('int'),
+    'notifications_deleted': T('int'), 'preferences_deleted': T('int'), 'identity_anonymised': T('bool', description='False when the person belongs to another customer'),
+    'kept': T('texts'), 'kept_reason': T('text')}, ['request_id', 'user_id', 'identity_anonymised'])
+S['DsrAction'] = obj({'id': T('uuid'), 'action': E('located', 'exported', 'erased'), 'performed_by': T('uuid'), 'performed_at': T('ts'), 'summary': T('json')},
+    ['id', 'action', 'performed_by', 'performed_at', 'summary'])
+S['RetentionRun'] = obj({'id': T('uuid'), 'run_id': T('uuid'), 'data_class': E(*DATA_CLASSES), 'retention_days': NUL(T('int')), 'policy_id': NUL(T('uuid')),
+    'action': E('delete', 'anonymise', 'archive', 'review', 'delegated', 'none'), 'eligible': T('int'), 'deleted': T('int'), 'anonymised': T('int'),
+    'held': T('int', description='Kept under a legal hold'), 'ran_at': T('ts')}, ['id', 'run_id', 'data_class', 'action', 'eligible', 'deleted', 'anonymised', 'held', 'ran_at'],
+    'review: 22 §4 deletes this class only after review; delegated: the intelligence maintenance round applies it.')
+S['RetentionReview'] = obj({'id': T('uuid'), 'data_class': E(*DATA_CLASSES), 'cutoff': T('date'), 'eligible': T('int'), 'held': T('int'), 'raised_at': T('ts'),
+    'updated_at': T('ts'), 'status': E('open', 'resolved'), 'resolved_by': NUL(T('uuid')), 'resolved_at': NUL(T('ts')), 'resolution': NUL(T('text'))},
+    ['id', 'data_class', 'cutoff', 'eligible', 'status'])
+S['RetentionReviewResolution'] = obj({'resolution': T('text', minLength=5, maxLength=2000)}, ['resolution'])
+S['ReasonOnly'] = obj({'reason': T('text', minLength=5, maxLength=500)}, ['reason'])
+
+ALL_CUSTOMERS = ['any_authenticated']
+op('get', '/notifications', 'listNotifications', 'My notifications', 'Notifications', ALL_CUSTOMERS, lst=True, resp='Notification', ws=True, source=PO,
+   query=[q('unread', T('bool'), 'Only unread (true) or read (false)')], desc='Newest first: the caller\'s own notices in the workspace they work in, and tenant-wide ones.')
+op('get', '/notifications/summary', 'getNotificationSummary', 'Unread notification counts', 'Notifications', ALL_CUSTOMERS, resp='NotificationSummary', source=PO)
+op('post', '/notifications/{notificationId}/read', 'markNotificationRead', 'Mark a notification read', 'Notifications', ALL_CUSTOMERS, resp='Notification', source=PO)
+op('post', '/notifications/read-all', 'markAllNotificationsRead', 'Mark all my notifications read', 'Notifications', ALL_CUSTOMERS, resp='NotificationsMarked', source=PO)
+op('get', '/notifications/preferences', 'listNotificationPreferences', 'My notification preferences', 'Notifications', ALL_CUSTOMERS, resp='NotificationPreference', arr=True,
+   ws=False, source=PO, desc='Every kind, with its default and the caller\'s choice. Not paginated.')
+op('put', '/notifications/preferences/{kind}', 'setNotificationPreference', 'Choose how a kind of notification arrives', 'Notifications', ALL_CUSTOMERS,
+   body='NotificationPreferenceChange', resp='NotificationPreferenceSaved', ws=False, source=PO,
+   desc='A mandatory kind cannot be switched off in the application (`409 notifications.mandatory`); an unknown kind is `409 notifications.kind_unknown`.')
+paths['/notifications/preferences/{kind}']['put']['parameters'] = [p if p.get('name') != 'kind' else
+    {'name': 'kind', 'in': 'path', 'required': True, 'schema': {'type': 'string', 'pattern': '^[a-z][a-z_]*(\\.[a-z_]+)+$'}} for p in paths['/notifications/preferences/{kind}']['put']['parameters']]
+STAFF_ALL = ['platform_super_admin', 'platform_operator', 'national_admin', 'commercial_admin']
+op('get', '/global/notifications', 'listStaffNotifications', 'My staff notifications', 'Global', STAFF_ALL, lst=True, resp='StaffNotification', ws=False, staff=True,
+   source=PO, query=[q('unread', T('bool'), 'Only unread (true) or read (false)')], desc='Dead letters, access requests and their decisions.')
+op('get', '/global/notifications/summary', 'getStaffNotificationSummary', 'Unread staff notification counts', 'Global', STAFF_ALL, resp='NotificationSummary', ws=False,
+   staff=True, source=PO)
+op('post', '/global/notifications/{notificationId}/read', 'markStaffNotificationRead', 'Mark a staff notification read', 'Global', STAFF_ALL, resp='StaffNotification',
+   ws=False, staff=True, source=PO)
+op('post', '/global/notifications/read-all', 'markAllStaffNotificationsRead', 'Mark all my staff notifications read', 'Global', STAFF_ALL, resp='NotificationsMarked',
+   ws=False, staff=True, source=PO)
+PLAT = ['platform_super_admin', 'platform_operator']
+op('post', '/global/access-grants', 'requestStaffAccess', 'Ask for just-in-time access to one customer', 'Global', PLAT, body='StaffAccessRequest', resp='StaffAccessGrant',
+   status='201', ws=False, staff=True, source=PO, desc='At most 4 hours, for named purposes, with a reason (NFR-SE-09, THR-054). A second super administrator decides; '
+   'refused when there is none (`409 global.access_no_approver`). The super administrators are notified.')
+op('get', '/global/access-grants', 'listStaffAccessGrants', 'Just-in-time access requests and grants', 'Global', PLAT, lst=True, resp='StaffAccessGrant', ws=False, staff=True,
+   source=PO, query=[q('status', E(*GRANT_ST), 'Filter'), q('tenant_id', T('uuid'), 'Filter')])
+op('post', '/global/access-grants/{grantId}/decision', 'decideStaffAccess', 'Approve or refuse an access request', 'Global', ['platform_super_admin'],
+   body='StaffAccessDecision', resp='StaffAccessGrant', ws=False, staff=True, source=PO,
+   desc='Never by the requester (`403 global.two_person_rule`); once, within 24 hours (`409 global.access_not_open`). An approval starts the grant now and '
+   'emits `compliance.staff_access.granted` to the customer.')
+op('post', '/global/access-grants/{grantId}/revocation', 'revokeStaffAccess', 'End a live grant early', 'Global', PLAT, body='ReasonOnly', resp='StaffAccessGrant',
+   ws=False, staff=True, source=PO, desc='By its holder or a super administrator.')
+op('get', '/global/tenants/{tenantId}/support', 'getTenantSupportSummary', 'Support summary of one customer', 'Global', PLAT, resp='TenantSupportSummary', ws=False,
+   staff=True, source=PO, desc='Needs the caller\'s live `support_read` grant (`403 global.access_grant_required`). Audited.')
+op('get', '/global/dead-letters', 'listDeadLetters', 'Events the relay set aside', 'Global', PLAT, lst=True, resp='DeadLetter', ws=False, staff=True, source=PO,
+   query=[q('status', E('open', 'replayed', 'discarded'), 'Filter')], desc='After the retry limit (NFR-RL-05, ALR-04). Metadata only.')
+op('get', '/global/dead-letters/{deadLetterId}/payload', 'getDeadLetterPayload', 'The payload of a dead letter', 'Global', PLAT, resp='DeadLetterPayload', ws=False,
+   staff=True, source=PO, desc='A customer\'s event needs the caller\'s live `event_replay` grant for that customer. Audited.')
+op('post', '/global/dead-letters/{deadLetterId}/replay', 'replayDeadLetter', 'Deliver a dead letter again', 'Global', PLAT, body='ReasonOnly', resp='DeadLetter', ws=False,
+   staff=True, source=PO, desc='From the start, before the later events of its aggregate; consumers are idempotent. A customer\'s event needs a live `event_replay` grant.')
+op('post', '/global/dead-letters/{deadLetterId}/discard', 'discardDeadLetter', 'Discard a dead letter', 'Global', PLAT, body='ReasonOnly', resp='DeadLetter', ws=False,
+   staff=True, source=PO, desc='Final; the event stays in the outbox, undelivered.')
+op('put', '/global/tenants/{tenantId}/publishing-suspension', 'setTenantPublishingSuspension', 'Suspend or resume a customer\'s publishing', 'Global', PLAT,
+   body='PublishingSuspensionChange', resp='TenantPublishingSuspension', ws=False, staff=True, source=PO,
+   desc='Containment (spec 19 §9): stops activity and reads nothing, so it needs no grant. The customer cannot lift a THYRON suspension. '
+   'Emits `organisation.tenant.publishing_suspended` or `organisation.tenant.publishing_resumed`.')
+op('get', '/publishing/suspension', 'getPublishingSuspension', 'Whether publishing is suspended for the customer', 'Publishing', ALL_CUSTOMERS, resp='PublishingSuspension',
+   ws=False, source=PO)
+op('put', '/publishing/suspension', 'setPublishingSuspension', 'Suspend or resume all publishing for the customer', 'Publishing', ['tenant_owner'],
+   body='PublishingSuspensionChange', resp='PublishingSuspension', ws=False, source=PO,
+   desc='The customer\'s kill switch: no job is queued or started while it is on. A THYRON suspension is lifted only by THYRON (`403 publishing.suspended_by_staff`).')
+op('post', '/compliance/data-subject-requests/{requestId}/subject-search', 'locateDataSubject', 'Locate the subject\'s data', 'Compliance', CO, body='SubjectSearch',
+   resp='SubjectSearchResult', ws=False, source=PO, desc='Counts and record ids by data class, for a verified request in progress (`409 compliance.identity_unverified`). '
+   'Recorded on the request; the identifiers are not written to the audit log.')
+op('post', '/compliance/data-subject-requests/{requestId}/subject-export', 'exportDataSubject', 'Export the subject\'s records (JSON Lines)', 'Compliance', CO,
+   body='SubjectExportRequest', resp='SubjectExport', ws=False, source=PO, desc='For access and portability requests (`409 compliance.dsr_type`). Recorded with its hash.')
+op('post', '/compliance/data-subject-requests/{requestId}/erasure', 'eraseDataSubject', 'Erase the subject', 'Compliance', CO, body='SubjectErasureRequest',
+   resp='SubjectErasure', ws=False, source=PO, desc='For erasure requests. Revokes the person\'s memberships, invitations, notices and preferences here and, if they belong '
+   'to no other customer, removes their identity; approvals, publication records and the audit trail keep the pseudonymous id (spec 22 §4). Never the last tenant owner '
+   '(`409 organisation.last_owner`). Emits `compliance.dsr.subject_erased`.')
+op('get', '/compliance/data-subject-requests/{requestId}/actions', 'listDsrActions', 'Steps taken on a request', 'Compliance', CR, resp='DsrAction', arr=True, ws=False, source=PO)
+op('get', '/compliance/retention-runs', 'listRetentionRuns', 'What the retention rounds did', 'Compliance', CR, lst=True, resp='RetentionRun', ws=False, source=PO,
+   desc='One row per data class per nightly round (NFR-PR-04). Nothing under a legal hold is changed; it is counted as held.')
+op('get', '/compliance/retention-reviews', 'listRetentionReviews', 'Data past its period awaiting review', 'Compliance', CR, resp='RetentionReview', arr=True, ws=False, source=PO,
+   query=[q('open', T('bool'), 'Open (true) or resolved (false)')])
+op('post', '/compliance/retention-reviews/{reviewId}/resolution', 'resolveRetentionReview', 'Resolve a retention review', 'Compliance', CO, body='RetentionReviewResolution',
+   resp='RetentionReview', ws=False, source=PO)
+op('get', '/compliance/staff-access-grants', 'listTenantStaffAccess', 'THYRON staff access to this tenant', 'Compliance', ['tenant_owner', 'compliance_officer', 'auditor'],
+   resp='TenantStaffAccessGrant', arr=True, ws=False, source=PO, desc='Every request and grant, with its reason and period (NFR-SE-09).')
+
 # ---------------------------------------------------------------- document
 doc = OrderedDict()
 doc['openapi'] = '3.1.0'
@@ -2406,7 +2547,8 @@ doc['tags'] = [{'name': n, 'description': d} for n, d in [
     ('Publishing', 'Campaigns and publishing jobs'), ('Analytics', 'Aggregated analytics and reports'),
     ('Commercial', 'Contracts, licences, entitlements, usage and milestones (read and accept)'),
     ('Intelligence', 'Lawfully authorised intelligence, cases, evidence and incidents'),
-    ('Compliance', 'Audit, compliance cases, data subject rights, legal holds and data export')]]
+    ('Compliance', 'Audit, compliance cases, data subject rights, legal holds and data export'),
+    ('Notifications', 'The caller\'s notifications and their preferences')]]
 doc['paths'] = paths
 problem = {'application/problem+json': {'schema': ref('Problem')}}
 doc['components'] = {

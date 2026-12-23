@@ -25,6 +25,10 @@ What keeps it local:
 - it binds to `127.0.0.1` only (there is no option to change that);
 - its signing key is generated in memory at start-up and never written anywhere.
 
+## Session restore (M18)
+
+Signing in sets a provider session cookie (`thyron_dev_idp_session`: HttpOnly, SameSite=Lax, on the provider's own origin, eight hours by default, `sessionSeconds`). An authorisation request with `prompt=none` is then answered with a code for the same person without a page, and without a session with `error=login_required` (OIDC Core 3.1.2.1). This is how the applications restore a session after a page reload (`packages/web-core/src/auth/oidc.ts`); no token is kept in the browser. `/logout` ends the session and clears the cookie.
+
 ## Run
 
 ```bash

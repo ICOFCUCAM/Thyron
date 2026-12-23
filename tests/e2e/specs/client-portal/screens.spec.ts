@@ -26,7 +26,7 @@ const SCREENS: [path: string, heading: RegExp | string][] = [
   ['/no/such/page', 'Page not found'],
 ];
 
-/** In-app navigation (a reload would sign in again: tokens live in memory only). */
+/** In-app navigation (faster than a reload, which restores the session through the provider: tokens live in memory only). */
 async function go(page: Page, path: string) {
   await page.evaluate((p) => { history.pushState(null, '', p); dispatchEvent(new PopStateEvent('popstate')); }, path);
 }

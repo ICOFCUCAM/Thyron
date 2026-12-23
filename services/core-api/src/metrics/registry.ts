@@ -12,7 +12,8 @@ export const METRICS = Symbol('METRICS');
 
 type Labels = Record<string, string>;
 
-interface Family { name: string; help: string; type: 'counter' | 'gauge'; series: Map<string, { labels: Labels; value: number }> }
+interface Family { name: string; help: string; type: 'counter' | 'gauge' | 'histogram'; series: Map<string, { labels: Labels; value: number }>;
+  histograms?: Map<string, { labels: Labels; buckets: number[]; counts: number[]; sum: number; count: number }> }
 
 const NAME = /^[a-z_][a-z0-9_]*$/;
 
@@ -67,6 +68,28 @@ export class MetricsRegistry {
     return { set: (v: number) => { s.value = v; }, get: () => s.value };
   }
 
+  /** A histogram with fixed upper bounds (seconds, for example); +Inf is added. */
+  histogram(name: string, help: string, buckets: number[], labels: Labels = {}) {
+    const f = this.family(name, help, 'histogram');
+    for (const k of Object.keys(labels)) if (!NAME.test(k) || k === 'le') throw new Error(`invalid label name ${k}`);
+    f.histograms ??= new Map();
+    const k = key(labels);
+    let h = f.histograms.get(k);
+    if (!h) {
+      const bs = [...buckets].sort((a, b) => a - b);
+      h = { labels: { ...labels }, buckets: bs, counts: bs.map(() => 0), sum: 0, count: 0 };
+      f.histograms.set(k, h);
+    }
+    const hh = h;
+    return {
+      observe: (v: number) => {
+        hh.sum += v; hh.count += 1;
+        hh.buckets.forEach((b, i) => { if (v <= b) hh.counts[i]! += 1; });
+      },
+      get: () => ({ count: hh.count, sum: hh.sum }),
+    };
+  }
+
   /** Replaces every series of a gauge at once (a sample that no longer lists a series removes it). */
   replaceGauge(name: string, help: string, values: { labels: Labels; value: number }[]) {
     const f = this.family(name, help, 'gauge');
@@ -81,6 +104,12 @@ export class MetricsRegistry {
       for (const s of f.series.values()) {
         const ls = Object.keys(s.labels).sort().map((k) => `${k}="${escape(s.labels[k]!)}"`).join(',');
         out.push(`${f.name}${ls ? `{${ls}}` : ''} ${format(s.value)}`);
+      }
+      for (const h of f.histograms?.values() ?? []) {
+        const base = Object.keys(h.labels).sort().map((k) => `${k}="${escape(h.labels[k]!)}"`);
+        const with_ = (extra: string[]) => { const all = [...base, ...extra]; return all.length ? `{${all.join(',')}}` : ''; };
+        h.buckets.forEach((b, i) => out.push(`${f.name}_bucket${with_([`le="${format(b)}"`])} ${h.counts[i]}`));
+        out.push(`${f.name}_bucket${with_(['le="+Inf"'])} ${h.count}`, `${f.name}_sum${with_([])} ${format(h.sum)}`, `${f.name}_count${with_([])} ${h.count}`);
       }
     }
     return `${out.join('\n')}\n`;

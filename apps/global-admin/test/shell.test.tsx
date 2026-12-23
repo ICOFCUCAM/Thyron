@@ -26,7 +26,7 @@ describe('shell', () => {
     expect(await screen.findByRole('note', { name: 'Staff console notice' })).toBeTruthy();
     expect(screen.getByText('Super administrator')).toBeTruthy();
     const nav = screen.getByRole('navigation', { name: 'Staff console' });
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Countries', 'Registries', 'Customers', 'Partners', 'Approvers']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Countries', 'Registries', 'Customers', 'Partners', 'Approvers', 'Operations', 'Platform controls']);
   });
 
   it('commercial administrators see customers, finance, the price catalogue and registrations, not countries', async () => {

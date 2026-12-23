@@ -1,6 +1,7 @@
-import { Button, Checkbox, Form, Select, StatusTag, Table, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
+import { Button, Checkbox, ConfirmAction, Form, NotificationPreferences, Select, StatusTag, Table, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
 import { useState } from 'react';
-import { DataCard, Facts, Id, Page, useLabel } from '../app/components.js';
+import { DataCard, Facts, Id, Page, ProblemNotice, useLabel } from '../app/components.js';
+import { listOf } from '../lib/list.js';
 import { useLocaleControl } from '../app/LocaleRoot.js';
 import { useSession } from '../app/session.js';
 import { collect, usePoll, useQuery } from '../lib/async.js';
@@ -19,6 +20,8 @@ export function SettingsScreen() {
     <Page title={t('app.settings.title')}>
       <div className="cp-stack">
         <Profile />
+        <Notices />
+        {(can('setPublishingSuspension') || can('setAiSuspension')) && <EmergencyControls />}
         <Memberships />
         {can('getCapacity') && <LicenceAndUsage />}
         {can('listDataExports') && <DataExports />}
@@ -50,6 +53,90 @@ function Profile() {
       {source === 'platform_packs' && <p className="cp-notice">{t('app.settings.localeSourceGap')}</p>}
       {locale.beta && <p className="cp-notice">{t('app.settings.betaLanguage')}</p>}
       <p className="cp-muted">{t('app.settings.savedOnDevice')}</p>
+    </section>
+  );
+}
+
+/** How the member's notices arrive (M18): in the application and, where the deployment sends e-mail, by e-mail. */
+function Notices() {
+  const { t } = useI18n();
+  const { api } = useSession();
+  return (
+    <section className="cp-panel" aria-labelledby="cp-notices">
+      <h2 id="cp-notices">{t('app.settings.notifications')}</h2>
+      <NotificationPreferences load={async () => listOf(await api.get('/notifications/preferences'))}
+        save={(kind, choice) => api.put('/notifications/preferences/{kind}', { path: { kind }, body: choice })} />
+    </section>
+  );
+}
+
+/**
+ * The tenant owner's kill switches (M18): stop all publishing, and stop all
+ * AI work, for the whole organisation at once, with a reason. A suspension
+ * by THYRON is shown and can be lifted only by THYRON.
+ */
+function EmergencyControls() {
+  const { t } = useI18n();
+  const { api, can } = useSession();
+  const toast = useToast();
+  const [nonce, setNonce] = useState(0);
+  const publishing = useQuery((signal) => api.get('/publishing/suspension', { signal }), [nonce], can('getPublishingSuspension'));
+  const ai = useQuery((signal) => api.get('/ai/suspension', { signal }), [nonce], can('getAiSuspension'));
+  const done = (key: string) => { setNonce((n) => n + 1); toast.show({ message: t(key), tone: 'success' }); };
+  return (
+    <section className="cp-panel" aria-labelledby="cp-emergency">
+      <h2 id="cp-emergency">{t('app.emergency.title')}</h2>
+      <p>{t('app.emergency.intro')}</p>
+      {can('setPublishingSuspension') && (
+        <div className="cp-stack">
+          <h3>{t('app.emergency.publishing')}</h3>
+          {publishing.error ? <ProblemNotice error={publishing.error} /> : publishing.data && (
+            <>
+              <p role="status" className={publishing.data.suspended ? 'cp-problem' : 'cp-muted'}>
+                {publishing.data.suspended
+                  ? t(publishing.data.by_staff ? 'app.emergency.publishingSuspendedByStaff' : 'app.emergency.publishingSuspended', { reason: publishing.data.reason ?? '' })
+                  : t('app.emergency.publishingRunning')}
+              </p>
+              {!(publishing.data.suspended && publishing.data.by_staff) && (
+                <ConfirmAction
+                  triggerLabel={t(publishing.data.suspended ? 'app.emergency.resumePublishing' : 'app.emergency.suspendPublishing')}
+                  title={t(publishing.data.suspended ? 'app.emergency.resumePublishing' : 'app.emergency.suspendPublishing')}
+                  description={t(publishing.data.suspended ? 'app.emergency.resumePublishingIntro' : 'app.emergency.suspendPublishingIntro')}
+                  confirmLabel={t(publishing.data.suspended ? 'app.emergency.resumePublishing' : 'app.emergency.suspendPublishing')}
+                  tone={publishing.data.suspended ? 'primary' : 'danger'} triggerVariant={publishing.data.suspended ? 'secondary' : 'danger'}
+                  onConfirm={async (reason) => {
+                    const next = !publishing.data!.suspended;
+                    await api.put('/publishing/suspension', { body: { suspended: next, reason } });
+                    done(next ? 'app.emergency.publishingStopped' : 'app.emergency.publishingResumed');
+                  }} />
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {can('setAiSuspension') && (
+        <div className="cp-stack">
+          <h3>{t('app.emergency.ai')}</h3>
+          {ai.error ? <ProblemNotice error={ai.error} /> : ai.data && (
+            <>
+              <p role="status" className={ai.data.suspended ? 'cp-problem' : 'cp-muted'}>
+                {ai.data.suspended ? t('app.ai.suspended', { reason: ai.data.reason ?? '' }) : t('app.emergency.aiRunning')}
+              </p>
+              <ConfirmAction
+                triggerLabel={t(ai.data.suspended ? 'app.emergency.resumeAi' : 'app.emergency.suspendAi')}
+                title={t(ai.data.suspended ? 'app.emergency.resumeAi' : 'app.emergency.suspendAi')}
+                description={t(ai.data.suspended ? 'app.emergency.resumeAiIntro' : 'app.emergency.suspendAiIntro')}
+                confirmLabel={t(ai.data.suspended ? 'app.emergency.resumeAi' : 'app.emergency.suspendAi')}
+                tone={ai.data.suspended ? 'primary' : 'danger'} triggerVariant={ai.data.suspended ? 'secondary' : 'danger'}
+                onConfirm={async (reason) => {
+                  const next = !ai.data!.suspended;
+                  await api.put('/ai/suspension', { body: { suspended: next, reason } });
+                  done(next ? 'app.emergency.aiStopped' : 'app.emergency.aiResumed');
+                }} />
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { createLogger } from '@thyron/observability';
+import type { EmailAdapter } from '../../src/notifications/notifications';
 import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from 'jose';
 import { Client, Pool } from 'pg';
 import { createApp } from '../../src/app';
@@ -34,6 +35,7 @@ const STAFF_LOGIN_ROLE = 'thyron_staff_it';
 export const WORKER_LOGIN_ROLE = 'thyron_worker_it';
 const PARTNER_EXPIRY_LOGIN_ROLE = 'thyron_partner_expiry_it';
 const COMMERCIAL_LIFECYCLE_LOGIN_ROLE = 'thyron_commercial_lifecycle_it';
+export const RELAY_LOGIN_ROLE = 'thyron_relay_it';
 
 const EXTRA_FIXTURES = `
 INSERT INTO identity.users (id, external_identity_id, email, display_name) VALUES
@@ -57,6 +59,9 @@ DO $$ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${COMMERCIAL_LIFECYCLE_LOGIN_ROLE}') THEN
     CREATE ROLE ${COMMERCIAL_LIFECYCLE_LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_commercial_lifecycle;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${RELAY_LOGIN_ROLE}') THEN
+    CREATE ROLE ${RELAY_LOGIN_ROLE} LOGIN PASSWORD '${LOGIN_PASSWORD}' IN ROLE thyron_relay;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${STAFF_LOGIN_ROLE}') THEN
     CREATE ROLE ${STAFF_LOGIN_ROLE} LOGIN NOINHERIT PASSWORD '${LOGIN_PASSWORD}';
@@ -100,6 +105,10 @@ export interface HarnessOptions {
   partnerExpiry?: boolean;
   /** Gives the contract-lifecycle check its own thyron_commercial_lifecycle login (the control plane's, M18). */
   commercialLifecycle?: boolean;
+  /** Gives the outbox relay its own thyron_relay login (M18). */
+  relay?: boolean;
+  /** A notification e-mail adapter (M18). */
+  emailAdapter?: EmailAdapter;
 }
 
 export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> {
@@ -139,7 +148,10 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     database: DB, user: PARTNER_EXPIRY_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 1 }) : null;
   const commercialLifecyclePool = opts.commercialLifecycle ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
     database: DB, user: COMMERCIAL_LIFECYCLE_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 1 }) : null;
-  const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config), workerPool, partnerExpiryPool, commercialLifecyclePool, llm: opts.llm ?? null,
+  const relayPool = opts.relay ? new Pool({ host: process.env.PGHOST, port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
+    database: DB, user: RELAY_LOGIN_ROLE, password: LOGIN_PASSWORD, max: 2 }) : null;
+  const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config), workerPool, partnerExpiryPool, commercialLifecyclePool, relayPool,
+    emailAdapter: opts.emailAdapter ?? null, llm: opts.llm ?? null,
     staffPool, staffVerifier: opts.staff ? new TokenVerifier(staffVerifierConfig(config)) : null,
     vault: opts.vault ?? new MemoryVault(), connectors: opts.connectors ?? new ConnectorRegistry(new Map()) });
   await app.init();

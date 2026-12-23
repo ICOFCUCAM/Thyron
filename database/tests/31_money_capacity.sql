@@ -112,14 +112,21 @@ SELECT test.ok((SELECT array_agg(amount_minor ORDER BY seq) = '{20000000,2500000
 SELECT test.ok((SELECT count(*) = 1 AND bool_and(condition = 'line_delivery') FROM billing.revenue_schedule WHERE value_line_id = 'a0000000-0000-0000-0000-0000002900d1'),
   'a perpetual licence fee is recognised on delivery or acceptance');
 -- Signature: value then changes only by amendment.
+-- Setup only: signing itself (documents, the approval matrix, approved_by derived from the approvals) is
+-- tested in 32_contract_lifecycle.sql, so this fixture step bypasses the contract's own triggers.
+RESET ROLE;
+SET LOCAL session_replication_role = replica;
 UPDATE commercial.contracts SET status = 'signed', approved_by = 'Commercial and legal', signed_at = now() WHERE id = 'a0000000-0000-0000-0000-0000002900c1';
+SET LOCAL session_replication_role = origin;
+SET LOCAL ROLE thyron_commercial_admin;
 SELECT test.fails($$UPDATE commercial.contract_value_lines SET amount_minor = 1 WHERE id = 'a0000000-0000-0000-0000-0000002900d3'$$,
   '23514', 'a signed contract''s value lines change only by amendment');
 SELECT test.fails($$INSERT INTO commercial.contract_value_lines (tenant_id, contract_id, line_no, category, description, currency, amount_minor, recognition)
   VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000002900c1', 9, 'training', 'Training', 'USD', 1000000, 'on_acceptance')$$,
   '23514', 'and new lines come with an amendment');
-INSERT INTO commercial.contract_amendments (id, tenant_id, contract_id, amendment_no, effective_at, summary, approved_by)
-VALUES ('a0000000-0000-0000-0000-0000002900a1', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000002900c1', 1, current_date, 'Adds training', 'Commercial and legal');
+-- A draft amendment (numbered and recorded by the database; its approval is tested in 32_contract_lifecycle.sql).
+INSERT INTO commercial.contract_amendments (id, contract_id, effective_at, summary)
+VALUES ('a0000000-0000-0000-0000-0000002900a1', 'a0000000-0000-0000-0000-0000002900c1', current_date, 'Adds training');
 SELECT test.succeeds($$INSERT INTO commercial.contract_value_lines (id, tenant_id, contract_id, line_no, category, description, currency, amount_minor, recognition, amendment_id)
   VALUES ('a0000000-0000-0000-0000-0000002900d4', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000002900c1', 9, 'training', 'Training', 'USD', 1000000,
           'on_acceptance', 'a0000000-0000-0000-0000-0000002900a1')$$,

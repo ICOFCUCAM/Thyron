@@ -1,8 +1,9 @@
-import { AppShell, Badge, Select, SignOutButton, Wordmark, useAuth, useI18n, type NavItem } from '@thyron/ui';
+import { AppShell, Badge, NotificationCenter, Select, SignOutButton, Wordmark, useAuth, useI18n, type NavItem, type Notice } from '@thyron/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { autonym } from '../i18n/locale.js';
 import type { StaffRole } from './access.js';
+import { useSession } from './session.js';
 
 export interface NavEntry { href: string; labelKey: string; match: RegExp }
 
@@ -18,9 +19,11 @@ export function navigationFor(role: StaffRole): NavEntry[] {
   const catalogue = { href: '/price-catalogue', labelKey: 'ga.nav.priceCatalogue', match: /^\/price-catalogue/ };
   const renewals = { href: '/renewals', labelKey: 'ga.nav.renewals', match: /^\/renewals/ };
   const approvers = { href: '/approvers', labelKey: 'ga.nav.approvers', match: /^\/approvers/ };
+  const operations = { href: '/operations', labelKey: 'ga.nav.operations', match: /^\/operations/ };
+  const controls = { href: '/controls', labelKey: 'ga.nav.controls', match: /^\/controls/ };
   switch (role) {
-    case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers];
-    case 'platform_operator': return [overview, countries, registries, tenants, partners];
+    case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers, operations, controls];
+    case 'platform_operator': return [overview, countries, registries, tenants, partners, operations, controls];
     case 'national_admin': return [overview, countries, partners];
     case 'commercial_admin': return [overview, tenants, finance, catalogue, registrations, renewals, approvers, partners];
   }
@@ -43,6 +46,27 @@ function useRouteFocus(announce: (text: string) => void) {
     };
     tick();
   }, [location.pathname, announce]);
+}
+
+/** Where a staff notice leads: dead letters and access grants are on the operations screen. */
+export function staffNoticeHref(n: Notice): string | null {
+  if (n.subject_type === 'dead_letter' || n.subject_type === 'staff_access_grant') return '/operations';
+  return null;
+}
+
+function StaffNotifications() {
+  const { api } = useSession();
+  const navigate = useNavigate();
+  return (
+    <NotificationCenter
+      source={{
+        list: async (unread, signal) => (await api.page('/global/notifications', { query: { limit: 30, ...(unread ? { unread: true } : {}) }, ...(signal ? { signal } : {}) })).items,
+        summary: (signal) => api.get('/global/notifications/summary', signal ? { signal } : {}),
+        markRead: (id) => api.post('/global/notifications/{notificationId}/read', { path: { notificationId: id } }),
+        markAllRead: () => api.post('/global/notifications/read-all'),
+      }}
+      hrefFor={staffNoticeHref} onNavigate={(href) => { void navigate(href); }} />
+  );
 }
 
 export interface ShellProps {
@@ -69,6 +93,7 @@ export function Shell({ role, language, onLanguage, children }: ShellProps) {
       navigationLabel={t('ga.nav.label')}
       actions={
         <div className="ga-header-actions">
+          <StaffNotifications />
           <Select id="ga-language" label={t('ga.language.label')} value={language} options={languageOptions} onChange={(e) => onLanguage(e.target.value)} />
           <span className="ga-user">
             <span className="ga-user__name">{state.user?.name ?? state.user?.subject}</span>

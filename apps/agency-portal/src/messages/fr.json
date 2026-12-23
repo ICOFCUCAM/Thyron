@@ -474,5 +474,8 @@
   "app.join.tokenHint": "43 lettres, chiffres, tirets ou soulignés.",
   "app.join.tokenShape": "Ce n’est pas un code d’invitation : vérifiez que vous l’avez copié en entier.",
   "app.join.accept": "Rejoindre",
-  "app.join.joined": "Vous avez rejoint l’organisation."
+  "app.join.joined": "Vous avez rejoint l’organisation.",
+  "app.nav.notifications": "Choix de notification",
+  "app.notifications.title": "Choix de notification",
+  "app.notifications.description": "Comment vos avis arrivent, par type. Les avis sur les incidents graves et une suspension de la publication sont toujours affichés."
 }

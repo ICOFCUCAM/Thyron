@@ -72,3 +72,6 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Public-information collection refused](collector-source-refusing.md) | `ThyronCollectorSourceRefusing` | THY-MON-35 | Notice | compliance |
 | [Perpetual licence maintenance ending within 90 days](licence-maintenance-ending.md) | `ThyronLicenceMaintenanceEnding` | THY-MON-40 | Notice | commercial |
 | [Contract-lifecycle check not running](commercial-lifecycle-check-stale.md) | `ThyronCommercialLifecycleCheckStale` | THY-MON-41 | SEV3 | commercial |
+| [Notification e-mails given up](notification-email-failing.md) | `ThyronNotificationEmailFailing` | THY-MON-45 | Notice | platform-on-call |
+| [Retention round or authorisation expiry check not completing](scheduled-job-stale.md) | `ThyronScheduledJobStale` | THY-MON-46 | SEV3 | platform-on-call |
+| [Dead letters left unresolved for a day](dead-letters-unresolved.md) | `ThyronDeadLettersUnresolved` | THY-MON-47 | SEV3 | platform-on-call |

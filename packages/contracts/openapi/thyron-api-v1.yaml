@@ -58,6 +58,8 @@ tags:
   description: Lawfully authorised intelligence, cases, evidence and incidents
 - name: Compliance
   description: Audit, compliance cases, data subject rights, legal holds and data export
+- name: Notifications
+  description: The caller's notifications and their preferences
 paths:
   /global/countries:
     get:
@@ -18696,6 +18698,1505 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /notifications:
+    get:
+      operationId: listNotifications
+      summary: My notifications
+      description: 'Newest first: the caller''s own notices in the workspace they work in, and tenant-wide ones.'
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: unread
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only unread (true) or read (false)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/summary:
+    get:
+      operationId: getNotificationSummary
+      summary: Unread notification counts
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSummaryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/{notificationId}/read:
+    post:
+      operationId: markNotificationRead
+      summary: Mark a notification read
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      summary: Mark all my notifications read
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationsMarkedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/preferences:
+    get:
+      operationId: listNotificationPreferences
+      summary: My notification preferences
+      description: Every kind, with its default and the caller's choice. Not paginated.
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferenceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/preferences/{kind}:
+    put:
+      operationId: setNotificationPreference
+      summary: Choose how a kind of notification arrives
+      description: A mandatory kind cannot be switched off in the application (`409 notifications.mandatory`); an unknown kind is `409 notifications.kind_unknown`.
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z_]*(\.[a-z_]+)+$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferenceChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferenceSavedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/notifications:
+    get:
+      operationId: listStaffNotifications
+      summary: My staff notifications
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - national_admin
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        Dead letters, access requests and their decisions.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: unread
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only unread (true) or read (false)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffNotificationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/notifications/summary:
+    get:
+      operationId: getStaffNotificationSummary
+      summary: Unread staff notification counts
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - national_admin
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSummaryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/notifications/{notificationId}/read:
+    post:
+      operationId: markStaffNotificationRead
+      summary: Mark a staff notification read
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - national_admin
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffNotificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/notifications/read-all:
+    post:
+      operationId: markAllStaffNotificationsRead
+      summary: Mark all my staff notifications read
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - national_admin
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationsMarkedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/access-grants:
+    post:
+      operationId: requestStaffAccess
+      summary: Ask for just-in-time access to one customer
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        At most 4 hours, for named purposes, with a reason (NFR-SE-09, THR-054). A second super administrator decides; refused when there is none (`409 global.access_no_approver`). The super administrators are notified.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffAccessRequest'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccessGrantEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listStaffAccessGrants
+      summary: Just-in-time access requests and grants
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - requested
+          - approved
+          - expired
+          - lapsed
+          - refused
+          - revoked
+        description: Filter
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccessGrantListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/access-grants/{grantId}/decision:
+    post:
+      operationId: decideStaffAccess
+      summary: Approve or refuse an access request
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        Never by the requester (`403 global.two_person_rule`); once, within 24 hours (`409 global.access_not_open`). An approval starts the grant now and emits `compliance.staff_access.granted` to the customer.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: grantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffAccessDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccessGrantEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/access-grants/{grantId}/revocation:
+    post:
+      operationId: revokeStaffAccess
+      summary: End a live grant early
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        By its holder or a super administrator.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: grantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccessGrantEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/support:
+    get:
+      operationId: getTenantSupportSummary
+      summary: Support summary of one customer
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        Needs the caller's live `support_read` grant (`403 global.access_grant_required`). Audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantSupportSummaryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/dead-letters:
+    get:
+      operationId: listDeadLetters
+      summary: Events the relay set aside
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        After the retry limit (NFR-RL-05, ALR-04). Metadata only.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - replayed
+          - discarded
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/dead-letters/{deadLetterId}/payload:
+    get:
+      operationId: getDeadLetterPayload
+      summary: The payload of a dead letter
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        A customer's event needs the caller's live `event_replay` grant for that customer. Audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deadLetterId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterPayloadEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/dead-letters/{deadLetterId}/replay:
+    post:
+      operationId: replayDeadLetter
+      summary: Deliver a dead letter again
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        From the start, before the later events of its aggregate; consumers are idempotent. A customer's event needs a live `event_replay` grant.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deadLetterId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/dead-letters/{deadLetterId}/discard:
+    post:
+      operationId: discardDeadLetter
+      summary: Discard a dead letter
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        Final; the event stays in the outbox, undelivered.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deadLetterId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/publishing-suspension:
+    put:
+      operationId: setTenantPublishingSuspension
+      summary: Suspend or resume a customer's publishing
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      security:
+      - staffBearer: []
+      description: |-
+        Containment (spec 19 §9): stops activity and reads nothing, so it needs no grant. The customer cannot lift a THYRON suspension. Emits `organisation.tenant.publishing_suspended` or `organisation.tenant.publishing_resumed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishingSuspensionChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantPublishingSuspensionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /publishing/suspension:
+    get:
+      operationId: getPublishingSuspension
+      summary: Whether publishing is suspended for the customer
+      tags:
+      - Publishing
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishingSuspensionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: setPublishingSuspension
+      summary: Suspend or resume all publishing for the customer
+      description: 'The customer''s kill switch: no job is queued or started while it is on. A THYRON suspension is lifted only by THYRON (`403
+        publishing.suspended_by_staff`).'
+      tags:
+      - Publishing
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishingSuspensionChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishingSuspensionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/data-subject-requests/{requestId}/subject-search:
+    post:
+      operationId: locateDataSubject
+      summary: Locate the subject's data
+      description: Counts and record ids by data class, for a verified request in progress (`409 compliance.identity_unverified`). Recorded on
+        the request; the identifiers are not written to the audit log.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubjectSearch'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectSearchResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/data-subject-requests/{requestId}/subject-export:
+    post:
+      operationId: exportDataSubject
+      summary: Export the subject's records (JSON Lines)
+      description: For access and portability requests (`409 compliance.dsr_type`). Recorded with its hash.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubjectExportRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectExportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/data-subject-requests/{requestId}/erasure:
+    post:
+      operationId: eraseDataSubject
+      summary: Erase the subject
+      description: For erasure requests. Revokes the person's memberships, invitations, notices and preferences here and, if they belong to no
+        other customer, removes their identity; approvals, publication records and the audit trail keep the pseudonymous id (spec 22 §4). Never
+        the last tenant owner (`409 organisation.last_owner`). Emits `compliance.dsr.subject_erased`.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubjectErasureRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectErasureEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/data-subject-requests/{requestId}/actions:
+    get:
+      operationId: listDsrActions
+      summary: Steps taken on a request
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      - auditor
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DsrActionListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/retention-runs:
+    get:
+      operationId: listRetentionRuns
+      summary: What the retention rounds did
+      description: One row per data class per nightly round (NFR-PR-04). Nothing under a legal hold is changed; it is counted as held.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      - auditor
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionRunListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/retention-reviews:
+    get:
+      operationId: listRetentionReviews
+      summary: Data past its period awaiting review
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      - auditor
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: open
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Open (true) or resolved (false)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionReviewListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/retention-reviews/{reviewId}/resolution:
+    post:
+      operationId: resolveRetentionReview
+      summary: Resolve a retention review
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: reviewId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetentionReviewResolution'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionReviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/staff-access-grants:
+    get:
+      operationId: listTenantStaffAccess
+      summary: THYRON staff access to this tenant
+      description: Every request and grant, with its reason and period (NFR-SE-09).
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      - auditor
+      x-thyron-source: editor (M18; spec 05 §3.2, §4; NFR-RL-05, NFR-SE-09; spec 22 §4-§5)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantStaffAccessGrantListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
     bearerAuth:
@@ -36595,6 +38096,1145 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/Capacity'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        kind:
+          type: string
+          example: publishing.failed
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        subject_type:
+          type: string
+        subject_id:
+          type: string
+          format: uuid
+        params:
+          type: object
+          additionalProperties: true
+          description: Identifiers, codes and dates from the event; never content
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - kind
+      - severity
+      - subject_type
+      - subject_id
+      - params
+      - created_at
+      description: A notice for the caller, rendered by the application in the reader's language from `kind` and `params`.
+      additionalProperties: false
+    NotificationSummary:
+      type: object
+      properties:
+        unread:
+          type: integer
+        unread_critical:
+          type: integer
+      required:
+      - unread
+      - unread_critical
+      additionalProperties: false
+    NotificationsMarked:
+      type: object
+      properties:
+        marked:
+          type: integer
+      required:
+      - marked
+      additionalProperties: false
+    NotificationPreference:
+      type: object
+      properties:
+        kind:
+          type: string
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        mandatory:
+          type: boolean
+          description: Always delivered in the application (SEV1 and SEV2 incidents)
+        email_default:
+          type: boolean
+        in_app:
+          type: boolean
+        email:
+          type: boolean
+        chosen:
+          type: boolean
+          description: The caller has made a choice for this kind
+      required:
+      - kind
+      - severity
+      - mandatory
+      - in_app
+      - email
+      additionalProperties: false
+    NotificationPreferenceChange:
+      type: object
+      properties:
+        in_app:
+          type: boolean
+        email:
+          type: boolean
+          description: Used only where the deployment has an e-mail adapter
+      required:
+      - in_app
+      - email
+      additionalProperties: false
+    NotificationPreferenceSaved:
+      type: object
+      properties:
+        kind:
+          type: string
+        in_app:
+          type: boolean
+        email:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - kind
+      - in_app
+      - email
+      additionalProperties: false
+    StaffNotification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          example: events.dead_lettered
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        subject_type:
+          type: string
+        subject_id:
+          type: string
+          format: uuid
+        params:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - kind
+      - severity
+      - subject_type
+      - subject_id
+      - created_at
+      additionalProperties: false
+    StaffAccessRequest:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        scopes:
+          type: array
+          items:
+            type: string
+            enum:
+            - support_read
+            - event_replay
+            - tenant_deletion
+          minItems: 1
+          maxItems: 3
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
+        duration_minutes:
+          type: integer
+          minimum: 15
+          maximum: 240
+          description: At most 4 hours (NFR-SE-09)
+      required:
+      - tenant_id
+      - scopes
+      - reason
+      - duration_minutes
+      description: 'support_read: the customer''s support summary; event_replay: its dead letters'' payloads and replay; tenant_deletion: scheduling
+        its deletion.'
+      additionalProperties: false
+    StaffAccessDecision:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - approve
+      - reason
+      additionalProperties: false
+    StaffAccessGrant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        tenant_name:
+          type: string
+        requested_by:
+          type: string
+          format: uuid
+        scopes:
+          type: array
+          items:
+            type: string
+            enum:
+            - support_read
+            - event_replay
+            - tenant_deletion
+        reason:
+          type: string
+        duration_minutes:
+          type: integer
+        requested_at:
+          type: string
+          format: date-time
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - requested
+          - approved
+          - expired
+          - lapsed
+          - refused
+          - revoked
+      required:
+      - id
+      - tenant_id
+      - requested_by
+      - scopes
+      - reason
+      - duration_minutes
+      - requested_at
+      - status
+      description: 'lapsed: not decided within 24 hours; expired: past expires_at. Never deleted.'
+      additionalProperties: false
+    TenantStaffAccessGrant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scopes:
+          type: array
+          items:
+            type: string
+            enum:
+            - support_read
+            - event_replay
+            - tenant_deletion
+        reason:
+          type: string
+        duration_minutes:
+          type: integer
+        requested_at:
+          type: string
+          format: date-time
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - requested
+          - approved
+          - expired
+          - lapsed
+          - refused
+          - revoked
+      required:
+      - id
+      - scopes
+      - reason
+      - requested_at
+      - status
+      description: 'THYRON staff access to the caller''s tenant: what, why and for how long.'
+      additionalProperties: false
+    TenantSupportSummary:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        tenant:
+          type: object
+          additionalProperties: true
+        workspaces:
+          type: object
+          additionalProperties: true
+        memberships:
+          type: object
+          additionalProperties: true
+        accounts:
+          type: object
+          additionalProperties: true
+        publishing_jobs_7d:
+          type: object
+          additionalProperties: true
+        ai_tasks_7d:
+          type: object
+          additionalProperties: true
+        open_incidents:
+          type: object
+          additionalProperties: true
+        events:
+          type: object
+          additionalProperties: true
+      required:
+      - tenant_id
+      description: 'Counts and states only: no content, credentials or people''s details.'
+      additionalProperties: false
+    DeadLetter:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        event_type:
+          type: string
+        aggregate_type:
+          type: string
+        aggregate_id:
+          type: string
+          format: uuid
+        attempts:
+          type: integer
+        last_error:
+          type:
+          - string
+          - 'null'
+        dead_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - open
+          - replayed
+          - discarded
+        resolved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resolution_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - event_id
+      - event_type
+      - aggregate_type
+      - aggregate_id
+      - attempts
+      - dead_at
+      - status
+      additionalProperties: false
+    DeadLetterPayload:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        payload:
+          type: object
+          additionalProperties: true
+      required:
+      - id
+      - payload
+      additionalProperties: false
+    PublishingSuspension:
+      type: object
+      properties:
+        suspended:
+          type: boolean
+        reason:
+          type:
+          - string
+          - 'null'
+        suspended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        by_staff:
+          type: boolean
+          description: Suspended by THYRON; only THYRON lifts it
+      required:
+      - suspended
+      - by_staff
+      additionalProperties: false
+    PublishingSuspensionChange:
+      type: object
+      properties:
+        suspended:
+          type: boolean
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - suspended
+      - reason
+      additionalProperties: false
+    TenantPublishingSuspension:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        suspended:
+          type: boolean
+        reason:
+          type: string
+        by_staff:
+          type: boolean
+      required:
+      - tenant_id
+      - suspended
+      - reason
+      - by_staff
+      additionalProperties: false
+    SubjectSearch:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: Searched in observation summaries (public-source monitoring)
+      description: At least one identifier.
+      additionalProperties: false
+    SubjectLocation:
+      type: object
+      properties:
+        data_class:
+          type: string
+          enum:
+          - identity_accounts
+          - draft_content
+          - published_content
+          - ai_execution_logs
+          - ai_usage
+          - editorial_approvals
+          - publishing_records
+          - monitoring_events
+          - observations
+          - intelligence_cases
+          - evidence
+          - legal_authorisations
+          - audit_events
+          - commercial_records
+        table_name:
+          type: string
+        records:
+          type: integer
+        ids:
+          type: array
+          items:
+            type: string
+          description: At most 200
+      required:
+      - data_class
+      - table_name
+      - records
+      - ids
+      additionalProperties: false
+    SubjectSearchResult:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        action_id:
+          type: string
+          format: uuid
+        user_ids:
+          type: array
+          items:
+            type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubjectLocation'
+      required:
+      - request_id
+      - action_id
+      - user_ids
+      - results
+      additionalProperties: false
+    SubjectExportRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        user_id:
+          type: string
+          format: uuid
+      description: At least one identifier.
+      additionalProperties: false
+    SubjectExport:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        format:
+          type: string
+          enum:
+          - jsonl
+        records:
+          type: integer
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        body:
+          type: string
+          description: 'JSON Lines: one {"table", "record"} object per line'
+      required:
+      - request_id
+      - format
+      - records
+      - sha256
+      - body
+      additionalProperties: false
+    SubjectErasureRequest:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        confirm:
+          type: boolean
+          enum:
+          - true
+      required:
+      - user_id
+      - confirm
+      additionalProperties: false
+    SubjectErasure:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        memberships_revoked:
+          type: integer
+        invitations_erased:
+          type: integer
+        notifications_deleted:
+          type: integer
+        preferences_deleted:
+          type: integer
+        identity_anonymised:
+          type: boolean
+          description: False when the person belongs to another customer
+        kept:
+          type: array
+          items:
+            type: string
+        kept_reason:
+          type: string
+      required:
+      - request_id
+      - user_id
+      - identity_anonymised
+      additionalProperties: false
+    DsrAction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+          enum:
+          - located
+          - exported
+          - erased
+        performed_by:
+          type: string
+          format: uuid
+        performed_at:
+          type: string
+          format: date-time
+        summary:
+          type: object
+          additionalProperties: true
+      required:
+      - id
+      - action
+      - performed_by
+      - performed_at
+      - summary
+      additionalProperties: false
+    RetentionRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        data_class:
+          type: string
+          enum:
+          - identity_accounts
+          - draft_content
+          - published_content
+          - ai_execution_logs
+          - ai_usage
+          - editorial_approvals
+          - publishing_records
+          - monitoring_events
+          - observations
+          - intelligence_cases
+          - evidence
+          - legal_authorisations
+          - audit_events
+          - commercial_records
+        retention_days:
+          type:
+          - integer
+          - 'null'
+        policy_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        action:
+          type: string
+          enum:
+          - delete
+          - anonymise
+          - archive
+          - review
+          - delegated
+          - none
+        eligible:
+          type: integer
+        deleted:
+          type: integer
+        anonymised:
+          type: integer
+        held:
+          type: integer
+          description: Kept under a legal hold
+        ran_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - run_id
+      - data_class
+      - action
+      - eligible
+      - deleted
+      - anonymised
+      - held
+      - ran_at
+      description: 'review: 22 §4 deletes this class only after review; delegated: the intelligence maintenance round applies it.'
+      additionalProperties: false
+    RetentionReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        data_class:
+          type: string
+          enum:
+          - identity_accounts
+          - draft_content
+          - published_content
+          - ai_execution_logs
+          - ai_usage
+          - editorial_approvals
+          - publishing_records
+          - monitoring_events
+          - observations
+          - intelligence_cases
+          - evidence
+          - legal_authorisations
+          - audit_events
+          - commercial_records
+        cutoff:
+          type: string
+          format: date
+        eligible:
+          type: integer
+        held:
+          type: integer
+        raised_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - open
+          - resolved
+        resolved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resolution:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - data_class
+      - cutoff
+      - eligible
+      - status
+      additionalProperties: false
+    RetentionReviewResolution:
+      type: object
+      properties:
+        resolution:
+          type: string
+          minLength: 5
+          maxLength: 2000
+      required:
+      - resolution
+      additionalProperties: false
+    ReasonOnly:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    NotificationListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    NotificationSummaryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationSummary'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    NotificationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Notification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    NotificationsMarkedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationsMarked'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    NotificationPreferenceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationPreference'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    NotificationPreferenceSavedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationPreferenceSaved'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StaffNotificationListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffNotification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StaffNotificationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StaffNotification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StaffAccessGrantEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StaffAccessGrant'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StaffAccessGrantListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffAccessGrant'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantSupportSummaryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TenantSupportSummary'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeadLetterListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeadLetter'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeadLetterPayloadEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DeadLetterPayload'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DeadLetterEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DeadLetter'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantPublishingSuspensionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TenantPublishingSuspension'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PublishingSuspensionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PublishingSuspension'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SubjectSearchResultEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SubjectSearchResult'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SubjectExportEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SubjectExport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SubjectErasureEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SubjectErasure'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DsrActionListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DsrAction'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RetentionRunListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetentionRun'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RetentionReviewListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetentionReview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RetentionReviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RetentionReview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantStaffAccessGrantListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantStaffAccessGrant'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

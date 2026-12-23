@@ -148,6 +148,16 @@ UPDATE compliance.legal_holds SET released_at = now(), released_by = '11111111-0
  WHERE id = 'd2300000-0000-0000-0000-0000000b0001';
 SET LOCAL session_replication_role = origin;
 SELECT test.as_actor('thyron_platform_admin', NULL, NULL, '99999999-0000-0000-0000-000000002301');
+SELECT test.fails($$SELECT compliance.schedule_tenant_deletion('d2300000-0000-0000-0000-000000000000', 'd2300000-0000-0000-0000-0000000f0001', NULL, NULL, 'Exit completed')$$,
+  '42501', 'not without a live just-in-time grant for tenant_deletion (NFR-SE-09, migration 0038) [global.access_grant_required]');
+RESET ROLE;
+-- The grant, requested by the administrator and approved by a second super administrator (as the superuser here; 33_platform_operations tests the flow).
+INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code, status) VALUES
+  ('99999999-0000-0000-0000-000000002303', 'staff|approver23', 'Approver 23', 'human', 'platform_super_admin', 'active');
+INSERT INTO compliance.staff_access_grants (tenant_id, requested_by, scopes, reason, duration_minutes, status, decided_by, decided_at, decision_reason, starts_at, expires_at)
+VALUES ('d2300000-0000-0000-0000-000000000000', '99999999-0000-0000-0000-000000002301', ARRAY['tenant_deletion'], 'Exit completed; scheduling deletion', 60,
+        'approved', '99999999-0000-0000-0000-000000002303', now(), 'Exit verified', now(), now() + interval '60 minutes');
+SELECT test.as_actor('thyron_platform_admin', NULL, NULL, '99999999-0000-0000-0000-000000002301');
 SELECT test.fails($$SELECT compliance.schedule_tenant_deletion('d2300000-0000-0000-0000-000000000000', 'd2300000-0000-0000-0000-0000000f0001', now() - interval '5 days', NULL, 'Exit completed')$$,
   '23514', 'not before the 30-day clock ends [compliance.deletion_too_early]');
 SELECT test.fails($$SELECT compliance.schedule_tenant_deletion('d2300000-0000-0000-0000-000000000000', 'd2300000-0000-0000-0000-0000000f0001', now() + interval '60 days', NULL, 'Exit completed')$$,

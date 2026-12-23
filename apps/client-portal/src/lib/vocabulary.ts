@@ -33,3 +33,9 @@ export const CASE_STATUSES = ['open', 'suspended', 'closed', 'archived'] as cons
 export const ACCESS_LEVELS = ['read', 'contribute', 'manage'] as const;
 export const CONFIDENCE = ['low', 'moderate', 'high'] as const;
 export const CUSTODY_ACTIONS = ['accessed', 'copied', 'transferred', 'analysed', 'sealed', 'returned', 'disposed'] as const;
+export const DSR_TYPES = ['access', 'rectification', 'erasure', 'restriction', 'portability', 'objection'] as const;
+export const DATA_CLASSES = [
+  'identity_accounts', 'draft_content', 'published_content', 'ai_execution_logs', 'ai_usage', 'editorial_approvals', 'publishing_records',
+  'monitoring_events', 'observations', 'intelligence_cases', 'evidence', 'legal_authorisations', 'audit_events', 'commercial_records',
+] as const;
+export const RETENTION_ACTIONS = ['delete', 'anonymise', 'archive'] as const;

@@ -249,6 +249,24 @@ const schema = z.object({
    */
   METRICS_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   QUEUE_METRICS_INTERVAL_MS: z.coerce.number().int().min(1000).max(600000).default(15000),
+  /**
+   * The outbox relay (M18, migration 0038): its own login, a member of
+   * thyron_relay only. Unset: no relay in this process (events wait in the
+   * outbox). It delivers each event at least once, in order per aggregate, to
+   * the in-process subscribers (notifications) and any broker adapter the
+   * deployment supplies; after RELAY_MAX_ATTEMPTS failed deliveries
+   * (NFR-RL-05: 5) an event is set aside as a dead letter for staff to replay.
+   */
+  RELAY_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
+  RELAY_INTERVAL_MS: z.coerce.number().int().min(100).max(60000).default(1000),
+  RELAY_BATCH: z.coerce.number().int().min(1).max(500).default(50),
+  RELAY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  RELAY_BACKOFF_SECONDS: z.coerce.number().int().min(1).max(600).default(2),
+  /** Scheduled operations (M18) on the workers' login: authorisation expiry warnings, the retention round, notification e-mail. */
+  AUTHORISATION_EXPIRY_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
+  RETENTION_INTERVAL_MS: z.coerce.number().int().min(60000).max(604800000).default(86400000),
+  RETENTION_BATCH: z.coerce.number().int().min(1).max(50000).default(5000),
+  NOTIFICATION_EMAIL_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
   // At shutdown (scale-down, rollout), workers stop taking new work and give work in hand this long to finish.
   WORKER_SHUTDOWN_GRACE_MS: z.coerce.number().int().min(0).max(3600000).default(25000),
   // The AI worker's own database login, a member of thyron_worker only.

@@ -8,6 +8,16 @@ const PENDING_PREFIX = 'thyron.oidc.pending.';
 /** The single record of earlier versions; removed when seen. */
 const LEGACY_PENDING_KEY = 'thyron.oidc.pending';
 const PENDING_MAX_AGE_MS = 10 * 60_000;
+/**
+ * Session restore (M18): a marker that this browsing context has signed in,
+ * so that a reload asks the identity provider again without showing it
+ * (`prompt=none`). It holds no token and nothing secret: when it last signed
+ * in and when a restore was last tried (the loop guard).
+ */
+export const SESSION_MARKER_KEY = 'thyron.session.active';
+const RESTORE_RETRY_MS = 60_000;
+/** Answers to `prompt=none` that mean the person has to sign in themselves (OIDC Core §3.1.2.6). */
+const INTERACTION_NEEDED = new Set(['login_required', 'interaction_required', 'consent_required', 'account_selection_required']);
 const MIN_RENEW_LEAD_MS = 60_000;
 
 export type AuthStatus = 'initial' | 'signed_out' | 'redirecting' | 'completing' | 'signed_in' | 'renewing' | 'error';
@@ -116,6 +126,16 @@ export interface SignInOptions {
   uiLocales?: string[];
 }
 
+export interface InitialiseOptions {
+  /**
+   * Restore a session after a reload (default true): when this browsing
+   * context had signed in, ask the identity provider again with
+   * `prompt=none`. No token is kept across the reload; the provider's own
+   * session decides. If it needs the person, they are signed out.
+   */
+  restore?: boolean;
+}
+
 export interface Auth {
   getState(): AuthState;
   subscribe(listener: (s: AuthState) => void): () => void;
@@ -129,9 +149,12 @@ export interface Auth {
   /**
    * Call once when the application starts: completes sign-in on the callback
    * address (returning the path to go to), otherwise marks the state signed
-   * out and returns null. The application then signs in, silently or not.
+   * out and returns null. Where this browsing context had signed in, it first
+   * tries to restore the session silently (`prompt=none`): the page then
+   * leaves for the identity provider (status `redirecting`) and comes back to
+   * the same address, signed in or signed out.
    */
-  initialise(url: string): Promise<string | null>;
+  initialise(url: string, options?: InitialiseOptions): Promise<string | null>;
   /** Renews the access token with the refresh token (single flight). */
   renew(): Promise<void>;
   signOut(): Promise<void>;
@@ -145,6 +168,8 @@ interface Pending {
   returnTo: string;
   stepUp: boolean;
   created: number;
+  /** A silent restore (`prompt=none`): an answer that needs the person signs out quietly. */
+  silent?: true;
 }
 
 interface Tokens {
@@ -174,10 +199,16 @@ function userFromClaims(claims: oauth.IDToken | undefined): AuthUser | null {
 /**
  * OIDC sign-in for a browser application: authorisation code flow with PKCE
  * (S256) as a public client, through oauth4webapi. Tokens are held in this
- * closure only, never in localStorage, sessionStorage or cookies; a reload
- * signs in again (silently, with `prompt: 'none'`, where the identity
- * provider keeps a session). The access token is renewed with the refresh
- * token before it expires.
+ * closure only, never in localStorage, sessionStorage or cookies. A reload
+ * restores the session (M18, specification 08): `initialise` sees the
+ * non-secret session marker and asks the identity provider again with
+ * `prompt=none` in a top-level redirect, so the provider's own session (its
+ * cookie, on its origin) decides, with a fresh PKCE verifier, state and
+ * nonce. A provider that needs the person (`login_required` and the like)
+ * signs them out quietly; a restore is not retried within a minute (no
+ * loop). This works with any OIDC provider, needs no third-party cookies
+ * (unlike a hidden iframe) and no backend-for-frontend to operate. The
+ * access token is renewed with the refresh token before it expires.
  */
 export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
   const issuer = new URL(config.issuer);
@@ -237,6 +268,22 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
     renewTimer = null;
   }
 
+  interface Marker { since: number; attempt?: number }
+  function readMarker(): Marker | null {
+    try {
+      const m = JSON.parse(storage().getItem(SESSION_MARKER_KEY) ?? 'null') as Marker | null;
+      return m && typeof m.since === 'number' ? m : null;
+    } catch {
+      return null;
+    }
+  }
+  function writeMarker(m: Marker): void {
+    try { storage().setItem(SESSION_MARKER_KEY, JSON.stringify(m)); } catch { /* storage full or blocked: no restore */ }
+  }
+  function clearMarker(): void {
+    try { storage().removeItem(SESSION_MARKER_KEY); } catch { /* nothing to clear */ }
+  }
+
   function accept(res: oauth.TokenEndpointResponse, keepUser: AuthUser | null): void {
     const lifetime = (res.expires_in ?? 300) * 1000;
     tokens = {
@@ -255,10 +302,11 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
       // Without a refresh token the session ends with the access token; the application signs in again.
       renewTimer = setTimer(() => { renewTimer = null; clearTokens(); set({ status: 'signed_out', user: null, expiresAt: null, endedBecause: 'expired' }); }, lifetime);
     }
+    writeMarker({ since: now() });
     set({ status: 'signed_in', user, expiresAt: tokens.expiresAt, error: null, endedBecause: null });
   }
 
-  async function signIn(options: SignInOptions = {}): Promise<void> {
+  async function signIn(options: SignInOptions = {}, silent = false): Promise<void> {
     const a = await server();
     const pending: Pending = {
       state: oauth.generateRandomState(),
@@ -267,6 +315,7 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
       returnTo: safeReturnPath(options.returnTo),
       stepUp: options.stepUp === true,
       created: now(),
+      ...(silent ? { silent: true as const } : {}),
     };
     if (!a.authorization_endpoint) throw new Error('The identity provider has no authorization_endpoint');
     const url = new URL(a.authorization_endpoint);
@@ -346,6 +395,13 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
       params = oauth.validateAuthResponse(a, client, url.searchParams, pending.state);
     } catch (e) {
       const providerError = e instanceof oauth.AuthorizationResponseError ? e.error : undefined;
+      if (pending.silent && providerError && INTERACTION_NEEDED.has(providerError)) {
+        // The restore needs the person: signed out, quietly, on the page they were on.
+        clearMarker();
+        set({ status: 'signed_out', user: null, expiresAt: null, error: null, endedBecause: null });
+        return pending.returnTo;
+      }
+      if (providerError === 'login_required') clearMarker();
       set({ status: providerError === 'login_required' ? 'signed_out' : 'error', error: providerError ? { code: 'auth.provider_error', providerError } : { code: 'auth.callback_invalid' } });
       throw e;
     }
@@ -399,6 +455,7 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
   async function signOut(): Promise<void> {
     const ended = tokens;
     clearTokens();
+    clearMarker();
     set({ status: 'signed_out', user: null, expiresAt: null, error: null, endedBecause: null });
     let a: oauth.AuthorizationServer | undefined;
     try { a = await server(); } catch { return; }
@@ -423,8 +480,19 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
     signIn,
     isCallback,
     completeSignIn,
-    async initialise(href) {
+    async initialise(href, options = {}) {
       if (isCallback(href)) return completeSignIn(href);
+      const marker = options.restore === false ? null : readMarker();
+      if (marker && state.status === 'initial' && !(marker.attempt !== undefined && now() - marker.attempt < RESTORE_RETRY_MS)) {
+        const u = new URL(href, origin || undefined);
+        writeMarker({ ...marker, attempt: now() });
+        try {
+          await signIn({ prompt: 'none', returnTo: u.pathname + u.search }, true);
+          return null;
+        } catch {
+          // Discovery failed: fall back to the sign-in page, which says so.
+        }
+      }
       if (state.status === 'initial') set({ status: 'signed_out' });
       return null;
     },

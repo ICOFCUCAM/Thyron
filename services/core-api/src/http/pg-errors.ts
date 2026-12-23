@@ -45,6 +45,7 @@ export function problemFromDatabase(e: unknown): ApiProblem | null {
     case '22007':
     case '22008': return new ApiProblem(400, 'request.invalid', 'The request is not valid');
     case '42501': return new ApiProblem(403, code ?? 'auth.forbidden', 'Not permitted', ours);
+    case 'P0002': return new ApiProblem(404, code ?? 'request.not_found', 'Not found', ours);
     default: return null;
   }
 }

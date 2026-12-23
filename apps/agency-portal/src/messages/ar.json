@@ -474,5 +474,8 @@
   "app.join.tokenHint": "43 حرفًا لاتينيًا أو رقمًا أو شرطة أو شرطة سفلية.",
   "app.join.tokenShape": "هذا ليس رمز دعوة: تأكد من نسخه كاملًا.",
   "app.join.accept": "انضمام",
-  "app.join.joined": "انضممت إلى المنظمة."
+  "app.join.joined": "انضممت إلى المنظمة.",
+  "app.nav.notifications": "خيارات الإشعارات",
+  "app.notifications.title": "خيارات الإشعارات",
+  "app.notifications.description": "كيف تصلك الإشعارات حسب النوع. تظهر دائمًا إشعارات الحوادث الخطيرة وتعليق النشر."
 }

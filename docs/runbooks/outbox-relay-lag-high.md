@@ -27,8 +27,8 @@ SEV3 (minor). Ticket, no page. Respond within 4 hours (specification 23 §5.1). 
 
 ## Immediate actions
 
-1. Check that the relay runs and can reach NATS JetStream.
-2. Check for an event that fails repeatedly (`attempts`, `last_error`) and blocks the relay.
+1. Check that the relay runs: the core API's log line `outbox_relay` at start says `on` (it needs `RELAY_DATABASE_URL`, a login in `thyron_relay`), and `thyron_outbox_pending_events` moves. If a message-broker adapter is configured, check it can reach the broker.
+2. Check for an event that fails repeatedly (`attempts`, `last_error`): it holds back the later events of its own aggregate only (delivery is in order per aggregate), and after `RELAY_MAX_ATTEMPTS` it becomes a dead letter (`ThyronDeadLetterMessages`).
 3. Check the outbox's size; a very large backlog needs the relay scaled or batched.
 
 ## Diagnosis
