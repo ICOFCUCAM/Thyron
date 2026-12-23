@@ -89,6 +89,12 @@ authenticator as using it. Every later sign-in is password and one-time code.
   while migrations run, but the API runs as the same account. core-api runs with
   `NODE_ENV=test`: an in-memory credential store and evidence on the volume, which
   production refuses; AI is off.
+  DeployPro starts a new container before it stops the old one, both on the same
+  volume. The core container therefore locks its data folder for its whole life: a
+  new container that finds it held answers on its port with a placeholder (404, and
+  503 on `/health/*`) until the old one exits, then starts PostgreSQL and the API.
+  Two servers on one data folder would otherwise run at once, and the old one's
+  shutdown removes the new one's lock file, which stops the new database.
 - The web images build the application from source, then serve it exactly as
   `infra/web/Dockerfile` does.
 

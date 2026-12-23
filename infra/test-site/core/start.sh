@@ -49,6 +49,23 @@ hba() {
   else printf 'local all all scram-sha-256\n'; fi > "$PGDATA/pg_hba.conf"
 }
 
+# One database per data folder. A host that starts the new container before it
+# stops the old one (DeployPro does) would otherwise run two PostgreSQL servers
+# on the same files, and the old one's shutdown removes the new one's lock file,
+# which stops it. So the folder is locked for the container's life; while
+# another container still holds it, a placeholder answers on the port (so the
+# host can switch over and stop the old container) and the start waits.
+exec 9>"$DATA/instance.lock"
+if ! flock -n 9; then
+  echo "waiting for the previous container to release the database"
+  PORT="${PORT:-8080}" node -e "require('http').createServer((q,r)=>{r.writeHead(q.url.startsWith('/health')?503:404,{'content-type':'application/json','retry-after':'5'});r.end('{\"status\":\"starting\"}')}).listen(+process.env.PORT)" &
+  placeholder=$!
+  trap 'kill -TERM "$placeholder" 2>/dev/null; exit 0' TERM INT
+  flock 9
+  kill -TERM "$placeholder" 2>/dev/null; wait "$placeholder" 2>/dev/null || true
+  trap - TERM INT
+fi
+
 first=0
 if [ ! -s "$PGDATA/PG_VERSION" ]; then
   first=1
