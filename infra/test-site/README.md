@@ -93,25 +93,30 @@ authenticator as using it. Every later sign-in is password and one-time code.
   while migrations run, but the API runs as the same account. core-api runs with
   `NODE_ENV=test`: an in-memory credential store and evidence on the volume, which
   production refuses; AI is off.
-  DeployPro starts a new container before it stops the old one, both on the same
-  volume. The core container therefore locks its data folder for its whole life: a
-  new container that finds it held answers on its port with a placeholder (404, and
-  503 on `/health/*`) until the old one exits, then starts PostgreSQL and the API.
-  Two servers on one data folder would otherwise run at once, and the old one's
-  shutdown removes the new one's lock file, which stops the new database.
+  DeployPro starts a new container before the old one is out of the way, both on
+  the same volume, and it keeps the previous deployment running (as a rollback)
+  until a later deploy. Two PostgreSQL servers on one data folder would corrupt it,
+  and the old one's shutdown removes the new one's lock file. So the data folder is
+  handed over between containers (`core/start.sh` explains the protocol): the
+  script holds a lock on the folder while it serves; a new container writes its
+  name to `handover-request` and answers on its port with a placeholder (404, and
+  503 on `/health/*`) while it waits; the holder's watcher sees the request, stops
+  the API and PostgreSQL cleanly, marks itself retired and exits; a retired
+  container only ever serves the placeholder; when several wait, the newest
+  request wins. **To roll back, deploy the older commit again** (a new container);
+  promoting a kept deployment reaches a retired one.
 - The sign-in container does the same for Keycloak's H2 file
-  (`/opt/keycloak/data/h2`), which only one Keycloak may open: a second one fails
-  with "file is locked". `id/start.sh` locks the folder for the container's life; a
-  new container that finds it held answers 404 on its port (Keycloak's health
-  endpoints are on its management port, which stays closed meanwhile) until the old
-  one exits, then starts Keycloak, which inherits the lock. The Keycloak image has no
-  `flock` and no small HTTP server, so the image adds a static BusyBox
-  (`/opt/thyron/busybox`) for these two alone. Rehearsed locally with
-  `docker run --cap-drop ALL` and two overlapping containers on one volume: the
-  second waited, served its placeholder, and started on the same data once the first
-  stopped (the realms were not imported again); a container stopped while it waits
-  exits at once. Without the wrapper the second container exits with "The file is
-  locked".
+  (`/opt/keycloak/data/h2`), which only one Keycloak may open (a second one fails
+  with "file is locked"): `id/start.sh` runs Keycloak under the same handover, with
+  a 404 placeholder while it waits (Keycloak's health endpoints are on its
+  management port, which stays closed meanwhile). The Keycloak image has no `flock`
+  and no small HTTP server, so the image adds a static BusyBox
+  (`/opt/thyron/busybox`) for these two alone.
+- Both handovers were rehearsed locally with `docker run --cap-drop ALL` on one
+  volume, replaying DeployPro's pattern: the second container asked, the first
+  handed over and retired; a restarted retired container stayed retired; of two
+  new containers started a second apart, the newer one took over and the other
+  retired; the holder restarted after a stop served again (7 of 7 checks for each).
 - The web images build the application from source in production mode
   (`NODE_ENV=production`, with the build tools installed as development dependencies
   all the same), and the build fails if the output contains React's development JSX

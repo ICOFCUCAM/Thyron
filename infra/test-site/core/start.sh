@@ -49,21 +49,62 @@ hba() {
   else printf 'local all all scram-sha-256\n'; fi > "$PGDATA/pg_hba.conf"
 }
 
-# One database per data folder. A host that starts the new container before it
-# stops the old one (DeployPro does) would otherwise run two PostgreSQL servers
-# on the same files, and the old one's shutdown removes the new one's lock file,
-# which stops it. So the folder is locked for the container's life; while
-# another container still holds it, a placeholder answers on the port (so the
-# host can switch over and stop the old container) and the start waits.
-exec 9>"$DATA/instance.lock"
-if ! flock -n 9; then
-  echo "waiting for the previous container to release the database"
-  PORT="${PORT:-8080}" node -e "require('http').createServer((q,r)=>{r.writeHead(q.url.startsWith('/health')?503:404,{'content-type':'application/json','retry-after':'5'});r.end('{\"status\":\"starting\"}')}).listen(+process.env.PORT)" &
+# One database per data folder, handed over between containers. DeployPro
+# starts the new container before the old one is out of the way, and it keeps
+# the previous deployment running (as a rollback) until a later deploy. Two
+# PostgreSQL servers on the same files would corrupt them, and the old one's
+# shutdown removes the new one's lock file. So:
+#   - this script holds a lock on the data folder (fd 9) while it serves;
+#     PostgreSQL, the API and the watcher do not inherit it, so it is released
+#     exactly when this script ends;
+#   - a new container that finds the lock held asks for the folder by writing
+#     its container name to $DATA/handover-request, and answers on its port
+#     with a placeholder (404, and 503 on /health/*) while it waits;
+#   - the holder's watcher sees the request, stops the API and PostgreSQL
+#     cleanly, marks itself retired and exits, which releases the lock;
+#   - a retired container, if the host restarts it, only serves the
+#     placeholder and never asks for the folder again;
+#   - when several new containers wait, the newest request wins and the
+#     others retire.
+# To roll back, deploy the older commit again (a new container), not a kept
+# deployment: a kept one has retired.
+ME=$(cat /etc/hostname 2>/dev/null || echo "pid$$")
+REQ="$DATA/handover-request"
+RETIRED="$DATA/retired"
+mkdir -p "$RETIRED"; chmod 0700 "$RETIRED"
+placeholder_start() {
+  PORT="${PORT:-8080}" node -e "require('http').createServer((q,r)=>{r.writeHead(q.url.startsWith('/health')?503:404,{'content-type':'application/json','retry-after':'5'});r.end('{\"status\":\"starting\"}')}).listen(+process.env.PORT)" 9>&- &
   placeholder=$!
+}
+retire_forever() {
+  touch "$RETIRED/$ME"
+  exec 9>&-
+  echo "retired: another container serves this data folder"
+  [ -n "${placeholder:-}" ] || placeholder_start
   trap 'kill -TERM "$placeholder" 2>/dev/null; exit 0' TERM INT
-  flock 9
-  kill -TERM "$placeholder" 2>/dev/null; wait "$placeholder" 2>/dev/null || true
+  while :; do wait "$placeholder" 2>/dev/null || true; placeholder_start; done
+}
+claim() { printf '%s' "$ME" > "$REQ.$ME"; mv "$REQ.$ME" "$REQ"; }
+requested() { cat "$REQ" 2>/dev/null || true; }
+
+if [ -e "$RETIRED/$ME" ]; then placeholder=; retire_forever; fi
+exec 9>"$DATA/instance.lock"
+if flock -n 9; then
+  claim
+else
+  echo "asking the previous container to hand over the database"
+  claim
+  placeholder_start
+  trap 'kill -TERM "$placeholder" 2>/dev/null; exit 0' TERM INT
+  while ! flock -n 9; do
+    [ "$(requested)" = "$ME" ] || retire_forever
+    sleep 2
+  done
+  [ "$(requested)" = "$ME" ] || retire_forever
   trap - TERM INT
+  kill -TERM "$placeholder" 2>/dev/null; wait "$placeholder" 2>/dev/null || true
+  placeholder=
+  echo "the database was handed over; starting"
 fi
 
 first=0
@@ -77,11 +118,12 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
 fi
 
 hba setup
-pg_ctl -D "$PGDATA" -o "-c listen_addresses='' -c unix_socket_directories=$SOCK" -w -l "$DATA/log/postgres.log" start >/dev/null
+pg_ctl -D "$PGDATA" -o "-c listen_addresses='' -c unix_socket_directories=$SOCK" -w -l "$DATA/log/postgres.log" start >/dev/null 9>&-
 
 stop() {
   [ -n "${api:-}" ] && kill -TERM "$api" 2>/dev/null && wait "$api" 2>/dev/null || true
   pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null || true
+  [ -n "${watcher:-}" ] && kill -TERM "$watcher" 2>/dev/null || true
   exit 0
 }
 trap stop TERM INT
@@ -137,6 +179,20 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent \
   OIDC_ALGORITHMS=RS256 REQUIRE_MFA=true AI_PROVIDER=none CREDENTIAL_VAULT=memory \
   EVIDENCE_STORE=fs EVIDENCE_STORE_DIR="$DATA/evidence" \
   WEB_ALLOWED_ORIGINS="${THYRON_TEST_CLIENT_URL%/},${THYRON_TEST_AGENCY_URL%/},${THYRON_TEST_ADMIN_URL%/}" \
-  node dist/main.js &
+  node dist/main.js 9>&- &
 api=$!
+
+# The watcher: hand the folder over when a newer container asks for it.
+main=$$
+( exec 9>&-
+  while sleep 3; do
+    r=$(requested)
+    if [ -n "$r" ] && [ "$r" != "$ME" ]; then
+      echo "handing the database over to $r"
+      touch "$RETIRED/$ME"
+      kill -TERM "$main"
+      exit 0
+    fi
+  done ) &
+watcher=$!
 wait "$api"
