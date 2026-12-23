@@ -1,0 +1,1484 @@
+{
+  "common": {
+    "siteName": "THYRON",
+    "tagline": "Intelligence Before Impact",
+    "positioning": "Institutional Intelligence Infrastructure",
+    "skipToContent": "Skip to main content",
+    "menu": "Menu",
+    "mainNavLabel": "Main",
+    "languageLabel": "Language",
+    "breadcrumbLabel": "Breadcrumb",
+    "footerNavLabel": "Site",
+    "onThisPage": "On this page",
+    "nav": {
+      "home": "Home",
+      "platform": "Platform",
+      "capabilities": "Capabilities",
+      "editions": "Editions",
+      "deployment": "Deployment",
+      "trust": "Trust and security",
+      "responsible-use": "Responsible use",
+      "governance": "Data and governance",
+      "partners": "Partners",
+      "procurement": "Procurement",
+      "about": "About",
+      "contact": "Contact",
+      "privacy": "Privacy notice",
+      "terms": "Terms of use",
+      "accessibility": "Accessibility statement",
+      "cookies": "Cookie notice"
+    },
+    "footerGroups": {
+      "platform": "Platform",
+      "trust": "Trust",
+      "company": "Company",
+      "legal": "Legal"
+    },
+    "status": {
+      "in_development": "In development",
+      "planned": "Planned"
+    },
+    "developmentNotice": "THYRON is in development. No customer environment is in production yet. These pages describe the platform as specified and built so far; capabilities marked “In development” or “Planned” are not yet complete.",
+    "translationNote": "English is the reference version of this site. The French and Arabic versions are translations awaiting professional review.",
+    "draftBanner": "Draft pending legal review. This text is not yet in force and may change.",
+    "draftDated": "Draft dated {date}.",
+    "copyright": "© {year} THYRON.",
+    "proprietaryNote": "THYRON is proprietary software. This website sets no cookies and loads nothing from third parties.",
+    "notFound": {
+      "title": "Page not found",
+      "heading": "Page not found",
+      "body": "The page you asked for does not exist or has moved.",
+      "homeLink": "Go to the English home page"
+    },
+    "chooser": {
+      "title": "Choose your language",
+      "description": "THYRON is institutional intelligence infrastructure for governments, enterprises and licensed agencies.",
+      "heading": "Institutional Intelligence Infrastructure",
+      "lead": "A proprietary platform for governments, enterprises and licensed agencies.",
+      "enter": "Continue in English"
+    }
+  },
+  "pages": {
+    "home": {
+      "meta": {
+        "title": "THYRON — Institutional Intelligence Infrastructure",
+        "description": "THYRON is a proprietary platform for governments, enterprises and licensed agencies: lawful public-source intelligence, threat detection, incident management, evidence preservation and governed communications."
+      },
+      "hero": {
+        "eyebrow": "Institutional Intelligence Infrastructure",
+        "heading": "Intelligence Before Impact",
+        "lead": "THYRON is a proprietary platform for governments, enterprises and licensed agencies. It brings lawful public-source intelligence, digital threat detection, incident management, evidence preservation and institutional communications into one governed environment.",
+        "actions": [
+          {
+            "page": "procurement",
+            "label": "How institutions engage"
+          },
+          {
+            "page": "platform",
+            "label": "Explore the platform"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "purpose",
+          "heading": "What THYRON helps an institution do",
+          "cards": [
+            {
+              "title": "Understand",
+              "body": "Follow lawful public sources and licensed feeds for the issues, narratives and emerging risks that concern your mandate."
+            },
+            {
+              "title": "Establish awareness",
+              "body": "Turn observations into a shared, sourced picture: alerts, incidents, cases and findings, each with its provenance."
+            },
+            {
+              "title": "Coordinate",
+              "body": "Run incidents, approvals and official communications through defined roles, with people making every consequential decision."
+            },
+            {
+              "title": "Account for it",
+              "body": "Keep a tamper-evident record of who did what, from which source, under which authorisation and with whose approval."
+            }
+          ]
+        },
+        {
+          "id": "markets",
+          "heading": "Built for institutional buyers",
+          "cards": [
+            {
+              "title": "Government",
+              "body": "National governments, ministries, regulators and public authorities, under national and institutional contracts."
+            },
+            {
+              "title": "Enterprise",
+              "body": "Banks, telecommunications operators, critical infrastructure, multinational corporations and international organisations."
+            },
+            {
+              "title": "Licensed agencies",
+              "body": "Licensed intelligence, research, risk and communications service providers working for several clients, each in its own workspace."
+            }
+          ]
+        },
+        {
+          "id": "editions",
+          "heading": "Five editions, one platform",
+          "paragraphs": [
+            "Institutional, Enterprise, Agency, National and Sovereign editions all run on the same proprietary platform foundation. Your contract determines the modules, capacity, integrations and deployment you receive. A customer never needs a different product because it operates in a different country."
+          ],
+          "links": [
+            {
+              "page": "editions",
+              "label": "Compare the editions"
+            }
+          ]
+        },
+        {
+          "id": "deployment",
+          "heading": "Deployed where your obligations require",
+          "paragraphs": [
+            "THYRON can be operated by THYRON, operated by the customer in its own approved cloud or data centre, or split between the two. Sovereign deployments are designed separately for each national or customer-controlled environment."
+          ],
+          "links": [
+            {
+              "page": "deployment",
+              "label": "Deployment models"
+            }
+          ]
+        },
+        {
+          "id": "never",
+          "heading": "What THYRON never does",
+          "tone": "dark",
+          "paragraphs": [
+            "These limits apply whatever a contract, configuration or authorisation says."
+          ],
+          "lists": [
+            {
+              "heading": "THYRON does not provide",
+              "items": [
+                "Covert influence operations or undisclosed coordinated political activity",
+                "Fabricated identities, personas or grassroots support",
+                "Artificial engagement such as automated likes, follows or comments",
+                "Unlawful mass surveillance",
+                "Profiling of individual voters or members of the public for persuasion"
+              ]
+            }
+          ],
+          "links": [
+            {
+              "page": "responsible-use",
+              "label": "Responsible use"
+            }
+          ]
+        },
+        {
+          "id": "global",
+          "heading": "Global by design",
+          "paragraphs": [
+            "No country is built into the software. Each national environment is configured — languages, jurisdictions, data residency, available services — and its rules are reviewed before it is used. A new country needs configuration and a legal assessment, not a new codebase."
+          ]
+        },
+        {
+          "id": "engage",
+          "heading": "Start with a defined pilot",
+          "paragraphs": [
+            "Institutions usually begin with a controlled pilot: defined use cases, limited data access, a fixed period and measurable acceptance criteria. A pilot carries no commitment to a larger contract."
+          ],
+          "links": [
+            {
+              "page": "procurement",
+              "label": "Procurement"
+            },
+            {
+              "page": "contact",
+              "label": "Contact THYRON"
+            }
+          ]
+        }
+      ]
+    },
+    "platform": {
+      "meta": {
+        "title": "Platform",
+        "description": "One proprietary platform foundation: five planes, configurable national environments, strict separation between customers, and AI that recommends while people decide."
+      },
+      "hero": {
+        "eyebrow": "Platform",
+        "heading": "One platform foundation",
+        "lead": "THYRON is one software foundation that every edition, country and deployment shares. Differences between customers and countries are configuration, versioned and reviewed, not separate products."
+      },
+      "sections": [
+        {
+          "id": "planes",
+          "heading": "Five planes",
+          "cards": [
+            {
+              "title": "Global control plane",
+              "body": "Product catalogue, module registry, licences, software versions and deployment registry. THYRON staff who run it have no access to customer content or credentials."
+            },
+            {
+              "title": "National configuration plane",
+              "body": "Each country's jurisdictions, languages, time zones, currency, regulatory profile, data residency and the services available there."
+            },
+            {
+              "title": "Organisation management plane",
+              "body": "Governments, agencies, enterprises and their own hierarchies, users and permissions. Each organisation names its own levels and units."
+            },
+            {
+              "title": "Intelligence and operations plane",
+              "body": "Research, monitoring, alerts, incidents, cases, evidence, editorial review, publishing and analytics."
+            },
+            {
+              "title": "Infrastructure and security plane",
+              "body": "Deployment, encryption, monitoring, resilience and audit, in THYRON's cloud or the customer's own infrastructure."
+            }
+          ]
+        },
+        {
+          "id": "national",
+          "heading": "National environments",
+          "paragraphs": [
+            "Every country is served through a national environment. Its configuration is held as immutable, versioned packages; every change needs a stated reason, and an environment cannot be activated without an approved data-protection profile. Each legal rule is approved by a second person who names the qualified counsel who reviewed it.",
+            "A country profile is configuration, not a legal approval: selecting one never by itself makes a deployment compliant."
+          ],
+          "lists": [
+            {
+              "heading": "A national environment defines",
+              "items": [
+                "Applicable jurisdictions and regulatory configuration",
+                "Languages, time zones and currency",
+                "Data residency and the home region of its customers' data",
+                "Which platforms, integrations and services are available",
+                "Security requirements"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tenancy",
+          "heading": "Strict separation between customers",
+          "paragraphs": [
+            "Every record belongs to one customer and is invisible to every other. Isolation is enforced by the database itself through row-level security on every table, and is tested by a dedicated isolation suite.",
+            "Licensed agencies manage each client in a separate workspace. Customers configure their own organisational hierarchy — organisation, division, department, region, office, team — without assuming that every country is structured the same way."
+          ]
+        },
+        {
+          "id": "ai",
+          "heading": "AI that recommends; people decide",
+          "paragraphs": [
+            "THYRON's AI agents work through a provider-independent gateway, so no single AI provider is built in. Sovereign deployments can route only to in-country or self-hosted models.",
+            "Agents may research, summarise, translate, cluster and draft. They may not open cases, release findings, verify authorisations, take custody actions, publish, contact anyone or change their own permissions. AI output is labelled as such, agents never receive account credentials, and customers can suspend AI for their organisation."
+          ]
+        },
+        {
+          "id": "communications",
+          "heading": "Governed communications",
+          "paragraphs": [
+            "Official communications pass an approval gate before publication. The approver is never the author, approves the exact text, and can approve only when every cited source has been verified. Corrections and withdrawals are recorded, and the version history cannot be rewritten.",
+            "Only verified accounts that the organisation owns can publish. Publishing authority belongs to the publishing service, which obtains narrowly scoped access for each permitted operation; the AI never holds it."
+          ]
+        },
+        {
+          "id": "integration",
+          "heading": "API-first integration",
+          "paragraphs": [
+            "The platform is API-first: its own applications use the same documented, versioned API that integrators use. New platforms, data sources and countries are added through adapters and configuration."
+          ],
+          "links": [
+            {
+              "page": "capabilities",
+              "label": "See the capabilities"
+            }
+          ]
+        }
+      ]
+    },
+    "capabilities": {
+      "meta": {
+        "title": "Capabilities",
+        "description": "THYRON's specialist modules: public-source intelligence, threat detection, crime intelligence support, media monitoring, evidence management, incident coordination, communications operations, analytics, governance and integration."
+      },
+      "hero": {
+        "eyebrow": "Capabilities",
+        "heading": "Specialist modules within one platform",
+        "lead": "Capabilities are licensed as modules within an edition. Buying a module activates only the contracted capabilities, and the platform itself enforces each customer's entitlements."
+      },
+      "sections": [
+        {
+          "id": "public-source-intelligence",
+          "heading": "Public Source Intelligence",
+          "status": "in_development",
+          "paragraphs": [
+            "Lawful monitoring and analysis of publicly available information, so that an institution understands the information environment around its mandate: issues, narratives, public concerns and emerging risks. Sources are registered with the terms under which they may be used and a reliability grade; collection runs through official interfaces and licensed feeds only."
+          ],
+          "lists": [
+            {
+              "heading": "Safeguards",
+              "items": [
+                "Every collection task states a written purpose, a scope and an end date",
+                "Tasks that target individuals need an active, verified legal authorisation",
+                "Every observation carries a retention date; dashboards show aggregates by default",
+                "AI summaries are labelled and link to the observations they draw on"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "digital-threat-detection",
+          "heading": "Digital Threat Detection",
+          "status": "planned",
+          "paragraphs": [
+            "Detection of digital threats directed at an institution, its staff and its services: disinformation narratives, impersonation of the institution or its officials, coordinated inauthentic behaviour, phishing domains and threats against staff or facilities. Indicators raise alerts that analysts triage and can escalate to an incident or a case."
+          ],
+          "lists": [
+            {
+              "heading": "Safeguards",
+              "items": [
+                "AI scores and explains indicators but cannot dismiss or escalate an alert",
+                "No automated counter-action on any platform: no reporting, blocking or replying by an agent",
+                "Indicators about individuals are kept only under a case with a legal authorisation"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "digital-crime-intelligence-support",
+          "heading": "Digital Crime Intelligence Support",
+          "status": "in_development",
+          "paragraphs": [
+            "Support for authorised law-enforcement and regulatory bodies in lawful investigations of online crime. Available only to vetted customers whose type and contract permit it, and always under a legal authorisation."
+          ],
+          "lists": [
+            {
+              "heading": "Safeguards",
+              "items": [
+                "One officer records the legal authorisation; a different officer verifies it",
+                "Case material is need-to-know: workspace membership alone grants no access",
+                "Findings are released only after review by a second person",
+                "AI never identifies a person as a suspect, and face recognition is not provided"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "media-and-information-monitoring",
+          "heading": "Media and Information Monitoring",
+          "status": "in_development",
+          "paragraphs": [
+            "Monitoring of news and public media coverage of the institution and its policies, for communications planning and public accountability: coverage by story, outlet, region and sentiment, with alerts for sudden spikes or factual errors."
+          ],
+          "lists": [
+            {
+              "heading": "Safeguards",
+              "items": [
+                "Monitoring topics, not people: following a named journalist is not a monitoring task",
+                "Responses are prepared as communications and published only after approval"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "digital-evidence-management",
+          "heading": "Digital Evidence Management",
+          "status": "in_development",
+          "paragraphs": [
+            "Defensible preservation of digital evidence under the customer's control. Each item is registered with its cryptographic hash and cannot be changed afterwards; every handling is appended to a hash-chained chain-of-custody log that can be verified at any time."
+          ],
+          "lists": [
+            {
+              "heading": "Safeguards",
+              "items": [
+                "A handling whose observed hash differs from the registered hash is refused",
+                "Evidence is stored on write-once storage and disposed of only after its retention period, with no legal hold",
+                "Originals are never sent to an AI provider, and AI output is never itself evidence"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "incident-management",
+          "heading": "Incident Management and Coordination",
+          "paragraphs": [
+            "Coordination of an institution's response to digital incidents, public-safety information events, account compromises and unauthorised publications. A coordinator declares the incident, assigns a commander and severity, and every action is recorded in an append-only log."
+          ],
+          "lists": [
+            {
+              "heading": "Safeguards",
+              "items": [
+                "The most severe incidents cannot be closed without a post-incident review date",
+                "Public statements go through the communications approval gate",
+                "AI drafts summaries but does not change severity, assign people or publish"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "communications-operations",
+          "heading": "Institutional Communications Operations",
+          "paragraphs": [
+            "Research, drafting, editorial review, approval and publishing of official communications across the organisation's own verified accounts, with performance reporting. Built for transparent public information, announcements and factual responses to public enquiries."
+          ],
+          "lists": [
+            {
+              "heading": "Safeguards",
+              "items": [
+                "Approval by a person other than the author, on the exact text, after source verification",
+                "Publishing only through organisation-owned, verified accounts",
+                "No persona management and no engagement automation"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "analytics",
+          "heading": "Advanced Analytics and Reporting",
+          "status": "in_development",
+          "paragraphs": [
+            "Aggregate analysis and scheduled reporting on monitoring, communications and operations. Analytics describe topics and coverage, never individual members of the public."
+          ]
+        },
+        {
+          "id": "governance-and-audit",
+          "heading": "Enterprise Governance and Audit",
+          "status": "in_development",
+          "paragraphs": [
+            "Compliance oversight for the customer: tamper-evident audit records, review of authorisations and purposes, legal holds and read-only access for auditors."
+          ]
+        },
+        {
+          "id": "integration-services",
+          "heading": "API and Integration Services",
+          "paragraphs": [
+            "Integration with the customer's existing systems through THYRON's documented API. Custom integrations are scoped and agreed separately."
+          ],
+          "links": [
+            {
+              "page": "responsible-use",
+              "label": "How the modules are kept within the law"
+            }
+          ]
+        }
+      ]
+    },
+    "editions": {
+      "meta": {
+        "title": "Editions",
+        "description": "THYRON Institutional, Enterprise, Agency, National and Sovereign: five editions on one proprietary platform foundation."
+      },
+      "hero": {
+        "eyebrow": "Editions",
+        "heading": "Five editions on one foundation",
+        "lead": "All editions use the same proprietary platform. Configuration, licence entitlements, integrations and deployment requirements determine what each customer receives."
+      },
+      "sections": [
+        {
+          "id": "editions",
+          "heading": "The editions",
+          "cards": [
+            {
+              "title": "THYRON Institutional",
+              "body": "An institutional intelligence and operations environment.",
+              "items": [
+                "For public institutions and regulators"
+              ]
+            },
+            {
+              "title": "THYRON Enterprise",
+              "body": "Enterprise intelligence, monitoring and incident operations.",
+              "items": [
+                "For large corporations"
+              ]
+            },
+            {
+              "title": "THYRON Agency",
+              "body": "A multi-client platform with a separate workspace for each client.",
+              "items": [
+                "For licensed agencies"
+              ]
+            },
+            {
+              "title": "THYRON National",
+              "body": "Nationally configurable institutional infrastructure.",
+              "items": [
+                "For governments"
+              ]
+            },
+            {
+              "title": "THYRON Sovereign",
+              "body": "An isolated national or customer-controlled deployment, designed for each programme.",
+              "items": [
+                "For governments and sensitive institutional customers"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "entitlements",
+          "heading": "What a licence specifies",
+          "paragraphs": [
+            "Every licence states exactly what is included. A national licence covers several government entities only where those entities and their access are named in the contract."
+          ],
+          "lists": [
+            {
+              "heading": "Each licence names",
+              "items": [
+                "The licensed legal entity and permitted affiliates",
+                "Permitted operating jurisdictions",
+                "Authorised environments and deployment model",
+                "Permitted users and, where relevant, connected accounts",
+                "Licensed modules, API capacity and data and processing limits",
+                "Subcontracting and partner rights",
+                "Term, renewal conditions, support entitlement and audit rights"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "licensing",
+          "heading": "Two licensing models",
+          "cards": [
+            {
+              "title": "Subscription",
+              "body": "Time-limited rights to the contracted capabilities, for terms of 12, 36 or 60 months."
+            },
+            {
+              "title": "Perpetual",
+              "body": "Continuing rights to a defined software version or scope. A perpetual licence does not expire; maintenance, hosting, major releases and managed operations are contracted separately."
+            }
+          ],
+          "links": [
+            {
+              "page": "procurement",
+              "label": "How procurement works"
+            }
+          ]
+        }
+      ]
+    },
+    "deployment": {
+      "meta": {
+        "title": "Deployment models",
+        "description": "Vendor-operated, customer-operated, hybrid and sovereign deployment of THYRON, with data locations recorded for every deployment."
+      },
+      "hero": {
+        "eyebrow": "Deployment",
+        "heading": "Three deployment models, and sovereign deployment",
+        "lead": "Where THYRON runs, who operates it and where data is stored, processed, backed up and accessed are recorded for every deployment and agreed in the contract."
+      },
+      "sections": [
+        {
+          "id": "vendor-operated",
+          "heading": "Vendor-operated",
+          "paragraphs": [
+            "THYRON or its contracted infrastructure provider operates the platform. The customer receives an authorised institutional environment, user access, the contracted capabilities and support. Suitable for customers who do not need control of the underlying infrastructure."
+          ]
+        },
+        {
+          "id": "customer-operated",
+          "heading": "Customer-operated",
+          "paragraphs": [
+            "The customer operates THYRON in its own approved cloud or data centre. THYRON provides the software licence, deployment packages, documentation, updates and contracted technical support. Suitable for institutions that require direct control of their infrastructure."
+          ]
+        },
+        {
+          "id": "hybrid",
+          "heading": "Hybrid",
+          "paragraphs": [
+            "The customer keeps designated sensitive environments under its own control while approved THYRON components run in a separate managed or shared environment. The deployment agreement identifies exactly where customer data is stored, processed, backed up and accessed."
+          ],
+          "note": "Hybrid deployment does not by itself establish legal data residency or sovereign control. Both must be verified against the actual architecture and the contract."
+        },
+        {
+          "id": "sovereign",
+          "heading": "Sovereign deployment",
+          "paragraphs": [
+            "A sovereign deployment is designed separately for each national or customer-controlled programme. THYRON treats a deployment as sovereign only when all four dimensions below hold; data residency alone covers only the first."
+          ],
+          "table": {
+            "caption": "The four dimensions of sovereignty",
+            "head": [
+              "Dimension",
+              "What it means"
+            ],
+            "rows": [
+              [
+                "Data",
+                "Data, backups and logs are stored and processed only inside the chosen jurisdiction."
+              ],
+              [
+                "Operational",
+                "The platform is run and administered by staff in the jurisdiction; no foreign operator has standing access."
+              ],
+              [
+                "Legal",
+                "The operator is not subject to a foreign law that could compel disclosure or a shutdown."
+              ],
+              [
+                "Technical",
+                "The customer holds the encryption keys and can inspect, audit and keep running the system, even when disconnected from THYRON."
+              ]
+            ]
+          },
+          "lists": [
+            {
+              "heading": "How THYRON supports it",
+              "items": [
+                "Storage, processing, backup, access and AI-processing locations recorded for each deployment; a registration that omits any of them is refused",
+                "Encryption keys held in the customer's own key management service or hardware security module",
+                "Signed release bundles and offline licence files, so the platform runs without calling home",
+                "AI routed only to in-country or self-hosted models",
+                "Vendor support only through access the customer grants for a limited time, recorded in the audit log",
+                "An on-site check that lets the customer verify the deployment itself"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "residency",
+          "heading": "Data residency",
+          "paragraphs": [
+            "Each national environment has one home region. Its customers' data, processing and serving stay there, and a request for a customer's data reaching any other region is refused before that data is read. Regions are configuration, never a default in the software."
+          ]
+        },
+        {
+          "id": "continuity",
+          "heading": "Continuity and exit",
+          "paragraphs": [
+            "Backups are encrypted and proven by restoring them. When a contract ends, the customer receives a full export of its data with a verified manifest, followed by verified deletion and a signed deletion certificate."
+          ],
+          "links": [
+            {
+              "page": "governance",
+              "label": "Data ownership and governance"
+            }
+          ]
+        }
+      ]
+    },
+    "trust": {
+      "meta": {
+        "title": "Trust and security",
+        "description": "How THYRON protects institutional data: database-enforced isolation, multi-factor sign-in, an encrypted credential vault, tamper-evident audit, two-person rules and evidence custody."
+      },
+      "hero": {
+        "eyebrow": "Trust and security",
+        "heading": "Security that can be checked",
+        "lead": "THYRON stores some of the most sensitive information an institution holds. Its controls are enforced in the platform and the database, tested automatically, and designed so that customers can verify them."
+      },
+      "sections": [
+        {
+          "id": "controls",
+          "heading": "Core controls",
+          "cards": [
+            {
+              "title": "Isolation",
+              "body": "Row-level security, enforced by the database on every table, keeps each customer's records invisible to every other customer."
+            },
+            {
+              "title": "Identity",
+              "body": "Single sign-on through OpenID Connect with a second factor required for every customer sign-in in production. THYRON staff use a separate identity provider and phishing-resistant factors."
+            },
+            {
+              "title": "Least privilege",
+              "body": "Role- and attribute-based access. A content author does not automatically receive account, approval or publishing rights."
+            },
+            {
+              "title": "Credentials",
+              "body": "Platform tokens are kept in an encrypted vault with envelope encryption, and never appear in logs, AI prompts or browser storage."
+            },
+            {
+              "title": "Tamper-evident audit",
+              "body": "Each customer's audit records form a hash chain that the customer can verify independently."
+            },
+            {
+              "title": "Evidence custody",
+              "body": "Evidence is immutable after intake; every handling is appended to a verifiable, hash-chained custody log."
+            }
+          ]
+        },
+        {
+          "id": "two-person",
+          "heading": "Two-person rules",
+          "paragraphs": [
+            "Consequential actions need two people. An author cannot approve their own communication. A legal authorisation recorded by one officer must be verified by another. A consequential finding is released only after a second person reviews it. A partner certification needs a second approver."
+          ]
+        },
+        {
+          "id": "staff-access",
+          "heading": "No standing staff access to customer content",
+          "paragraphs": [
+            "THYRON staff administer the catalogue and customer list through a database role that has no privilege on customer content, users, accounts, credentials, cases, licences or audit logs. Administrative access to customer data is controlled, logged and restricted to authorised purposes."
+          ]
+        },
+        {
+          "id": "supply-chain",
+          "heading": "Software supply chain",
+          "status": "in_development",
+          "paragraphs": [
+            "Release images are built reproducibly from base images pinned by digest, with a software bill of materials, build provenance and signatures that can be checked offline. The release pipeline is built and has not yet been run for a production release."
+          ]
+        },
+        {
+          "id": "assurance",
+          "heading": "Independent assurance",
+          "paragraphs": [
+            "An external penetration-testing programme is in place, with a release gate that blocks a release while a critical or high finding is past its deadline. No external test has been carried out yet.",
+            "THYRON maintains readiness maps for ISO/IEC 27001:2022 and SOC 2. THYRON holds no certification today, and this site will not claim one before it is awarded."
+          ]
+        },
+        {
+          "id": "this-site",
+          "heading": "This website",
+          "paragraphs": [
+            "This site is static HTML. It runs no scripts, sets no cookies, uses no analytics or trackers and loads nothing from third parties, including fonts. It is served with a strict content security policy and other security headers."
+          ]
+        },
+        {
+          "id": "disclosure",
+          "heading": "Reporting a vulnerability",
+          "dynamic": {
+            "setting": "securityContact",
+            "set": [
+              "Report suspected vulnerabilities to {value}. The same contact is published in /.well-known/security.txt."
+            ],
+            "unset": [
+              "A coordinated vulnerability disclosure address and a security.txt file will be published here. Until then, please use the contact page and mark your message “Security”."
+            ]
+          },
+          "links": [
+            {
+              "page": "contact",
+              "label": "Contact"
+            }
+          ]
+        }
+      ]
+    },
+    "responsible-use": {
+      "meta": {
+        "title": "Responsible use",
+        "description": "THYRON's responsible-use commitments: lawful sources, legal authorisation, human review, data minimisation, and no covert influence, fabricated identities or mass surveillance."
+      },
+      "hero": {
+        "eyebrow": "Responsible use",
+        "heading": "Lawful by design",
+        "lead": "THYRON's commercial viability depends on institutional trust. The platform is designed so that lawful, accountable use is the only way it can be used."
+      },
+      "sections": [
+        {
+          "id": "principles",
+          "heading": "Design commitments",
+          "lists": [
+            {
+              "heading": "The platform is designed for",
+              "items": [
+                "Lawful public-source monitoring",
+                "Documented source provenance",
+                "Defensible evidence preservation",
+                "Role-based case access",
+                "Human review of consequential findings",
+                "Data minimisation",
+                "Defined retention periods",
+                "Independent auditability",
+                "Lawful access authorisation",
+                "Transparent incident reporting",
+                "Customer-controlled data governance"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prohibited",
+          "heading": "Prohibited uses",
+          "tone": "muted",
+          "paragraphs": [
+            "THYRON must not be usable for the following, whatever a customer's contract, configuration or authorisation says."
+          ],
+          "table": {
+            "caption": "Prohibited uses and how the platform prevents them",
+            "head": [
+              "Prohibited use",
+              "How THYRON prevents it"
+            ],
+            "rows": [
+              [
+                "Covert influence operations and coordinated inauthentic behaviour",
+                "Only verified, organisation-owned accounts publish; there is no persona management; publishing needs human approval."
+              ],
+              [
+                "Fabricated identities or personas",
+                "THYRON and its agents never create accounts or impersonate people."
+              ],
+              [
+                "Artificial engagement",
+                "No feature automates likes, follows or comments, and agents have no such tools."
+              ],
+              [
+                "Unlawful mass surveillance",
+                "Collection about individuals needs an active, verified authorisation covering the module, purpose and period, and unusual collection volumes raise an alert."
+              ],
+              [
+                "Profiling individuals for persuasion",
+                "There are no voter or persuasion profiles; analytics are aggregate only."
+              ],
+              [
+                "Targeting journalists, opponents or staff without legal basis",
+                "Cases about individuals need an authorisation with a legal basis, verified by a second officer."
+              ]
+            ]
+          }
+        },
+        {
+          "id": "authorisation",
+          "heading": "Legal authorisation",
+          "paragraphs": [
+            "Collection that targets individuals needs an active legal authorisation that covers the module, permits individuals and spans the whole collection period. Crime intelligence support always needs one, whatever the target. Each authorisation records the issuing authority, the legal basis, the purpose in plain words and its scope; one officer records it and a different officer verifies it.",
+            "An authorisation cannot be edited: a renewal is a new authorisation. When it expires or is revoked, dependent collection stops."
+          ]
+        },
+        {
+          "id": "personal-data",
+          "heading": "Public-source intelligence is not restricted personal data",
+          "paragraphs": [
+            "THYRON distinguishes public-source intelligence from restricted personal data and enforces the legal authorisation that each requires. Personal data in observations is flagged and minimised, and dashboards show aggregates by default."
+          ]
+        },
+        {
+          "id": "customers",
+          "heading": "Who may use which capabilities",
+          "paragraphs": [
+            "Crime intelligence support is available only to vetted customers whose type and contract permit it. Political organisations cannot license the intelligence or evidence modules and pass enhanced vetting before activation; they may use communications and incident capabilities. An optional add-on, in development, will let them monitor only their own approved names, accounts and published communications."
+          ]
+        },
+        {
+          "id": "ai-limits",
+          "heading": "Limits on AI",
+          "paragraphs": [
+            "AI may suggest, summarise, cluster, translate and draft. It may not open cases, release findings, verify authorisations, take custody actions or contact anyone. It never identifies a person as a suspect, and THYRON does not provide face recognition or biometric identification."
+          ]
+        },
+        {
+          "id": "enforcement",
+          "heading": "Enforcement",
+          "paragraphs": [
+            "THYRON can suspend a customer's intelligence modules independently of the customer's own administrators, and the licence allows termination for use outside its scope."
+          ]
+        }
+      ]
+    },
+    "governance": {
+      "meta": {
+        "title": "Data and governance",
+        "description": "Customers own their data; THYRON keeps its platform intellectual property; no training on customer data without permission; recorded data locations, retention and verified exit."
+      },
+      "hero": {
+        "eyebrow": "Data and governance",
+        "heading": "Your data remains yours",
+        "lead": "THYRON retains ownership of the proprietary platform. Customers retain ownership of, or their existing lawful rights in, their data."
+      },
+      "sections": [
+        {
+          "id": "ownership",
+          "heading": "Who owns what",
+          "lists": [
+            {
+              "heading": "The customer retains",
+              "items": [
+                "Documents, records and uploaded files",
+                "Case information and customer-controlled evidence",
+                "Content its people author",
+                "Customer-specific operational records",
+                "Its data, subject to third-party rights and applicable law"
+              ]
+            },
+            {
+              "heading": "THYRON retains",
+              "items": [
+                "Source code and software architecture",
+                "Platform frameworks, algorithms and AI orchestration",
+                "Reusable modules, connector frameworks and deployment systems",
+                "Database structures, security mechanisms and documentation",
+                "General improvements to the product"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "training",
+          "heading": "No training on your data without permission",
+          "paragraphs": [
+            "THYRON does not use confidential customer data to train general-purpose models without a separate, explicit legal basis and the customer's contractual permission."
+          ]
+        },
+        {
+          "id": "access",
+          "heading": "Access and processing",
+          "paragraphs": [
+            "THYRON processes customer data only as the contract and applicable law authorise. Access to customer data and changes to it are recorded in each customer's tamper-evident audit log."
+          ]
+        },
+        {
+          "id": "locations",
+          "heading": "Recorded data locations",
+          "paragraphs": [
+            "For every deployment, the locations where data is stored, processed, backed up and accessed, and where AI processing takes place, are recorded and configured separately."
+          ]
+        },
+        {
+          "id": "retention",
+          "heading": "Retention",
+          "paragraphs": [
+            "Every intelligence observation carries a retention date and is deleted or anonymised when it passes, unless a legal hold applies. Retention schedules for the other record classes are being completed."
+          ],
+          "status": "in_development"
+        },
+        {
+          "id": "exit",
+          "heading": "Export and exit",
+          "paragraphs": [
+            "A customer can export its full data set with a verified manifest. After exit, deletion is verified and confirmed with a signed deletion certificate."
+          ]
+        },
+        {
+          "id": "custom",
+          "heading": "Custom development",
+          "paragraphs": [
+            "Customer-funded custom development is governed by an agreed intellectual-property schedule. Customer-specific deliverables may be licensed to the customer for internal use; any assignment of intellectual property needs an explicit written agreement. Government customers may negotiate audit, interoperability, escrow and continuity rights explicitly."
+          ]
+        }
+      ]
+    },
+    "partners": {
+      "meta": {
+        "title": "Partners",
+        "description": "THYRON works with systems integrators, government technology providers, cybersecurity contractors and certified in-country partners."
+      },
+      "hero": {
+        "eyebrow": "Partners",
+        "heading": "Delivery through qualified partners",
+        "lead": "THYRON works with established government technology providers, systems integrators, cybersecurity contractors and infrastructure providers, and with licensed agencies through the Agency edition."
+      },
+      "sections": [
+        {
+          "id": "programme",
+          "heading": "Certified-partner programme",
+          "paragraphs": [
+            "Sovereign and customer-operated deployments are run by the customer itself or by a certified in-country partner, never by THYRON with standing access. Each certification has a defined scope, an expiry date and a second approver; only a partner certified for a country and scope can take on support there."
+          ],
+          "lists": [
+            {
+              "heading": "Certification scopes",
+              "items": [
+                "Installation and on-site verification",
+                "In-country support at defined service tiers",
+                "Operation of sovereign or customer-operated deployments",
+                "Managed institutional operations"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "terms",
+          "heading": "What a partnership agreement establishes",
+          "lists": [
+            {
+              "heading": "Each agreement covers",
+              "items": [
+                "Customer ownership and lead registration",
+                "Revenue-sharing terms",
+                "Delivery responsibilities",
+                "Security obligations",
+                "Subcontracting permissions",
+                "Protection of intellectual property",
+                "Non-circumvention and conflict provisions, where enforceable"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "status",
+          "heading": "Programme status",
+          "status": "in_development",
+          "paragraphs": [
+            "The partner registry and certification rules are built. The programme's commercial terms are being finalised, and THYRON has not yet announced any partner."
+          ],
+          "links": [
+            {
+              "page": "contact",
+              "label": "Partnership enquiries"
+            }
+          ]
+        }
+      ]
+    },
+    "procurement": {
+      "meta": {
+        "title": "Procurement",
+        "description": "How institutions buy THYRON: controlled pilots, subscription and perpetual licensing, terms of one, three or five years, and a full set of contract documents."
+      },
+      "hero": {
+        "eyebrow": "Procurement",
+        "heading": "How institutions engage THYRON",
+        "lead": "National procurement is structured as a programme contract rather than a simple software purchase. Every engagement has a defined scope, deliverables, acceptance criteria and contractual boundaries."
+      },
+      "sections": [
+        {
+          "id": "routes",
+          "heading": "Routes to purchase",
+          "cards": [
+            {
+              "title": "Direct procurement",
+              "body": "Ministries, regulators, government agencies, public institutions and major enterprises contract directly with THYRON."
+            },
+            {
+              "title": "Through a prime contractor",
+              "body": "THYRON can work as part of an established systems integrator's or government technology provider's delivery."
+            },
+            {
+              "title": "Procurement frameworks",
+              "body": "THYRON intends to seek eligibility for relevant public procurement frameworks and approved-supplier arrangements.",
+              "status": "planned"
+            }
+          ]
+        },
+        {
+          "id": "pilots",
+          "heading": "Controlled pilots",
+          "lists": [
+            {
+              "heading": "A pilot has",
+              "items": [
+                "Defined use cases",
+                "Limited data access",
+                "A defined operating period",
+                "Measurable acceptance criteria",
+                "Independent evaluation where appropriate",
+                "A clear route to a larger procurement"
+              ]
+            }
+          ],
+          "note": "A pilot does not imply that a government or institution has committed to a national or larger contract."
+        },
+        {
+          "id": "terms",
+          "heading": "Contract terms",
+          "table": {
+            "caption": "Contract durations",
+            "head": [
+              "Term",
+              "Typical purpose"
+            ],
+            "rows": [
+              [
+                "1 year (12 months)",
+                "Initial institutional deployment"
+              ],
+              [
+                "3 years (36 months)",
+                "Standard government and enterprise agreement"
+              ],
+              [
+                "5 years (60 months)",
+                "National infrastructure and sovereign programme"
+              ]
+            ]
+          },
+          "paragraphs": [
+            "Renewal options are stated in advance. Multi-year contracts define review dates, termination rights and performance obligations."
+          ]
+        },
+        {
+          "id": "scope",
+          "heading": "What is contracted separately",
+          "lists": [
+            {
+              "heading": "Separately scoped",
+              "items": [
+                "Software licence: subscription or perpetual",
+                "Maintenance and support, contracted separately or included by licence tier",
+                "Implementation and integration projects, each with milestones and acceptance criteria",
+                "Managed services, as recurring or project contracts",
+                "Sovereign infrastructure, designed for each programme",
+                "Training and knowledge transfer"
+              ]
+            }
+          ],
+          "paragraphs": [
+            "Implementation is paid against accepted milestones. Where the contract makes acceptance a payment condition, unaccepted deliverables are not charged."
+          ]
+        },
+        {
+          "id": "documents",
+          "heading": "Contract documents",
+          "lists": [
+            {
+              "heading": "A programme contract typically includes",
+              "items": [
+                "Master Services Agreement",
+                "Software Licence Agreement",
+                "Statement of Work",
+                "Implementation and Acceptance Schedule",
+                "Data Processing Agreement",
+                "Security and Data Residency Schedule",
+                "Service-Level Agreement",
+                "Maintenance and Support Agreement",
+                "Infrastructure and Hosting Schedule",
+                "Training and Knowledge Transfer Schedule",
+                "Change Control Procedure",
+                "Business Continuity and Disaster Recovery Schedule",
+                "Audit and Compliance Schedule",
+                "Exit and Transition Assistance Schedule"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "approvals",
+          "heading": "Formal approval of licence terms",
+          "paragraphs": [
+            "National, perpetual and exclusive licences, assignments of intellectual property and sovereign deployments need formal approval at THYRON's executive or board level. No individual salesperson can grant them."
+          ]
+        },
+        {
+          "id": "proposal",
+          "heading": "Proposals",
+          "paragraphs": [
+            "THYRON does not publish prices. Each proposal is prepared in writing for a defined scope, after the requirements are understood."
+          ],
+          "lists": [
+            {
+              "heading": "To prepare a proposal, THYRON needs",
+              "items": [
+                "Your organisation and the jurisdictions in which you operate",
+                "The intended use and its legal basis",
+                "The edition and modules you are considering",
+                "Your deployment and data-residency requirements",
+                "Your timeline and procurement route"
+              ]
+            }
+          ],
+          "links": [
+            {
+              "page": "contact",
+              "label": "Make an enquiry"
+            }
+          ]
+        }
+      ]
+    },
+    "about": {
+      "meta": {
+        "title": "About",
+        "description": "THYRON is a proprietary institutional intelligence and digital operations infrastructure platform for governments, enterprises and licensed agencies."
+      },
+      "hero": {
+        "eyebrow": "About",
+        "heading": "About THYRON",
+        "lead": "THYRON is a proprietary institutional intelligence and digital operations infrastructure platform, designed for governments, enterprises and licensed agencies."
+      },
+      "sections": [
+        {
+          "id": "summary",
+          "heading": "One platform. Multiple markets.",
+          "paragraphs": [
+            "One platform. Multiple markets. Three deployment models. Two licensing models. One proprietary technology foundation.",
+            "THYRON's value is measured by the institutional capability it delivers, the systems it integrates, the risks it helps customers manage and the operational responsibilities it can reliably fulfil."
+          ]
+        },
+        {
+          "id": "idea",
+          "heading": "Intelligence · Awareness · Protection",
+          "cards": [
+            {
+              "title": "Understand",
+              "body": "Understand emerging threats."
+            },
+            {
+              "title": "Establish",
+              "body": "Establish situational awareness."
+            },
+            {
+              "title": "Coordinate",
+              "body": "Coordinate informed institutional responses."
+            }
+          ]
+        },
+        {
+          "id": "principles",
+          "heading": "Principles",
+          "lists": [
+            {
+              "heading": "THYRON is built on",
+              "items": [
+                "Global design: no country built into the application logic",
+                "Strict isolation between customers",
+                "Modular activation of the services each customer contracts",
+                "Transparent account ownership and affiliation",
+                "Controlled AI permissions and human accountability for sensitive decisions",
+                "Cloud, private and hybrid deployment",
+                "Exportable customer data"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "voice",
+          "heading": "How we describe ourselves",
+          "paragraphs": [
+            "Calmly and precisely. Our claims should be specific and verifiable: this site describes what is built, and marks what is in development or planned."
+          ]
+        },
+        {
+          "id": "company",
+          "heading": "Company information",
+          "status": "planned",
+          "paragraphs": [
+            "Company registration details will be published on this page."
+          ]
+        }
+      ]
+    },
+    "contact": {
+      "meta": {
+        "title": "Contact",
+        "description": "How governments, enterprises and licensed agencies contact THYRON about pilots, procurement and partnerships."
+      },
+      "hero": {
+        "eyebrow": "Contact",
+        "heading": "Contact THYRON",
+        "lead": "For pilots, requests for information or proposals, procurement questions and partnership enquiries."
+      },
+      "sections": [
+        {
+          "id": "enquiries",
+          "heading": "Institutional enquiries",
+          "dynamic": {
+            "setting": "enquiryEmail",
+            "set": [
+              "Write to {value}. Requests for information and requests for proposals are welcome at the same address."
+            ],
+            "unset": [
+              "Enquiries are handled by the THYRON team. A public enquiry address will be published on this page.",
+              "Requests for information and requests for proposals are handled the same way."
+            ]
+          }
+        },
+        {
+          "id": "include",
+          "heading": "What to include",
+          "lists": [
+            {
+              "heading": "A first enquiry should state",
+              "items": [
+                "Your organisation, your role and the jurisdictions in which you operate",
+                "The capability or edition you are interested in",
+                "Your deployment and data-residency requirements",
+                "Your timeline and any procurement reference"
+              ]
+            }
+          ],
+          "note": "Please do not include classified, case, evidence or personal data in a first enquiry."
+        },
+        {
+          "id": "privacy",
+          "heading": "How your enquiry is handled",
+          "paragraphs": [
+            "Your message is used only to answer your enquiry. The privacy notice explains this in full; it is a draft pending legal review."
+          ],
+          "links": [
+            {
+              "page": "privacy",
+              "label": "Privacy notice"
+            }
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "meta": {
+        "title": "Privacy notice",
+        "description": "Draft privacy notice for the THYRON website: no cookies, no analytics, no third-party requests and minimal server logs."
+      },
+      "hero": {
+        "eyebrow": "Legal",
+        "heading": "Privacy notice",
+        "lead": "This notice explains what personal data the THYRON website processes. It covers this website only; processing within the THYRON platform is governed by each customer's contract and data processing agreement."
+      },
+      "sections": [
+        {
+          "id": "controller",
+          "heading": "Who is responsible",
+          "paragraphs": [
+            "[To be completed by counsel: the legal entity responsible for this website, its registered address and, where required, its data protection officer.]"
+          ]
+        },
+        {
+          "id": "browsing",
+          "heading": "When you browse this site",
+          "paragraphs": [
+            "This website sets no cookies, stores nothing in your browser, runs no scripts and uses no analytics, advertising or tracking. It loads no resources from third parties: fonts and images are served from this site.",
+            "The web server records, for each request, the time, the method, the page requested, the response status, its size, its duration and a random request identifier. It does not record your IP address or the query string of the address.",
+            "[To be completed when hosting is confirmed: the hosting provider, the network data its infrastructure processes to deliver the site, and how long that provider keeps it.]"
+          ]
+        },
+        {
+          "id": "enquiries",
+          "heading": "When you contact us",
+          "paragraphs": [
+            "If you write to THYRON, we use your name, contact details and message to answer you and, where you ask, to prepare a proposal.",
+            "[To be completed by counsel: the legal basis for this processing and how long enquiries are kept.]"
+          ]
+        },
+        {
+          "id": "rights",
+          "heading": "Your rights",
+          "paragraphs": [
+            "Depending on the law that applies to you, you may have rights to access, correct or delete your personal data, to object to or restrict its processing, and to complain to a supervisory authority.",
+            "[To be completed by counsel: how to exercise these rights, and the applicable supervisory authority.]"
+          ]
+        },
+        {
+          "id": "changes",
+          "heading": "Changes",
+          "paragraphs": [
+            "This notice will be updated before any change in how the site processes personal data takes effect."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "meta": {
+        "title": "Terms of use",
+        "description": "Draft terms of use for the THYRON website: information only, no offer, intellectual property and changes."
+      },
+      "hero": {
+        "eyebrow": "Legal",
+        "heading": "Terms of use",
+        "lead": "These terms apply to your use of this website. They do not govern the THYRON platform, which is provided only under a signed licence agreement."
+      },
+      "sections": [
+        {
+          "id": "information",
+          "heading": "Information only",
+          "paragraphs": [
+            "The content of this website is general information about THYRON. It is not an offer, a proposal, a procurement response or a contract, and it creates no obligation. Commercial terms exist only in signed agreements."
+          ]
+        },
+        {
+          "id": "ip",
+          "heading": "Intellectual property",
+          "paragraphs": [
+            "The text, design and names on this website belong to THYRON or its licensors. You may view and print pages for your own reference and for internal evaluation within your organisation. Any other use needs written permission."
+          ]
+        },
+        {
+          "id": "accuracy",
+          "heading": "Accuracy",
+          "paragraphs": [
+            "We aim to describe the platform accurately and mark capabilities that are in development or planned. Descriptions may change as the platform develops."
+          ]
+        },
+        {
+          "id": "liability",
+          "heading": "Liability",
+          "paragraphs": [
+            "[To be completed by counsel: limitation of liability, governing law and jurisdiction.]"
+          ]
+        },
+        {
+          "id": "changes",
+          "heading": "Changes",
+          "paragraphs": [
+            "These terms may be updated; the date of the current version is shown above."
+          ]
+        }
+      ]
+    },
+    "accessibility": {
+      "meta": {
+        "title": "Accessibility statement",
+        "description": "Draft accessibility statement for the THYRON website: the WCAG 2.2 AA target, how it is tested and known limitations."
+      },
+      "hero": {
+        "eyebrow": "Legal",
+        "heading": "Accessibility statement",
+        "lead": "THYRON aims for this website to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA, in every language it is published in."
+      },
+      "sections": [
+        {
+          "id": "measures",
+          "heading": "How the site is built",
+          "lists": [
+            {
+              "heading": "Measures",
+              "items": [
+                "Semantic HTML with landmarks, a logical heading order and a skip link",
+                "Every function available from the keyboard, with a visible focus indicator",
+                "Text and interface colours chosen for sufficient contrast",
+                "No animation, autoplay or time limits",
+                "Content that works without JavaScript and when zoomed to 400%",
+                "Right-to-left layout for Arabic, and each page marked with its language"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "testing",
+          "heading": "How it is tested",
+          "paragraphs": [
+            "Every page in every language is checked automatically against WCAG 2.2 AA rules before release. A manual audit with assistive technologies has not yet been carried out; it is planned before launch."
+          ]
+        },
+        {
+          "id": "limitations",
+          "heading": "Known limitations",
+          "paragraphs": [
+            "Automated checks find only part of all accessibility problems. The French and Arabic versions await professional review."
+          ]
+        },
+        {
+          "id": "feedback",
+          "heading": "Feedback",
+          "paragraphs": [
+            "If you find an accessibility problem on this site, please tell us through the contact page, stating the page and the problem.",
+            "[To be completed by counsel: the enforcement procedure that applies in each jurisdiction.]"
+          ],
+          "links": [
+            {
+              "page": "contact",
+              "label": "Contact"
+            }
+          ]
+        }
+      ]
+    },
+    "cookies": {
+      "meta": {
+        "title": "Cookie notice",
+        "description": "The THYRON website sets no cookies and uses no browser storage or tracking."
+      },
+      "hero": {
+        "eyebrow": "Legal",
+        "heading": "Cookie notice",
+        "lead": "This website sets no cookies."
+      },
+      "sections": [
+        {
+          "id": "none",
+          "heading": "No cookies, no tracking",
+          "paragraphs": [
+            "The site sets no cookies of any kind, uses no local or session storage, runs no scripts and contains no tracking pixels or third-party content. There is nothing to consent to, so the site shows no cookie banner."
+          ]
+        },
+        {
+          "id": "changes",
+          "heading": "Changes",
+          "paragraphs": [
+            "If this ever changes, this notice will be updated, and consent will be asked for where the law requires it, before any cookie is set."
+          ]
+        }
+      ]
+    }
+  }
+}
