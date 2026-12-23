@@ -160,14 +160,21 @@ ALTER ROLE thyron_site_staff PASSWORD '$staff';
 EOF
 fi
 
-# The partner-expiry check's own login (M16, migration 0032), also on a site set up before it.
-[ -s "$SECRETS/partner" ] || (umask 077; node -e "process.stdout.write(require('crypto').randomBytes(24).toString('base64url'))" > "$SECRETS/partner")
-if ! psql_db "$DB" -tA -c "SELECT 1 FROM pg_roles WHERE rolname = 'thyron_site_partner_expiry'" | grep -q 1; then
-  partner=$(cat "$SECRETS/partner")
-  psql_db "$DB" <<EOF
-CREATE ROLE thyron_site_partner_expiry LOGIN PASSWORD '$partner' IN ROLE thyron_partner_expiry;
-EOF
-fi
+# The scheduled checks' and the relay's own logins, also on a site set up before them: the
+# partner-expiry check (M16, migration 0032), the contract-lifecycle check (M18, 0035) and the
+# outbox relay (M18, 0038), each a member of its one database role only.
+login() {   # login <login role> <secret file> <member of>
+  [ -s "$SECRETS/$2" ] || (umask 077; node -e "process.stdout.write(require('crypto').randomBytes(24).toString('base64url'))" > "$SECRETS/$2")
+  if ! psql_db "$DB" -tA -c "SELECT 1 FROM pg_roles WHERE rolname = '$1'" | grep -q 1; then
+    pw=$(cat "$SECRETS/$2")
+    # On standard input (printf is a shell builtin), so the password is in no process's arguments.
+    printf "CREATE ROLE %s LOGIN PASSWORD '%s' IN ROLE %s;\n" "$1" "$pw" "$3" | psql_db "$DB" -f -
+    pw=
+  fi
+}
+login thyron_site_partner_expiry partner thyron_partner_expiry
+login thyron_site_commercial_lifecycle lifecycle thyron_commercial_lifecycle
+login thyron_site_relay relay thyron_relay
 
 # Set-up done: from here on, password logins only (the superuser has none).
 hba run
@@ -196,6 +203,7 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent \
   NODE_ENV=test PORT="${PORT:-8080}" LOG_LEVEL="${LOG_LEVEL:-info}" \
   DATABASE_URL="$(url thyron_site_app app)" WORKER_DATABASE_URL="$(url thyron_site_worker worker)" \
   PARTNER_EXPIRY_DATABASE_URL="$(url thyron_site_partner_expiry partner)" \
+  COMMERCIAL_LIFECYCLE_DATABASE_URL="$(url thyron_site_commercial_lifecycle lifecycle)" RELAY_DATABASE_URL="$(url thyron_site_relay relay)" \
   PLATFORM_DATABASE_URL="$(url thyron_site_staff staff)" \
   OIDC_ISSUER="$ID/realms/thyron" OIDC_JWKS_URI="$ID/realms/thyron/protocol/openid-connect/certs" OIDC_AUDIENCE=thyron-api \
   PLATFORM_OIDC_ISSUER="$ID/realms/thyron-staff" PLATFORM_OIDC_JWKS_URI="$ID/realms/thyron-staff/protocol/openid-connect/certs" \
