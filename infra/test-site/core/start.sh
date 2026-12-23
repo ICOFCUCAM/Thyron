@@ -4,7 +4,7 @@
 #
 # On the first start (an empty /var/lib/thyron-test) it creates the database,
 # applies every migration, loads the synthetic test data, and generates the
-# passwords of the three database logins (kept in /var/lib/thyron-test/secrets).
+# passwords of the database logins (kept in /var/lib/thyron-test/secrets).
 # Later starts apply any new migrations and keep the data.
 #
 # Everything runs as the image's postgres user, with no privileged step (hosts
@@ -110,6 +110,15 @@ ALTER ROLE thyron_site_staff PASSWORD '$staff';
 EOF
 fi
 
+# The partner-expiry check's own login (M16, migration 0032), also on a site set up before it.
+[ -s "$SECRETS/partner" ] || (umask 077; node -e "process.stdout.write(require('crypto').randomBytes(24).toString('base64url'))" > "$SECRETS/partner")
+if ! psql_db "$DB" -tA -c "SELECT 1 FROM pg_roles WHERE rolname = 'thyron_site_partner_expiry'" | grep -q 1; then
+  partner=$(cat "$SECRETS/partner")
+  psql_db "$DB" <<EOF
+CREATE ROLE thyron_site_partner_expiry LOGIN PASSWORD '$partner' IN ROLE thyron_partner_expiry;
+EOF
+fi
+
 # Set-up done: from here on, password logins only (the superuser has none).
 hba run
 pg_ctl -D "$PGDATA" reload >/dev/null
@@ -120,6 +129,7 @@ cd /app/services/core-api
 env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent \
   NODE_ENV=test PORT="${PORT:-8080}" LOG_LEVEL="${LOG_LEVEL:-info}" \
   DATABASE_URL="$(url thyron_site_app app)" WORKER_DATABASE_URL="$(url thyron_site_worker worker)" \
+  PARTNER_EXPIRY_DATABASE_URL="$(url thyron_site_partner_expiry partner)" \
   PLATFORM_DATABASE_URL="$(url thyron_site_staff staff)" \
   OIDC_ISSUER="$ID/realms/thyron" OIDC_JWKS_URI="$ID/realms/thyron/protocol/openid-connect/certs" OIDC_AUDIENCE=thyron-api \
   PLATFORM_OIDC_ISSUER="$ID/realms/thyron-staff" PLATFORM_OIDC_JWKS_URI="$ID/realms/thyron-staff/protocol/openid-connect/certs" \

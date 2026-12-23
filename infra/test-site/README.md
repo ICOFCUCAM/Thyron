@@ -16,7 +16,7 @@ storage, a credential vault and the deployment's own identity provider).
 | Service | Dockerfile | Port | Keep on a volume |
 |---|---|---|---|
 | Core: PostgreSQL 16, every migration, the synthetic data, core-api and its workers | `core/Dockerfile` | 8080 | `/var/lib/thyron-test` |
-| Sign-in (Keycloak 26), realms `thyron` (customers) and `thyron-staff` | `id/Dockerfile` | 8080 | `/opt/keycloak/data/h2` |
+| Sign-in (Keycloak 26, started by `id/start.sh`), realms `thyron` (customers) and `thyron-staff` | `id/Dockerfile` | 8080 | `/opt/keycloak/data/h2` |
 | Client portal | `web/client-portal.Dockerfile` | 8080 | none |
 | Agency portal | `web/agency-portal.Dockerfile` | 8080 | none |
 | Staff console | `web/global-admin.Dockerfile` | 8080 | none |
@@ -81,8 +81,12 @@ authenticator as using it. Every later sign-in is password and one-time code.
   Keycloak ids. Keycloak warns that such ids are not UUIDs; the image pins Keycloak
   26.4.5, so check the import again before moving to another version.
 - `core/start.sh` initialises the database on the first start (migrations, then the
-  shared fixtures and the end-to-end fixtures), generates the three database logins'
-  passwords (kept on the volume), and applies new migrations on later starts.
+  shared fixtures and the end-to-end fixtures), generates the database logins'
+  passwords (kept on the volume), and applies new migrations on later starts. The
+  partner-expiry check has its own login (`thyron_site_partner_expiry`, a member of
+  `thyron_partner_expiry` only, migration 0032), created on the first start after
+  M16 on an existing site too; the test site runs no `THYRON_PLANE`, so the check runs
+  there as it would on the global control plane.
   PostgreSQL listens on its socket only. Everything runs as one unprivileged account
   (DeployPro drops the capabilities to change owners or users), so the database's role
   separation is not an operating-system boundary here: the superuser can sign in only
@@ -95,7 +99,22 @@ authenticator as using it. Every later sign-in is password and one-time code.
   503 on `/health/*`) until the old one exits, then starts PostgreSQL and the API.
   Two servers on one data folder would otherwise run at once, and the old one's
   shutdown removes the new one's lock file, which stops the new database.
-- The web images build the application from source, then serve it exactly as
-  `infra/web/Dockerfile` does.
+- The sign-in container does the same for Keycloak's H2 file
+  (`/opt/keycloak/data/h2`), which only one Keycloak may open: a second one fails
+  with "file is locked". `id/start.sh` locks the folder for the container's life; a
+  new container that finds it held answers 404 on its port (Keycloak's health
+  endpoints are on its management port, which stays closed meanwhile) until the old
+  one exits, then starts Keycloak, which inherits the lock. The Keycloak image has no
+  `flock` and no small HTTP server, so the image adds a static BusyBox
+  (`/opt/thyron/busybox`) for these two alone. Rehearsed locally with
+  `docker run --cap-drop ALL` and two overlapping containers on one volume: the
+  second waited, served its placeholder, and started on the same data once the first
+  stopped (the realms were not imported again); a container stopped while it waits
+  exits at once. Without the wrapper the second container exits with "The file is
+  locked".
+- The web images build the application from source in production mode
+  (`NODE_ENV=production`, with the build tools installed as development dependencies
+  all the same), and the build fails if the output contains React's development JSX
+  runtime; then they serve it exactly as `infra/web/Dockerfile` does.
 
 To start over with fresh data, delete the volumes and redeploy.

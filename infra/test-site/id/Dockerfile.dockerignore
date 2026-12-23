@@ -1,3 +1,4 @@
 # Build context: the repository root; only the realm files are sent.
 *
 !infra/test-site/id/realms/
+!infra/test-site/id/start.sh
