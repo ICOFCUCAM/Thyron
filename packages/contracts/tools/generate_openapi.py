@@ -895,6 +895,101 @@ S['DeletionCertificate'] = obj({'deletion_id': T('uuid'), 'tenant_id': T('uuid')
     'certificate_sha256': T('sha', description='SHA-256 of `text`'), 'text': T('text', description='The canonical JSON (keys sorted, no whitespace, UTF-8) that was hashed; '
     'sign it offline with `thyron-release certificate sign`'), 'completed_at': T('ts')}, ['deletion_id', 'certificate', 'certificate_sha256', 'text'])
 
+# Certified-partner programme and in-country support (M15; specification 10 §6.3–§6.4, 20 §14, 23 §9; migration 0030; docs/partners/PROGRAMME.md)
+P_STATUS = ('onboarding', 'active', 'suspended', 'terminated')
+P_TERMS = ('none', 'negotiation', 'signed', 'terminated')
+P_SCOPES = ('installation', 'support', 'sovereign_operation', 'managed_operations')
+P_LEVELS = ('associate', 'professional', 'expert')
+P_TIERS = ('standard', 'extended_hours', 'platform_24x7', 'national_managed')
+P_CERT_STATUS = ('pending', 'active', 'suspended', 'revoked', 'expired', 'superseded', 'withdrawn')
+P_ENG_STATUS = ('active', 'suspended', 'removed')
+P_ARR_STATUS = ('planned', 'active', 'suspended', 'ended', 'cancelled')
+P_REF = lambda lo, hi, d=None: T('text', minLength=lo, maxLength=hi, **({'description': d} if d else {}))
+P_TIER_LIST = {'type': 'array', 'maxItems': 4, 'uniqueItems': True, 'items': E(*P_TIERS),
+    'description': 'The support tiers (NFR-SU-01..04) a support certification covers: required, and only, for scope `support`'}
+P_SCOPE_LIST = {'type': 'array', 'minItems': 1, 'maxItems': 4, 'uniqueItems': True, 'items': E(*P_SCOPES)}
+P_GAPS = {'type': 'array', 'items': T('text'), 'description': 'Why the partner does not cover the arrangement today: `partner_not_active`, `environment_not_open`, '
+    '`country_not_served`, or each scope its certifications (the organisation\'s and an active engineer\'s, valid today and covering the tier) do not cover. '
+    'Empty when covered. A live arrangement that loses its cover is flagged here, never ended automatically.'}
+S['PartnerCountry'] = obj({'partner_id': T('uuid'), 'country_id': T('uuid'), 'status': E('active', 'withdrawn'), 'added_by': NUL(T('uuid')), 'added_at': T('ts'),
+    'withdrawn_at': NUL(T('ts'))}, ['country_id', 'status'])
+S['Partner'] = obj({'id': RO(T('uuid')), 'code': T('text', pattern='^[a-z][a-z0-9-]{2,39}$'), 'legal_name': T('text'), 'registration_reference': NUL(T('text')),
+    'headquarters_country_id': T('uuid'), 'contact_reference': NUL(T('text')), 'status': E(*P_STATUS), 'status_reason': NUL(T('text')),
+    'agreement_reference': NUL(T('text', description='The partner agreement, by reference')),
+    'commercial_terms_status': E(*P_TERMS, description='The state of the partner agreement. Its terms (prices, revenue share) are the owner\'s open decision and are not stored'),
+    'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'updated_at': T('ts'), 'status_changed_at': T('ts'),
+    'countries': {'type': 'array', 'items': ref('PartnerCountry'), 'description': 'The countries it may serve'}},
+    ['id', 'code', 'legal_name', 'headquarters_country_id', 'status', 'commercial_terms_status', 'countries'],
+    'A certified-partner organisation. onboarding → active ↔ suspended → terminated (final). Active needs a signed agreement and a country.')
+S['PartnerCreate'] = obj({'code': T('text', pattern='^[a-z][a-z0-9-]{2,39}$'), 'legal_name': P_REF(2, 200), 'registration_reference': P_REF(1, 100),
+    'headquarters_country_id': T('uuid'), 'contact_reference': P_REF(3, 200, 'A role mailbox or desk, not a person\'s private details'),
+    'reason': REASON}, ['code', 'legal_name', 'headquarters_country_id'], 'Registered as onboarding, with no agreement.')
+S['PartnerUpdate'] = obj({'legal_name': P_REF(2, 200), 'registration_reference': NUL(P_REF(1, 100)), 'contact_reference': NUL(P_REF(3, 200)),
+    'status': E('active', 'suspended', 'terminated'), 'reason': REASON}, ['reason'], 'Name at least one change.')
+S['PartnerAgreement'] = obj({'agreement_reference': NUL(P_REF(3, 200)), 'commercial_terms_status': E(*P_TERMS), 'reason': REASON},
+    ['agreement_reference', 'commercial_terms_status', 'reason'],
+    'Signed and in negotiation need a reference; an active or suspended partner keeps a signed agreement; terminated is final.')
+S['PartnerCountrySet'] = obj({'status': E('active', 'withdrawn'), 'reason': REASON}, ['status'],
+    'Adds the country (active) or changes its state; a change gives its reason. Withdrawal is refused while a live arrangement there depends on it, '
+    'and for the last country of an active partner.')
+S['PartnerEngineer'] = obj({'id': RO(T('uuid')), 'partner_id': T('uuid'), 'display_name': T('text'),
+    'partner_staff_reference': T('text', description='The partner\'s own staff reference; no other personal data is kept'),
+    'status': E(*P_ENG_STATUS), 'status_reason': NUL(T('text')), 'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'updated_at': T('ts')},
+    ['id', 'partner_id', 'display_name', 'partner_staff_reference', 'status'], 'A named certified engineer. active ↔ suspended → removed (final).')
+S['PartnerEngineerCreate'] = obj({'display_name': P_REF(2, 200), 'partner_staff_reference': T('text', pattern=r'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$'), 'reason': REASON},
+    ['display_name', 'partner_staff_reference'])
+S['PartnerEngineerUpdate'] = obj({'display_name': P_REF(2, 200), 'status': E(*P_ENG_STATUS), 'reason': REASON}, ['reason'], 'Name at least one change.')
+S['PartnerCertification'] = obj({'id': RO(T('uuid')), 'partner_id': T('uuid'), 'engineer_id': NUL(T('uuid', description='Null: the organisation\'s own certification')),
+    'scope': E(*P_SCOPES), 'level': E(*P_LEVELS), 'support_tiers': P_TIER_LIST, 'valid_from': T('date'), 'expires_on': T('date'),
+    'days_remaining': T('int', description='Days until expires_on (negative once past)'), 'evidence_reference': T('text', description='Where the assessment evidence is kept'),
+    'issuer': T('text', description='The certifying body or THYRON assessor'), 'renews_id': NUL(T('uuid', description='The certification this one renews')),
+    'status': E(*P_CERT_STATUS), 'status_reason': NUL(T('text')), 'proposed_by': NUL(T('uuid')), 'issued_by': NUL(T('uuid')), 'issued_at': NUL(T('ts')),
+    'suspended_by': NUL(T('uuid')), 'revoked_by': NUL(T('uuid')), 'revoked_at': NUL(T('ts')), 'expiry_notified_at': NUL(T('ts')), 'created_at': T('ts'),
+    'updated_at': T('ts'), 'status_changed_at': T('ts')},
+    ['id', 'partner_id', 'scope', 'level', 'support_tiers', 'valid_from', 'expires_on', 'evidence_reference', 'issuer', 'status'],
+    'A certification record. pending → active (issued by a second super administrator) ↔ suspended (reinstated by someone other than who suspended it); '
+    'revoked, withdrawn (pending only), expired (by the expiry check) and superseded (by an issued renewal) are final. At most three years long.')
+P_CERT_TERMS = {'level': E(*P_LEVELS), 'support_tiers': dict(P_TIER_LIST, default=[]), 'valid_from': T('date'),
+    'expires_on': T('date', description='Today or later, at most three years after valid_from'), 'evidence_reference': P_REF(5, 500), 'issuer': P_REF(2, 200), 'reason': REASON}
+S['PartnerCertificationCreate'] = obj(dict({'partner_id': T('uuid'), 'engineer_id': T('uuid', description='Omit for the organisation\'s certification'),
+    'scope': E(*P_SCOPES)}, **P_CERT_TERMS), ['partner_id', 'scope', 'level', 'valid_from', 'expires_on', 'evidence_reference', 'issuer'],
+    'Proposed as pending. One pending and one current (active or suspended) record per holder and scope (409 `partner.certification_exists`).')
+S['PartnerCertificationRenewal'] = obj(dict(P_CERT_TERMS), ['level', 'valid_from', 'expires_on', 'evidence_reference', 'issuer'],
+    'A new pending record for the same holder and scope; issuing it supersedes the active or expired record it renews.')
+S['PartnerReason'] = obj({'reason': REASON}, ['reason'])
+S['PartnerExpiringCertification'] = {'allOf': [ref('PartnerCertification'), {'type': 'object', 'properties': {
+    'past_expiry': T('bool', description='Past its date but not yet marked expired by the check'),
+    'live_arrangements': T('int', description='Active or suspended support arrangements of the partner in its scope')}, 'required': ['past_expiry', 'live_arrangements']}]}
+S['PartnerCertificationExpiry'] = obj({'as_of': T('date'), 'within_days': T('int'), 'items': {'type': 'array', 'items': ref('PartnerExpiringCertification')}},
+    ['as_of', 'within_days', 'items'], 'Active and suspended certifications expiring within the window or already past their date, soonest first (at most 500).')
+S['PartnerExpiryRunRequest'] = obj({'notice_days': T('int', minimum=1, maximum=365)}, ['notice_days'])
+S['PartnerExpiryResult'] = obj({'certification_id': T('uuid'), 'partner_id': T('uuid'), 'engineer_id': NUL(T('uuid')), 'scope': E(*P_SCOPES), 'expires_on': T('date'),
+    'outcome': E('expired', 'expiring'), 'live_arrangements': T('int')}, ['certification_id', 'partner_id', 'scope', 'expires_on', 'outcome', 'live_arrangements'])
+S['PartnerExpiryRun'] = obj({'notice_days': T('int'), 'results': {'type': 'array', 'items': ref('PartnerExpiryResult')}}, ['notice_days', 'results'],
+    'Each certification is announced as expiring once; one past its date becomes expired.')
+S['SupportArrangement'] = obj({'id': RO(T('uuid')), 'partner_id': T('uuid'), 'environment_id': T('uuid', description='The national environment supported'),
+    'tenant_id': NUL(T('uuid', description='The customer supported; null for the whole environment')), 'deployment_registration_id': NUL(T('uuid')),
+    'scopes': P_SCOPE_LIST, 'support_tier': NUL(E(*P_TIERS)), 'starts_on': T('date'), 'ends_on': NUL(T('date')), 'agreement_reference': NUL(T('text')),
+    'status': E(*P_ARR_STATUS), 'status_reason': NUL(T('text')), 'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'updated_at': T('ts'),
+    'status_changed_at': T('ts'), 'activated_at': NUL(T('ts')), 'ended_at': NUL(T('ts')), 'cover_gaps': P_GAPS},
+    ['id', 'partner_id', 'environment_id', 'scopes', 'starts_on', 'status', 'cover_gaps'],
+    'In-country support by a certified partner. planned → active ↔ suspended → ended; cancelled before it goes live. Its partner, environment, customer '
+    'and deployment never change. Kept with the customer\'s records and exported with them.')
+S['SupportArrangementCreate'] = obj({'partner_id': T('uuid'), 'environment_id': T('uuid'), 'tenant_id': T('uuid', description='A customer of that environment'),
+    'deployment_registration_id': T('uuid', description='The customer\'s deployment registration (needs tenant_id)'), 'scopes': P_SCOPE_LIST,
+    'support_tier': dict(E(*P_TIERS), description='Required, and only, when scopes include support'), 'starts_on': T('date'), 'ends_on': T('date'),
+    'agreement_reference': P_REF(3, 200), 'reason': REASON}, ['partner_id', 'environment_id', 'scopes', 'starts_on'],
+    'Planned. Refused unless the partner is active, serves the environment\'s country and is certified for every scope and the tier '
+    '(409 `partner.not_active`, `partner.country_not_served`, `partner.not_certified`).')
+S['SupportArrangementUpdate'] = obj({'scopes': P_SCOPE_LIST, 'support_tier': NUL(E(*P_TIERS)), 'starts_on': T('date'), 'ends_on': NUL(T('date')),
+    'agreement_reference': NUL(P_REF(3, 200)), 'status': E('active', 'suspended', 'ended', 'cancelled'), 'reason': REASON}, ['reason'],
+    'Name at least one change. Activation and a change of scope or tier check the partner\'s cover again.')
+S['PartnerRegistryChange'] = obj({'id': T('int'), 'object_type': E('partner', 'partner_country', 'partner_engineer', 'partner_certification', 'support_arrangement'),
+    'object_id': T('uuid'), 'partner_id': T('uuid'), 'change_type': T('text'), 'from_status': NUL(T('text')), 'to_status': NUL(T('text')),
+    'changed_fields': T('texts'), 'previous': T('json', description='The values the change replaced'), 'reason': NUL(T('text')), 'actor_id': NUL(T('uuid')),
+    'occurred_at': T('ts')}, ['id', 'object_type', 'object_id', 'partner_id', 'change_type', 'changed_fields', 'previous', 'occurred_at'],
+    'Written by the database; append-only.')
+
 # ---------------------------------------------------------------- operations
 paths = OrderedDict()
 ERR = {'400': 'BadRequest', '401': 'Unauthorized', '403': 'Forbidden', '404': 'NotFound', '409': 'Conflict', '422': 'Unprocessable', '429': 'TooManyRequests',
@@ -1041,6 +1136,73 @@ op('patch', '/global/deployment-registrations/{registrationId}', 'updateDeployme
    desc=REG_NOTE + ' Every change gives its reason and is logged with the values it replaced. Emits `deployment.status_changed` or `deployment.changed`.')
 op('get', '/global/deployment-registrations/{registrationId}/changes', 'listDeploymentRegistrationChangesForAdmin', 'A registration\'s change log', 'Global', CA,
    lst=True, resp='DeploymentRegistrationChange', ws=False, staff=True, source=M10, desc=CA_NOTE)
+# Certified-partner programme and in-country support (M15)
+M15 = 'editor (M15)'
+P_READ = ['platform_super_admin', 'platform_operator', 'commercial_admin', 'national_admin']
+P_SA = ['platform_super_admin']
+P_READ_NOTE = 'National administrators see only partners serving their country, and arrangements in their environment.'
+P_REASON_NOTE = 'Every change gives its reason, is written to the partner log by the database and to the platform audit chain.'
+op('get', '/global/partners', 'listPartners', 'Certified partners', 'Global', P_READ, lst=True, resp='Partner', ws=False, staff=True, source=M15,
+   query=[q('status', E(*P_STATUS), 'Only partners in this status'), q('country_id', T('uuid'), 'Only partners serving this country')], desc=P_READ_NOTE)
+op('post', '/global/partners', 'registerPartner', 'Register a partner', 'Global', P_SA, body='PartnerCreate', resp='Partner', status='201', ws=False, staff=True,
+   source=M15, desc='Emits `partner.registered`.')
+op('get', '/global/partners/{partnerId}', 'getPartner', 'A partner and the countries it serves', 'Global', P_READ, resp='Partner', ws=False, staff=True, source=M15, desc=P_READ_NOTE)
+op('patch', '/global/partners/{partnerId}', 'updatePartner', 'Change a partner or move it through its lifecycle', 'Global', P_SA, body='PartnerUpdate', resp='Partner',
+   ws=False, staff=True, source=M15, desc='Activation needs a signed agreement and a country (409 `partner.agreement_required`, `partner.no_country`); termination is '
+   'refused while it supports a live arrangement (409 `partner.arrangements_live`). ' + P_REASON_NOTE + ' Emits `partner.status_changed` or `partner.changed`.')
+op('put', '/global/partners/{partnerId}/agreement', 'recordPartnerAgreement', 'Record the partner agreement (reference and state)', 'Global', CA, body='PartnerAgreement',
+   resp='Partner', ws=False, staff=True, source=M15, desc='THYRON commercial administrators only. The commercial terms of the partner model are the owner\'s open '
+   'decision: only a reference is kept, never prices or revenue share. Emits `partner.agreement.recorded`.')
+op('put', '/global/partners/{partnerId}/countries/{countryId}', 'setPartnerCountry', 'Add, withdraw or restore a country the partner serves', 'Global', P_SA,
+   body='PartnerCountrySet', resp='PartnerCountry', ws=False, staff=True, source=M15, desc='Emits `partner.country.changed` when it changes.')
+op('get', '/global/partners/{partnerId}/engineers', 'listPartnerEngineers', 'A partner\'s named engineers', 'Global', P_READ, lst=True, resp='PartnerEngineer', ws=False,
+   staff=True, source=M15, query=[q('status', E(*P_ENG_STATUS), 'Only engineers in this status')], desc=P_READ_NOTE)
+op('post', '/global/partners/{partnerId}/engineers', 'enrolPartnerEngineer', 'Enrol a named engineer', 'Global', P_SA, body='PartnerEngineerCreate', resp='PartnerEngineer',
+   status='201', ws=False, staff=True, source=M15, desc='Emits `partner.engineer.enrolled`.')
+op('patch', '/global/partner-engineers/{engineerId}', 'updatePartnerEngineer', 'Rename, suspend, restore or remove an engineer', 'Global', P_SA, body='PartnerEngineerUpdate',
+   resp='PartnerEngineer', ws=False, staff=True, source=M15, desc='Emits `partner.engineer.changed`.')
+op('get', '/global/partners/{partnerId}/changes', 'listPartnerChanges', 'A partner\'s log', 'Global', P_READ, lst=True, resp='PartnerRegistryChange', ws=False, staff=True,
+   source=M15, desc='The partner, its countries, engineers, certifications and arrangements, oldest first. National administrators do not see arrangement entries.')
+op('get', '/global/partner-certifications', 'listPartnerCertifications', 'Partner certification records', 'Global', P_READ, lst=True, resp='PartnerCertification', ws=False,
+   staff=True, source=M15, desc=P_READ_NOTE, query=[q('partner_id', T('uuid'), 'Only this partner\'s'), q('engineer_id', T('uuid'), 'Only this engineer\'s'),
+   q('status', E(*P_CERT_STATUS), 'Only records in this status'), q('scope', E(*P_SCOPES), 'Only this scope')])
+op('post', '/global/partner-certifications', 'proposePartnerCertification', 'Propose a certification', 'Global', P_SA, body='PartnerCertificationCreate',
+   resp='PartnerCertification', status='201', ws=False, staff=True, source=M15, desc='Another super administrator issues it. Emits `partner.certification.proposed`.')
+op('get', '/global/partner-certifications/{certificationId}', 'getPartnerCertification', 'A certification record', 'Global', P_READ, resp='PartnerCertification', ws=False,
+   staff=True, source=M15, desc=P_READ_NOTE)
+for verb, oid, summary, d in [
+        ('issue', 'issuePartnerCertification', 'Issue a proposed certification', 'Pending only; never by the person who proposed it (409 `partner.second_person_required`). '
+         'Issuing a renewal supersedes the record it renews. Emits `partner.certification.issued`.'),
+        ('suspend', 'suspendPartnerCertification', 'Suspend a certification', 'Active only. Live arrangements that depend on it are flagged (`cover_gaps`) and no new '
+         'arrangement can rely on it. Emits `partner.certification.status_changed`.'),
+        ('reinstate', 'reinstatePartnerCertification', 'Reinstate a suspended certification', 'Suspended only; never by the person who suspended it (409 '
+         '`partner.second_person_required`); refused once past its date (409 `partner.certification_expired`). Emits `partner.certification.status_changed`.'),
+        ('revoke', 'revokePartnerCertification', 'Revoke a certification', 'Final. Emits `partner.certification.status_changed`.'),
+        ('withdraw', 'withdrawPartnerCertification', 'Withdraw a proposal', 'Pending only; final. Emits `partner.certification.status_changed`.')]:
+    op('post', '/global/partner-certifications/{certificationId}/' + verb, oid, summary, 'Global', P_SA, body='PartnerReason', resp='PartnerCertification', ws=False,
+       staff=True, source=M15, desc=d + ' ' + P_REASON_NOTE)
+op('post', '/global/partner-certifications/{certificationId}/renew', 'renewPartnerCertification', 'Propose the renewal of a certification', 'Global', P_SA,
+   body='PartnerCertificationRenewal', resp='PartnerCertification', status='201', ws=False, staff=True, source=M15,
+   desc='Of an active or expired record (409 `partner.renewal_invalid`). Emits `partner.certification.proposed`.')
+op('get', '/global/partner-certification-expiry', 'listExpiringPartnerCertifications', 'Certifications expiring soon or past their date', 'Global', P_READ,
+   resp='PartnerCertificationExpiry', ws=False, staff=True, source=M15, query=[dict(q('within_days', T('int', minimum=1, maximum=365), 'The window in days'), required=True)],
+   desc='With the live support arrangements each one supports. ' + P_READ_NOTE)
+op('post', '/global/partner-certification-expiry/run', 'runPartnerCertificationExpiry', 'Run the certification expiry check now', 'Global', P_SA,
+   body='PartnerExpiryRunRequest', resp='PartnerExpiryRun', ws=False, staff=True, source=M15,
+   desc='The workers also run it on a schedule (PARTNER_EXPIRY_INTERVAL_MS, PARTNER_EXPIRY_NOTICE_DAYS). Emits `partner.certification.expired` and '
+   '`partner.certification.expiring`.')
+op('get', '/global/support-arrangements', 'listSupportArrangements', 'In-country support arrangements', 'Global', P_READ, lst=True, resp='SupportArrangement', ws=False,
+   staff=True, source=M15, desc=P_READ_NOTE, query=[q('partner_id', T('uuid'), 'Only this partner\'s'), q('environment_id', T('uuid'), 'Only this environment\'s'),
+   q('tenant_id', T('uuid'), 'Only this customer\'s'), q('status', E(*P_ARR_STATUS), 'Only arrangements in this status'),
+   q('coverage', E('covered', 'lapsed'), 'Only arrangements the partner covers today, or does not')])
+op('post', '/global/support-arrangements', 'createSupportArrangement', 'Assign a certified partner to support an environment or customer', 'Global', CA,
+   body='SupportArrangementCreate', resp='SupportArrangement', status='201', ws=False, staff=True, source=M15,
+   desc='THYRON commercial administrators only. Emits `partner.support.arranged`.')
+op('get', '/global/support-arrangements/{arrangementId}', 'getSupportArrangement', 'A support arrangement and its cover', 'Global', P_READ, resp='SupportArrangement',
+   ws=False, staff=True, source=M15, desc=P_READ_NOTE)
+op('patch', '/global/support-arrangements/{arrangementId}', 'updateSupportArrangement', 'Change an arrangement or move it through its lifecycle', 'Global', CA,
+   body='SupportArrangementUpdate', resp='SupportArrangement', ws=False, staff=True, source=M15,
+   desc='THYRON commercial administrators only. ' + P_REASON_NOTE + ' Emits `partner.support.status_changed` or `partner.support.changed`.')
 op('get', '/global/language-packs', 'listLanguagePacks', 'List language packs', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'],
    lst=True, resp='LanguagePack', ws=False, errors=('400', '401', '429'), source='editor (M3)', desc='Customers see packs that are not withdrawn; staff see all.')
 op('get', '/global/agents', 'listAiAgents', 'List AI agents and their allowed tools', 'Global', ['any_authenticated'], lst=True, resp='AiAgent', ws=False,

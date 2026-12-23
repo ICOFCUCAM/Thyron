@@ -19,6 +19,14 @@ export type LicenceTerms = S['LicenceTerms'];
 export type ModuleEntitlement = S['ModuleEntitlement'];
 export type DeploymentRegistration = S['DeploymentRegistration'];
 export type DeploymentRegistrationChange = S['DeploymentRegistrationChange'];
+export type Partner = S['Partner'];
+export type PartnerCountry = S['PartnerCountry'];
+export type PartnerEngineer = S['PartnerEngineer'];
+export type PartnerCertification = S['PartnerCertification'];
+export type PartnerExpiringCertification = S['PartnerExpiringCertification'];
+export type PartnerExpiryResult = S['PartnerExpiryResult'];
+export type PartnerRegistryChange = S['PartnerRegistryChange'];
+export type SupportArrangement = S['SupportArrangement'];
 
 /** The configuration package (national.configuration_package, migration 0014): the contract types it as an open object. */
 export interface ConfigurationPackage {

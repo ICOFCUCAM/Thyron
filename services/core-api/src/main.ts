@@ -5,6 +5,7 @@ import { PublishingRunner } from './publishing/runner';
 import { MonitoringRunner } from './intelligence/monitoring.runner';
 import { TenantDeletionRunner } from './portability/deletion.runner';
 import { DataExportRunner } from './portability/export.runner';
+import { PartnerExpiryRunner } from './global/partner-expiry.runner';
 import { createApp } from './app';
 import { staffVerifierConfig, TokenVerifier } from './auth/token-verifier';
 import { loadConfig, platformEnabled } from './config/config';
@@ -35,6 +36,7 @@ async function main() {
   app.get(MonitoringRunner).start(config.MONITORING_INTERVAL_MS);
   app.get(DataExportRunner).start(config.DATA_EXPORT_INTERVAL_MS);
   app.get(TenantDeletionRunner).start(config.TENANT_DELETION_INTERVAL_MS);
+  app.get(PartnerExpiryRunner).start(config.PARTNER_EXPIRY_INTERVAL_MS);
   logger.info({ port: config.PORT, global_control_plane: staff, ai_worker: runner.enabled, publishing_worker: runner.enabled }, 'core-api listening');
   const stop = async () => { await app.close(); await tracing?.shutdown(); process.exit(0); };
   process.once('SIGTERM', stop);

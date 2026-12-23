@@ -51,3 +51,26 @@ INSERT INTO global.platform_operators (id, external_identity_id, display_name, k
 -- A customer onboarding in Ghana (contracts take the environment's currency, migration 0027).
 INSERT INTO organisation.tenants (id, national_environment_id, tenant_type, edition, legal_name, status) VALUES
   ('a1000000-0000-4000-8000-000000000000', 'e0000000-0000-4000-8000-0000000000a1', 'government', 'national', 'Ghana Example Ministry', 'onboarding');
+
+-- The certified-partner programme (M15, migration 0030): one active partner
+-- serving Ghana, with a named engineer and installation certifications for
+-- the organisation and the engineer (proposed by super-a, issued by super-b).
+-- Synthetic; the agreement is named by reference only.
+BEGIN;
+SELECT set_config('app.actor_id', '98000000-0000-4000-8000-000000000001', true), set_config('app.change_reason', 'e2e fixture: partner programme', true);
+INSERT INTO global.partners (id, code, legal_name, registration_reference, headquarters_country_id, contact_reference, agreement_reference, commercial_terms_status) VALUES
+  ('f5000000-0000-4000-8000-000000000001', 'accra-integration', 'Accra Integration Ltd', 'GH-CS-0001', 'c0000000-0000-4000-8000-0000000000a1',
+   'desk@partner.example', 'PA-GH-001', 'signed');
+INSERT INTO global.partner_countries (partner_id, country_id) VALUES ('f5000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-0000000000a1');
+UPDATE global.partners SET status = 'active' WHERE id = 'f5000000-0000-4000-8000-000000000001';
+INSERT INTO global.partner_engineers (id, partner_id, display_name, partner_staff_reference) VALUES
+  ('f5100000-0000-4000-8000-000000000001', 'f5000000-0000-4000-8000-000000000001', 'K. Engineer', 'AI-0001');
+INSERT INTO global.partner_certifications (id, partner_id, engineer_id, scope, level, valid_from, expires_on, evidence_reference, issuer, proposed_by) VALUES
+  ('f5200000-0000-4000-8000-000000000001', 'f5000000-0000-4000-8000-000000000001', NULL, 'installation', 'professional', current_date - 30, current_date + 335,
+   'cert://e2e/accra-integration/installation', 'THYRON Partner Assurance', '98000000-0000-4000-8000-000000000001'),
+  ('f5200000-0000-4000-8000-000000000002', 'f5000000-0000-4000-8000-000000000001', 'f5100000-0000-4000-8000-000000000001', 'installation', 'associate',
+   current_date - 30, current_date + 20, 'cert://e2e/accra-integration/ai-0001/installation', 'THYRON Partner Assurance', '98000000-0000-4000-8000-000000000001');
+SELECT set_config('app.actor_id', '98000000-0000-4000-8000-000000000002', true);
+UPDATE global.partner_certifications SET status = 'active', issued_by = '98000000-0000-4000-8000-000000000002'
+ WHERE id IN ('f5200000-0000-4000-8000-000000000001', 'f5200000-0000-4000-8000-000000000002');
+COMMIT;

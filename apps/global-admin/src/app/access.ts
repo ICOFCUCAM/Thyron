@@ -70,4 +70,6 @@ export const can = {
   readTenants: (r: StaffRole) => r !== 'national_admin',
   manageTenants: (r: StaffRole) => r === 'platform_super_admin',
   commercial: (r: StaffRole) => r === 'commercial_admin',
+  /** The partner registry and certifications (M15): super administrators keep them; every staff role reads them. */
+  managePartners: (r: StaffRole) => r === 'platform_super_admin',
 };

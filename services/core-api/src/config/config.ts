@@ -90,6 +90,13 @@ const schema = z.object({
   TENANT_DELETION_INTERVAL_MS: z.coerce.number().int().min(1000).max(86400000).default(3600000),
   TENANT_DELETION_BATCH_SIZE: z.coerce.number().int().min(1).max(10000).default(1000),
   /**
+   * Partner certifications (M15; migration 0030): how often the worker runs the
+   * expiry check, and how many days before its expiry date a certification is
+   * announced as expiring (once).
+   */
+  PARTNER_EXPIRY_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
+  PARTNER_EXPIRY_NOTICE_DAYS: z.coerce.number().int().min(1).max(365).default(60),
+  /**
    * Evidence (M9 part 2, M14; ADR-0033): where evidence objects and data
    * export files are kept, write-once. 'fs' keeps each object read-only under
    * EVIDENCE_STORE_DIR, named by tenant and SHA-256 (development and tests).

@@ -2104,6 +2104,1497 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/partners:
+    get:
+      operationId: listPartners
+      summary: Certified partners
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        National administrators see only partners serving their country, and arrangements in their environment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - onboarding
+          - active
+          - suspended
+          - terminated
+        description: Only partners in this status
+      - name: country_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only partners serving this country
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: registerPartner
+      summary: Register a partner
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `partner.registered`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partners/{partnerId}:
+    get:
+      operationId: getPartner
+      summary: A partner and the countries it serves
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        National administrators see only partners serving their country, and arrangements in their environment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updatePartner
+      summary: Change a partner or move it through its lifecycle
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Activation needs a signed agreement and a country (409 `partner.agreement_required`, `partner.no_country`); termination is refused while it supports a live arrangement (409 `partner.arrangements_live`). Every change gives its reason, is written to the partner log by the database and to the platform audit chain. Emits `partner.status_changed` or `partner.changed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partners/{partnerId}/agreement:
+    put:
+      operationId: recordPartnerAgreement
+      summary: Record the partner agreement (reference and state)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. The commercial terms of the partner model are the owner's open decision: only a reference is kept, never prices or revenue share. Emits `partner.agreement.recorded`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerAgreement'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partners/{partnerId}/countries/{countryId}:
+    put:
+      operationId: setPartnerCountry
+      summary: Add, withdraw or restore a country the partner serves
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `partner.country.changed` when it changes.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: countryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerCountrySet'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCountryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partners/{partnerId}/engineers:
+    get:
+      operationId: listPartnerEngineers
+      summary: A partner's named engineers
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        National administrators see only partners serving their country, and arrangements in their environment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - active
+          - suspended
+          - removed
+        description: Only engineers in this status
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerEngineerListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: enrolPartnerEngineer
+      summary: Enrol a named engineer
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `partner.engineer.enrolled`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerEngineerCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerEngineerEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-engineers/{engineerId}:
+    patch:
+      operationId: updatePartnerEngineer
+      summary: Rename, suspend, restore or remove an engineer
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Emits `partner.engineer.changed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: engineerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerEngineerUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerEngineerEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partners/{partnerId}/changes:
+    get:
+      operationId: listPartnerChanges
+      summary: A partner's log
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        The partner, its countries, engineers, certifications and arrangements, oldest first. National administrators do not see arrangement entries.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerRegistryChangeListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certifications:
+    get:
+      operationId: listPartnerCertifications
+      summary: Partner certification records
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        National administrators see only partners serving their country, and arrangements in their environment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: partner_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this partner's
+      - name: engineer_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this engineer's
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - active
+          - suspended
+          - revoked
+          - expired
+          - superseded
+          - withdrawn
+        description: Only records in this status
+      - name: scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - installation
+          - support
+          - sovereign_operation
+          - managed_operations
+        description: Only this scope
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: proposePartnerCertification
+      summary: Propose a certification
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Another super administrator issues it. Emits `partner.certification.proposed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerCertificationCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certifications/{certificationId}:
+    get:
+      operationId: getPartnerCertification
+      summary: A certification record
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        National administrators see only partners serving their country, and arrangements in their environment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certifications/{certificationId}/issue:
+    post:
+      operationId: issuePartnerCertification
+      summary: Issue a proposed certification
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Pending only; never by the person who proposed it (409 `partner.second_person_required`). Issuing a renewal supersedes the record it renews. Emits `partner.certification.issued`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certifications/{certificationId}/suspend:
+    post:
+      operationId: suspendPartnerCertification
+      summary: Suspend a certification
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Active only. Live arrangements that depend on it are flagged (`cover_gaps`) and no new arrangement can rely on it. Emits `partner.certification.status_changed`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certifications/{certificationId}/reinstate:
+    post:
+      operationId: reinstatePartnerCertification
+      summary: Reinstate a suspended certification
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Suspended only; never by the person who suspended it (409 `partner.second_person_required`); refused once past its date (409 `partner.certification_expired`). Emits `partner.certification.status_changed`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certifications/{certificationId}/revoke:
+    post:
+      operationId: revokePartnerCertification
+      summary: Revoke a certification
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Final. Emits `partner.certification.status_changed`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certifications/{certificationId}/withdraw:
+    post:
+      operationId: withdrawPartnerCertification
+      summary: Withdraw a proposal
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Pending only; final. Emits `partner.certification.status_changed`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certifications/{certificationId}/renew:
+    post:
+      operationId: renewPartnerCertification
+      summary: Propose the renewal of a certification
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        Of an active or expired record (409 `partner.renewal_invalid`). Emits `partner.certification.proposed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerCertificationRenewal'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certification-expiry:
+    get:
+      operationId: listExpiringPartnerCertifications
+      summary: Certifications expiring soon or past their date
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        With the live support arrangements each one supports. National administrators see only partners serving their country, and arrangements in their environment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: within_days
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 365
+        description: The window in days
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerCertificationExpiryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/partner-certification-expiry/run:
+    post:
+      operationId: runPartnerCertificationExpiry
+      summary: Run the certification expiry check now
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        The workers also run it on a schedule (PARTNER_EXPIRY_INTERVAL_MS, PARTNER_EXPIRY_NOTICE_DAYS). Emits `partner.certification.expired` and `partner.certification.expiring`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerExpiryRunRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerExpiryRunEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support-arrangements:
+    get:
+      operationId: listSupportArrangements
+      summary: In-country support arrangements
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        National administrators see only partners serving their country, and arrangements in their environment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: partner_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this partner's
+      - name: environment_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this environment's
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer's
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - planned
+          - active
+          - suspended
+          - ended
+          - cancelled
+        description: Only arrangements in this status
+      - name: coverage
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - covered
+          - lapsed
+        description: Only arrangements the partner covers today, or does not
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportArrangementListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createSupportArrangement
+      summary: Assign a certified partner to support an environment or customer
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Emits `partner.support.arranged`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportArrangementCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportArrangementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support-arrangements/{arrangementId}:
+    get:
+      operationId: getSupportArrangement
+      summary: A support arrangement and its cover
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - commercial_admin
+      - national_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        National administrators see only partners serving their country, and arrangements in their environment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: arrangementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportArrangementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateSupportArrangement
+      summary: Change an arrangement or move it through its lifecycle
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M15)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Every change gives its reason, is written to the partner log by the database and to the platform audit chain. Emits `partner.support.status_changed` or `partner.support.changed`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: arrangementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportArrangementUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportArrangementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /global/language-packs:
     get:
       operationId: listLanguagePacks
@@ -19906,6 +21397,956 @@ components:
       - certificate_sha256
       - text
       additionalProperties: false
+    PartnerCountry:
+      type: object
+      properties:
+        partner_id:
+          type: string
+          format: uuid
+        country_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - active
+          - withdrawn
+        added_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        added_at:
+          type: string
+          format: date-time
+        withdrawn_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - country_id
+      - status
+      additionalProperties: false
+    Partner:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{2,39}$
+        legal_name:
+          type: string
+        registration_reference:
+          type:
+          - string
+          - 'null'
+        headquarters_country_id:
+          type: string
+          format: uuid
+        contact_reference:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - onboarding
+          - active
+          - suspended
+          - terminated
+        status_reason:
+          type:
+          - string
+          - 'null'
+        agreement_reference:
+          type:
+          - string
+          - 'null'
+          description: The partner agreement, by reference
+        commercial_terms_status:
+          type: string
+          enum:
+          - none
+          - negotiation
+          - signed
+          - terminated
+          description: The state of the partner agreement. Its terms (prices, revenue share) are the owner's open decision and are not stored
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        status_changed_at:
+          type: string
+          format: date-time
+        countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerCountry'
+          description: The countries it may serve
+      required:
+      - id
+      - code
+      - legal_name
+      - headquarters_country_id
+      - status
+      - commercial_terms_status
+      - countries
+      description: A certified-partner organisation. onboarding → active ↔ suspended → terminated (final). Active needs a signed agreement and
+        a country.
+      additionalProperties: false
+    PartnerCreate:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{2,39}$
+        legal_name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        registration_reference:
+          type: string
+          minLength: 1
+          maxLength: 100
+        headquarters_country_id:
+          type: string
+          format: uuid
+        contact_reference:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: A role mailbox or desk, not a person's private details
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - code
+      - legal_name
+      - headquarters_country_id
+      description: Registered as onboarding, with no agreement.
+      additionalProperties: false
+    PartnerUpdate:
+      type: object
+      properties:
+        legal_name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        registration_reference:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 100
+        contact_reference:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 200
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - terminated
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: Name at least one change.
+      additionalProperties: false
+    PartnerAgreement:
+      type: object
+      properties:
+        agreement_reference:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 200
+        commercial_terms_status:
+          type: string
+          enum:
+          - none
+          - negotiation
+          - signed
+          - terminated
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - agreement_reference
+      - commercial_terms_status
+      - reason
+      description: Signed and in negotiation need a reference; an active or suspended partner keeps a signed agreement; terminated is final.
+      additionalProperties: false
+    PartnerCountrySet:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - active
+          - withdrawn
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - status
+      description: Adds the country (active) or changes its state; a change gives its reason. Withdrawal is refused while a live arrangement there
+        depends on it, and for the last country of an active partner.
+      additionalProperties: false
+    PartnerEngineer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        partner_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        partner_staff_reference:
+          type: string
+          description: The partner's own staff reference; no other personal data is kept
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - removed
+        status_reason:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - partner_id
+      - display_name
+      - partner_staff_reference
+      - status
+      description: A named certified engineer. active ↔ suspended → removed (final).
+      additionalProperties: false
+    PartnerEngineerCreate:
+      type: object
+      properties:
+        display_name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        partner_staff_reference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - display_name
+      - partner_staff_reference
+      additionalProperties: false
+    PartnerEngineerUpdate:
+      type: object
+      properties:
+        display_name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - removed
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: Name at least one change.
+      additionalProperties: false
+    PartnerCertification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        partner_id:
+          type: string
+          format: uuid
+        engineer_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Null: the organisation''s own certification'
+        scope:
+          type: string
+          enum:
+          - installation
+          - support
+          - sovereign_operation
+          - managed_operations
+        level:
+          type: string
+          enum:
+          - associate
+          - professional
+          - expert
+        support_tiers:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - standard
+            - extended_hours
+            - platform_24x7
+            - national_managed
+          description: 'The support tiers (NFR-SU-01..04) a support certification covers: required, and only, for scope `support`'
+        valid_from:
+          type: string
+          format: date
+        expires_on:
+          type: string
+          format: date
+        days_remaining:
+          type: integer
+          description: Days until expires_on (negative once past)
+        evidence_reference:
+          type: string
+          description: Where the assessment evidence is kept
+        issuer:
+          type: string
+          description: The certifying body or THYRON assessor
+        renews_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The certification this one renews
+        status:
+          type: string
+          enum:
+          - pending
+          - active
+          - suspended
+          - revoked
+          - expired
+          - superseded
+          - withdrawn
+        status_reason:
+          type:
+          - string
+          - 'null'
+        proposed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        issued_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        issued_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        suspended_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        expiry_notified_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        status_changed_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - partner_id
+      - scope
+      - level
+      - support_tiers
+      - valid_from
+      - expires_on
+      - evidence_reference
+      - issuer
+      - status
+      description: A certification record. pending → active (issued by a second super administrator) ↔ suspended (reinstated by someone other
+        than who suspended it); revoked, withdrawn (pending only), expired (by the expiry check) and superseded (by an issued renewal) are final.
+        At most three years long.
+      additionalProperties: false
+    PartnerCertificationCreate:
+      type: object
+      properties:
+        partner_id:
+          type: string
+          format: uuid
+        engineer_id:
+          type: string
+          format: uuid
+          description: Omit for the organisation's certification
+        scope:
+          type: string
+          enum:
+          - installation
+          - support
+          - sovereign_operation
+          - managed_operations
+        level:
+          type: string
+          enum:
+          - associate
+          - professional
+          - expert
+        support_tiers:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - standard
+            - extended_hours
+            - platform_24x7
+            - national_managed
+          description: 'The support tiers (NFR-SU-01..04) a support certification covers: required, and only, for scope `support`'
+          default: []
+        valid_from:
+          type: string
+          format: date
+        expires_on:
+          type: string
+          format: date
+          description: Today or later, at most three years after valid_from
+        evidence_reference:
+          type: string
+          minLength: 5
+          maxLength: 500
+        issuer:
+          type: string
+          minLength: 2
+          maxLength: 200
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - partner_id
+      - scope
+      - level
+      - valid_from
+      - expires_on
+      - evidence_reference
+      - issuer
+      description: Proposed as pending. One pending and one current (active or suspended) record per holder and scope (409 `partner.certification_exists`).
+      additionalProperties: false
+    PartnerCertificationRenewal:
+      type: object
+      properties:
+        level:
+          type: string
+          enum:
+          - associate
+          - professional
+          - expert
+        support_tiers:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - standard
+            - extended_hours
+            - platform_24x7
+            - national_managed
+          description: 'The support tiers (NFR-SU-01..04) a support certification covers: required, and only, for scope `support`'
+          default: []
+        valid_from:
+          type: string
+          format: date
+        expires_on:
+          type: string
+          format: date
+          description: Today or later, at most three years after valid_from
+        evidence_reference:
+          type: string
+          minLength: 5
+          maxLength: 500
+        issuer:
+          type: string
+          minLength: 2
+          maxLength: 200
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - level
+      - valid_from
+      - expires_on
+      - evidence_reference
+      - issuer
+      description: A new pending record for the same holder and scope; issuing it supersedes the active or expired record it renews.
+      additionalProperties: false
+    PartnerReason:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    PartnerExpiringCertification:
+      allOf:
+      - $ref: '#/components/schemas/PartnerCertification'
+      - type: object
+        properties:
+          past_expiry:
+            type: boolean
+            description: Past its date but not yet marked expired by the check
+          live_arrangements:
+            type: integer
+            description: Active or suspended support arrangements of the partner in its scope
+        required:
+        - past_expiry
+        - live_arrangements
+    PartnerCertificationExpiry:
+      type: object
+      properties:
+        as_of:
+          type: string
+          format: date
+        within_days:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerExpiringCertification'
+      required:
+      - as_of
+      - within_days
+      - items
+      description: Active and suspended certifications expiring within the window or already past their date, soonest first (at most 500).
+      additionalProperties: false
+    PartnerExpiryRunRequest:
+      type: object
+      properties:
+        notice_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+      required:
+      - notice_days
+      additionalProperties: false
+    PartnerExpiryResult:
+      type: object
+      properties:
+        certification_id:
+          type: string
+          format: uuid
+        partner_id:
+          type: string
+          format: uuid
+        engineer_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        scope:
+          type: string
+          enum:
+          - installation
+          - support
+          - sovereign_operation
+          - managed_operations
+        expires_on:
+          type: string
+          format: date
+        outcome:
+          type: string
+          enum:
+          - expired
+          - expiring
+        live_arrangements:
+          type: integer
+      required:
+      - certification_id
+      - partner_id
+      - scope
+      - expires_on
+      - outcome
+      - live_arrangements
+      additionalProperties: false
+    PartnerExpiryRun:
+      type: object
+      properties:
+        notice_days:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerExpiryResult'
+      required:
+      - notice_days
+      - results
+      description: Each certification is announced as expiring once; one past its date becomes expired.
+      additionalProperties: false
+    SupportArrangement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        partner_id:
+          type: string
+          format: uuid
+        environment_id:
+          type: string
+          format: uuid
+          description: The national environment supported
+        tenant_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The customer supported; null for the whole environment
+        deployment_registration_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - installation
+            - support
+            - sovereign_operation
+            - managed_operations
+        support_tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - standard
+          - extended_hours
+          - platform_24x7
+          - national_managed
+          - null
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        agreement_reference:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - planned
+          - active
+          - suspended
+          - ended
+          - cancelled
+        status_reason:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        status_changed_at:
+          type: string
+          format: date-time
+        activated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        cover_gaps:
+          type: array
+          items:
+            type: string
+          description: 'Why the partner does not cover the arrangement today: `partner_not_active`, `environment_not_open`, `country_not_served`,
+            or each scope its certifications (the organisation''s and an active engineer''s, valid today and covering the tier) do not cover.
+            Empty when covered. A live arrangement that loses its cover is flagged here, never ended automatically.'
+      required:
+      - id
+      - partner_id
+      - environment_id
+      - scopes
+      - starts_on
+      - status
+      - cover_gaps
+      description: In-country support by a certified partner. planned → active ↔ suspended → ended; cancelled before it goes live. Its partner,
+        environment, customer and deployment never change. Kept with the customer's records and exported with them.
+      additionalProperties: false
+    SupportArrangementCreate:
+      type: object
+      properties:
+        partner_id:
+          type: string
+          format: uuid
+        environment_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+          description: A customer of that environment
+        deployment_registration_id:
+          type: string
+          format: uuid
+          description: The customer's deployment registration (needs tenant_id)
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - installation
+            - support
+            - sovereign_operation
+            - managed_operations
+        support_tier:
+          type: string
+          enum:
+          - standard
+          - extended_hours
+          - platform_24x7
+          - national_managed
+          description: Required, and only, when scopes include support
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        agreement_reference:
+          type: string
+          minLength: 3
+          maxLength: 200
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - partner_id
+      - environment_id
+      - scopes
+      - starts_on
+      description: Planned. Refused unless the partner is active, serves the environment's country and is certified for every scope and the tier
+        (409 `partner.not_active`, `partner.country_not_served`, `partner.not_certified`).
+      additionalProperties: false
+    SupportArrangementUpdate:
+      type: object
+      properties:
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - installation
+            - support
+            - sovereign_operation
+            - managed_operations
+        support_tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - standard
+          - extended_hours
+          - platform_24x7
+          - national_managed
+          - null
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        agreement_reference:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 200
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - ended
+          - cancelled
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      description: Name at least one change. Activation and a change of scope or tier check the partner's cover again.
+      additionalProperties: false
+    PartnerRegistryChange:
+      type: object
+      properties:
+        id:
+          type: integer
+        object_type:
+          type: string
+          enum:
+          - partner
+          - partner_country
+          - partner_engineer
+          - partner_certification
+          - support_arrangement
+        object_id:
+          type: string
+          format: uuid
+        partner_id:
+          type: string
+          format: uuid
+        change_type:
+          type: string
+        from_status:
+          type:
+          - string
+          - 'null'
+        to_status:
+          type:
+          - string
+          - 'null'
+        changed_fields:
+          type: array
+          items:
+            type: string
+        previous:
+          type: object
+          additionalProperties: true
+          description: The values the change replaced
+        reason:
+          type:
+          - string
+          - 'null'
+        actor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - object_type
+      - object_id
+      - partner_id
+      - change_type
+      - changed_fields
+      - previous
+      - occurred_at
+      description: Written by the database; append-only.
+      additionalProperties: false
     CountryListEnvelope:
       type: object
       properties:
@@ -20210,6 +22651,148 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DeploymentRegistrationChange'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Partner'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Partner'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerCountryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PartnerCountry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerEngineerListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerEngineer'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerEngineerEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PartnerEngineer'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerRegistryChangeListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerRegistryChange'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerCertificationListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerCertification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerCertificationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PartnerCertification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerCertificationExpiryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PartnerCertificationExpiry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerExpiryRunEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PartnerExpiryRun'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SupportArrangementListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportArrangement'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SupportArrangementEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SupportArrangement'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
