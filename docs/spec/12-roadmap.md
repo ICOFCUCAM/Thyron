@@ -86,7 +86,7 @@ Notes:
 | M14 | Multi-country and sovereign national deployment (D-25) |
 | M15 | Global scale and partner ecosystem (D-25) |
 | M16 | Production readiness (D-30) |
-| M17 | Working product (proposed, awaiting the owner's decision) |
+| M17 | Working product (D-33) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -114,9 +114,9 @@ M1 to M15 are built, but only on synthetic data and test infrastructure. M16 tur
 |---|---|---|---|---|
 | **M16** Production readiness | Terraform for the global control plane in its regions, with the cross-region replica and its promotion, and for the first country's data plane; edge and DNS routing of staff to a healthy control-plane region and of customers to their home region; the Prometheus adapter, so workers scale on queue depth; the production identity provider (customers and staff) in place of the test sign-in; the release workflow run on GitHub with a real key service, so the first release ships signed, attested images, and the `image`, `deletion` and `model_pack` keys in the chosen HSM; the partner-expiry check moved to the control plane; production builds of the web applications; testing on real phones and tablets, including sign-in from an installed app on iOS; the first external penetration test, with its findings register feeding gate G-03 | [10](10-deployment-infrastructure.md), [23](23-operations.md), [20](20-non-functional-requirements.md), [ADR-0035](adr/0035-hybrid-infrastructure-and-sovereign-delivery.md) to [ADR-0040](adr/0040-global-scale-and-partner-ecosystem.md) "not built" lists | A full rehearsal on production infrastructure with synthetic data: install, sign-in with MFA, publishing, backup and restore, failover of the control plane, and exit with verified deletion; a load test on that infrastructure at the multi-country target; the release gates passing for the launch country with real evidence; a signed release verified offline; no open critical or high penetration-test finding | The cloud provider and regions (control plane and first country); the production identity provider; the HSM product and key holders; the first launch country and pilot customer; the penetration-testing firm |
 
-### 2.3 Milestone M17 (proposed by THYRON engineering, awaiting the owner's decision)
+### 2.3 Milestone M17 (approved by the owner, D-33)
 
-M1 to M16 built the engines, and the test site runs them, but three of them cannot yet do their real job because nothing connects them to the outside world: the content studio runs with no AI provider, no social platform is connected for publishing, and public-information monitoring has no collectors feeding it. The analytics reports also fail under load (the cause is recorded in [tests/load/README.md](../../tests/load/README.md): the per-account and per-item sums scan `analytics.metrics` with no tenant or workspace condition). M17 makes the product do the work customers expect, end to end, and measures how efficient it is.
+M1 to M16 built the engines, and the test site runs them, but three of them cannot yet do their real job because nothing connects them to the outside world: the content studio runs with no AI provider, no social platform is connected for publishing, and public-information monitoring has no collectors feeding it. The analytics reports also fail under load (the cause is recorded in [tests/load/README.md](../../tests/load/README.md): the per-account and per-item sums scan `analytics.metrics` with no tenant or workspace condition). M17 makes the product do the work customers expect, end to end, and measures how efficient it is. Proposed by THYRON engineering; the owner approved it on 2026-12-23 (D-33).
 
 | Milestone | Build | Specification | Acceptance | Decide first |
 |---|---|---|---|---|
