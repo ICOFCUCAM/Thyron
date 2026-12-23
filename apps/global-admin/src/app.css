@@ -92,3 +92,8 @@
 .ga-fieldset legend { font-weight: var(--thy-font-weight-strong); padding-inline: var(--thy-space-1); }
 
 .ga-footer { margin: 0; color: var(--thy-color-text-muted); font-size: var(--thy-font-size-0); }
+
+/* Partner programme (M15) */
+.ga-check { display: block; margin-block: var(--thy-space-1); }
+.ga-filters { display: flex; flex-wrap: wrap; gap: var(--thy-space-3); align-items: flex-end; }
+.ga-warning { color: var(--thy-color-danger); font-weight: var(--thy-font-weight-strong); }

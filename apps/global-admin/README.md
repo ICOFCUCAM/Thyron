@@ -22,12 +22,15 @@ tests and fixtures only.
 | Customers (onboarding, vetting, status) | super (write), operator, commercial | `GET/POST /global/tenants`, `PATCH /global/tenants/{id}` |
 | Customer commercial (contracts, licences, terms, entitlements) | commercial | `GET/POST/PATCH /global/contracts`, `GET/POST/PATCH /global/licences`, `GET/PUT /global/licences/{id}/terms`, `GET/POST /global/entitlements`, `POST /global/entitlements/{id}/switch` |
 | Deployment registrations | commercial | `GET/POST /global/deployment-registrations`, `GET/PATCH …/{id}`, `GET …/{id}/changes` |
+| Partners (registry, countries served, named engineers, certification records, partner log, certifications expiring) — M15, [docs/partners/PROGRAMME.md](../../docs/partners/PROGRAMME.md) | super (write), operator, commercial (agreement reference), national (its country's partners) | `GET/POST /global/partners`, `GET/PATCH …/{id}`, `PUT …/{id}/agreement`, `PUT …/{id}/countries/{countryId}`, `GET/POST …/{id}/engineers`, `PATCH /global/partner-engineers/{id}`, `GET …/{id}/changes`, `GET/POST /global/partner-certifications`, `POST …/{id}/issue|suspend|reinstate|revoke|withdraw|renew`, `GET /global/partner-certification-expiry`, `POST …/run` |
+| Support arrangements (in-country support, cover flags) — M15 | commercial (write), super, operator, national (its environment) | `GET/POST /global/support-arrangements`, `GET/PATCH …/{id}` |
 
 Rules the console follows:
 
 - **MFA**: a session without a second factor (or an API answer `auth.mfa_required`) stops at a step-up page.
 - **Reasons**: every change the API records with a reason asks for one (at least 5 characters).
 - **Second person**: a jurisdiction profile under review is shown as pending; its author is never offered the approval (the API also refuses it with `national.second_person_required`).
+- **Partner certifications**: issuing and reinstating need a second super administrator; the console shows the API's `partner.second_person_required`. Commercial terms of partners are never entered (owner decision open): only the agreement's reference and state.
 - **Activation** of a national environment is disabled, with the reasons and codes, until an approved data-protection profile is in force and the country is supported.
 - **Currency**: a contract's currency is never chosen; the API takes the customer's national environment currency.
 - **Refusals** show the problem code, the server's explanation and the request id.

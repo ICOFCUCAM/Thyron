@@ -43,6 +43,8 @@ import { OrganisationController } from './organisation/organisation.controller';
 import { TenantsController } from './global/tenants.controller';
 import { METRICS, MetricsRegistry } from './metrics/registry';
 import { ResidencyGuard } from './region/residency';
+import { PartnersController } from './global/partners.controller';
+import { PARTNER_EXPIRY_SETTINGS, PartnerExpiryRunner } from './global/partner-expiry.runner';
 
 export interface AppDeps {
   config: AppConfig;
@@ -77,7 +79,7 @@ export class AppModule {
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
-        TenantDeletionsController],
+        TenantDeletionsController, PartnersController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -105,6 +107,8 @@ export class AppModule {
         DataExportRunner,
         { provide: TENANT_DELETION_SETTINGS, useValue: { batchSize: deps.config.TENANT_DELETION_BATCH_SIZE } },
         TenantDeletionRunner,
+        { provide: PARTNER_EXPIRY_SETTINGS, useValue: { noticeDays: deps.config.PARTNER_EXPIRY_NOTICE_DAYS } },
+        PartnerExpiryRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },

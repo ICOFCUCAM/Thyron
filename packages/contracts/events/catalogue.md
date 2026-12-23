@@ -59,6 +59,28 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `milestone.accepted` | Proposed | billing | billing (invoicing), notifications | `milestone_id`, `contract_id`, `sequence`, `accepted_by`, `accepted_at` |
 | `usage.limit.reached` | Proposed | billing (metering) | notifications, ai-orchestrator, publishing | `licence_id`, `metric`, `period`, `contracted_limit`, `used`, `hard_limit` |
 
+## Partner programme
+
+Platform events (no tenant; `tenant_id` names the customer in the payload where an arrangement has one). Commercial terms never appear: the agreement is named by reference. Implemented in M15 (migration 0030, [docs/partners/PROGRAMME.md](../../../docs/partners/PROGRAMME.md)).
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `partner.registered` | Implemented (M15) | core-api (staff, super administrator) | operations | `partner_id`, `code`, `legal_name`, `headquarters_country_id`, `status` |
+| `partner.status_changed` | Implemented (M15) | core-api (staff, super administrator) | operations, notifications | `partner_id`, `from`, `to`, `reason` |
+| `partner.changed` | Implemented (M15) | core-api (staff, super administrator) | operations | `partner_id`, `changed_fields`, `reason` |
+| `partner.agreement.recorded` | Implemented (M15) | core-api (staff, commercial) | billing, operations | `partner_id`, `agreement_reference`, `commercial_terms_status`, `reason` |
+| `partner.country.changed` | Implemented (M15) | core-api (staff, super administrator) | national-config, operations | `partner_id`, `country_id`, `from`, `to` |
+| `partner.engineer.enrolled` | Implemented (M15) | core-api (staff, super administrator) | operations | `engineer_id`, `partner_id` |
+| `partner.engineer.changed` | Implemented (M15) | core-api (staff, super administrator) | operations | `engineer_id`, `partner_id`, `from`, `to`, `reason` |
+| `partner.certification.proposed` | Implemented (M15) | core-api (staff, super administrator) | operations | `certification_id`, `partner_id`, `engineer_id`, `scope`, `level`, `support_tiers`, `valid_from`, `expires_on`, `renews_id` |
+| `partner.certification.issued` | Implemented (M15) | core-api (staff, second super administrator) | operations, notifications | `certification_id`, `partner_id`, `engineer_id`, `scope`, `from`, `to`, `issued_by`, `level`, `support_tiers`, `expires_on`, `renews_id`, `reason` |
+| `partner.certification.status_changed` | Implemented (M15) | core-api (staff, super administrator) | operations, notifications | `certification_id`, `partner_id`, `engineer_id`, `scope`, `from`, `to`, `reason` |
+| `partner.certification.expiring` | Implemented (M15) | database (expiry check, worker or super administrator) | notifications, operations | `certification_id`, `partner_id`, `engineer_id`, `scope`, `expires_on`, `days_remaining`, `live_arrangements` |
+| `partner.certification.expired` | Implemented (M15) | database (expiry check) | notifications, operations | as `partner.certification.expiring` |
+| `partner.support.arranged` | Implemented (M15) | core-api (staff, commercial) | national-config, operations | `arrangement_id`, `partner_id`, `environment_id`, `tenant_id`, `deployment_registration_id`, `scopes`, `support_tier`, `starts_on`, `ends_on`, `status` |
+| `partner.support.status_changed` | Implemented (M15) | core-api (staff, commercial) | national-config, notifications, operations | `arrangement_id`, `partner_id`, `environment_id`, `tenant_id`, `from`, `to`, `reason` |
+| `partner.support.changed` | Implemented (M15) | core-api (staff, commercial) | operations | `arrangement_id`, `partner_id`, `changed_fields`, `previous`, `reason` |
+
 ## Accounts
 
 | Event | Status | Producer | Consumers | Payload fields |

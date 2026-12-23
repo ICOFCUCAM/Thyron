@@ -660,6 +660,460 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/global/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Certified partners
+         * @description National administrators see only partners serving their country, and arrangements in their environment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listPartners"];
+        put?: never;
+        /**
+         * Register a partner
+         * @description Emits `partner.registered`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["registerPartner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partners/{partnerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A partner and the countries it serves
+         * @description National administrators see only partners serving their country, and arrangements in their environment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getPartner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a partner or move it through its lifecycle
+         * @description Activation needs a signed agreement and a country (409 `partner.agreement_required`, `partner.no_country`); termination is refused while it supports a live arrangement (409 `partner.arrangements_live`). Every change gives its reason, is written to the partner log by the database and to the platform audit chain. Emits `partner.status_changed` or `partner.changed`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updatePartner"];
+        trace?: never;
+    };
+    "/global/partners/{partnerId}/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record the partner agreement (reference and state)
+         * @description THYRON commercial administrators only. The commercial terms of the partner model are the owner's open decision: only a reference is kept, never prices or revenue share. Emits `partner.agreement.recorded`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        put: operations["recordPartnerAgreement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partners/{partnerId}/countries/{countryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add, withdraw or restore a country the partner serves
+         * @description Emits `partner.country.changed` when it changes.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        put: operations["setPartnerCountry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partners/{partnerId}/engineers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A partner's named engineers
+         * @description National administrators see only partners serving their country, and arrangements in their environment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listPartnerEngineers"];
+        put?: never;
+        /**
+         * Enrol a named engineer
+         * @description Emits `partner.engineer.enrolled`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["enrolPartnerEngineer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-engineers/{engineerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename, suspend, restore or remove an engineer
+         * @description Emits `partner.engineer.changed`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updatePartnerEngineer"];
+        trace?: never;
+    };
+    "/global/partners/{partnerId}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A partner's log
+         * @description The partner, its countries, engineers, certifications and arrangements, oldest first. National administrators do not see arrangement entries.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listPartnerChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Partner certification records
+         * @description National administrators see only partners serving their country, and arrangements in their environment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listPartnerCertifications"];
+        put?: never;
+        /**
+         * Propose a certification
+         * @description Another super administrator issues it. Emits `partner.certification.proposed`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["proposePartnerCertification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certifications/{certificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A certification record
+         * @description National administrators see only partners serving their country, and arrangements in their environment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getPartnerCertification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certifications/{certificationId}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a proposed certification
+         * @description Pending only; never by the person who proposed it (409 `partner.second_person_required`). Issuing a renewal supersedes the record it renews. Emits `partner.certification.issued`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["issuePartnerCertification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certifications/{certificationId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a certification
+         * @description Active only. Live arrangements that depend on it are flagged (`cover_gaps`) and no new arrangement can rely on it. Emits `partner.certification.status_changed`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["suspendPartnerCertification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certifications/{certificationId}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reinstate a suspended certification
+         * @description Suspended only; never by the person who suspended it (409 `partner.second_person_required`); refused once past its date (409 `partner.certification_expired`). Emits `partner.certification.status_changed`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["reinstatePartnerCertification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certifications/{certificationId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a certification
+         * @description Final. Emits `partner.certification.status_changed`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["revokePartnerCertification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certifications/{certificationId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a proposal
+         * @description Pending only; final. Emits `partner.certification.status_changed`. Every change gives its reason, is written to the partner log by the database and to the platform audit chain.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["withdrawPartnerCertification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certifications/{certificationId}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose the renewal of a certification
+         * @description Of an active or expired record (409 `partner.renewal_invalid`). Emits `partner.certification.proposed`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["renewPartnerCertification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certification-expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Certifications expiring soon or past their date
+         * @description With the live support arrangements each one supports. National administrators see only partners serving their country, and arrangements in their environment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listExpiringPartnerCertifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/partner-certification-expiry/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the certification expiry check now
+         * @description The workers also run it on a schedule (PARTNER_EXPIRY_INTERVAL_MS, PARTNER_EXPIRY_NOTICE_DAYS). Emits `partner.certification.expired` and `partner.certification.expiring`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["runPartnerCertificationExpiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support-arrangements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * In-country support arrangements
+         * @description National administrators see only partners serving their country, and arrangements in their environment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listSupportArrangements"];
+        put?: never;
+        /**
+         * Assign a certified partner to support an environment or customer
+         * @description THYRON commercial administrators only. Emits `partner.support.arranged`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["createSupportArrangement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support-arrangements/{arrangementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A support arrangement and its cover
+         * @description National administrators see only partners serving their country, and arrangements in their environment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getSupportArrangement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an arrangement or move it through its lifecycle
+         * @description THYRON commercial administrators only. Every change gives its reason, is written to the partner log by the database and to the platform audit chain. Emits `partner.support.status_changed` or `partner.support.changed`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updateSupportArrangement"];
+        trace?: never;
+    };
     "/global/language-packs": {
         parameters: {
             query?: never;
@@ -6511,6 +6965,380 @@ export interface components {
             /** Format: date-time */
             completed_at?: string;
         };
+        PartnerCountry: {
+            /** Format: uuid */
+            partner_id?: string;
+            /** Format: uuid */
+            country_id: string;
+            /** @enum {string} */
+            status: "active" | "withdrawn";
+            /** Format: uuid */
+            added_by?: string | null;
+            /** Format: date-time */
+            added_at?: string;
+            /** Format: date-time */
+            withdrawn_at?: string | null;
+        };
+        /** @description A certified-partner organisation. onboarding → active ↔ suspended → terminated (final). Active needs a signed agreement and a country. */
+        Partner: {
+            /** Format: uuid */
+            readonly id: string;
+            code: string;
+            legal_name: string;
+            registration_reference?: string | null;
+            /** Format: uuid */
+            headquarters_country_id: string;
+            contact_reference?: string | null;
+            /** @enum {string} */
+            status: "onboarding" | "active" | "suspended" | "terminated";
+            status_reason?: string | null;
+            /** @description The partner agreement, by reference */
+            agreement_reference?: string | null;
+            /**
+             * @description The state of the partner agreement. Its terms (prices, revenue share) are the owner's open decision and are not stored
+             * @enum {string}
+             */
+            commercial_terms_status: "none" | "negotiation" | "signed" | "terminated";
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            status_changed_at?: string;
+            /** @description The countries it may serve */
+            countries: components["schemas"]["PartnerCountry"][];
+        };
+        /** @description Registered as onboarding, with no agreement. */
+        PartnerCreate: {
+            code: string;
+            legal_name: string;
+            registration_reference?: string;
+            /** Format: uuid */
+            headquarters_country_id: string;
+            /** @description A role mailbox or desk, not a person's private details */
+            contact_reference?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason?: string;
+        };
+        /** @description Name at least one change. */
+        PartnerUpdate: {
+            legal_name?: string;
+            registration_reference?: string | null;
+            contact_reference?: string | null;
+            /** @enum {string} */
+            status?: "active" | "suspended" | "terminated";
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        /** @description Signed and in negotiation need a reference; an active or suspended partner keeps a signed agreement; terminated is final. */
+        PartnerAgreement: {
+            agreement_reference: string | null;
+            /** @enum {string} */
+            commercial_terms_status: "none" | "negotiation" | "signed" | "terminated";
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        /** @description Adds the country (active) or changes its state; a change gives its reason. Withdrawal is refused while a live arrangement there depends on it, and for the last country of an active partner. */
+        PartnerCountrySet: {
+            /** @enum {string} */
+            status: "active" | "withdrawn";
+            /** @description Why; recorded in the platform audit chain */
+            reason?: string;
+        };
+        /** @description A named certified engineer. active ↔ suspended → removed (final). */
+        PartnerEngineer: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            partner_id: string;
+            display_name: string;
+            /** @description The partner's own staff reference; no other personal data is kept */
+            partner_staff_reference: string;
+            /** @enum {string} */
+            status: "active" | "suspended" | "removed";
+            status_reason?: string | null;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        PartnerEngineerCreate: {
+            display_name: string;
+            partner_staff_reference: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason?: string;
+        };
+        /** @description Name at least one change. */
+        PartnerEngineerUpdate: {
+            display_name?: string;
+            /** @enum {string} */
+            status?: "active" | "suspended" | "removed";
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        /** @description A certification record. pending → active (issued by a second super administrator) ↔ suspended (reinstated by someone other than who suspended it); revoked, withdrawn (pending only), expired (by the expiry check) and superseded (by an issued renewal) are final. At most three years long. */
+        PartnerCertification: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            partner_id: string;
+            /**
+             * Format: uuid
+             * @description Null: the organisation's own certification
+             */
+            engineer_id?: string | null;
+            /** @enum {string} */
+            scope: "installation" | "support" | "sovereign_operation" | "managed_operations";
+            /** @enum {string} */
+            level: "associate" | "professional" | "expert";
+            /** @description The support tiers (NFR-SU-01..04) a support certification covers: required, and only, for scope `support` */
+            support_tiers: ("standard" | "extended_hours" | "platform_24x7" | "national_managed")[];
+            /** Format: date */
+            valid_from: string;
+            /** Format: date */
+            expires_on: string;
+            /** @description Days until expires_on (negative once past) */
+            days_remaining?: number;
+            /** @description Where the assessment evidence is kept */
+            evidence_reference: string;
+            /** @description The certifying body or THYRON assessor */
+            issuer: string;
+            /**
+             * Format: uuid
+             * @description The certification this one renews
+             */
+            renews_id?: string | null;
+            /** @enum {string} */
+            status: "pending" | "active" | "suspended" | "revoked" | "expired" | "superseded" | "withdrawn";
+            status_reason?: string | null;
+            /** Format: uuid */
+            proposed_by?: string | null;
+            /** Format: uuid */
+            issued_by?: string | null;
+            /** Format: date-time */
+            issued_at?: string | null;
+            /** Format: uuid */
+            suspended_by?: string | null;
+            /** Format: uuid */
+            revoked_by?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: date-time */
+            expiry_notified_at?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            status_changed_at?: string;
+        };
+        /** @description Proposed as pending. One pending and one current (active or suspended) record per holder and scope (409 `partner.certification_exists`). */
+        PartnerCertificationCreate: {
+            /** Format: uuid */
+            partner_id: string;
+            /**
+             * Format: uuid
+             * @description Omit for the organisation's certification
+             */
+            engineer_id?: string;
+            /** @enum {string} */
+            scope: "installation" | "support" | "sovereign_operation" | "managed_operations";
+            /** @enum {string} */
+            level: "associate" | "professional" | "expert";
+            /**
+             * @description The support tiers (NFR-SU-01..04) a support certification covers: required, and only, for scope `support`
+             * @default []
+             */
+            support_tiers: ("standard" | "extended_hours" | "platform_24x7" | "national_managed")[];
+            /** Format: date */
+            valid_from: string;
+            /**
+             * Format: date
+             * @description Today or later, at most three years after valid_from
+             */
+            expires_on: string;
+            evidence_reference: string;
+            issuer: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason?: string;
+        };
+        /** @description A new pending record for the same holder and scope; issuing it supersedes the active or expired record it renews. */
+        PartnerCertificationRenewal: {
+            /** @enum {string} */
+            level: "associate" | "professional" | "expert";
+            /**
+             * @description The support tiers (NFR-SU-01..04) a support certification covers: required, and only, for scope `support`
+             * @default []
+             */
+            support_tiers: ("standard" | "extended_hours" | "platform_24x7" | "national_managed")[];
+            /** Format: date */
+            valid_from: string;
+            /**
+             * Format: date
+             * @description Today or later, at most three years after valid_from
+             */
+            expires_on: string;
+            evidence_reference: string;
+            issuer: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason?: string;
+        };
+        PartnerReason: {
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        PartnerExpiringCertification: components["schemas"]["PartnerCertification"] & {
+            /** @description Past its date but not yet marked expired by the check */
+            past_expiry: boolean;
+            /** @description Active or suspended support arrangements of the partner in its scope */
+            live_arrangements: number;
+        };
+        /** @description Active and suspended certifications expiring within the window or already past their date, soonest first (at most 500). */
+        PartnerCertificationExpiry: {
+            /** Format: date */
+            as_of: string;
+            within_days: number;
+            items: components["schemas"]["PartnerExpiringCertification"][];
+        };
+        PartnerExpiryRunRequest: {
+            notice_days: number;
+        };
+        PartnerExpiryResult: {
+            /** Format: uuid */
+            certification_id: string;
+            /** Format: uuid */
+            partner_id: string;
+            /** Format: uuid */
+            engineer_id?: string | null;
+            /** @enum {string} */
+            scope: "installation" | "support" | "sovereign_operation" | "managed_operations";
+            /** Format: date */
+            expires_on: string;
+            /** @enum {string} */
+            outcome: "expired" | "expiring";
+            live_arrangements: number;
+        };
+        /** @description Each certification is announced as expiring once; one past its date becomes expired. */
+        PartnerExpiryRun: {
+            notice_days: number;
+            results: components["schemas"]["PartnerExpiryResult"][];
+        };
+        /** @description In-country support by a certified partner. planned → active ↔ suspended → ended; cancelled before it goes live. Its partner, environment, customer and deployment never change. Kept with the customer's records and exported with them. */
+        SupportArrangement: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            partner_id: string;
+            /**
+             * Format: uuid
+             * @description The national environment supported
+             */
+            environment_id: string;
+            /**
+             * Format: uuid
+             * @description The customer supported; null for the whole environment
+             */
+            tenant_id?: string | null;
+            /** Format: uuid */
+            deployment_registration_id?: string | null;
+            scopes: ("installation" | "support" | "sovereign_operation" | "managed_operations")[];
+            /** @enum {string|null} */
+            support_tier?: "standard" | "extended_hours" | "platform_24x7" | "national_managed" | null;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on?: string | null;
+            agreement_reference?: string | null;
+            /** @enum {string} */
+            status: "planned" | "active" | "suspended" | "ended" | "cancelled";
+            status_reason?: string | null;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            status_changed_at?: string;
+            /** Format: date-time */
+            activated_at?: string | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            /** @description Why the partner does not cover the arrangement today: `partner_not_active`, `environment_not_open`, `country_not_served`, or each scope its certifications (the organisation's and an active engineer's, valid today and covering the tier) do not cover. Empty when covered. A live arrangement that loses its cover is flagged here, never ended automatically. */
+            cover_gaps: string[];
+        };
+        /** @description Planned. Refused unless the partner is active, serves the environment's country and is certified for every scope and the tier (409 `partner.not_active`, `partner.country_not_served`, `partner.not_certified`). */
+        SupportArrangementCreate: {
+            /** Format: uuid */
+            partner_id: string;
+            /** Format: uuid */
+            environment_id: string;
+            /**
+             * Format: uuid
+             * @description A customer of that environment
+             */
+            tenant_id?: string;
+            /**
+             * Format: uuid
+             * @description The customer's deployment registration (needs tenant_id)
+             */
+            deployment_registration_id?: string;
+            scopes: ("installation" | "support" | "sovereign_operation" | "managed_operations")[];
+            /**
+             * @description Required, and only, when scopes include support
+             * @enum {string}
+             */
+            support_tier?: "standard" | "extended_hours" | "platform_24x7" | "national_managed";
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on?: string;
+            agreement_reference?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason?: string;
+        };
+        /** @description Name at least one change. Activation and a change of scope or tier check the partner's cover again. */
+        SupportArrangementUpdate: {
+            scopes?: ("installation" | "support" | "sovereign_operation" | "managed_operations")[];
+            /** @enum {string|null} */
+            support_tier?: "standard" | "extended_hours" | "platform_24x7" | "national_managed" | null;
+            /** Format: date */
+            starts_on?: string;
+            /** Format: date */
+            ends_on?: string | null;
+            agreement_reference?: string | null;
+            /** @enum {string} */
+            status?: "active" | "suspended" | "ended" | "cancelled";
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        /** @description Written by the database; append-only. */
+        PartnerRegistryChange: {
+            id: number;
+            /** @enum {string} */
+            object_type: "partner" | "partner_country" | "partner_engineer" | "partner_certification" | "support_arrangement";
+            /** Format: uuid */
+            object_id: string;
+            /** Format: uuid */
+            partner_id: string;
+            change_type: string;
+            from_status?: string | null;
+            to_status?: string | null;
+            changed_fields: string[];
+            /** @description The values the change replaced */
+            previous: {
+                [key: string]: unknown;
+            };
+            reason?: string | null;
+            /** Format: uuid */
+            actor_id?: string | null;
+            /** Format: date-time */
+            occurred_at: string;
+        };
         CountryListEnvelope: {
             data: components["schemas"]["Country"][];
             meta: components["schemas"]["Meta"];
@@ -6613,6 +7441,54 @@ export interface components {
         };
         DeploymentRegistrationChangeListEnvelope: {
             data: components["schemas"]["DeploymentRegistrationChange"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerListEnvelope: {
+            data: components["schemas"]["Partner"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerEnvelope: {
+            data: components["schemas"]["Partner"];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerCountryEnvelope: {
+            data: components["schemas"]["PartnerCountry"];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerEngineerListEnvelope: {
+            data: components["schemas"]["PartnerEngineer"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerEngineerEnvelope: {
+            data: components["schemas"]["PartnerEngineer"];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerRegistryChangeListEnvelope: {
+            data: components["schemas"]["PartnerRegistryChange"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerCertificationListEnvelope: {
+            data: components["schemas"]["PartnerCertification"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerCertificationEnvelope: {
+            data: components["schemas"]["PartnerCertification"];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerCertificationExpiryEnvelope: {
+            data: components["schemas"]["PartnerCertificationExpiry"];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerExpiryRunEnvelope: {
+            data: components["schemas"]["PartnerExpiryRun"];
+            meta: components["schemas"]["Meta"];
+        };
+        SupportArrangementListEnvelope: {
+            data: components["schemas"]["SupportArrangement"][];
+            meta: components["schemas"]["Meta"];
+        };
+        SupportArrangementEnvelope: {
+            data: components["schemas"]["SupportArrangement"];
             meta: components["schemas"]["Meta"];
         };
         LanguagePackListEnvelope: {
@@ -8644,6 +9520,984 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPartners: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only partners in this status */
+                status?: "onboarding" | "active" | "suspended" | "terminated";
+                /** @description Only partners serving this country */
+                country_id?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    registerPartner: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPartner: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                partnerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updatePartner: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                partnerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordPartnerAgreement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                partnerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerAgreement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setPartnerCountry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                partnerId: string;
+                countryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerCountrySet"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCountryEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPartnerEngineers: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only engineers in this status */
+                status?: "active" | "suspended" | "removed";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                partnerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerEngineerListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    enrolPartnerEngineer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                partnerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerEngineerCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerEngineerEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updatePartnerEngineer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                engineerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerEngineerUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerEngineerEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPartnerChanges: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                partnerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerRegistryChangeListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPartnerCertifications: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this partner's */
+                partner_id?: string;
+                /** @description Only this engineer's */
+                engineer_id?: string;
+                /** @description Only records in this status */
+                status?: "pending" | "active" | "suspended" | "revoked" | "expired" | "superseded" | "withdrawn";
+                /** @description Only this scope */
+                scope?: "installation" | "support" | "sovereign_operation" | "managed_operations";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    proposePartnerCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerCertificationCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPartnerCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    issuePartnerCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    suspendPartnerCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    reinstatePartnerCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokePartnerCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    withdrawPartnerCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    renewPartnerCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerCertificationRenewal"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listExpiringPartnerCertifications: {
+        parameters: {
+            query: {
+                /** @description The window in days */
+                within_days: number;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCertificationExpiryEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    runPartnerCertificationExpiry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerExpiryRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerExpiryRunEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSupportArrangements: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this partner's */
+                partner_id?: string;
+                /** @description Only this environment's */
+                environment_id?: string;
+                /** @description Only this customer's */
+                tenant_id?: string;
+                /** @description Only arrangements in this status */
+                status?: "planned" | "active" | "suspended" | "ended" | "cancelled";
+                /** @description Only arrangements the partner covers today, or does not */
+                coverage?: "covered" | "lapsed";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportArrangementListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createSupportArrangement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportArrangementCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportArrangementEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSupportArrangement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                arrangementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportArrangementEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateSupportArrangement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                arrangementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportArrangementUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportArrangementEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };
