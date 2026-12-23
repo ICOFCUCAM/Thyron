@@ -14,7 +14,7 @@ The latency targets are server-side at the gateway; k6 measures at the client, s
 
 | Script | What it does |
 |---|---|
-| `seed.ts` | Seeds a database: 1,000 verified, connected accounts; 100 dashboard users (analyst), 10 authors, 10 publishing operators, one editorial manager; 200 approved items; 30 days of daily metrics per account (60,000 rows). For a local stack it signs test tokens with a key of its own and serves its JWKS (`idp`). |
+| `seed.ts` | Seeds a database: 1,000 verified, connected accounts; 100 dashboard users (analyst), 10 authors, 10 publishing operators, one editorial manager; 200 approved items; 30 days of daily metrics per account and per item (72,000 rows). For a local stack (`--reset`) it also writes a publication history (each item published to 10 accounts within the last 30 days: 2,000 completed jobs with receipts, past the tables' own rules, so never in an environment), signs test tokens with a key of its own and serves its JWKS (`idp`). It gathers the tables' statistics at the end. |
 | `dashboard.js` | 100 virtual users (ramping up over `RAMP`, then `DURATION`), each a signed-in analyst who loads the dashboard panels in parallel, pages the account list, reads account and content analytics, then thinks for `THINK_SECONDS` |
 | `mixed-api.js` | Fixed arrival rates: 40/s reads, 10/s analytics, 5/s content writes, 2/s publishing submissions, 1/s readiness probes (`RATE_SCALE` multiplies them) |
 | `publishing-burst.js` | Publishing submissions rising to `BURST_RATE`/s (default 20) for `PEAK` (default 30 s), 1 to `ACCOUNTS_PER_JOB` accounts each; 10% are sent twice with the same Idempotency-Key and must return the same jobs (`publishing_replay_mismatch` must be 0) |
@@ -38,7 +38,7 @@ k6 run -e BASE_URL=http://127.0.0.1:8080 -e TOKENS=/tmp/thyron-load-mc/tokens.js
 psql -d postgres -c 'DROP DATABASE thyron_load_mc'
 ```
 
-The analytics routes are left out: their known cost (results below, 2026-12-22) would hide everything else.
+The analytics routes are left out: their cost (results below, 2026-12-22) would have hidden everything else; migration 0033 fixed it (results below, 2026-12-23), and the multi-country run has not been repeated with them.
 
 ## Getting k6
 
@@ -89,6 +89,32 @@ Load tests run in staging only ([specification 23 §1](../../docs/spec/23-operat
 
 Record each run (date, environment, release, script, options, the k6 summary) with the release's test evidence. Results from a developer machine are labelled local smoke results.
 
+### Local results with analytics after migration 0033, 2026-12-23 (not production capacity)
+
+Migration 0033 (M17) fixes the analytics failure recorded on 2026-12-22 below. The cause was subtler than recorded there: the expression indexes of migration 0026 on `dimension->>'account_id'` and `dimension->>'asset_id'` did exist, but under row-level security PostgreSQL applies a query's condition before the table's policy only if every function in it is leakproof, and `->>` and `?` are not. The account or item condition therefore ran as a filter after the policy, on every metric row of the tenant. 0033 adds generated, typed `account_id` and `asset_id` columns (uuid equality is leakproof), indexes on tenant, workspace, account or item, metric and time that carry the value (`metrics_account`, `metrics_asset`; `metrics_lookup` recreated with the value), an index on `publishing.jobs (version_id)` for an item's publications, and has `record_metric` refuse an account or item of another workspace; core-api limits the sums to the account's or item's workspace. The API contract is unchanged.
+
+`EXPLAIN (ANALYZE, BUFFERS)` of the first page (50 rows) as `thyron_app` in the seeded workspace, after `VACUUM ANALYZE` (the "before" recreates the 0026/0007 indexes and drops 0033's in a rolled-back transaction, and runs the old SQL), three runs each:
+
+| Query | Before | After |
+|---|---|---|
+| `GET /analytics/accounts` (publications, impressions, engagements, last measurement per account) | 5.1 to 5.9 s; 389,000 buffers; 29,970 rows removed by filter per account and metric | 7 to 8 ms; 1,091 buffers; index-only scans on `metrics_account` |
+| `GET /analytics/content` (publications, impressions, engagements per item) | 0.59 to 0.67 s; 47,000 buffers; a sequential scan of the tenant's jobs per item | 5 to 9 ms; 2,641 buffers; `jobs_version` and index-only scans on `metrics_asset` |
+| `GET /analytics/overview` (workspace totals) | 30 to 41 ms | 20 to 35 ms (index-only scan; noisy, the host was shared) |
+
+The old and the new queries return the same rows for all 1,002 accounts and 202 items of the load database, for a workspace session and for a tenant-wide one (compared as whole result sets), and database test 28 compares them on fixtures that include spellings and other-workspace rows.
+
+Load runs: one core-api process (`DATABASE_POOL_MAX=20`, no workers) and PostgreSQL 16 on the same 4-CPU development container, shared with other agents' test suites and load tests (load average in brackets, sampled every 10 s); k6 v1.4.2 on the same host; `seed.ts` data as above; 30 s ramp, then two minutes steady.
+
+| Run | Requests | Failed | Analytics p50 / p95 / p99 | Per analytics route, p95 | Other classes p95 | Result |
+|---|---|---|---|---|---|---|
+| `dashboard.js`, 100 users, with analytics (load 1.3 to 11.6) | 46,761 | 0 | 65 / 269 / 374 ms | accounts 225, one account 208, content 222, overview 356 ms | reads 205 ms (p50 34, p99 277) | **Pass** |
+| `dashboard.js`, 100 users, with analytics, earlier build of 0033 without the value in the indexes (load up to 6) | 50,512 | 0 | 36 / 173 / 253 ms | | reads 111 ms | **Pass** |
+| `dashboard.js`, 100 users, with analytics, while another agent ran `multi-country.js` at `RATE_SCALE=4` and two integration suites on the same host (load 5.5 to 31.9) | 29,315 | 0 | 330 / 1,070 / 1,410 ms | overview 1,351 ms | reads 1,180 ms | **Fail** (reads, every percentile): CPU starvation, not a query plan; analytics stayed within NFR-PF-04 |
+| `mixed-api.js`, with analytics (load 2.3 to 9.4) | 8,290 | 0 | 21 / 75 / 82 ms | accounts 26, content 20, overview 78 ms | reads 10, writes 23, publishing 35 ms | **Pass** |
+| `mixed-api.js`, with analytics, `RATE_SCALE=4` (about 280 requests/s; load 2.2 to 8.1) | 33,380 | 0 | 25 / 105 / 171 ms | accounts 48, content 32, overview 126 ms | reads 26, writes 52, publishing 81 ms | **Pass** |
+
+On 2026-12-22 the same scripts failed with analytics at 10 users (p95 14.5 s and 6.1 s); now both meet NFR-PF-04, and the other classes their targets, at 100 users and at four times the mixed rates. The workspace totals (`/analytics/overview`) are now the slowest analytics route: they read every metric row of the workspace for the period (36,000 rows here), so they grow with accounts × days; a workspace with many times these accounts would need a daily rollup of the totals. What this does not show: production capacity, behaviour with workers writing metrics at the same time, several API replicas, or a database much larger than this seed.
+
 ### Local multi-country results, 2026-12-23 (not production capacity)
 
 One core-api process as a data plane (`THYRON_PLANE=data`, its region and deployment set, `DATABASE_POOL_MAX=20`, no workers, residency cache 60 s) and PostgreSQL 16 on the same 4-CPU development container (load average 1 to 4 during the runs); k6 v1.4.2 on the same host; `multi-country-seed.ts` defaults: 50 countries, 500 tenants, 10,000 accounts, 2,500 approved items, and 2 tenants homed in another region. Two-minute steady state each.
@@ -112,4 +138,4 @@ One core-api process (`DATABASE_POOL_MAX=20`, no workers) and PostgreSQL 16 on t
 | `dashboard.js`, 10 users, with analytics | **Fail** (analytics): `GET /analytics/accounts` p95 14.5 s, `GET /analytics/content` p95 6.1 s; overview p95 193 ms; one account p95 356 ms; other reads within target |
 | `dashboard.js`, 100 users, and `mixed-api.js`, with analytics | **Fail**: requests queue behind the slow analytics queries for the 20 database connections; timeouts at 60 s; 1.6% (mixed) and 9% (dashboard) of requests failed and every class was far beyond its target |
 
-Cause of the analytics failure, from `EXPLAIN ANALYZE` on the seeded database: the per-account and per-item sums in `services/core-api/src/analytics/analytics.controller.ts` filter `analytics.metrics` on `dimension->>'account_id'` (or `'asset_id'`) with no tenant or workspace condition, so the only index (`metrics_lookup`, leading on tenant and workspace, migration 0007) cannot narrow them: each of the 50 accounts on a page reads every metric row of the period (30,000 rows per account per metric here). The cost grows with accounts × metric rows. Needs an index on the dimension (for example `((dimension->>'account_id'), metric_code, measured_at)`) and the workspace condition in the subqueries, or a pre-aggregated table — a migration and a code change outside these tests.
+Cause of the analytics failure, from `EXPLAIN ANALYZE` on the seeded database: the per-account and per-item sums in `services/core-api/src/analytics/analytics.controller.ts` filter `analytics.metrics` on `dimension->>'account_id'` (or `'asset_id'`) with no tenant or workspace condition, so the only index (`metrics_lookup`, leading on tenant and workspace, migration 0007) cannot narrow them: each of the 50 accounts on a page reads every metric row of the period (30,000 rows per account per metric here). The cost grows with accounts × metric rows. Needs an index on the dimension (for example `((dimension->>'account_id'), metric_code, measured_at)`) and the workspace condition in the subqueries, or a pre-aggregated table — a migration and a code change outside these tests. Fixed by migration 0033 (results above, 2026-12-23): such an expression index existed already (0026) but could not serve the application role under row-level security.
