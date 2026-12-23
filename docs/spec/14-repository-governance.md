@@ -95,7 +95,7 @@ This specification set (`docs/spec/`) becomes the content of `docs/architecture/
 
 ### 1.1 The repository as built (2026-12-23)
 
-The tree above is source F's baseline. The repository as it stands on 2026-12-23 (M17 merged, M18 in progress) is below; the gap audit ([operations-website §4](../audit/2026-12-23/operations-website.md)) asked for it to be shown. Differences from the baseline are not approved deviations: they are listed for the owner, and the stack differences are recorded in [05 §2.0](05-technical-architecture.md#20-as-built-stack-deviations-pending-owner-decision-gap-audit-2026-12-23).
+The tree above is source F's baseline. The repository as it stands on 2026-12-23 (M18 merged, awaiting the owner's decision on ADR-0043) is below; the gap audit ([operations-website §4](../audit/2026-12-23/operations-website.md)) asked for it to be shown. Differences from the baseline are not approved deviations: they are listed for the owner, and the stack differences are recorded in [05 §2.0](05-technical-architecture.md#20-as-built-stack-deviations-pending-owner-decision-gap-audit-2026-12-23).
 
 ```text
 thyron/
@@ -103,7 +103,7 @@ thyron/
 │   ├── client-portal/         customer portal (PWA, M15)
 │   ├── agency-portal/         agency and multi-client portal (PWA)
 │   └── global-admin/          THYRON staff console
-│                              (apps/web, the public website: M18 in progress)
+│                              (apps/web, the public website, M18)
 ├── services/
 │   ├── core-api/              NestJS modular monolith: every domain module of the baseline's
 │   │                          services/ (identity, global, national, organisation, accounts, ai,
@@ -118,7 +118,7 @@ thyron/
 │   ├── ui/                    design system: tokens, accessible React components, bindings of web-core
 │   └── web-core/              typed API client, OIDC sign-in, locale and formatting (no React)
 ├── database/
-│   ├── migrations/            0001–0032, 0034, 0039 on this date (M18 adds more)
+│   ├── migrations/            0001–0039 on this date
 │   ├── scripts/               reset-db.sh
 │   └── tests/                 SQL test files, run.sh, restore_check.sh, fixtures/
 ├── infra/                     (the baseline calls it infrastructure/)
@@ -143,7 +143,7 @@ thyron/
 └── .github/workflows/
 ```
 
-Not present compared with the baseline: separate `services/*` deployments (one modular service instead, as 05 §2.1 allows), `workers/` (the workers run in `core-api`), `apps/web` and `apps/mobile` (the website is M18 in progress; mobile is the installable PWA, 05 §3.1), `packages/shared-types`, `permissions`, `platform-connectors`, `ai-sdk` (their code is in `core-api` and `web-core`), `database/schemas` and `seeds` (fixtures in `database/tests/fixtures`), `tests/unit`, `tests/integration` and `tests/security` (kept with each component).
+Not present compared with the baseline: separate `services/*` deployments (one modular service instead, as 05 §2.1 allows), `workers/` (the workers run in `core-api`), `apps/mobile` (mobile is the installable PWA, 05 §3.1), `packages/shared-types`, `permissions`, `platform-connectors`, `ai-sdk` (their code is in `core-api` and `web-core`), `database/schemas` and `seeds` (fixtures in `database/tests/fixtures`), `tests/unit`, `tests/integration` and `tests/security` (kept with each component).
 
 ---
 
