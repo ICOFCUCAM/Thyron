@@ -33,6 +33,8 @@ export interface MaintenanceResult {
 @Injectable()
 export class MonitoringRunner implements OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
+  /** Set at shutdown: no new work is taken. */
+  private draining = false;
   private chain: Promise<unknown> = Promise.resolve();
   private lastMaintenance = 0;
 
@@ -59,6 +61,8 @@ export class MonitoringRunner implements OnModuleDestroy {
   async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    // Scale-down protection (M15): the job in hand finishes; no new one is taken.
+    this.draining = true;
     await this.chain.catch(() => undefined);
   }
 
@@ -94,7 +98,7 @@ export class MonitoringRunner implements OnModuleDestroy {
     if (!this.enabled) return Promise.resolve(0);
     return this.serial(async () => {
       let n = 0;
-      while (n < max && (await this.nextReport())) n++;
+      while (n < max && !this.draining && (await this.nextReport())) n++;
       return n;
     });
   }

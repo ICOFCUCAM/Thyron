@@ -41,6 +41,8 @@ import { LOGGER } from './logger.provider';
 import { NationalController } from './national/national.controller';
 import { OrganisationController } from './organisation/organisation.controller';
 import { TenantsController } from './global/tenants.controller';
+import { METRICS, MetricsRegistry } from './metrics/registry';
+import { ResidencyGuard } from './region/residency';
 
 export interface AppDeps {
   config: AppConfig;
@@ -58,6 +60,8 @@ export interface AppDeps {
   llm?: LlmProvider | null;
   /** Evidence (M9 part 2): the write-once evidence store. Default: from configuration. */
   evidenceStore?: EvidenceStore;
+  /** Prometheus series of this process (M15). Default: a registry of its own. */
+  metrics?: MetricsRegistry;
 }
 
 /**
@@ -87,7 +91,9 @@ export class AppModule {
         { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config) },
         { provide: EVIDENCE_SETTINGS, useValue: { maxBytes: deps.config.EVIDENCE_MAX_BYTES, exportMaxBytes: deps.config.EVIDENCE_EXPORT_MAX_BYTES } },
         { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : llmFromConfig(deps.config, deps.logger) },
-        { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST } },
+        { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST, shutdownGraceMs: deps.config.WORKER_SHUTDOWN_GRACE_MS } },
+        { provide: METRICS, useValue: deps.metrics ?? new MetricsRegistry() },
+        ResidencyGuard,
         DbService,
         StaffDbService,
         AiRunner,

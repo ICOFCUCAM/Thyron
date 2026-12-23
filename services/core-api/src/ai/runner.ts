@@ -10,7 +10,11 @@ import { LLM_PROVIDER, type GenerateResult, type LlmProvider } from './gateway';
 
 export const WORKER_POOL = Symbol('WORKER_POOL');
 export const AI_SETTINGS = Symbol('AI_SETTINGS');
-export interface AiSettings { disclosureLabel: string; runOnRequest: boolean }
+export interface AiSettings {
+  disclosureLabel: string; runOnRequest: boolean;
+  /** At shutdown (scale-down, rollout), how long a task in hand may run on before its model call is cancelled (M15). Default 0. */
+  shutdownGraceMs?: number;
+}
 
 interface TaskRow {
   id: string; tenant_id: string; workspace_id: string; requested_by: string; parent_task_id: string | null; task_type: string; agent_code: string;
@@ -36,7 +40,9 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   private timer: NodeJS.Timeout | null = null;
   /** Runs are serialised: a drain asked for while one runs starts after it. */
   private chain: Promise<number> = Promise.resolve(0);
-  /** Aborted at shutdown: a model call still running is cancelled and its task fails with a reason. */
+  /** Set at shutdown: no new task is taken. */
+  private draining = false;
+  /** Aborted at shutdown once the grace period has passed: a model call still running is cancelled and its task fails with a reason. */
   private readonly stopping = new AbortController();
 
   constructor(@Optional() @Inject(WORKER_POOL) private readonly pool: Pool | null,
@@ -60,6 +66,14 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    // Scale-down protection (M15): take nothing new, give the task in hand its grace period, then cancel it.
+    this.draining = true;
+    const grace = this.settings.shutdownGraceMs ?? 0;
+    if (grace > 0) {
+      let t: NodeJS.Timeout | undefined;
+      await Promise.race([this.chain.catch(() => undefined), new Promise((r) => { t = setTimeout(r, grace); })]);
+      clearTimeout(t);
+    }
     this.stopping.abort();
     await this.chain.catch(() => undefined);
   }
@@ -76,7 +90,7 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
     this.chain = this.chain.catch(() => 0).then(async () => {
       let n = 0;
       // No new task is taken once shutdown has begun.
-      while (n < max && !this.stopping.signal.aborted && (await this.runNext())) n++;
+      while (n < max && !this.draining && !this.stopping.signal.aborted && (await this.runNext())) n++;
       return n;
     });
     return this.chain;

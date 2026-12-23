@@ -62,7 +62,7 @@ beforeAll(async () => {
     AI_PROVIDER: 'self_hosted', AI_MODEL: 'test-model', AI_PROVIDER_REGION: 'test-region', AI_REGISTERED_LOCATIONS: 'test-region', WORKER_DATABASE_URL: 'postgres://w/db',
     AI_SELF_HOSTED_ENDPOINT: endpoint, AI_SELF_HOSTED_AUTH: 'bearer', AI_SELF_HOSTED_TOKEN: TOKEN, AI_SELF_HOSTED_TIMEOUT_MS: '3000', AI_SELF_HOSTED_MAX_RETRIES: '1' });
   llm = selfHostedFromConfig(config, { AI_SELF_HOSTED_TOKEN: TOKEN });
-  h = await startHarness({ llm, env: { AI_RUN_ON_REQUEST: 'false' } });
+  h = await startHarness({ llm, env: { AI_RUN_ON_REQUEST: 'false', WORKER_SHUTDOWN_GRACE_MS: '300' } });
 });
 afterAll(async () => {
   await h.close();
@@ -129,14 +129,21 @@ describe('AI tasks on a self-hosted model', () => {
   });
 
   // Last: shutting the worker down cancels a call in progress, so this runner takes no more work.
-  it('cancels a model call in progress at shutdown and fails its task with the reason', async () => {
+  it('gives a model call in progress the shutdown grace period, then cancels it and fails its task with the reason', async () => {
     replies.push(() => { /* the server never answers */ });
     const r = await ask('source_research');
+    const queued = await ask('source_research');
     const running = runner().drain();
     for (let i = 0; i < 100 && received.length === 0; i++) await new Promise((x) => setTimeout(x, 20));
     expect(received).toHaveLength(1);
+    const started = Date.now();
     await runner().onModuleDestroy();
+    // WORKER_SHUTDOWN_GRACE_MS (M15 scale-down protection): the call had its grace period first.
+    expect(Date.now() - started).toBeGreaterThanOrEqual(290);
     await running;
+    // A draining worker takes no new task: the next one stays queued for another worker.
+    expect((await h.admin.query(`SELECT status FROM ai.tasks WHERE id = $1`, [queued.body.data.id])).rows[0].status).toBe('queued');
+    expect(received).toHaveLength(1);
     const t = (await h.admin.query(`SELECT status, error FROM ai.tasks WHERE id = $1`, [r.body.data.id])).rows[0];
     expect(t).toMatchObject({ status: 'failed', error: 'The request to the self-hosted model was cancelled' });
   });

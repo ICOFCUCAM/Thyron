@@ -74,7 +74,7 @@ describe('write-once evidence store', () => {
   });
   it('is object-locked storage in production', () => {
     const base = { NODE_ENV: 'production', DATABASE_URL: 'postgres://h/db', OIDC_ISSUER: 'https://idp.test/', OIDC_AUDIENCE: 'a', OIDC_JWKS_URI: 'https://idp.test/jwks',
-      CREDENTIAL_VAULT: 'kv', VAULT_ADDR: 'https://vault', VAULT_TOKEN: 't' };
+      CREDENTIAL_VAULT: 'kv', VAULT_ADDR: 'https://vault', VAULT_TOKEN: 't', THYRON_PLANE: 'data', THYRON_REGION: 'region-1' };
     expect(() => loadConfig(base)).toThrow('EVIDENCE_STORE: must be s3');
     expect(() => loadConfig({ ...base, EVIDENCE_STORE_DIR: '/var/lib/thyron/evidence' })).toThrow('EVIDENCE_STORE: must be s3');
     expect(loadConfig({ ...base, EVIDENCE_STORE: 's3', EVIDENCE_S3_BUCKET: 'evidence-bucket', EVIDENCE_S3_REGION: 'region-1', EVIDENCE_S3_KMS_KEY_ID: 'alias/evidence', EVIDENCE_RETENTION_DAYS: '2555', DATA_EXPORT_RETENTION_DAYS: '30' }).EVIDENCE_MAX_BYTES).toBe(26214400);

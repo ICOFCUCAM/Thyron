@@ -135,7 +135,7 @@ describe('evidence store configuration', () => {
     expect(evidenceStoreFromConfig(c).backend).toBe('s3');
   });
   it('production requires s3 with the deployment\'s key and an https endpoint', () => {
-    const prod = { ...base, NODE_ENV: 'production', CREDENTIAL_VAULT: 'kv', VAULT_ADDR: 'https://vault', VAULT_TOKEN: 't' };
+    const prod = { ...base, NODE_ENV: 'production', CREDENTIAL_VAULT: 'kv', VAULT_ADDR: 'https://vault', VAULT_TOKEN: 't', THYRON_PLANE: 'data', THYRON_REGION: 'region-1' };
     expect(() => loadConfig(prod)).toThrow('EVIDENCE_STORE: must be s3');
     const s3 = { ...prod, EVIDENCE_STORE: 's3', EVIDENCE_S3_BUCKET: 'evidence-bucket', EVIDENCE_S3_REGION: 'region-1', EVIDENCE_RETENTION_DAYS: '2555', DATA_EXPORT_RETENTION_DAYS: '30' };
     expect(() => loadConfig(s3)).toThrow('EVIDENCE_S3_KMS_KEY_ID');

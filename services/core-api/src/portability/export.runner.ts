@@ -43,6 +43,8 @@ class ExportFailure extends Error {}
 @Injectable()
 export class DataExportRunner implements OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
+  /** Set at shutdown: no new work is taken. */
+  private draining = false;
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(@Optional() @Inject(WORKER_POOL) private readonly pool: Pool | null,
@@ -66,6 +68,8 @@ export class DataExportRunner implements OnModuleDestroy {
   async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    // Scale-down protection (M15): the job in hand finishes; no new one is taken.
+    this.draining = true;
     await this.chain.catch(() => undefined);
   }
 
@@ -74,7 +78,7 @@ export class DataExportRunner implements OnModuleDestroy {
     if (!this.enabled) return Promise.resolve([]);
     const next = this.chain.catch(() => undefined).then(async () => {
       const out: ExportOutcome[] = [];
-      while (out.length < max) {
+      while (out.length < max && !this.draining) {
         const r = await this.runOne();
         if (!r) break;
         out.push(r);

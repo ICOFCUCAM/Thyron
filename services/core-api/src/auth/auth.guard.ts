@@ -8,6 +8,7 @@ import { DbService } from '../db/db.service';
 import { StaffDbService } from '../db/staff-db.service';
 import { ApiProblem, Problems } from '../http/problem';
 import { LOGGER } from '../logger.provider';
+import { ResidencyGuard, ResidencyProblems } from '../region/residency';
 import { ALLOW_STAFF, IS_PUBLIC, SIGNED_IN, STAFF_ROLES } from './decorators';
 import { selectContext, type PrincipalRow } from './principal';
 import type { StaffRow } from './staff';
@@ -36,6 +37,7 @@ export class AuthGuard implements CanActivate {
     @Inject(LOGGER) private readonly log: Logger,
     private readonly db: DbService,
     private readonly staffDb: StaffDbService,
+    private readonly residency: ResidencyGuard,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -50,14 +52,19 @@ export class AuthGuard implements CanActivate {
     if (!token) throw Problems.tokenMissing();
 
     if (staffRoles) return this.authenticateStaff(req, token, staffRoles);
+    if (allowStaff && this.staffVerifier && claimedIssuer(token) === this.cfg.PLATFORM_OIDC_ISSUER) {
+      return this.authenticateStaff(req, token, null);
+    }
+    // The global control plane (M15) holds no tenant data: no customer route runs there.
+    if (this.cfg.THYRON_PLANE === 'control') {
+      this.residency.refused('control_plane');
+      throw ResidencyProblems.controlPlane();
+    }
     if (this.reflector.getAllAndOverride<boolean>(SIGNED_IN, targets)) {
       const v = await this.verifier.verify(token);
       if (this.cfg.REQUIRE_MFA && !v.mfa) throw Problems.mfaRequired();
       req.identity = { subject: v.subject, verifiedEmail: v.verifiedEmail, name: v.name };
       return true;
-    }
-    if (allowStaff && this.staffVerifier && claimedIssuer(token) === this.cfg.PLATFORM_OIDC_ISSUER) {
-      return this.authenticateStaff(req, token, null);
     }
     return this.authenticateCustomer(req, token);
   }
@@ -92,6 +99,8 @@ export class AuthGuard implements CanActivate {
     try {
       principal = selectContext(verified.subject, rows, verified.tenantId, wsHeader);
       if (principal.workspaceNeedsCheck) await this.assertWorkspaceInTenant(principal.tenantId, principal.userId, principal.workspaceId!);
+      // A data plane serves only the tenants homed in its region (M15).
+      await this.residency.assertHome(principal.tenantId, principal.userId, req.requestId);
     } catch (e) {
       if (e instanceof ApiProblem) await this.recordDenial(req, e, rows, verified.tenantId, wsHeader);
       throw e;

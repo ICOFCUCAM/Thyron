@@ -54,6 +54,8 @@
   "ui.problem.request.rate_limited": "Too many requests. Wait a moment and try again.",
   "ui.problem.request.too_large": "This is larger than allowed.",
   "ui.problem.requestId": "Reference:",
+  "ui.problem.residency.control_plane": "This address is not for your organisation's work. Use the address your organisation was given.",
+  "ui.problem.residency.wrong_region": "Your organisation is served from another region. Use the address your organisation was given.",
   "ui.shell.navigation": "Main navigation",
   "ui.shell.skipToContent": "Skip to main content",
   "ui.status.abandoned": "Abandoned",
