@@ -150,5 +150,13 @@
   "ui.toast.dismiss": "Dismiss message",
   "ui.status.blocked": "Blocked",
   "ui.status.executed": "Executed",
-  "ui.status.scheduled": "Scheduled"
+  "ui.status.scheduled": "Scheduled",
+  "ui.status.concluded": "Concluded",
+  "ui.status.evaluating": "Evaluating",
+  "ui.status.issued": "Issued",
+  "ui.status.overdue": "Overdue",
+  "ui.status.paid": "Paid",
+  "ui.status.recognised": "Recognised",
+  "ui.status.running": "Running",
+  "ui.status.void": "Void"
 }

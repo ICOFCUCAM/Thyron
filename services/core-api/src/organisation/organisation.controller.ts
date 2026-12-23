@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { CurrentIdentity, CurrentPrincipal, Roles, SignedIn } from '../auth/decorators';
 import type { Principal } from '../auth/principal';
 import { DbService, setContext, type DbContext } from '../db/db.service';
+import { warnAtThreshold } from '../commercial/capacity';
 import { envelope } from '../http/envelope';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { ApiProblem, Problems } from '../http/problem';
@@ -234,6 +235,8 @@ export class OrganisationController {
         VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${INV}`, [p.tenantId, workspaceId, b.email, b.role_code, sha256, expires])).rows[0];
       await auditCustomer(c, req, p, { action: 'identity.invitation.created', objectType: 'invitation', objectId: r.id, workspaceId,
         details: { role_code: r.role_code, workspace_id: workspaceId } });
+      // The licence's user limit was checked as the invitation was written (migration 0036); say when it is nearly reached.
+      await warnAtThreshold(c, res, p.tenantId, 'institutional_users');
       return r;
     });
     res.status(201).setHeader('Location', `/api/v1/invitations/${row.id}`);

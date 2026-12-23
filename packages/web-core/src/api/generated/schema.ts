@@ -3914,6 +3914,878 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/global/price-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Price catalogue versions
+         * @description The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listPriceCatalogueVersions"];
+        put?: never;
+        /**
+         * Draft a new catalogue version as a copy
+         * @description The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["draftPriceCatalogue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/price-catalogue/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A catalogue version with its items and price bands
+         * @description The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getPriceCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/price-catalogue/{versionId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a draft catalogue
+         * @description The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy. The version in force ends the day the new one starts; a draft starting before a published version is refused (409 `commercial.catalogue_overlap`); an empty one too (409 `commercial.catalogue_empty`).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["publishPriceCatalogue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/price-catalogue/{versionId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an item to a draft
+         * @description The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["addPriceCatalogueItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/price-catalogue-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a draft's item
+         * @description The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updatePriceCatalogueItem"];
+        trace?: never;
+    };
+    "/global/price-catalogue-items/{itemId}/bands/{currency}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an item's price band in a currency
+         * @description The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy. Band items only (422 `commercial.band_invalid`).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        put: operations["setPriceBand"];
+        post?: never;
+        /**
+         * Remove an item's price band in a currency
+         * @description The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        delete: operations["removePriceBand"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/finance/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reporting currency, numbering, pricing guidance and recognition rules
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getFinanceSettings"];
+        /**
+         * Choose the reporting currency or document numbering
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). There is no default reporting currency: each deployment chooses its own.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        put: operations["updateFinanceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/finance/revenue-streams/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a category's recognition rule
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Applies to lines added afterwards. The rules are proposals for the deployment accountant's review.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updateRevenueStream"];
+        trace?: never;
+    };
+    "/global/finance/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exchange rates entered
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listExchangeRates"];
+        put?: never;
+        /**
+         * Enter an exchange rate
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Rates are data with their source; THYRON fetches none.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordExchangeRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/value-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's value lines
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listContractValueLines"];
+        put?: never;
+        /**
+         * Add a value line
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). In the contract's currency (422 `commercial.currency_mismatch`). A fee outside the §4.2 guidance (perpetual 3–5× the annual subscription; maintenance 18–22% of the perpetual fee) or outside its catalogue band is kept only with `guidance_justification` (422 `commercial.justification_required`); the warnings stay on the line. After signature a line comes with an amendment (409 `commercial.amendment_required`). Its revenue schedule is built from its category's rule. Emits `commercial.value_line.added`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["addContractValueLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/value-lines/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The warnings a value line would carry
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Saves nothing.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["checkContractValueLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/value-lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or cancel a value line
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). After signature its value changes only with an amendment. A line with recognised revenue keeps its schedule.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updateContractValueLine"];
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/financials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contracted, recognised, invoiced and collected
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). With the revenue schedule and the invoices.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getContractFinancials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's implementation projects
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listImplementationProjects"];
+        put?: never;
+        /**
+         * Record an implementation project (§7)
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["createImplementationProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a project on
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updateImplementationProject"];
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/managed-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's managed services
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listManagedServices"];
+        put?: never;
+        /**
+         * Record a managed service (§8)
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Coverage hours, staffing, incident volume and service levels, as §8 asks of every managed service.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["createManagedService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/managed-services/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a managed service
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updateManagedService"];
+        trace?: never;
+    };
+    "/global/contracts/{contractId}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A contract's delivery costs
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listCostEntries"];
+        put?: never;
+        /**
+         * Record a delivery cost
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Append-only; the margins use them.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordCostEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invoices with their balances
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listInvoices"];
+        put?: never;
+        /**
+         * Issue an invoice
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Against a value line (at most what it holds, 422 `billing.exceeds_value_line`) or an accepted milestone (an unaccepted one is refused). Numbered from the deployment's sequence. Emits `billing.invoice.issued`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["issueInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/invoices/{invoiceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An invoice with its payments and credit notes
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/invoices/{invoiceId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a payment
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). In the invoice's currency, at most its balance (422 `billing.exceeds_balance`); the invoice is paid when nothing remains. Emits `billing.payment.recorded`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/invoices/{invoiceId}/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a credit note
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Corrects an issued invoice; at most its balance.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["issueCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/invoices/{invoiceId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void an unpaid invoice
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Refused once anything is collected (409 `billing.invoice_paid_in_part`): use a credit note.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["voidInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/revenue-schedule/{entryId}/recognise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recognise a scheduled entry
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). When its condition holds (409 `billing.recognition_condition_unmet`); never in advance.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recogniseRevenue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/revenue-schedule/recognise-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recognise everything due by a day
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Ended ratable periods and accepted milestones' shares; delivery-based entries are recognised one by one.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recogniseDueRevenue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/finance/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ARR, ACV, TCV, backlog, renewal, attachment, concentration and margins
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Worked out from the records. Totals across currencies need the reporting currency and exchange rates; without them each currency stands alone.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getFinancialMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/finance/currency-exposure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Amounts by currency against the reporting currency
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Refused until a reporting currency is chosen (409 `finance.reporting_currency_not_set`).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getCurrencyExposure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/finance/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The §12 scenario model
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Illustrative planning assumptions (conservative, base, expansion), not forecasts: inputs are data, outputs are worked out.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listFinancialScenarios"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/finance/scenarios/{scenarioCode}/years/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit a scenario year's inputs
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        put: operations["updateScenarioYear"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/pilots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pilot records (§14.4)
+         * @description THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listPilots"];
+        put?: never;
+        /**
+         * Record a pilot
+         * @description Under a pilot contract (422 `commercial.pilot_contract_required`), with its use cases, data access limits, period, procurement route and the statement that it implies no further commitment.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["createPilot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/pilots/{pilotId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A pilot with its criteria
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getPilot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a pilot on, or conclude it with its result and decision
+         * @description Concluding needs every criterion measured (409 `commercial.pilot_criteria_unmeasured`); a conversion names its successor contract. A concluded pilot never changes. Emits `commercial.pilot.decided` on the decision.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["updatePilot"];
+        trace?: never;
+    };
+    "/global/pilots/{pilotId}/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an acceptance criterion
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["addPilotCriterion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/pilot-criteria/{criterionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record a criterion's measured result
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["measurePilotCriterion"];
+        trace?: never;
+    };
+    "/global/licences/{licenceId}/usage-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A licence's usage limits
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listUsageLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/licences/{licenceId}/usage-limits/{metric}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a usage limit of a licence
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Overrides the licence terms for its metric. A hard limit refuses use past it at the point of use (409 `commercial.licence_limit_reached`); a soft one warns (`Thyron-Usage-Warning`).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        put: operations["setUsageLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/tenants/{tenantId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's use against its limits
+         * @description THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getTenantUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is licensed and how much is in use
+         * @description The licences in force with their terms, the modules, every limit with current use, and the API request rate. No prices. Use past a hard limit is refused where it happens (409 `commercial.licence_limit_reached`: invitations, account connections, AI tasks, evidence storage); a change that reaches a limit's alert threshold names the metric in the `Thyron-Usage-Warning` response field. Customer API calls are limited to the licence's requests per minute (429 `request.rate_limited` with `Retry-After`).
+         */
+        get: operations["getCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8296,6 +9168,1222 @@ export interface components {
         };
         DeletionCertificateListEnvelope: {
             data: components["schemas"]["DeletionCertificate"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PriceBand: {
+            currency: string;
+            /** @description Minor units of the currency */
+            min_minor: number;
+            /** @description Minor units of the currency */
+            max_minor: number;
+            /** @description The band's top is a floor ("+") */
+            open_ended: boolean;
+        };
+        PriceBandSet: {
+            /** @description Minor units of the currency */
+            min_minor: number;
+            /** @description Minor units of the currency */
+            max_minor: number;
+            /** @default false */
+            open_ended: boolean;
+        };
+        PriceCatalogueItem: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            version_id?: string;
+            /** @enum {string} */
+            section: "licence" | "module" | "implementation" | "managed_service" | "sovereign";
+            code: string;
+            name: string;
+            edition?: string | null;
+            module_code?: string | null;
+            /** @enum {string} */
+            pricing_basis?: "annual" | "project";
+            /** @enum {string} */
+            pricing_method: "band" | "negotiated" | "custom";
+            notes?: string | null;
+            sort_order?: number;
+            bands?: components["schemas"]["PriceBand"][];
+        };
+        PriceCatalogueItemCreate: {
+            /** @enum {string} */
+            section: "licence" | "module" | "implementation" | "managed_service" | "sovereign";
+            code: string;
+            name: string;
+            edition?: string | null;
+            module_code?: string | null;
+            /** @enum {string} */
+            pricing_basis: "annual" | "project";
+            /** @enum {string} */
+            pricing_method: "band" | "negotiated" | "custom";
+            notes?: string | null;
+            sort_order?: number;
+        };
+        /** @description Name at least one change. A draft's items only. */
+        PriceCatalogueItemUpdate: {
+            name?: string;
+            notes?: string | null;
+            sort_order?: number;
+            /** @enum {string} */
+            pricing_method?: "band" | "negotiated" | "custom";
+        };
+        PriceCatalogueVersion: {
+            /** Format: uuid */
+            readonly id: string;
+            version_no: number;
+            /** @enum {string} */
+            status: "draft" | "published" | "retired";
+            /** Format: date */
+            effective_from: string;
+            /** Format: date */
+            effective_to?: string | null;
+            basis_note?: string;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uuid */
+            published_by?: string | null;
+            /** Format: date-time */
+            published_at?: string | null;
+            /** @description In the list: the number of items */
+            items?: number;
+            in_force?: boolean;
+        };
+        PriceCatalogue: components["schemas"]["PriceCatalogueVersion"] & {
+            items?: components["schemas"]["PriceCatalogueItem"][];
+        };
+        PriceCatalogueCopy: {
+            /** Format: uuid */
+            from_version_id: string;
+            /** Format: date */
+            effective_from: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        FinanceReason: {
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        RevenueStream: {
+            /** @enum {string} */
+            category: "subscription_licence" | "perpetual_licence" | "maintenance" | "module" | "implementation" | "managed_service" | "infrastructure" | "training";
+            stream?: string;
+            /** @enum {string} */
+            classification?: "recurring" | "licence" | "project" | "service";
+            recurring?: boolean;
+            /** @enum {string} */
+            recognition: "ratable" | "on_acceptance" | "on_milestone_acceptance" | "as_delivered";
+            invoice_type?: string;
+            /** @description Recognition rules need the deployment accountant's review */
+            review_note: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        RevenueStreamUpdate: {
+            /** @enum {string} */
+            recognition: "ratable" | "on_acceptance" | "on_milestone_acceptance" | "as_delivered";
+            review_note: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        FinanceSettings: {
+            /** @description The deployment's choice; none until chosen */
+            reporting_currency: string | null;
+            invoice_prefix?: string;
+            credit_note_prefix?: string;
+            /** Format: uuid */
+            updated_by?: string | null;
+            /** Format: date-time */
+            updated_at?: string;
+            pricing_guidance?: {
+                /** @enum {string} */
+                code: "perpetual_multiple" | "maintenance_pct";
+                low: number;
+                high: number;
+                note?: string;
+            }[];
+            revenue_streams?: components["schemas"]["RevenueStream"][];
+        };
+        FinanceSettingsUpdate: {
+            reporting_currency?: string | null;
+            invoice_prefix?: string;
+            credit_note_prefix?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        ExchangeRate: {
+            /** Format: uuid */
+            readonly id?: string;
+            base_currency: string;
+            quote_currency: string;
+            /** @description Major units of quote per major unit of base */
+            rate: number;
+            /** Format: date */
+            effective_on: string;
+            source?: string;
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            recorded_at?: string;
+        };
+        ExchangeRateCreate: {
+            base_currency: string;
+            quote_currency: string;
+            rate: number;
+            /** Format: date */
+            effective_on: string;
+            source: string;
+        };
+        ContractValueLine: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            contract_id: string;
+            line_no: number;
+            /** @enum {string} */
+            category: "subscription_licence" | "perpetual_licence" | "maintenance" | "module" | "implementation" | "managed_service" | "infrastructure" | "training";
+            description?: string;
+            /** @description The contract's currency */
+            currency: string;
+            /** @description Minor units of the currency */
+            amount_minor: number;
+            /** Format: date */
+            service_start?: string | null;
+            /** Format: date */
+            service_end?: string | null;
+            /** Format: uuid */
+            licence_id?: string | null;
+            module_code?: string | null;
+            /** Format: uuid */
+            maintenance_period_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Maintenance: the perpetual licence line it maintains
+             */
+            base_line_id?: string | null;
+            /** Format: uuid */
+            project_id?: string | null;
+            /** Format: uuid */
+            managed_service_id?: string | null;
+            /** Format: uuid */
+            catalogue_item_id?: string | null;
+            /** @description Perpetual: the annual subscription it compares with */
+            equivalent_annual_subscription_minor?: number | null;
+            /**
+             * @description Default: the category's rule
+             * @enum {string}
+             */
+            recognition: "ratable" | "on_acceptance" | "on_milestone_acceptance" | "as_delivered";
+            guidance_justification?: string | null;
+            /**
+             * Format: uuid
+             * @description Required once the contract is signed
+             */
+            amendment_id?: string | null;
+            /** Format: date */
+            delivered_on?: string | null;
+            guidance_warnings: ("perpetual_multiple_outside_guidance" | "maintenance_outside_guidance" | "maintenance_without_perpetual_fee" | "catalogue_item_not_in_force" | "catalogue_section_mismatch" | "below_catalogue_band" | "above_catalogue_band" | "no_catalogue_band_in_currency")[];
+            /** @enum {string} */
+            status: "active" | "cancelled";
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        ContractValueLineCreate: {
+            /** @enum {string} */
+            category: "subscription_licence" | "perpetual_licence" | "maintenance" | "module" | "implementation" | "managed_service" | "infrastructure" | "training";
+            line_no?: number;
+            description: string;
+            /** @description The contract's currency */
+            currency: string;
+            /** @description Minor units of the currency */
+            amount_minor: number;
+            /** Format: date */
+            service_start?: string | null;
+            /** Format: date */
+            service_end?: string | null;
+            /** Format: uuid */
+            licence_id?: string | null;
+            module_code?: string | null;
+            /** Format: uuid */
+            maintenance_period_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Maintenance: the perpetual licence line it maintains
+             */
+            base_line_id?: string | null;
+            /** Format: uuid */
+            project_id?: string | null;
+            /** Format: uuid */
+            managed_service_id?: string | null;
+            /** Format: uuid */
+            catalogue_item_id?: string | null;
+            /** @description Perpetual: the annual subscription it compares with */
+            equivalent_annual_subscription_minor?: number | null;
+            /**
+             * @description Default: the category's rule
+             * @enum {string}
+             */
+            recognition?: "ratable" | "on_acceptance" | "on_milestone_acceptance" | "as_delivered";
+            guidance_justification?: string | null;
+            /**
+             * Format: uuid
+             * @description Required once the contract is signed
+             */
+            amendment_id?: string | null;
+            /** Format: date */
+            delivered_on?: string | null;
+        };
+        ContractValueLineUpdate: {
+            description?: string;
+            /** @description The contract's currency */
+            currency?: string;
+            /** @description Minor units of the currency */
+            amount_minor?: number;
+            /** Format: date */
+            service_start?: string | null;
+            /** Format: date */
+            service_end?: string | null;
+            /** Format: uuid */
+            licence_id?: string | null;
+            module_code?: string | null;
+            /** Format: uuid */
+            maintenance_period_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Maintenance: the perpetual licence line it maintains
+             */
+            base_line_id?: string | null;
+            /** Format: uuid */
+            project_id?: string | null;
+            /** Format: uuid */
+            managed_service_id?: string | null;
+            /** Format: uuid */
+            catalogue_item_id?: string | null;
+            /** @description Perpetual: the annual subscription it compares with */
+            equivalent_annual_subscription_minor?: number | null;
+            /**
+             * @description Default: the category's rule
+             * @enum {string}
+             */
+            recognition?: "ratable" | "on_acceptance" | "on_milestone_acceptance" | "as_delivered";
+            guidance_justification?: string | null;
+            /**
+             * Format: uuid
+             * @description Required once the contract is signed
+             */
+            amendment_id?: string | null;
+            /** Format: date */
+            delivered_on?: string | null;
+            /** @enum {string} */
+            status?: "active" | "cancelled";
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        ValueLineCheck: {
+            guidance_warnings: ("perpetual_multiple_outside_guidance" | "maintenance_outside_guidance" | "maintenance_without_perpetual_fee" | "catalogue_item_not_in_force" | "catalogue_section_mismatch" | "below_catalogue_band" | "above_catalogue_band" | "no_catalogue_band_in_currency")[];
+            justification_required: boolean;
+            currency_matches?: boolean;
+            contract_currency?: string;
+            amendment_required?: boolean;
+        };
+        RevenueScheduleEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id?: string;
+            /** Format: uuid */
+            value_line_id: string;
+            seq?: number;
+            /** Format: date */
+            period_start?: string | null;
+            /** Format: date */
+            period_end?: string | null;
+            /** @description Minor units of the currency */
+            amount_minor: number;
+            currency?: string;
+            /** @enum {string} */
+            condition: "period_end" | "delivery_confirmed" | "line_delivery" | "milestone_acceptance";
+            /** Format: uuid */
+            milestone_id?: string | null;
+            /** @enum {string} */
+            status: "scheduled" | "recognised" | "cancelled";
+            /** Format: date */
+            recognised_on?: string | null;
+            /** Format: uuid */
+            recognised_by?: string | null;
+        };
+        InvoiceBalance: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            value_line_id?: string | null;
+            /** Format: uuid */
+            milestone_id?: string | null;
+            invoice_number?: string | null;
+            invoice_type?: string;
+            currency: string;
+            /** @description Minor units of the currency */
+            amount_minor?: number;
+            /** @description Minor units of the currency */
+            tax_minor?: number;
+            /** @description Minor units of the currency */
+            total_minor: number;
+            /** @description Minor units of the currency */
+            credited_minor?: number;
+            /** @description Minor units of the currency */
+            collected_minor?: number;
+            /** @description Minor units of the currency */
+            balance_minor: number;
+            /** Format: date-time */
+            issued_at?: string;
+            /** Format: date */
+            due_at?: string;
+            /** @enum {string} */
+            status?: "draft" | "issued" | "paid" | "overdue" | "void";
+            /** @enum {string} */
+            standing: "draft" | "open" | "overdue" | "paid" | "void";
+            days_overdue?: number;
+            payments?: {
+                /** Format: uuid */
+                id?: string;
+                /** @description Minor units of the currency */
+                amount_minor?: number;
+                currency?: string;
+                /** Format: date-time */
+                received_at?: string;
+                reference?: string | null;
+                /** Format: uuid */
+                recorded_by?: string | null;
+            }[];
+            credit_notes?: components["schemas"]["CreditNote"][];
+        };
+        CreditNote: {
+            /** Format: uuid */
+            id: string;
+            credit_note_number: string;
+            /** @description Minor units of the currency */
+            amount_minor: number;
+            currency: string;
+            reason?: string;
+            /** Format: date-time */
+            issued_at?: string;
+            /** Format: uuid */
+            issued_by?: string | null;
+        };
+        InvoiceCreate: {
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            value_line_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Accepted milestones only
+             */
+            milestone_id?: string | null;
+            /** Format: uuid */
+            licence_id?: string | null;
+            /** @description Default: the value line's */
+            invoice_type?: string;
+            amount_minor: number;
+            /** @description Minor units of the currency */
+            tax_minor?: number;
+            currency: string;
+            /** Format: date */
+            due_at: string;
+            description?: string | null;
+        };
+        PaymentCreate: {
+            amount_minor: number;
+            currency: string;
+            /** Format: date-time */
+            received_at?: string;
+            reference?: string;
+        };
+        PaymentRecorded: {
+            payment: {
+                /** Format: uuid */
+                id?: string;
+                /** @description Minor units of the currency */
+                amount_minor?: number;
+                currency?: string;
+                /** Format: date-time */
+                received_at?: string;
+                reference?: string | null;
+                /** Format: uuid */
+                recorded_by?: string | null;
+            };
+            invoice: components["schemas"]["InvoiceBalance"];
+        };
+        CreditNoteCreate: {
+            amount_minor: number;
+            currency: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        CreditNoteIssued: {
+            credit_note: components["schemas"]["CreditNote"];
+            invoice: components["schemas"]["InvoiceBalance"];
+        };
+        RecogniseRequest: {
+            /**
+             * Format: date
+             * @description Default today; never in the future
+             */
+            recognised_on?: string;
+        };
+        RecogniseDueResult: {
+            /** Format: date */
+            recognised_on: string;
+            entries: number;
+        };
+        ContractFinancials: {
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            reference?: string;
+            status?: string;
+            contract_type?: string;
+            currency: string;
+            /** Format: date */
+            term_start?: string | null;
+            /** Format: date */
+            term_end?: string | null;
+            /** @description Minor units of the currency */
+            stated_tcv_minor?: number | null;
+            /** @description Minor units of the currency */
+            contracted_minor: number;
+            /** @description Minor units of the currency */
+            recognised_minor: number;
+            /** @description Minor units of the currency */
+            invoiced_minor: number;
+            /** @description Minor units of the currency */
+            collected_minor: number;
+            /** @description Minor units of the currency */
+            outstanding_minor?: number;
+            /** @description Minor units of the currency */
+            backlog_minor: number;
+            lines_outside_guidance?: number;
+            revenue_schedule?: components["schemas"]["RevenueScheduleEntry"][];
+            invoices?: components["schemas"]["InvoiceBalance"][];
+        };
+        ImplementationProject: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            contract_id: string;
+            name: string;
+            scope?: string;
+            deliverables?: string[];
+            dependencies?: string | null;
+            responsibilities?: {
+                [key: string]: unknown;
+            }[];
+            change_control?: string;
+            warranty_months?: number;
+            /** @description Minor units of the currency */
+            budget_minor?: number | null;
+            currency?: string;
+            /** Format: date */
+            starts_on?: string | null;
+            /** Format: date */
+            ends_on?: string | null;
+            /** Format: date */
+            accepted_on?: string | null;
+            /** @enum {string} */
+            status: "planned" | "in_progress" | "accepted" | "closed" | "cancelled";
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        ImplementationProjectCreate: {
+            name: string;
+            scope: string;
+            deliverables: string[];
+            dependencies?: string | null;
+            responsibilities?: {
+                party: string;
+                responsibility: string;
+            }[];
+            change_control: string;
+            warranty_months?: number;
+            /** @description Minor units of the currency */
+            budget_minor?: number | null;
+            currency: string;
+            /** Format: date */
+            starts_on?: string | null;
+            /** Format: date */
+            ends_on?: string | null;
+        };
+        ImplementationProjectUpdate: {
+            /** @enum {string} */
+            status?: "planned" | "in_progress" | "accepted" | "closed" | "cancelled";
+            /** Format: date */
+            accepted_on?: string | null;
+            /** Format: date */
+            ends_on?: string | null;
+            /** @description Minor units of the currency */
+            budget_minor?: number | null;
+            scope?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        ManagedService: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** @enum {string} */
+            service_line: "technical_platform_operations" | "extended_hours_support" | "platform_operations_24x7" | "public_source_intelligence_operations" | "digital_incident_management_support" | "national_managed_operations";
+            /** @enum {string} */
+            coverage_hours?: "business_hours" | "extended_hours" | "continuous";
+            staffing_fte?: number;
+            incident_volume_cap?: number;
+            service_levels?: string;
+            /** @description Minor units of the currency */
+            staffing_budget_minor?: number | null;
+            currency?: string;
+            /** Format: date */
+            service_start?: string;
+            /** Format: date */
+            service_end?: string;
+            /** @enum {string} */
+            status: "planned" | "active" | "ended" | "cancelled";
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        ManagedServiceCreate: {
+            /** @enum {string} */
+            service_line: "technical_platform_operations" | "extended_hours_support" | "platform_operations_24x7" | "public_source_intelligence_operations" | "digital_incident_management_support" | "national_managed_operations";
+            /** @enum {string} */
+            coverage_hours: "business_hours" | "extended_hours" | "continuous";
+            staffing_fte: number;
+            incident_volume_cap: number;
+            service_levels: string;
+            /** @description Minor units of the currency */
+            staffing_budget_minor?: number | null;
+            currency: string;
+            /** Format: date */
+            service_start: string;
+            /** Format: date */
+            service_end: string;
+        };
+        ManagedServiceUpdate: {
+            /** @enum {string} */
+            status?: "planned" | "active" | "ended" | "cancelled";
+            staffing_fte?: number;
+            incident_volume_cap?: number;
+            service_levels?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        CostEntry: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            contract_id: string;
+            /** Format: uuid */
+            project_id?: string | null;
+            /** Format: uuid */
+            managed_service_id?: string | null;
+            /** @enum {string} */
+            category: "staff" | "subcontractor" | "infrastructure" | "third_party" | "ai_and_data_providers" | "travel" | "other";
+            description?: string;
+            /** @description Minor units of the currency */
+            amount_minor: number;
+            currency: string;
+            /** Format: date */
+            incurred_on: string;
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            recorded_at?: string;
+        };
+        CostEntryCreate: {
+            /** Format: uuid */
+            project_id?: string | null;
+            /** Format: uuid */
+            managed_service_id?: string | null;
+            /** @enum {string} */
+            category: "staff" | "subcontractor" | "infrastructure" | "third_party" | "ai_and_data_providers" | "travel" | "other";
+            description: string;
+            /** @description Minor units of the currency */
+            amount_minor: number;
+            currency: string;
+            /** Format: date */
+            incurred_on: string;
+        };
+        FinancialMetrics: {
+            /** Format: date */
+            as_of: string;
+            reporting_currency: string | null;
+            note?: string;
+            arr: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            acv: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            tcv: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            backlog: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            recognised: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            invoiced: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            collected: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            recurring_contracted: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            non_recurring_contracted: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            perpetual_licence_revenue: {
+                /** @description Minor units by ISO 4217 currency */
+                by_currency: {
+                    [key: string]: number;
+                };
+                reporting: {
+                    /** @description Null without a reporting currency */
+                    amount_minor: number | null;
+                    /** @description Amounts with no exchange rate entered */
+                    unconverted: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Subscriptions due in the year to the day, those renewed (a new subscription of the customer starting near the end), and the rate */
+            renewal: {
+                [key: string]: unknown;
+            };
+            maintenance_attachment: {
+                [key: string]: unknown;
+            };
+            /** @description Shares of ARR (top customer, top five) and the Herfindahl index */
+            concentration: {
+                [key: string]: unknown;
+            } | null;
+            expansion: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Only where costs are recorded */
+            implementation_margin: {
+                [key: string]: unknown;
+            } | null;
+            managed_services_margin: {
+                [key: string]: unknown;
+            } | null;
+            receivables: {
+                [key: string]: unknown;
+            };
+            tcv_reconciliation?: {
+                [key: string]: unknown;
+            }[];
+            /** @description Not recorded by THYRON */
+            customer_acquisition_cost?: null;
+        };
+        CurrencyExposure: {
+            /** Format: date */
+            as_of: string;
+            reporting_currency: string;
+            currencies: {
+                [key: string]: unknown;
+            }[];
+            missing_rates?: string[];
+        };
+        ScenarioYear: {
+            scenario_code?: string;
+            year: number;
+            /** @description Minor units of the currency */
+            recurring_licensing_minor?: number;
+            /** @description Minor units of the currency */
+            implementation_minor?: number;
+            /** @description Minor units of the currency */
+            managed_operations_minor?: number;
+            /** @description Minor units of the currency */
+            unallocated_revenue_minor?: number;
+            gross_margin_pct?: number | null;
+            /** @description Minor units of the currency */
+            operating_expenses_minor?: number | null;
+            revenue_minor: number;
+            gross_profit_minor?: number | null;
+            /** @description Illustrative */
+            ebitda_minor?: number | null;
+            cumulative_revenue_minor?: number;
+        };
+        FinancialScenario: {
+            code: string;
+            name?: string;
+            currency?: string;
+            /** @description Illustrative planning assumption, not a forecast */
+            label?: string;
+            notes?: string | null;
+            sort_order?: number;
+            /** Format: date-time */
+            updated_at?: string;
+            years: components["schemas"]["ScenarioYear"][];
+            total_revenue_minor: number;
+        };
+        ScenarioYearUpdate: {
+            /** @description Minor units of the currency */
+            recurring_licensing_minor?: number;
+            /** @description Minor units of the currency */
+            implementation_minor?: number;
+            /** @description Minor units of the currency */
+            managed_operations_minor?: number;
+            /** @description Minor units of the currency */
+            unallocated_revenue_minor?: number;
+            gross_margin_pct?: number | null;
+            /** @description Minor units of the currency */
+            operating_expenses_minor?: number | null;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        PilotCriterion: {
+            /** Format: uuid */
+            readonly id: string;
+            criterion: string;
+            measure: string;
+            target: string;
+            measured_result?: string | null;
+            met?: boolean | null;
+            /** Format: date-time */
+            measured_at?: string | null;
+        };
+        PilotCriterionCreate: {
+            criterion: string;
+            measure: string;
+            target: string;
+        };
+        PilotCriterionMeasure: {
+            measured_result: string;
+            met: boolean;
+        };
+        Pilot: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /**
+             * Format: uuid
+             * @description A pilot contract
+             */
+            contract_id: string;
+            use_cases: string[];
+            data_access_limits?: string;
+            modules?: string[];
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            evaluator?: string | null;
+            independent_evaluation?: boolean;
+            procurement_route?: string;
+            no_commitment_statement?: string;
+            /** @enum {string} */
+            status: "planned" | "running" | "evaluating" | "concluded";
+            evaluation_summary?: string | null;
+            /** @enum {string|null} */
+            result?: "met" | "partially_met" | "not_met" | null;
+            /** @enum {string|null} */
+            decision?: "convert" | "extend" | "end" | null;
+            decision_reason?: string | null;
+            /** Format: uuid */
+            decided_by?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            /** Format: uuid */
+            successor_contract_id?: string | null;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            criteria?: components["schemas"]["PilotCriterion"][];
+        };
+        PilotCreate: {
+            /** Format: uuid */
+            contract_id: string;
+            use_cases: string[];
+            data_access_limits: string;
+            modules?: string[];
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            evaluator?: string | null;
+            independent_evaluation?: boolean;
+            procurement_route: string;
+            no_commitment_statement: string;
+        };
+        PilotUpdate: {
+            /** @enum {string} */
+            status?: "planned" | "running" | "evaluating" | "concluded";
+            evaluation_summary?: string;
+            /** @enum {string} */
+            result?: "met" | "partially_met" | "not_met";
+            /** @enum {string} */
+            decision?: "convert" | "extend" | "end";
+            decision_reason?: string;
+            /** Format: uuid */
+            successor_contract_id?: string | null;
+            /** Format: date */
+            period_end?: string;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        UsageLimit: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            licence_id: string;
+            /** @enum {string} */
+            metric: "institutional_users" | "connected_accounts" | "storage_gb" | "ai_tokens" | "api_requests" | "images_generated" | "video_minutes" | "monitoring_items" | "publishing_operations" | "private_infrastructure_hours";
+            /** @enum {string} */
+            period: "instant" | "day" | "month" | "year";
+            contracted_limit: number;
+            alert_threshold_pct?: number;
+            hard_limit: boolean;
+        };
+        UsageLimitSet: {
+            /**
+             * @description instant for users, connected accounts and storage
+             * @enum {string}
+             */
+            period: "instant" | "day" | "month" | "year";
+            contracted_limit: number;
+            /** @default 80 */
+            alert_threshold_pct: number;
+            /**
+             * @description Hard: use past the limit is refused. Soft: only warned.
+             * @default true
+             */
+            hard_limit: boolean;
+            /** @description Why; recorded in the platform audit chain */
+            reason: string;
+        };
+        CapacityRow: {
+            licence_ids?: string[];
+            /** @enum {string} */
+            metric: "institutional_users" | "connected_accounts" | "storage_gb" | "ai_tokens" | "api_requests" | "images_generated" | "video_minutes" | "monitoring_items" | "publishing_operations" | "private_infrastructure_hours";
+            /** @enum {string} */
+            period: "instant" | "day" | "month" | "year";
+            contracted_limit: number;
+            alert_threshold_pct?: number;
+            hard_limit?: boolean;
+            used: number;
+            limit_reached: boolean;
+            alert: boolean;
+        };
+        TenantUsage: {
+            /** Format: uuid */
+            tenant_id: string;
+            limits: components["schemas"]["CapacityRow"][];
+            /** @description Null: no licence in force records one; the deployment's rate applies */
+            api_requests_per_minute?: number | null;
+        };
+        Capacity: {
+            licences: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                licence_model: "subscription" | "perpetual";
+                edition: string;
+                licensed_entity: string;
+                licensed_version_scope?: string | null;
+                term_months?: number | null;
+                /** Format: date */
+                term_start: string;
+                /** Format: date */
+                term_end: string | null;
+                status: string;
+                /** @description in_term, in_grace, lapsed or perpetual (migration 0024) */
+                standing: string;
+                /** @description Jurisdictions, environments, users, connected accounts, API rate, data limits, deployment model and support; no prices */
+                terms?: {
+                    [key: string]: unknown;
+                } | null;
+            }[];
+            modules: {
+                module_code: string;
+                name?: string | null;
+                /** Format: uuid */
+                workspace_id?: string | null;
+                enabled: boolean;
+                /** Format: uuid */
+                licence_id: string;
+            }[];
+            usage: components["schemas"]["CapacityRow"][];
+            api_rate: {
+                requests_per_minute: number;
+                /** @enum {string} */
+                source: "licence" | "deployment_default";
+            };
+        };
+        PriceCatalogueVersionListEnvelope: {
+            data: components["schemas"]["PriceCatalogueVersion"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PriceCatalogueEnvelope: {
+            data: components["schemas"]["PriceCatalogue"];
+            meta: components["schemas"]["Meta"];
+        };
+        PriceCatalogueItemEnvelope: {
+            data: components["schemas"]["PriceCatalogueItem"];
+            meta: components["schemas"]["Meta"];
+        };
+        PriceBandEnvelope: {
+            data: components["schemas"]["PriceBand"];
+            meta: components["schemas"]["Meta"];
+        };
+        FinanceSettingsEnvelope: {
+            data: components["schemas"]["FinanceSettings"];
+            meta: components["schemas"]["Meta"];
+        };
+        RevenueStreamEnvelope: {
+            data: components["schemas"]["RevenueStream"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExchangeRateListEnvelope: {
+            data: components["schemas"]["ExchangeRate"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ExchangeRateEnvelope: {
+            data: components["schemas"]["ExchangeRate"];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractValueLineListEnvelope: {
+            data: components["schemas"]["ContractValueLine"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractValueLineEnvelope: {
+            data: components["schemas"]["ContractValueLine"];
+            meta: components["schemas"]["Meta"];
+        };
+        ValueLineCheckEnvelope: {
+            data: components["schemas"]["ValueLineCheck"];
+            meta: components["schemas"]["Meta"];
+        };
+        ContractFinancialsEnvelope: {
+            data: components["schemas"]["ContractFinancials"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImplementationProjectListEnvelope: {
+            data: components["schemas"]["ImplementationProject"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ImplementationProjectEnvelope: {
+            data: components["schemas"]["ImplementationProject"];
+            meta: components["schemas"]["Meta"];
+        };
+        ManagedServiceListEnvelope: {
+            data: components["schemas"]["ManagedService"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ManagedServiceEnvelope: {
+            data: components["schemas"]["ManagedService"];
+            meta: components["schemas"]["Meta"];
+        };
+        CostEntryListEnvelope: {
+            data: components["schemas"]["CostEntry"][];
+            meta: components["schemas"]["Meta"];
+        };
+        CostEntryEnvelope: {
+            data: components["schemas"]["CostEntry"];
+            meta: components["schemas"]["Meta"];
+        };
+        InvoiceBalanceListEnvelope: {
+            data: components["schemas"]["InvoiceBalance"][];
+            meta: components["schemas"]["Meta"];
+        };
+        InvoiceBalanceEnvelope: {
+            data: components["schemas"]["InvoiceBalance"];
+            meta: components["schemas"]["Meta"];
+        };
+        PaymentRecordedEnvelope: {
+            data: components["schemas"]["PaymentRecorded"];
+            meta: components["schemas"]["Meta"];
+        };
+        CreditNoteIssuedEnvelope: {
+            data: components["schemas"]["CreditNoteIssued"];
+            meta: components["schemas"]["Meta"];
+        };
+        RevenueScheduleEntryEnvelope: {
+            data: components["schemas"]["RevenueScheduleEntry"];
+            meta: components["schemas"]["Meta"];
+        };
+        RecogniseDueResultEnvelope: {
+            data: components["schemas"]["RecogniseDueResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        FinancialMetricsEnvelope: {
+            data: components["schemas"]["FinancialMetrics"];
+            meta: components["schemas"]["Meta"];
+        };
+        CurrencyExposureEnvelope: {
+            data: components["schemas"]["CurrencyExposure"];
+            meta: components["schemas"]["Meta"];
+        };
+        FinancialScenarioListEnvelope: {
+            data: components["schemas"]["FinancialScenario"][];
+            meta: components["schemas"]["Meta"];
+        };
+        FinancialScenarioEnvelope: {
+            data: components["schemas"]["FinancialScenario"];
+            meta: components["schemas"]["Meta"];
+        };
+        PilotListEnvelope: {
+            data: components["schemas"]["Pilot"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PilotEnvelope: {
+            data: components["schemas"]["Pilot"];
+            meta: components["schemas"]["Meta"];
+        };
+        PilotCriterionEnvelope: {
+            data: components["schemas"]["PilotCriterion"];
+            meta: components["schemas"]["Meta"];
+        };
+        UsageLimitListEnvelope: {
+            data: components["schemas"]["UsageLimit"][];
+            meta: components["schemas"]["Meta"];
+        };
+        UsageLimitEnvelope: {
+            data: components["schemas"]["UsageLimit"];
+            meta: components["schemas"]["Meta"];
+        };
+        TenantUsageEnvelope: {
+            data: components["schemas"]["TenantUsage"];
+            meta: components["schemas"]["Meta"];
+        };
+        CapacityEnvelope: {
+            data: components["schemas"]["Capacity"];
             meta: components["schemas"]["Meta"];
         };
     };
@@ -18143,6 +20231,1832 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPriceCatalogueVersions: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceCatalogueVersionListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    draftPriceCatalogue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceCatalogueCopy"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceCatalogueEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPriceCatalogue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceCatalogueEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    publishPriceCatalogue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceCatalogueEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    addPriceCatalogueItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceCatalogueItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceCatalogueItemEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updatePriceCatalogueItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceCatalogueItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceCatalogueItemEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setPriceBand: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                itemId: string;
+                currency: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceBandSet"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceBandEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    removePriceBand: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                itemId: string;
+                currency: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFinanceSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceSettingsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateFinanceSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceSettingsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateRevenueStream: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                category: "subscription_licence" | "perpetual_licence" | "maintenance" | "module" | "implementation" | "managed_service" | "infrastructure" | "training";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevenueStreamUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueStreamEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listExchangeRates: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeRateListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordExchangeRate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExchangeRateCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeRateEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listContractValueLines: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractValueLineListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    addContractValueLine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractValueLineCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractValueLineEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    checkContractValueLine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractValueLineCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueLineCheckEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateContractValueLine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractValueLineUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractValueLineEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getContractFinancials: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractFinancialsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listImplementationProjects: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImplementationProjectListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createImplementationProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImplementationProjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImplementationProjectEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateImplementationProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImplementationProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImplementationProjectEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listManagedServices: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedServiceListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createManagedService: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagedServiceCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedServiceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateManagedService: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagedServiceUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedServiceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listCostEntries: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostEntryListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordCostEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CostEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostEntryEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listInvoices: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this customer's */
+                tenant_id?: string;
+                /** @description Only this contract's */
+                contract_id?: string;
+                /** @description Only invoices in this standing */
+                standing?: "draft" | "open" | "overdue" | "paid" | "void";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceBalanceListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    issueInvoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceBalanceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getInvoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceBalanceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordPayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentRecordedEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    issueCreditNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteIssuedEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    voidInvoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceBalanceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recogniseRevenue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecogniseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueScheduleEntryEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recogniseDueRevenue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecogniseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecogniseDueResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFinancialMetrics: {
+        parameters: {
+            query?: {
+                /** @description Default today */
+                as_of?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialMetricsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getCurrencyExposure: {
+        parameters: {
+            query?: {
+                /** @description Default today */
+                as_of?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrencyExposureEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listFinancialScenarios: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialScenarioListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateScenarioYear: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                scenarioCode: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioYearUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialScenarioEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPilots: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this customer's */
+                tenant_id?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PilotListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createPilot: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PilotCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PilotEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPilot: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                pilotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PilotEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updatePilot: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                pilotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PilotUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PilotEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    addPilotCriterion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                pilotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PilotCriterionCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PilotCriterionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    measurePilotCriterion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PilotCriterionMeasure"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PilotCriterionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listUsageLimits: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                licenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageLimitListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setUsageLimit: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                licenceId: string;
+                metric: "institutional_users" | "connected_accounts" | "storage_gb" | "ai_tokens" | "api_requests" | "images_generated" | "video_minutes" | "monitoring_items" | "publishing_operations" | "private_infrastructure_hours";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsageLimitSet"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageLimitEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getTenantUsage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantUsageEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getCapacity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
         };
     };

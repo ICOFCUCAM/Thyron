@@ -174,6 +174,20 @@ const schema = z.object({
    */
   PARTNER_EXPIRY_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
   /**
+   * API rate limiting per customer (M18; migration 0036): the licence's
+   * api_requests_per_minute, or API_RATE_LIMIT_PER_MINUTE where no licence in
+   * force records one. 'postgres' counts each tenant's requests in a shared
+   * one-minute window in the database, so every replica enforces one limit
+   * (one round trip per request); 'memory' counts in this process only, so
+   * N replicas allow up to N times the limit (single-replica and development
+   * deployments); 'off' disables it. API_USAGE_FLUSH_MS is how often request
+   * counts are written to commercial.usage_records (api_requests).
+   */
+  API_RATE_LIMIT_BACKEND: z.enum(['postgres', 'memory', 'off']).default('postgres'),
+  API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000000).default(600),
+  API_RATE_LIMIT_CACHE_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+  API_USAGE_FLUSH_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  /**
    * Evidence (M9 part 2, M14; ADR-0033): where evidence objects and data
    * export files are kept, write-once. 'fs' keeps each object read-only under
    * EVIDENCE_STORE_DIR, named by tenant and SHA-256 (development and tests).

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { CurrentPrincipal, Roles } from '../auth/decorators';
 import type { Principal } from '../auth/principal';
 import { DbService, type DbContext } from '../db/db.service';
+import { checkCapacity } from '../commercial/capacity';
 import { envelope } from '../http/envelope';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { ApiProblem, Problems } from '../http/problem';
@@ -302,6 +303,8 @@ export class CasesController {
       return (await c.query('SELECT compliance.case_under_hold($1) AS held', [caseId])).rows[0].held as boolean;
     });
     const bytes = await readUpload(req, this.settings.maxBytes);
+    // The licence's storage limit, before the write-once object exists (migration 0036).
+    await this.db.withContext(ctxOf(p), (c) => checkCapacity(c, req.res ?? null, p.tenantId, 'storage_gb', bytes.length / 1e9));
     const o = await this.store.put(p.tenantId, bytes, { purpose: 'evidence', legalHold: held });
     await this.db.withContext(ctxOf(p), (c) => recordStoredObject(c, p.tenantId, this.store.backend, 'evidence', o));
     return envelope(req, { upload_ref: o.ref, sha256: o.sha256, size_bytes: o.size, version_id: o.versionId, retain_until: o.retainUntil, legal_hold: o.legalHold });

@@ -289,3 +289,33 @@ describe('sign-in strength and modules', () => {
     expect(await axeViolations()).toEqual([]);
   });
 });
+
+describe('licence and usage (M18)', () => {
+  const CAPACITY = {
+    licences: [{ id: 'a0000000-0000-4000-8000-000000000001', licence_model: 'subscription', edition: 'Agency', licensed_entity: 'Example Agency', term_start: '2026-01-01',
+      term_end: '2027-01-01', status: 'active', standing: 'in_term', terms: { users: 20 } }],
+    modules: [{ module_code: 'comms_ops', name: 'Communications operations', enabled: true, licence_id: 'a0000000-0000-4000-8000-000000000001' }],
+    usage: [{ metric: 'connected_accounts', period: 'instant', contracted_limit: 10, alert_threshold_pct: 80, hard_limit: true, used: 9, limit_reached: false, alert: true }],
+    api_rate: { requests_per_minute: 1200, source: 'licence' },
+  };
+
+  it('the owner sees the licence, the limits with use and the API rate, and no price', async () => {
+    const r = renderApp('/licence', ownerWorld([on('GET', '/commercial/capacity', { data: CAPACITY }, null)]));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Licence and usage' })).toBeTruthy();
+    const table = await screen.findByRole('table', { name: 'Limits with current use' });
+    expect(within(table).getByText('Connected accounts')).toBeTruthy();
+    expect(table.querySelector('[data-usage-state="nearing"]')).not.toBeNull();
+    expect(screen.getByText(/API requests allowed per minute/)).toBeTruthy();
+    expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Licence and usage' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/_minor|price_|amount/i);
+    expect(r.api.unhandled).toEqual([]);
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it('a content creator is not offered it and the API is not asked', async () => {
+    const r = renderApp('/licence', creatorWorld());
+    expect(await screen.findByText(/Licence and usage are shown to the organisation’s owner/)).toBeTruthy();
+    expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'Licence and usage' })).toBeNull();
+    expect(r.api.calls.some((c) => c.path === '/commercial/capacity')).toBe(false);
+  });
+});

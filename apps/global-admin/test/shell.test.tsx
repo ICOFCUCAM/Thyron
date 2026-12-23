@@ -29,10 +29,10 @@ describe('shell', () => {
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Countries', 'Registries', 'Customers', 'Partners']);
   });
 
-  it('commercial administrators see customers and registrations, not countries', async () => {
+  it('commercial administrators see customers, finance, the price catalogue and registrations, not countries', async () => {
     renderApp({ routes: { ...roleRoutes('commercial_admin'), ...overviewData } });
     const nav = await screen.findByRole('navigation', { name: 'Staff console' });
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Customers', 'Deployment registrations', 'Partners']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Customers', 'Finance', 'Price catalogue', 'Deployment registrations', 'Partners']);
   });
 
   it('tells a signed-in person who is not staff', async () => {

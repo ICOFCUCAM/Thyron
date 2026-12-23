@@ -2,6 +2,7 @@ import type { components } from '@thyron/web-core';
 
 type S = components['schemas'];
 export type Me = S['Me'];
+export type Capacity = S['Capacity'];
 export type Workspace = S['Workspace'];
 export type ContentAsset = S['ContentAsset'];
 export type ContentVersion = S['ContentVersion'];

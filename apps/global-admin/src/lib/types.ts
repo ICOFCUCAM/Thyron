@@ -43,3 +43,14 @@ export interface ConfigurationPackage {
   service_availability?: { module: string; status: string; restriction_note?: string | null }[];
   jurisdictions?: { code: string; name: string; level: string; approved_profiles?: { id: string; type: string; version: number; effective_from?: string | null; effective_until?: string | null }[] }[];
 }
+export type ContractValueLine = S['ContractValueLine'];
+export type ContractFinancials = S['ContractFinancials'];
+export type InvoiceBalance = S['InvoiceBalance'];
+export type UsageLimit = S['UsageLimit'];
+export type Pilot = S['Pilot'];
+export type PriceCatalogueVersion = S['PriceCatalogueVersion'];
+export type PriceCatalogueItem = S['PriceCatalogueItem'];
+export type FinancialMetrics = S['FinancialMetrics'];
+export type FinancialScenario = S['FinancialScenario'];
+export type FinanceSettings = S['FinanceSettings'];
+export type ExchangeRate = S['ExchangeRate'];

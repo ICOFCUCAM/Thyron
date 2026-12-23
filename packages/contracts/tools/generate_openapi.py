@@ -1730,6 +1730,299 @@ op('get', '/compliance/deletion-certificates', 'listMyDeletionCertificates', 'De
    desc='For the people who owned the customer when its deletion started (matched by their sign-in subject, kept as a hash when their records were '
         'anonymised), for as long as the customer\'s tombstone remains. Nobody else sees them. A person has at most a few: one page.')
 
+# ---------------------------------------------------------------- money and capacity (M18, E2; specification 11 §5–§8, §11–§14; migration 0036)
+M18E2 = 'editor (M18; spec 11 §5–§8, §11–§14)'
+MONEY_NOTE = ('THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected '
+              'are kept apart (§13). ')
+CAT_NOTE = 'The price catalogue holds THYRON\'s proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy. '
+MINOR = T('int', minimum=0, description='Minor units of the currency')
+D_OR_NULL = NUL(T('date'))
+VL_CATS = ('subscription_licence', 'perpetual_licence', 'maintenance', 'module', 'implementation', 'managed_service', 'infrastructure', 'training')
+RECOG = ('ratable', 'on_acceptance', 'on_milestone_acceptance', 'as_delivered')
+SVC_LINES = ('technical_platform_operations', 'extended_hours_support', 'platform_operations_24x7', 'public_source_intelligence_operations',
+             'digital_incident_management_support', 'national_managed_operations')
+WARNINGS = ('perpetual_multiple_outside_guidance', 'maintenance_outside_guidance', 'maintenance_without_perpetual_fee', 'catalogue_item_not_in_force',
+            'catalogue_section_mismatch', 'below_catalogue_band', 'above_catalogue_band', 'no_catalogue_band_in_currency')
+METERED = ('institutional_users', 'connected_accounts', 'storage_gb', 'ai_tokens', 'api_requests', 'images_generated', 'video_minutes', 'monitoring_items',
+           'publishing_operations', 'private_infrastructure_hours')
+BY_CUR = {'type': 'object', 'additionalProperties': {'type': 'integer'}, 'description': 'Minor units by ISO 4217 currency'}
+S['PriceBand'] = obj({'currency': T('cur'), 'min_minor': MINOR, 'max_minor': MINOR, 'open_ended': T('bool', description='The band\'s top is a floor ("+")')},
+    ['currency', 'min_minor', 'max_minor', 'open_ended'])
+S['PriceBandSet'] = obj({'min_minor': MINOR, 'max_minor': MINOR, 'open_ended': T('bool', default=False)}, ['min_minor', 'max_minor'])
+S['PriceCatalogueItem'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'section': E('licence', 'module', 'implementation', 'managed_service', 'sovereign'),
+    'code': T('text'), 'name': T('text'), 'edition': NUL(T('text')), 'module_code': NUL(T('text')), 'pricing_basis': E('annual', 'project'),
+    'pricing_method': E('band', 'negotiated', 'custom'), 'notes': NUL(T('text')), 'sort_order': T('int'),
+    'bands': {'type': 'array', 'items': ref('PriceBand')}}, ['id', 'section', 'code', 'name', 'pricing_method'])
+S['PriceCatalogueItemCreate'] = obj({'section': E('licence', 'module', 'implementation', 'managed_service', 'sovereign'),
+    'code': T('text', pattern='^[a-z][a-z0-9_]{1,60}$'), 'name': T('text', minLength=2, maxLength=200), 'edition': NUL(T('text', maxLength=40)),
+    'module_code': NUL(T('text')), 'pricing_basis': E('annual', 'project'), 'pricing_method': E('band', 'negotiated', 'custom'),
+    'notes': NUL(T('text', maxLength=1000)), 'sort_order': T('int', minimum=0)}, ['section', 'code', 'name', 'pricing_basis', 'pricing_method'])
+S['PriceCatalogueItemUpdate'] = obj({'name': T('text', minLength=2, maxLength=200), 'notes': NUL(T('text', maxLength=1000)), 'sort_order': T('int', minimum=0),
+    'pricing_method': E('band', 'negotiated', 'custom')}, (), 'Name at least one change. A draft\'s items only.')
+S['PriceCatalogueVersion'] = obj({'id': RO(T('uuid')), 'version_no': T('int'), 'status': E('draft', 'published', 'retired'), 'effective_from': T('date'),
+    'effective_to': D_OR_NULL, 'basis_note': T('text'), 'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'published_by': NUL(T('uuid')),
+    'published_at': NUL(T('ts')), 'items': T('int', description='In the list: the number of items'), 'in_force': T('bool')}, ['id', 'version_no', 'status', 'effective_from'])
+S['PriceCatalogue'] = {'allOf': [ref('PriceCatalogueVersion'), {'type': 'object', 'properties': {'items': {'type': 'array', 'items': ref('PriceCatalogueItem')}}}]}
+S['PriceCatalogueCopy'] = obj({'from_version_id': T('uuid'), 'effective_from': T('date'), 'reason': REASON}, ['from_version_id', 'effective_from', 'reason'])
+S['FinanceReason'] = obj({'reason': REASON}, ['reason'])
+S['RevenueStream'] = obj({'category': E(*VL_CATS), 'stream': T('text'), 'classification': E('recurring', 'licence', 'project', 'service'), 'recurring': T('bool'),
+    'recognition': E(*RECOG), 'invoice_type': T('text'), 'review_note': T('text', description='Recognition rules need the deployment accountant\'s review'),
+    'updated_at': T('ts')}, ['category', 'recognition', 'review_note'])
+S['RevenueStreamUpdate'] = obj({'recognition': E(*RECOG), 'review_note': T('text', minLength=2, maxLength=500), 'reason': REASON}, ['recognition', 'review_note', 'reason'])
+S['FinanceSettings'] = obj({'reporting_currency': NUL(T('cur', description='The deployment\'s choice; none until chosen')), 'invoice_prefix': T('text'),
+    'credit_note_prefix': T('text'), 'updated_by': NUL(T('uuid')), 'updated_at': T('ts'),
+    'pricing_guidance': {'type': 'array', 'items': obj({'code': E('perpetual_multiple', 'maintenance_pct'), 'low': T('num'), 'high': T('num'), 'note': T('text')},
+        ['code', 'low', 'high'])},
+    'revenue_streams': {'type': 'array', 'items': ref('RevenueStream')}}, ['reporting_currency'])
+S['FinanceSettingsUpdate'] = obj({'reporting_currency': NUL(T('cur')), 'invoice_prefix': T('text', pattern='^[A-Z][A-Z0-9]{0,9}$'),
+    'credit_note_prefix': T('text', pattern='^[A-Z][A-Z0-9]{0,9}$'), 'reason': REASON}, ['reason'])
+S['ExchangeRate'] = obj({'id': RO(T('uuid')), 'base_currency': T('cur'), 'quote_currency': T('cur'), 'rate': T('num', description='Major units of quote per major unit of base'),
+    'effective_on': T('date'), 'source': T('text'), 'recorded_by': NUL(T('uuid')), 'recorded_at': T('ts')}, ['base_currency', 'quote_currency', 'rate', 'effective_on'])
+S['ExchangeRateCreate'] = obj({'base_currency': T('cur'), 'quote_currency': T('cur'), 'rate': T('num', exclusiveMinimum=0), 'effective_on': T('date'),
+    'source': T('text', minLength=2, maxLength=200)}, ['base_currency', 'quote_currency', 'rate', 'effective_on', 'source'])
+VL_FIELDS = {'description': T('text', minLength=2, maxLength=500), 'currency': T('cur', description='The contract\'s currency'), 'amount_minor': MINOR,
+    'service_start': D_OR_NULL, 'service_end': D_OR_NULL, 'licence_id': NUL(T('uuid')), 'module_code': NUL(T('text')), 'maintenance_period_id': NUL(T('uuid')),
+    'base_line_id': NUL(T('uuid', description='Maintenance: the perpetual licence line it maintains')), 'project_id': NUL(T('uuid')), 'managed_service_id': NUL(T('uuid')),
+    'catalogue_item_id': NUL(T('uuid')), 'equivalent_annual_subscription_minor': NUL(T('int', minimum=0, description='Perpetual: the annual subscription it compares with')),
+    'recognition': E(*RECOG, description='Default: the category\'s rule'), 'guidance_justification': NUL(T('text', minLength=10, maxLength=2000)),
+    'amendment_id': NUL(T('uuid', description='Required once the contract is signed')), 'delivered_on': D_OR_NULL}
+S['ContractValueLine'] = obj(dict({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'contract_id': T('uuid'), 'line_no': T('int'), 'category': E(*VL_CATS)}, **VL_FIELDS,
+    guidance_warnings={'type': 'array', 'items': E(*WARNINGS)}, status=E('active', 'cancelled'), created_by=NUL(T('uuid')), created_at=T('ts')),
+    ['id', 'contract_id', 'line_no', 'category', 'currency', 'amount_minor', 'recognition', 'guidance_warnings', 'status'])
+S['ContractValueLineCreate'] = obj(dict({'category': E(*VL_CATS), 'line_no': T('int', minimum=1, maximum=999)}, **VL_FIELDS),
+    ['category', 'description', 'currency', 'amount_minor'])
+S['ContractValueLineUpdate'] = obj(dict(VL_FIELDS, status=E('active', 'cancelled'), reason=REASON), ['reason'])
+S['ValueLineCheck'] = obj({'guidance_warnings': {'type': 'array', 'items': E(*WARNINGS)}, 'justification_required': T('bool'), 'currency_matches': T('bool'),
+    'contract_currency': T('cur'), 'amendment_required': T('bool')}, ['guidance_warnings', 'justification_required'])
+S['RevenueScheduleEntry'] = obj({'id': T('uuid'), 'contract_id': T('uuid'), 'value_line_id': T('uuid'), 'seq': T('int'), 'period_start': D_OR_NULL, 'period_end': D_OR_NULL,
+    'amount_minor': MINOR, 'currency': T('cur'), 'condition': E('period_end', 'delivery_confirmed', 'line_delivery', 'milestone_acceptance'), 'milestone_id': NUL(T('uuid')),
+    'status': E('scheduled', 'recognised', 'cancelled'), 'recognised_on': D_OR_NULL, 'recognised_by': NUL(T('uuid'))}, ['id', 'value_line_id', 'amount_minor', 'condition', 'status'])
+S['InvoiceBalance'] = obj({'id': T('uuid'), 'tenant_id': T('uuid'), 'contract_id': T('uuid'), 'value_line_id': NUL(T('uuid')), 'milestone_id': NUL(T('uuid')),
+    'invoice_number': NUL(T('text')), 'invoice_type': T('text'), 'currency': T('cur'), 'amount_minor': MINOR, 'tax_minor': MINOR, 'total_minor': MINOR,
+    'credited_minor': MINOR, 'collected_minor': MINOR, 'balance_minor': MINOR, 'issued_at': T('ts'), 'due_at': T('date'),
+    'status': E('draft', 'issued', 'paid', 'overdue', 'void'), 'standing': E('draft', 'open', 'overdue', 'paid', 'void'), 'days_overdue': T('int'),
+    'payments': {'type': 'array', 'items': obj({'id': T('uuid'), 'amount_minor': MINOR, 'currency': T('cur'), 'received_at': T('ts'), 'reference': NUL(T('text')),
+        'recorded_by': NUL(T('uuid'))})},
+    'credit_notes': {'type': 'array', 'items': ref('CreditNote')}}, ['id', 'contract_id', 'currency', 'total_minor', 'balance_minor', 'standing'])
+S['CreditNote'] = obj({'id': T('uuid'), 'credit_note_number': T('text'), 'amount_minor': MINOR, 'currency': T('cur'), 'reason': T('text'), 'issued_at': T('ts'),
+    'issued_by': NUL(T('uuid'))}, ['id', 'credit_note_number', 'amount_minor', 'currency'])
+S['InvoiceCreate'] = obj({'contract_id': T('uuid'), 'value_line_id': NUL(T('uuid')), 'milestone_id': NUL(T('uuid', description='Accepted milestones only')),
+    'licence_id': NUL(T('uuid')), 'invoice_type': T('text', description='Default: the value line\'s'), 'amount_minor': T('int', minimum=1), 'tax_minor': MINOR,
+    'currency': T('cur'), 'due_at': T('date'), 'description': NUL(T('text', maxLength=500))}, ['contract_id', 'amount_minor', 'currency', 'due_at'])
+S['PaymentCreate'] = obj({'amount_minor': T('int', minimum=1), 'currency': T('cur'), 'received_at': T('ts'), 'reference': T('text', minLength=1, maxLength=200)},
+    ['amount_minor', 'currency'])
+S['PaymentRecorded'] = obj({'payment': S['InvoiceBalance']['properties']['payments']['items'], 'invoice': ref('InvoiceBalance')}, ['payment', 'invoice'])
+S['CreditNoteCreate'] = obj({'amount_minor': T('int', minimum=1), 'currency': T('cur'), 'reason': REASON}, ['amount_minor', 'currency', 'reason'])
+S['CreditNoteIssued'] = obj({'credit_note': ref('CreditNote'), 'invoice': ref('InvoiceBalance')}, ['credit_note', 'invoice'])
+S['RecogniseRequest'] = obj({'recognised_on': T('date', description='Default today; never in the future')})
+S['RecogniseDueResult'] = obj({'recognised_on': T('date'), 'entries': T('int')}, ['recognised_on', 'entries'])
+S['ContractFinancials'] = obj({'contract_id': T('uuid'), 'tenant_id': T('uuid'), 'reference': T('text'), 'status': T('text'), 'contract_type': T('text'),
+    'currency': T('cur'), 'term_start': D_OR_NULL, 'term_end': D_OR_NULL, 'stated_tcv_minor': NUL(MINOR), 'contracted_minor': MINOR, 'recognised_minor': MINOR,
+    'invoiced_minor': MINOR, 'collected_minor': MINOR, 'outstanding_minor': MINOR, 'backlog_minor': MINOR, 'lines_outside_guidance': T('int'),
+    'revenue_schedule': {'type': 'array', 'items': ref('RevenueScheduleEntry')}, 'invoices': {'type': 'array', 'items': ref('InvoiceBalance')}},
+    ['contract_id', 'currency', 'contracted_minor', 'recognised_minor', 'invoiced_minor', 'collected_minor', 'backlog_minor'])
+S['ImplementationProject'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'contract_id': T('uuid'), 'name': T('text'), 'scope': T('text'), 'deliverables': T('texts'),
+    'dependencies': NUL(T('text')), 'responsibilities': {'type': 'array', 'items': T('json')}, 'change_control': T('text'), 'warranty_months': T('int'), 'budget_minor': NUL(MINOR), 'currency': T('cur'),
+    'starts_on': D_OR_NULL, 'ends_on': D_OR_NULL, 'accepted_on': D_OR_NULL, 'status': E('planned', 'in_progress', 'accepted', 'closed', 'cancelled'),
+    'created_by': NUL(T('uuid')), 'created_at': T('ts')}, ['id', 'contract_id', 'name', 'status'])
+S['ImplementationProjectCreate'] = obj({'name': T('text', minLength=2, maxLength=200), 'scope': T('text', minLength=5, maxLength=4000),
+    'deliverables': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 100},
+    'dependencies': NUL(T('text')), 'responsibilities': {'type': 'array', 'items': obj({'party': T('text'), 'responsibility': T('text')}, ['party', 'responsibility'])},
+    'change_control': T('text', minLength=5, maxLength=2000),
+    'warranty_months': T('int', minimum=0, maximum=60), 'budget_minor': NUL(MINOR), 'currency': T('cur'), 'starts_on': D_OR_NULL, 'ends_on': D_OR_NULL},
+    ['name', 'scope', 'deliverables', 'change_control', 'currency'])
+S['ImplementationProjectUpdate'] = obj({'status': E('planned', 'in_progress', 'accepted', 'closed', 'cancelled'), 'accepted_on': D_OR_NULL, 'ends_on': D_OR_NULL,
+    'budget_minor': NUL(MINOR), 'scope': T('text', minLength=2, maxLength=4000), 'reason': REASON}, ['reason'])
+S['ManagedService'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'contract_id': T('uuid'), 'service_line': E(*SVC_LINES),
+    'coverage_hours': E('business_hours', 'extended_hours', 'continuous'), 'staffing_fte': T('num'), 'incident_volume_cap': T('int'), 'service_levels': T('text'),
+    'staffing_budget_minor': NUL(MINOR), 'currency': T('cur'), 'service_start': T('date'), 'service_end': T('date'), 'status': E('planned', 'active', 'ended', 'cancelled'),
+    'created_by': NUL(T('uuid')), 'created_at': T('ts')}, ['id', 'contract_id', 'service_line', 'status'])
+S['ManagedServiceCreate'] = obj({'service_line': E(*SVC_LINES), 'coverage_hours': E('business_hours', 'extended_hours', 'continuous'), 'staffing_fte': T('num', exclusiveMinimum=0),
+    'incident_volume_cap': T('int', minimum=0), 'service_levels': T('text', minLength=2, maxLength=4000), 'staffing_budget_minor': NUL(MINOR), 'currency': T('cur'),
+    'service_start': T('date'), 'service_end': T('date')}, ['service_line', 'coverage_hours', 'staffing_fte', 'incident_volume_cap', 'service_levels', 'currency',
+    'service_start', 'service_end'])
+S['ManagedServiceUpdate'] = obj({'status': E('planned', 'active', 'ended', 'cancelled'), 'staffing_fte': T('num', exclusiveMinimum=0), 'incident_volume_cap': T('int', minimum=0),
+    'service_levels': T('text', minLength=2, maxLength=4000), 'reason': REASON}, ['reason'])
+COST_CATS = ('staff', 'subcontractor', 'infrastructure', 'third_party', 'ai_and_data_providers', 'travel', 'other')
+S['CostEntry'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'contract_id': T('uuid'), 'project_id': NUL(T('uuid')), 'managed_service_id': NUL(T('uuid')),
+    'category': E(*COST_CATS), 'description': T('text'), 'amount_minor': MINOR, 'currency': T('cur'), 'incurred_on': T('date'), 'recorded_by': NUL(T('uuid')),
+    'recorded_at': T('ts')}, ['id', 'contract_id', 'category', 'amount_minor', 'currency', 'incurred_on'])
+S['CostEntryCreate'] = obj({'project_id': NUL(T('uuid')), 'managed_service_id': NUL(T('uuid')), 'category': E(*COST_CATS), 'description': T('text', minLength=2, maxLength=500),
+    'amount_minor': MINOR, 'currency': T('cur'), 'incurred_on': T('date')}, ['category', 'description', 'amount_minor', 'currency', 'incurred_on'])
+FIGURE = obj({'by_currency': BY_CUR, 'reporting': obj({'amount_minor': NUL(T('int', description='Null without a reporting currency')),
+    'unconverted': dict(BY_CUR, description='Amounts with no exchange rate entered')}, ['amount_minor', 'unconverted'])}, ['by_currency', 'reporting'])
+S['FinancialMetrics'] = obj({'as_of': T('date'), 'reporting_currency': NUL(T('cur')), 'note': T('text'), 'arr': FIGURE, 'acv': FIGURE, 'tcv': FIGURE, 'backlog': FIGURE,
+    'recognised': FIGURE, 'invoiced': FIGURE, 'collected': FIGURE, 'recurring_contracted': FIGURE, 'non_recurring_contracted': FIGURE, 'perpetual_licence_revenue': FIGURE,
+    'renewal': T('json', description='Subscriptions due in the year to the day, those renewed (a new subscription of the customer starting near the end), and the rate'),
+    'maintenance_attachment': T('json'), 'concentration': NUL(T('json', description='Shares of ARR (top customer, top five) and the Herfindahl index')),
+    'expansion': NUL(T('json')), 'implementation_margin': NUL(T('json', description='Only where costs are recorded')), 'managed_services_margin': NUL(T('json')),
+    'receivables': T('json'), 'tcv_reconciliation': {'type': 'array', 'items': T('json')}, 'customer_acquisition_cost': {'type': 'null', 'description': 'Not recorded by THYRON'}},
+    ['as_of', 'reporting_currency', 'arr', 'acv', 'tcv', 'backlog', 'recognised', 'invoiced', 'collected', 'recurring_contracted', 'non_recurring_contracted',
+     'perpetual_licence_revenue', 'renewal', 'maintenance_attachment', 'concentration', 'expansion', 'implementation_margin', 'managed_services_margin', 'receivables'])
+S['CurrencyExposure'] = obj({'as_of': T('date'), 'reporting_currency': T('cur'), 'currencies': {'type': 'array', 'items': T('json')}, 'missing_rates': T('texts')},
+    ['as_of', 'reporting_currency', 'currencies'])
+S['ScenarioYear'] = obj({'scenario_code': T('text'), 'year': T('int'), 'recurring_licensing_minor': MINOR, 'implementation_minor': MINOR, 'managed_operations_minor': MINOR,
+    'unallocated_revenue_minor': MINOR, 'gross_margin_pct': NUL(T('num')), 'operating_expenses_minor': NUL(MINOR), 'revenue_minor': T('int'),
+    'gross_profit_minor': NUL(T('int')), 'ebitda_minor': NUL(T('int', description='Illustrative')), 'cumulative_revenue_minor': T('int')}, ['year', 'revenue_minor'])
+S['FinancialScenario'] = obj({'code': T('text'), 'name': T('text'), 'currency': T('cur'), 'label': T('text', description='Illustrative planning assumption, not a forecast'),
+    'notes': NUL(T('text')), 'sort_order': T('int'), 'updated_at': T('ts'), 'years': {'type': 'array', 'items': ref('ScenarioYear')}, 'total_revenue_minor': T('int')},
+    ['code', 'years', 'total_revenue_minor'])
+S['ScenarioYearUpdate'] = obj({'recurring_licensing_minor': MINOR, 'implementation_minor': MINOR, 'managed_operations_minor': MINOR, 'unallocated_revenue_minor': MINOR,
+    'gross_margin_pct': NUL(T('num', minimum=-100, maximum=100)), 'operating_expenses_minor': NUL(MINOR), 'reason': REASON}, ['reason'])
+S['PilotCriterion'] = obj({'id': RO(T('uuid')), 'criterion': T('text'), 'measure': T('text'), 'target': T('text'), 'measured_result': NUL(T('text')), 'met': NUL(T('bool')),
+    'measured_at': NUL(T('ts'))}, ['id', 'criterion', 'measure', 'target'])
+S['PilotCriterionCreate'] = obj({'criterion': T('text', minLength=2, maxLength=300), 'measure': T('text', minLength=2, maxLength=500), 'target': T('text', minLength=1, maxLength=200)},
+    ['criterion', 'measure', 'target'])
+S['PilotCriterionMeasure'] = obj({'measured_result': T('text', minLength=1, maxLength=500), 'met': T('bool')}, ['measured_result', 'met'])
+S['Pilot'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'contract_id': T('uuid', description='A pilot contract'), 'use_cases': T('texts'), 'data_access_limits': T('text'),
+    'modules': T('texts'), 'period_start': T('date'), 'period_end': T('date'), 'evaluator': NUL(T('text')), 'independent_evaluation': T('bool'),
+    'procurement_route': T('text'), 'no_commitment_statement': T('text'), 'status': E('planned', 'running', 'evaluating', 'concluded'),
+    'evaluation_summary': NUL(T('text')), 'result': NUL(E('met', 'partially_met', 'not_met')), 'decision': NUL(E('convert', 'extend', 'end')),
+    'decision_reason': NUL(T('text')), 'decided_by': NUL(T('uuid')), 'decided_at': NUL(T('ts')), 'successor_contract_id': NUL(T('uuid')), 'created_by': NUL(T('uuid')),
+    'created_at': T('ts'), 'criteria': {'type': 'array', 'items': ref('PilotCriterion')}}, ['id', 'contract_id', 'use_cases', 'period_start', 'period_end', 'status'])
+S['PilotCreate'] = obj({'contract_id': T('uuid'), 'use_cases': {'type': 'array', 'items': T('text', minLength=2, maxLength=300), 'minItems': 1, 'maxItems': 20},
+    'data_access_limits': T('text', minLength=2, maxLength=2000), 'modules': T('texts'), 'period_start': T('date'), 'period_end': T('date'),
+    'evaluator': NUL(T('text', minLength=2, maxLength=200)), 'independent_evaluation': T('bool'), 'procurement_route': T('text', minLength=5, maxLength=1000),
+    'no_commitment_statement': T('text', minLength=10, maxLength=500)}, ['contract_id', 'use_cases', 'data_access_limits', 'period_start', 'period_end',
+    'procurement_route', 'no_commitment_statement'])
+S['PilotUpdate'] = obj({'status': E('planned', 'running', 'evaluating', 'concluded'), 'evaluation_summary': T('text', minLength=5, maxLength=4000),
+    'result': E('met', 'partially_met', 'not_met'), 'decision': E('convert', 'extend', 'end'), 'decision_reason': T('text', minLength=5, maxLength=1000),
+    'successor_contract_id': NUL(T('uuid')), 'period_end': T('date'), 'reason': REASON}, ['reason'])
+S['UsageLimit'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'licence_id': T('uuid'), 'metric': E(*METERED), 'period': E('instant', 'day', 'month', 'year'),
+    'contracted_limit': T('num'), 'alert_threshold_pct': T('int'), 'hard_limit': T('bool')}, ['licence_id', 'metric', 'period', 'contracted_limit', 'hard_limit'])
+S['UsageLimitSet'] = obj({'period': E('instant', 'day', 'month', 'year', description='instant for users, connected accounts and storage'), 'contracted_limit': T('num', minimum=0), 'alert_threshold_pct': T('int', minimum=1, maximum=100, default=80),
+    'hard_limit': T('bool', default=True, description='Hard: use past the limit is refused. Soft: only warned.'), 'reason': REASON}, ['period', 'contracted_limit', 'reason'])
+S['CapacityRow'] = obj({'licence_ids': {'type': 'array', 'items': T('uuid')}, 'metric': E(*METERED), 'period': E('instant', 'day', 'month', 'year'),
+    'contracted_limit': T('num'), 'alert_threshold_pct': T('int'), 'hard_limit': T('bool'), 'used': T('num'), 'limit_reached': T('bool'), 'alert': T('bool')},
+    ['metric', 'period', 'contracted_limit', 'used', 'limit_reached', 'alert'])
+S['TenantUsage'] = obj({'tenant_id': T('uuid'), 'limits': {'type': 'array', 'items': ref('CapacityRow')},
+    'api_requests_per_minute': NUL(T('int', description='Null: no licence in force records one; the deployment\'s rate applies'))}, ['tenant_id', 'limits'])
+S['Capacity'] = obj({
+    'licences': {'type': 'array', 'items': obj({'id': T('uuid'), 'licence_model': E('subscription', 'perpetual'), 'edition': T('text'), 'licensed_entity': T('text'),
+        'licensed_version_scope': NUL(T('text')), 'term_months': NUL(T('int')), 'term_start': T('date'), 'term_end': D_OR_NULL, 'status': T('text'),
+        'standing': T('text', description='in_term, in_grace, lapsed or perpetual (migration 0024)'),
+        'terms': NUL(T('json', description='Jurisdictions, environments, users, connected accounts, API rate, data limits, deployment model and support; no prices'))},
+        ['id', 'licence_model', 'edition', 'licensed_entity', 'term_start', 'term_end', 'status', 'standing'])},
+    'modules': {'type': 'array', 'items': obj({'module_code': T('text'), 'name': NUL(T('text')), 'workspace_id': NUL(T('uuid')), 'enabled': T('bool'), 'licence_id': T('uuid')},
+        ['module_code', 'enabled', 'licence_id'])},
+    'usage': {'type': 'array', 'items': ref('CapacityRow')},
+    'api_rate': obj({'requests_per_minute': T('int'), 'source': E('licence', 'deployment_default')}, ['requests_per_minute', 'source'])},
+    ['licences', 'modules', 'usage', 'api_rate'])
+
+FIN = dict(ws=False, staff=True, source=M18E2)
+op('get', '/global/price-catalogue', 'listPriceCatalogueVersions', 'Price catalogue versions', 'Global', CA, resp='PriceCatalogueVersion', lst=True, desc=CAT_NOTE, **FIN)
+op('post', '/global/price-catalogue', 'draftPriceCatalogue', 'Draft a new catalogue version as a copy', 'Global', CA, body='PriceCatalogueCopy', resp='PriceCatalogue',
+   status='201', desc=CAT_NOTE, **FIN)
+op('get', '/global/price-catalogue/{versionId}', 'getPriceCatalogue', 'A catalogue version with its items and price bands', 'Global', CA, resp='PriceCatalogue', desc=CAT_NOTE, **FIN)
+op('post', '/global/price-catalogue/{versionId}/publish', 'publishPriceCatalogue', 'Publish a draft catalogue', 'Global', CA, body='FinanceReason', resp='PriceCatalogue',
+   desc=CAT_NOTE + 'The version in force ends the day the new one starts; a draft starting before a published version is refused (409 `commercial.catalogue_overlap`); '
+   'an empty one too (409 `commercial.catalogue_empty`).', **FIN)
+op('post', '/global/price-catalogue/{versionId}/items', 'addPriceCatalogueItem', 'Add an item to a draft', 'Global', CA, body='PriceCatalogueItemCreate',
+   resp='PriceCatalogueItem', status='201', desc=CAT_NOTE, **FIN)
+op('patch', '/global/price-catalogue-items/{itemId}', 'updatePriceCatalogueItem', 'Change a draft\'s item', 'Global', CA, body='PriceCatalogueItemUpdate',
+   resp='PriceCatalogueItem', desc=CAT_NOTE, **FIN)
+op('put', '/global/price-catalogue-items/{itemId}/bands/{currency}', 'setPriceBand', 'Set an item\'s price band in a currency', 'Global', CA, body='PriceBandSet',
+   resp='PriceBand', desc=CAT_NOTE + 'Band items only (422 `commercial.band_invalid`).', **FIN)
+op('delete', '/global/price-catalogue-items/{itemId}/bands/{currency}', 'removePriceBand', 'Remove an item\'s price band in a currency', 'Global', CA, status='204',
+   desc=CAT_NOTE, **FIN)
+op('get', '/global/finance/settings', 'getFinanceSettings', 'Reporting currency, numbering, pricing guidance and recognition rules', 'Global', CA, resp='FinanceSettings',
+   desc=MONEY_NOTE, **FIN)
+op('put', '/global/finance/settings', 'updateFinanceSettings', 'Choose the reporting currency or document numbering', 'Global', CA, body='FinanceSettingsUpdate',
+   resp='FinanceSettings', desc=MONEY_NOTE + 'There is no default reporting currency: each deployment chooses its own.', **FIN)
+op('patch', '/global/finance/revenue-streams/{category}', 'updateRevenueStream', 'Change a category\'s recognition rule', 'Global', CA, body='RevenueStreamUpdate',
+   resp='RevenueStream', desc=MONEY_NOTE + 'Applies to lines added afterwards. The rules are proposals for the deployment accountant\'s review.', **FIN)
+op('get', '/global/finance/exchange-rates', 'listExchangeRates', 'Exchange rates entered', 'Global', CA, resp='ExchangeRate', lst=True, desc=MONEY_NOTE, **FIN)
+op('post', '/global/finance/exchange-rates', 'recordExchangeRate', 'Enter an exchange rate', 'Global', CA, body='ExchangeRateCreate', resp='ExchangeRate', status='201',
+   desc=MONEY_NOTE + 'Rates are data with their source; THYRON fetches none.', **FIN)
+op('get', '/global/contracts/{contractId}/value-lines', 'listContractValueLines', 'A contract\'s value lines', 'Global', CA, resp='ContractValueLine', lst=True,
+   desc=MONEY_NOTE, **FIN)
+op('post', '/global/contracts/{contractId}/value-lines', 'addContractValueLine', 'Add a value line', 'Global', CA, body='ContractValueLineCreate', resp='ContractValueLine',
+   status='201', desc=MONEY_NOTE + 'In the contract\'s currency (422 `commercial.currency_mismatch`). A fee outside the §4.2 guidance (perpetual 3–5× the annual '
+   'subscription; maintenance 18–22% of the perpetual fee) or outside its catalogue band is kept only with `guidance_justification` (422 '
+   '`commercial.justification_required`); the warnings stay on the line. After signature a line comes with an amendment (409 `commercial.amendment_required`). '
+   'Its revenue schedule is built from its category\'s rule. Emits `commercial.value_line.added`.', **FIN)
+op('post', '/global/contracts/{contractId}/value-lines/check', 'checkContractValueLine', 'The warnings a value line would carry', 'Global', CA, body='ContractValueLineCreate',
+   resp='ValueLineCheck', desc=MONEY_NOTE + 'Saves nothing.', **FIN)
+op('patch', '/global/value-lines/{lineId}', 'updateContractValueLine', 'Change or cancel a value line', 'Global', CA, body='ContractValueLineUpdate', resp='ContractValueLine',
+   desc=MONEY_NOTE + 'After signature its value changes only with an amendment. A line with recognised revenue keeps its schedule.', **FIN)
+op('get', '/global/contracts/{contractId}/financials', 'getContractFinancials', 'Contracted, recognised, invoiced and collected', 'Global', CA, resp='ContractFinancials',
+   desc=MONEY_NOTE + 'With the revenue schedule and the invoices.', **FIN)
+op('get', '/global/contracts/{contractId}/projects', 'listImplementationProjects', 'A contract\'s implementation projects', 'Global', CA, resp='ImplementationProject',
+   lst=True, desc=MONEY_NOTE, **FIN)
+op('post', '/global/contracts/{contractId}/projects', 'createImplementationProject', 'Record an implementation project (§7)', 'Global', CA, body='ImplementationProjectCreate',
+   resp='ImplementationProject', status='201', desc=MONEY_NOTE, **FIN)
+op('patch', '/global/projects/{projectId}', 'updateImplementationProject', 'Move a project on', 'Global', CA, body='ImplementationProjectUpdate',
+   resp='ImplementationProject', desc=MONEY_NOTE, **FIN)
+op('get', '/global/contracts/{contractId}/managed-services', 'listManagedServices', 'A contract\'s managed services', 'Global', CA, resp='ManagedService', lst=True,
+   desc=MONEY_NOTE, **FIN)
+op('post', '/global/contracts/{contractId}/managed-services', 'createManagedService', 'Record a managed service (§8)', 'Global', CA, body='ManagedServiceCreate',
+   resp='ManagedService', status='201', desc=MONEY_NOTE + 'Coverage hours, staffing, incident volume and service levels, as §8 asks of every managed service.', **FIN)
+op('patch', '/global/managed-services/{serviceId}', 'updateManagedService', 'Change a managed service', 'Global', CA, body='ManagedServiceUpdate', resp='ManagedService',
+   desc=MONEY_NOTE, **FIN)
+op('get', '/global/contracts/{contractId}/costs', 'listCostEntries', 'A contract\'s delivery costs', 'Global', CA, resp='CostEntry', lst=True, desc=MONEY_NOTE, **FIN)
+op('post', '/global/contracts/{contractId}/costs', 'recordCostEntry', 'Record a delivery cost', 'Global', CA, body='CostEntryCreate', resp='CostEntry', status='201',
+   desc=MONEY_NOTE + 'Append-only; the margins use them.', **FIN)
+op('get', '/global/invoices', 'listInvoices', 'Invoices with their balances', 'Global', CA, resp='InvoiceBalance', lst=True, desc=MONEY_NOTE,
+   query=[q('tenant_id', T('uuid'), 'Only this customer\'s'), q('contract_id', T('uuid'), 'Only this contract\'s'),
+          q('standing', E('draft', 'open', 'overdue', 'paid', 'void'), 'Only invoices in this standing')], **FIN)
+op('post', '/global/invoices', 'issueInvoice', 'Issue an invoice', 'Global', CA, body='InvoiceCreate', resp='InvoiceBalance', status='201',
+   desc=MONEY_NOTE + 'Against a value line (at most what it holds, 422 `billing.exceeds_value_line`) or an accepted milestone (an unaccepted one is refused). '
+   'Numbered from the deployment\'s sequence. Emits `billing.invoice.issued`.', **FIN)
+op('get', '/global/invoices/{invoiceId}', 'getInvoice', 'An invoice with its payments and credit notes', 'Global', CA, resp='InvoiceBalance', desc=MONEY_NOTE, **FIN)
+op('post', '/global/invoices/{invoiceId}/payments', 'recordPayment', 'Record a payment', 'Global', CA, body='PaymentCreate', resp='PaymentRecorded', status='201',
+   desc=MONEY_NOTE + 'In the invoice\'s currency, at most its balance (422 `billing.exceeds_balance`); the invoice is paid when nothing remains. '
+   'Emits `billing.payment.recorded`.', **FIN)
+op('post', '/global/invoices/{invoiceId}/credit-notes', 'issueCreditNote', 'Issue a credit note', 'Global', CA, body='CreditNoteCreate', resp='CreditNoteIssued', status='201',
+   desc=MONEY_NOTE + 'Corrects an issued invoice; at most its balance.', **FIN)
+op('post', '/global/invoices/{invoiceId}/void', 'voidInvoice', 'Void an unpaid invoice', 'Global', CA, body='FinanceReason', resp='InvoiceBalance',
+   desc=MONEY_NOTE + 'Refused once anything is collected (409 `billing.invoice_paid_in_part`): use a credit note.', **FIN)
+op('post', '/global/revenue-schedule/{entryId}/recognise', 'recogniseRevenue', 'Recognise a scheduled entry', 'Global', CA, body='RecogniseRequest',
+   resp='RevenueScheduleEntry', desc=MONEY_NOTE + 'When its condition holds (409 `billing.recognition_condition_unmet`); never in advance.', **FIN)
+op('post', '/global/revenue-schedule/recognise-due', 'recogniseDueRevenue', 'Recognise everything due by a day', 'Global', CA, body='RecogniseRequest',
+   resp='RecogniseDueResult', desc=MONEY_NOTE + 'Ended ratable periods and accepted milestones\' shares; delivery-based entries are recognised one by one.', **FIN)
+op('get', '/global/finance/metrics', 'getFinancialMetrics', 'ARR, ACV, TCV, backlog, renewal, attachment, concentration and margins', 'Global', CA,
+   resp='FinancialMetrics', query=[q('as_of', T('date'), 'Default today')], desc=MONEY_NOTE + 'Worked out from the records. Totals across currencies need the '
+   'reporting currency and exchange rates; without them each currency stands alone.', **FIN)
+op('get', '/global/finance/currency-exposure', 'getCurrencyExposure', 'Amounts by currency against the reporting currency', 'Global', CA, resp='CurrencyExposure',
+   query=[q('as_of', T('date'), 'Default today')], errors=('400', '401', '403', '404', '409', '429'),
+   desc=MONEY_NOTE + 'Refused until a reporting currency is chosen (409 `finance.reporting_currency_not_set`).', **FIN)
+op('get', '/global/finance/scenarios', 'listFinancialScenarios', 'The §12 scenario model', 'Global', CA, resp='FinancialScenario', lst=True,
+   desc=MONEY_NOTE + 'Illustrative planning assumptions (conservative, base, expansion), not forecasts: inputs are data, outputs are worked out.', **FIN)
+op('put', '/global/finance/scenarios/{scenarioCode}/years/{year}', 'updateScenarioYear', 'Edit a scenario year\'s inputs', 'Global', CA, body='ScenarioYearUpdate',
+   resp='FinancialScenario', desc=MONEY_NOTE, **FIN)
+op('get', '/global/pilots', 'listPilots', 'Pilot records (§14.4)', 'Global', CA, resp='Pilot', lst=True, query=[q('tenant_id', T('uuid'), 'Only this customer\'s')],
+   desc=MONEY_NOTE, **FIN)
+op('post', '/global/pilots', 'createPilot', 'Record a pilot', 'Global', CA, body='PilotCreate', resp='Pilot', status='201',
+   desc='Under a pilot contract (422 `commercial.pilot_contract_required`), with its use cases, data access limits, period, procurement route and the statement '
+   'that it implies no further commitment.', **FIN)
+op('get', '/global/pilots/{pilotId}', 'getPilot', 'A pilot with its criteria', 'Global', CA, resp='Pilot', **FIN)
+op('patch', '/global/pilots/{pilotId}', 'updatePilot', 'Move a pilot on, or conclude it with its result and decision', 'Global', CA, body='PilotUpdate', resp='Pilot',
+   desc='Concluding needs every criterion measured (409 `commercial.pilot_criteria_unmeasured`); a conversion names its successor contract. A concluded pilot '
+   'never changes. Emits `commercial.pilot.decided` on the decision.', **FIN)
+op('post', '/global/pilots/{pilotId}/criteria', 'addPilotCriterion', 'Add an acceptance criterion', 'Global', CA, body='PilotCriterionCreate', resp='PilotCriterion',
+   status='201', **FIN)
+op('patch', '/global/pilot-criteria/{criterionId}', 'measurePilotCriterion', 'Record a criterion\'s measured result', 'Global', CA, body='PilotCriterionMeasure',
+   resp='PilotCriterion', **FIN)
+op('get', '/global/licences/{licenceId}/usage-limits', 'listUsageLimits', 'A licence\'s usage limits', 'Global', CA, resp='UsageLimit', lst=True, desc=CA_NOTE, **FIN)
+op('put', '/global/licences/{licenceId}/usage-limits/{metric}', 'setUsageLimit', 'Set a usage limit of a licence', 'Global', CA, body='UsageLimitSet', resp='UsageLimit',
+   desc=CA_NOTE + ' Overrides the licence terms for its metric. A hard limit refuses use past it at the point of use (409 `commercial.licence_limit_reached`); '
+   'a soft one warns (`Thyron-Usage-Warning`).', **FIN)
+op('get', '/global/tenants/{tenantId}/usage', 'getTenantUsage', 'A customer\'s use against its limits', 'Global', CA, resp='TenantUsage', desc=CA_NOTE, **FIN)
+op('get', '/commercial/capacity', 'getCapacity', 'What is licensed and how much is in use', 'Commercial', ['tenant_owner', 'contract_manager', 'licence_admin', 'client_admin'], resp='Capacity', ws=False, source=M18E2,
+   errors=('401', '403', '429'),
+   desc='The licences in force with their terms, the modules, every limit with current use, and the API request rate. No prices. Use past a hard limit is refused '
+   'where it happens (409 `commercial.licence_limit_reached`: invitations, account connections, AI tasks, evidence storage); a change that reaches a limit\'s '
+   'alert threshold names the metric in the `Thyron-Usage-Warning` response field. Customer API calls are limited to the licence\'s requests per minute '
+   '(429 `request.rate_limited` with `Retry-After`).')
+for (pth, meth, nm, sch) in [('/global/price-catalogue-items/{itemId}/bands/{currency}', 'put', 'currency', T('cur')),
+                             ('/global/price-catalogue-items/{itemId}/bands/{currency}', 'delete', 'currency', T('cur')),
+                             ('/global/finance/revenue-streams/{category}', 'patch', 'category', E(*VL_CATS)),
+                             ('/global/finance/scenarios/{scenarioCode}/years/{year}', 'put', 'scenarioCode', T('text', pattern='^[a-z][a-z_]{1,40}$')),
+                             ('/global/finance/scenarios/{scenarioCode}/years/{year}', 'put', 'year', T('int', minimum=1, maximum=10)),
+                             ('/global/licences/{licenceId}/usage-limits/{metric}', 'put', 'metric', E(*METERED))]:
+    for prm in paths[pth][meth]['parameters']:
+        if prm.get('name') == nm: prm['schema'] = sch
+
 # ---------------------------------------------------------------- document
 doc = OrderedDict()
 doc['openapi'] = '3.1.0'

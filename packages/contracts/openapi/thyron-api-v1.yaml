@@ -13414,6 +13414,2619 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/price-catalogue:
+    get:
+      operationId: listPriceCatalogueVersions
+      summary: Price catalogue versions
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never\
+        \ changes; revise a copy. \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider\
+        \ (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceCatalogueVersionListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: draftPriceCatalogue
+      summary: Draft a new catalogue version as a copy
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never\
+        \ changes; revise a copy. \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider\
+        \ (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceCatalogueCopy'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceCatalogueEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/price-catalogue/{versionId}:
+    get:
+      operationId: getPriceCatalogue
+      summary: A catalogue version with its items and price bands
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never\
+        \ changes; revise a copy. \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider\
+        \ (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceCatalogueEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/price-catalogue/{versionId}/publish:
+    post:
+      operationId: publishPriceCatalogue
+      summary: Publish a draft catalogue
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy. The version in force ends the day the new one starts; a draft starting before a published version is refused (409 `commercial.catalogue_overlap`); an empty one too (409 `commercial.catalogue_empty`).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinanceReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceCatalogueEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/price-catalogue/{versionId}/items:
+    post:
+      operationId: addPriceCatalogueItem
+      summary: Add an item to a draft
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never\
+        \ changes; revise a copy. \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider\
+        \ (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceCatalogueItemCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceCatalogueItemEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/price-catalogue-items/{itemId}:
+    patch:
+      operationId: updatePriceCatalogueItem
+      summary: Change a draft's item
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never\
+        \ changes; revise a copy. \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider\
+        \ (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceCatalogueItemUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceCatalogueItemEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/price-catalogue-items/{itemId}/bands/{currency}:
+    put:
+      operationId: setPriceBand
+      summary: Set an item's price band in a currency
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never changes; revise a copy. Band items only (422 `commercial.band_invalid`).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: currency
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Z]{3}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceBandSet'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceBandEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: removePriceBand
+      summary: Remove an item's price band in a currency
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "The price catalogue holds THYRON's proposed opening prices: never shown to customers or the public. A published version never\
+        \ changes; revise a copy. \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider\
+        \ (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: currency
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Z]{3}$
+      responses:
+        '204':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/finance/settings:
+    get:
+      operationId: getFinanceSettings
+      summary: Reporting currency, numbering, pricing guidance and recognition rules
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceSettingsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateFinanceSettings
+      summary: Choose the reporting currency or document numbering
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). There is no default reporting currency: each deployment chooses its own.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinanceSettingsUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceSettingsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/finance/revenue-streams/{category}:
+    patch:
+      operationId: updateRevenueStream
+      summary: Change a category's recognition rule
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Applies to lines added afterwards. The rules are proposals for the deployment accountant's review.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - subscription_licence
+          - perpetual_licence
+          - maintenance
+          - module
+          - implementation
+          - managed_service
+          - infrastructure
+          - training
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevenueStreamUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueStreamEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/finance/exchange-rates:
+    get:
+      operationId: listExchangeRates
+      summary: Exchange rates entered
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRateListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordExchangeRate
+      summary: Enter an exchange rate
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Rates are data with their source; THYRON fetches none.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeRateCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/value-lines:
+    get:
+      operationId: listContractValueLines
+      summary: A contract's value lines
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractValueLineListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: addContractValueLine
+      summary: Add a value line
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). In the contract's currency (422 `commercial.currency_mismatch`). A fee outside the §4.2 guidance (perpetual 3–5× the annual subscription; maintenance 18–22% of the perpetual fee) or outside its catalogue band is kept only with `guidance_justification` (422 `commercial.justification_required`); the warnings stay on the line. After signature a line comes with an amendment (409 `commercial.amendment_required`). Its revenue schedule is built from its category's rule. Emits `commercial.value_line.added`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractValueLineCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractValueLineEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/value-lines/check:
+    post:
+      operationId: checkContractValueLine
+      summary: The warnings a value line would carry
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Saves nothing.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractValueLineCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValueLineCheckEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/value-lines/{lineId}:
+    patch:
+      operationId: updateContractValueLine
+      summary: Change or cancel a value line
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). After signature its value changes only with an amendment. A line with recognised revenue keeps its schedule.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractValueLineUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractValueLineEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/financials:
+    get:
+      operationId: getContractFinancials
+      summary: Contracted, recognised, invoiced and collected
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). With the revenue schedule and the invoices.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractFinancialsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/projects:
+    get:
+      operationId: listImplementationProjects
+      summary: A contract's implementation projects
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImplementationProjectListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createImplementationProject
+      summary: Record an implementation project (§7)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImplementationProjectCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImplementationProjectEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/projects/{projectId}:
+    patch:
+      operationId: updateImplementationProject
+      summary: Move a project on
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImplementationProjectUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImplementationProjectEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/managed-services:
+    get:
+      operationId: listManagedServices
+      summary: A contract's managed services
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedServiceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createManagedService
+      summary: Record a managed service (§8)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Coverage hours, staffing, incident volume and service levels, as §8 asks of every managed service.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManagedServiceCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedServiceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/managed-services/{serviceId}:
+    patch:
+      operationId: updateManagedService
+      summary: Change a managed service
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: serviceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManagedServiceUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedServiceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/contracts/{contractId}/costs:
+    get:
+      operationId: listCostEntries
+      summary: A contract's delivery costs
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostEntryListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordCostEntry
+      summary: Record a delivery cost
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Append-only; the margins use them.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CostEntryCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostEntryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/invoices:
+    get:
+      operationId: listInvoices
+      summary: Invoices with their balances
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer's
+      - name: contract_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this contract's
+      - name: standing
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - open
+          - overdue
+          - paid
+          - void
+        description: Only invoices in this standing
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceBalanceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: issueInvoice
+      summary: Issue an invoice
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Against a value line (at most what it holds, 422 `billing.exceeds_value_line`) or an accepted milestone (an unaccepted one is refused). Numbered from the deployment's sequence. Emits `billing.invoice.issued`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceBalanceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/invoices/{invoiceId}:
+    get:
+      operationId: getInvoice
+      summary: An invoice with its payments and credit notes
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceBalanceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/invoices/{invoiceId}/payments:
+    post:
+      operationId: recordPayment
+      summary: Record a payment
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). In the invoice's currency, at most its balance (422 `billing.exceeds_balance`); the invoice is paid when nothing remains. Emits `billing.payment.recorded`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRecordedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/invoices/{invoiceId}/credit-notes:
+    post:
+      operationId: issueCreditNote
+      summary: Issue a credit note
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Corrects an issued invoice; at most its balance.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditNoteCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditNoteIssuedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/invoices/{invoiceId}/void:
+    post:
+      operationId: voidInvoice
+      summary: Void an unpaid invoice
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Refused once anything is collected (409 `billing.invoice_paid_in_part`): use a credit note.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinanceReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceBalanceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/revenue-schedule/{entryId}/recognise:
+    post:
+      operationId: recogniseRevenue
+      summary: Recognise a scheduled entry
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). When its condition holds (409 `billing.recognition_condition_unmet`); never in advance.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecogniseRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueScheduleEntryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/revenue-schedule/recognise-due:
+    post:
+      operationId: recogniseDueRevenue
+      summary: Recognise everything due by a day
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Ended ratable periods and accepted milestones' shares; delivery-based entries are recognised one by one.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecogniseRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecogniseDueResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/finance/metrics:
+    get:
+      operationId: getFinancialMetrics
+      summary: ARR, ACV, TCV, backlog, renewal, attachment, concentration and margins
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Worked out from the records. Totals across currencies need the reporting currency and exchange rates; without them each currency stands alone.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: as_of
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Default today
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialMetricsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/finance/currency-exposure:
+    get:
+      operationId: getCurrencyExposure
+      summary: Amounts by currency against the reporting currency
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Refused until a reporting currency is chosen (409 `finance.reporting_currency_not_set`).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: as_of
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Default today
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyExposureEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/finance/scenarios:
+    get:
+      operationId: listFinancialScenarios
+      summary: The §12 scenario model
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced and collected are kept apart (§13). Illustrative planning assumptions (conservative, base, expansion), not forecasts: inputs are data, outputs are worked out.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialScenarioListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/finance/scenarios/{scenarioCode}/years/{year}:
+    put:
+      operationId: updateScenarioYear
+      summary: Edit a scenario year's inputs
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: scenarioCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z_]{1,40}$
+      - name: year
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScenarioYearUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialScenarioEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/pilots:
+    get:
+      operationId: listPilots
+      summary: Pilot records (§14.4)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: "THYRON commercial administrators only. Amounts are integer minor units of their currency; contracted, recognised, invoiced\
+        \ and collected are kept apart (§13). \n\nTHYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity\
+        \ provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain."
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer's
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createPilot
+      summary: Record a pilot
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        Under a pilot contract (422 `commercial.pilot_contract_required`), with its use cases, data access limits, period, procurement route and the statement that it implies no further commitment.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PilotCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/pilots/{pilotId}:
+    get:
+      operationId: getPilot
+      summary: A pilot with its criteria
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: pilotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updatePilot
+      summary: Move a pilot on, or conclude it with its result and decision
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        Concluding needs every criterion measured (409 `commercial.pilot_criteria_unmeasured`); a conversion names its successor contract. A concluded pilot never changes. Emits `commercial.pilot.decided` on the decision.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: pilotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PilotUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/pilots/{pilotId}/criteria:
+    post:
+      operationId: addPilotCriterion
+      summary: Add an acceptance criterion
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: pilotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PilotCriterionCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotCriterionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/pilot-criteria/{criterionId}:
+    patch:
+      operationId: measurePilotCriterion
+      summary: Record a criterion's measured result
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: criterionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PilotCriterionMeasure'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotCriterionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/licences/{licenceId}/usage-limits:
+    get:
+      operationId: listUsageLimits
+      summary: A licence's usage limits
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageLimitListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/licences/{licenceId}/usage-limits/{metric}:
+    put:
+      operationId: setUsageLimit
+      summary: Set a usage limit of a licence
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025). Overrides the licence terms for its metric. A hard limit refuses use past it at the point of use (409 `commercial.licence_limit_reached`); a soft one warns (`Thyron-Usage-Warning`).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: metric
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - institutional_users
+          - connected_accounts
+          - storage_gb
+          - ai_tokens
+          - api_requests
+          - images_generated
+          - video_minutes
+          - monitoring_items
+          - publishing_operations
+          - private_infrastructure_hours
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsageLimitSet'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageLimitEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/usage:
+    get:
+      operationId: getTenantUsage
+      summary: A customer's use against its limits
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      security:
+      - staffBearer: []
+      description: |-
+        THYRON commercial administrators only (ADR-0027); super administrators have no access to licences (ADR-0025).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantUsageEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /commercial/capacity:
+    get:
+      operationId: getCapacity
+      summary: What is licensed and how much is in use
+      description: 'The licences in force with their terms, the modules, every limit with current use, and the API request rate. No prices. Use
+        past a hard limit is refused where it happens (409 `commercial.licence_limit_reached`: invitations, account connections, AI tasks, evidence
+        storage); a change that reaches a limit''s alert threshold names the metric in the `Thyron-Usage-Warning` response field. Customer API
+        calls are limited to the licence''s requests per minute (429 `request.rate_limited` with `Retry-After`).'
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      - licence_admin
+      - client_admin
+      x-thyron-source: editor (M18; spec 11 §5–§8, §11–§14)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapacityEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
     bearerAuth:
@@ -25192,6 +27805,3201 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DeletionCertificate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PriceBand:
+      type: object
+      properties:
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        min_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        max_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        open_ended:
+          type: boolean
+          description: The band's top is a floor ("+")
+      required:
+      - currency
+      - min_minor
+      - max_minor
+      - open_ended
+      additionalProperties: false
+    PriceBandSet:
+      type: object
+      properties:
+        min_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        max_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        open_ended:
+          type: boolean
+          default: false
+      required:
+      - min_minor
+      - max_minor
+      additionalProperties: false
+    PriceCatalogueItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version_id:
+          type: string
+          format: uuid
+        section:
+          type: string
+          enum:
+          - licence
+          - module
+          - implementation
+          - managed_service
+          - sovereign
+        code:
+          type: string
+        name:
+          type: string
+        edition:
+          type:
+          - string
+          - 'null'
+        module_code:
+          type:
+          - string
+          - 'null'
+        pricing_basis:
+          type: string
+          enum:
+          - annual
+          - project
+        pricing_method:
+          type: string
+          enum:
+          - band
+          - negotiated
+          - custom
+        notes:
+          type:
+          - string
+          - 'null'
+        sort_order:
+          type: integer
+        bands:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceBand'
+      required:
+      - id
+      - section
+      - code
+      - name
+      - pricing_method
+      additionalProperties: false
+    PriceCatalogueItemCreate:
+      type: object
+      properties:
+        section:
+          type: string
+          enum:
+          - licence
+          - module
+          - implementation
+          - managed_service
+          - sovereign
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,60}$
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        edition:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        module_code:
+          type:
+          - string
+          - 'null'
+        pricing_basis:
+          type: string
+          enum:
+          - annual
+          - project
+        pricing_method:
+          type: string
+          enum:
+          - band
+          - negotiated
+          - custom
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+        sort_order:
+          type: integer
+          minimum: 0
+      required:
+      - section
+      - code
+      - name
+      - pricing_basis
+      - pricing_method
+      additionalProperties: false
+    PriceCatalogueItemUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+        sort_order:
+          type: integer
+          minimum: 0
+        pricing_method:
+          type: string
+          enum:
+          - band
+          - negotiated
+          - custom
+      description: Name at least one change. A draft's items only.
+      additionalProperties: false
+    PriceCatalogueVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version_no:
+          type: integer
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - retired
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type:
+          - string
+          - 'null'
+          format: date
+        basis_note:
+          type: string
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        published_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        published_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        items:
+          type: integer
+          description: 'In the list: the number of items'
+        in_force:
+          type: boolean
+      required:
+      - id
+      - version_no
+      - status
+      - effective_from
+      additionalProperties: false
+    PriceCatalogue:
+      allOf:
+      - $ref: '#/components/schemas/PriceCatalogueVersion'
+      - type: object
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/PriceCatalogueItem'
+    PriceCatalogueCopy:
+      type: object
+      properties:
+        from_version_id:
+          type: string
+          format: uuid
+        effective_from:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - from_version_id
+      - effective_from
+      - reason
+      additionalProperties: false
+    FinanceReason:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    RevenueStream:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - subscription_licence
+          - perpetual_licence
+          - maintenance
+          - module
+          - implementation
+          - managed_service
+          - infrastructure
+          - training
+        stream:
+          type: string
+        classification:
+          type: string
+          enum:
+          - recurring
+          - licence
+          - project
+          - service
+        recurring:
+          type: boolean
+        recognition:
+          type: string
+          enum:
+          - ratable
+          - on_acceptance
+          - on_milestone_acceptance
+          - as_delivered
+        invoice_type:
+          type: string
+        review_note:
+          type: string
+          description: Recognition rules need the deployment accountant's review
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - category
+      - recognition
+      - review_note
+      additionalProperties: false
+    RevenueStreamUpdate:
+      type: object
+      properties:
+        recognition:
+          type: string
+          enum:
+          - ratable
+          - on_acceptance
+          - on_milestone_acceptance
+          - as_delivered
+        review_note:
+          type: string
+          minLength: 2
+          maxLength: 500
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - recognition
+      - review_note
+      - reason
+      additionalProperties: false
+    FinanceSettings:
+      type: object
+      properties:
+        reporting_currency:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{3}$
+          description: The deployment's choice; none until chosen
+        invoice_prefix:
+          type: string
+        credit_note_prefix:
+          type: string
+        updated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+        pricing_guidance:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                enum:
+                - perpetual_multiple
+                - maintenance_pct
+              low:
+                type: number
+              high:
+                type: number
+              note:
+                type: string
+            required:
+            - code
+            - low
+            - high
+            additionalProperties: false
+        revenue_streams:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevenueStream'
+      required:
+      - reporting_currency
+      additionalProperties: false
+    FinanceSettingsUpdate:
+      type: object
+      properties:
+        reporting_currency:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{3}$
+        invoice_prefix:
+          type: string
+          pattern: ^[A-Z][A-Z0-9]{0,9}$
+        credit_note_prefix:
+          type: string
+          pattern: ^[A-Z][A-Z0-9]{0,9}$
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    ExchangeRate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        base_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        quote_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        rate:
+          type: number
+          description: Major units of quote per major unit of base
+        effective_on:
+          type: string
+          format: date
+        source:
+          type: string
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+      required:
+      - base_currency
+      - quote_currency
+      - rate
+      - effective_on
+      additionalProperties: false
+    ExchangeRateCreate:
+      type: object
+      properties:
+        base_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        quote_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        rate:
+          type: number
+          exclusiveMinimum: 0
+        effective_on:
+          type: string
+          format: date
+        source:
+          type: string
+          minLength: 2
+          maxLength: 200
+      required:
+      - base_currency
+      - quote_currency
+      - rate
+      - effective_on
+      - source
+      additionalProperties: false
+    ContractValueLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        line_no:
+          type: integer
+        category:
+          type: string
+          enum:
+          - subscription_licence
+          - perpetual_licence
+          - maintenance
+          - module
+          - implementation
+          - managed_service
+          - infrastructure
+          - training
+        description:
+          type: string
+          minLength: 2
+          maxLength: 500
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: The contract's currency
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        service_start:
+          type:
+          - string
+          - 'null'
+          format: date
+        service_end:
+          type:
+          - string
+          - 'null'
+          format: date
+        licence_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        module_code:
+          type:
+          - string
+          - 'null'
+        maintenance_period_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        base_line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Maintenance: the perpetual licence line it maintains'
+        project_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        managed_service_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        catalogue_item_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        equivalent_annual_subscription_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: 'Perpetual: the annual subscription it compares with'
+        recognition:
+          type: string
+          enum:
+          - ratable
+          - on_acceptance
+          - on_milestone_acceptance
+          - as_delivered
+          description: 'Default: the category''s rule'
+        guidance_justification:
+          type:
+          - string
+          - 'null'
+          minLength: 10
+          maxLength: 2000
+        amendment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Required once the contract is signed
+        delivered_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        guidance_warnings:
+          type: array
+          items:
+            type: string
+            enum:
+            - perpetual_multiple_outside_guidance
+            - maintenance_outside_guidance
+            - maintenance_without_perpetual_fee
+            - catalogue_item_not_in_force
+            - catalogue_section_mismatch
+            - below_catalogue_band
+            - above_catalogue_band
+            - no_catalogue_band_in_currency
+        status:
+          type: string
+          enum:
+          - active
+          - cancelled
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - contract_id
+      - line_no
+      - category
+      - currency
+      - amount_minor
+      - recognition
+      - guidance_warnings
+      - status
+      additionalProperties: false
+    ContractValueLineCreate:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - subscription_licence
+          - perpetual_licence
+          - maintenance
+          - module
+          - implementation
+          - managed_service
+          - infrastructure
+          - training
+        line_no:
+          type: integer
+          minimum: 1
+          maximum: 999
+        description:
+          type: string
+          minLength: 2
+          maxLength: 500
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: The contract's currency
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        service_start:
+          type:
+          - string
+          - 'null'
+          format: date
+        service_end:
+          type:
+          - string
+          - 'null'
+          format: date
+        licence_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        module_code:
+          type:
+          - string
+          - 'null'
+        maintenance_period_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        base_line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Maintenance: the perpetual licence line it maintains'
+        project_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        managed_service_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        catalogue_item_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        equivalent_annual_subscription_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: 'Perpetual: the annual subscription it compares with'
+        recognition:
+          type: string
+          enum:
+          - ratable
+          - on_acceptance
+          - on_milestone_acceptance
+          - as_delivered
+          description: 'Default: the category''s rule'
+        guidance_justification:
+          type:
+          - string
+          - 'null'
+          minLength: 10
+          maxLength: 2000
+        amendment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Required once the contract is signed
+        delivered_on:
+          type:
+          - string
+          - 'null'
+          format: date
+      required:
+      - category
+      - description
+      - currency
+      - amount_minor
+      additionalProperties: false
+    ContractValueLineUpdate:
+      type: object
+      properties:
+        description:
+          type: string
+          minLength: 2
+          maxLength: 500
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: The contract's currency
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        service_start:
+          type:
+          - string
+          - 'null'
+          format: date
+        service_end:
+          type:
+          - string
+          - 'null'
+          format: date
+        licence_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        module_code:
+          type:
+          - string
+          - 'null'
+        maintenance_period_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        base_line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Maintenance: the perpetual licence line it maintains'
+        project_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        managed_service_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        catalogue_item_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        equivalent_annual_subscription_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: 'Perpetual: the annual subscription it compares with'
+        recognition:
+          type: string
+          enum:
+          - ratable
+          - on_acceptance
+          - on_milestone_acceptance
+          - as_delivered
+          description: 'Default: the category''s rule'
+        guidance_justification:
+          type:
+          - string
+          - 'null'
+          minLength: 10
+          maxLength: 2000
+        amendment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Required once the contract is signed
+        delivered_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        status:
+          type: string
+          enum:
+          - active
+          - cancelled
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    ValueLineCheck:
+      type: object
+      properties:
+        guidance_warnings:
+          type: array
+          items:
+            type: string
+            enum:
+            - perpetual_multiple_outside_guidance
+            - maintenance_outside_guidance
+            - maintenance_without_perpetual_fee
+            - catalogue_item_not_in_force
+            - catalogue_section_mismatch
+            - below_catalogue_band
+            - above_catalogue_band
+            - no_catalogue_band_in_currency
+        justification_required:
+          type: boolean
+        currency_matches:
+          type: boolean
+        contract_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        amendment_required:
+          type: boolean
+      required:
+      - guidance_warnings
+      - justification_required
+      additionalProperties: false
+    RevenueScheduleEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        value_line_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+        period_start:
+          type:
+          - string
+          - 'null'
+          format: date
+        period_end:
+          type:
+          - string
+          - 'null'
+          format: date
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        condition:
+          type: string
+          enum:
+          - period_end
+          - delivery_confirmed
+          - line_delivery
+          - milestone_acceptance
+        milestone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - scheduled
+          - recognised
+          - cancelled
+        recognised_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        recognised_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - id
+      - value_line_id
+      - amount_minor
+      - condition
+      - status
+      additionalProperties: false
+    InvoiceBalance:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        value_line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        milestone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        invoice_number:
+          type:
+          - string
+          - 'null'
+        invoice_type:
+          type: string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        tax_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        total_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        credited_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        collected_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        balance_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        issued_at:
+          type: string
+          format: date-time
+        due_at:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - draft
+          - issued
+          - paid
+          - overdue
+          - void
+        standing:
+          type: string
+          enum:
+          - draft
+          - open
+          - overdue
+          - paid
+          - void
+        days_overdue:
+          type: integer
+        payments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              amount_minor:
+                type: integer
+                minimum: 0
+                description: Minor units of the currency
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+              received_at:
+                type: string
+                format: date-time
+              reference:
+                type:
+                - string
+                - 'null'
+              recorded_by:
+                type:
+                - string
+                - 'null'
+                format: uuid
+            additionalProperties: false
+        credit_notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreditNote'
+      required:
+      - id
+      - contract_id
+      - currency
+      - total_minor
+      - balance_minor
+      - standing
+      additionalProperties: false
+    CreditNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        credit_note_number:
+          type: string
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        reason:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        issued_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - id
+      - credit_note_number
+      - amount_minor
+      - currency
+      additionalProperties: false
+    InvoiceCreate:
+      type: object
+      properties:
+        contract_id:
+          type: string
+          format: uuid
+        value_line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        milestone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Accepted milestones only
+        licence_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        invoice_type:
+          type: string
+          description: 'Default: the value line''s'
+        amount_minor:
+          type: integer
+          minimum: 1
+        tax_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        due_at:
+          type: string
+          format: date
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - contract_id
+      - amount_minor
+      - currency
+      - due_at
+      additionalProperties: false
+    PaymentCreate:
+      type: object
+      properties:
+        amount_minor:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        received_at:
+          type: string
+          format: date-time
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - amount_minor
+      - currency
+      additionalProperties: false
+    PaymentRecorded:
+      type: object
+      properties:
+        payment:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            amount_minor:
+              type: integer
+              minimum: 0
+              description: Minor units of the currency
+            currency:
+              type: string
+              pattern: ^[A-Z]{3}$
+            received_at:
+              type: string
+              format: date-time
+            reference:
+              type:
+              - string
+              - 'null'
+            recorded_by:
+              type:
+              - string
+              - 'null'
+              format: uuid
+          additionalProperties: false
+        invoice:
+          $ref: '#/components/schemas/InvoiceBalance'
+      required:
+      - payment
+      - invoice
+      additionalProperties: false
+    CreditNoteCreate:
+      type: object
+      properties:
+        amount_minor:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - amount_minor
+      - currency
+      - reason
+      additionalProperties: false
+    CreditNoteIssued:
+      type: object
+      properties:
+        credit_note:
+          $ref: '#/components/schemas/CreditNote'
+        invoice:
+          $ref: '#/components/schemas/InvoiceBalance'
+      required:
+      - credit_note
+      - invoice
+      additionalProperties: false
+    RecogniseRequest:
+      type: object
+      properties:
+        recognised_on:
+          type: string
+          format: date
+          description: Default today; never in the future
+      additionalProperties: false
+    RecogniseDueResult:
+      type: object
+      properties:
+        recognised_on:
+          type: string
+          format: date
+        entries:
+          type: integer
+      required:
+      - recognised_on
+      - entries
+      additionalProperties: false
+    ContractFinancials:
+      type: object
+      properties:
+        contract_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        status:
+          type: string
+        contract_type:
+          type: string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        term_start:
+          type:
+          - string
+          - 'null'
+          format: date
+        term_end:
+          type:
+          - string
+          - 'null'
+          format: date
+        stated_tcv_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Minor units of the currency
+        contracted_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        recognised_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        invoiced_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        collected_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        outstanding_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        backlog_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        lines_outside_guidance:
+          type: integer
+        revenue_schedule:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevenueScheduleEntry'
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceBalance'
+      required:
+      - contract_id
+      - currency
+      - contracted_minor
+      - recognised_minor
+      - invoiced_minor
+      - collected_minor
+      - backlog_minor
+      additionalProperties: false
+    ImplementationProject:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        scope:
+          type: string
+        deliverables:
+          type: array
+          items:
+            type: string
+        dependencies:
+          type:
+          - string
+          - 'null'
+        responsibilities:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        change_control:
+          type: string
+        warranty_months:
+          type: integer
+        budget_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        starts_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        accepted_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        status:
+          type: string
+          enum:
+          - planned
+          - in_progress
+          - accepted
+          - closed
+          - cancelled
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - contract_id
+      - name
+      - status
+      additionalProperties: false
+    ImplementationProjectCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        scope:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        deliverables:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 100
+        dependencies:
+          type:
+          - string
+          - 'null'
+        responsibilities:
+          type: array
+          items:
+            type: object
+            properties:
+              party:
+                type: string
+              responsibility:
+                type: string
+            required:
+            - party
+            - responsibility
+            additionalProperties: false
+        change_control:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        warranty_months:
+          type: integer
+          minimum: 0
+          maximum: 60
+        budget_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        starts_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+      required:
+      - name
+      - scope
+      - deliverables
+      - change_control
+      - currency
+      additionalProperties: false
+    ImplementationProjectUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - planned
+          - in_progress
+          - accepted
+          - closed
+          - cancelled
+        accepted_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        budget_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Minor units of the currency
+        scope:
+          type: string
+          minLength: 2
+          maxLength: 4000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    ManagedService:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        service_line:
+          type: string
+          enum:
+          - technical_platform_operations
+          - extended_hours_support
+          - platform_operations_24x7
+          - public_source_intelligence_operations
+          - digital_incident_management_support
+          - national_managed_operations
+        coverage_hours:
+          type: string
+          enum:
+          - business_hours
+          - extended_hours
+          - continuous
+        staffing_fte:
+          type: number
+        incident_volume_cap:
+          type: integer
+        service_levels:
+          type: string
+        staffing_budget_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        service_start:
+          type: string
+          format: date
+        service_end:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - planned
+          - active
+          - ended
+          - cancelled
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - contract_id
+      - service_line
+      - status
+      additionalProperties: false
+    ManagedServiceCreate:
+      type: object
+      properties:
+        service_line:
+          type: string
+          enum:
+          - technical_platform_operations
+          - extended_hours_support
+          - platform_operations_24x7
+          - public_source_intelligence_operations
+          - digital_incident_management_support
+          - national_managed_operations
+        coverage_hours:
+          type: string
+          enum:
+          - business_hours
+          - extended_hours
+          - continuous
+        staffing_fte:
+          type: number
+          exclusiveMinimum: 0
+        incident_volume_cap:
+          type: integer
+          minimum: 0
+        service_levels:
+          type: string
+          minLength: 2
+          maxLength: 4000
+        staffing_budget_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        service_start:
+          type: string
+          format: date
+        service_end:
+          type: string
+          format: date
+      required:
+      - service_line
+      - coverage_hours
+      - staffing_fte
+      - incident_volume_cap
+      - service_levels
+      - currency
+      - service_start
+      - service_end
+      additionalProperties: false
+    ManagedServiceUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - planned
+          - active
+          - ended
+          - cancelled
+        staffing_fte:
+          type: number
+          exclusiveMinimum: 0
+        incident_volume_cap:
+          type: integer
+          minimum: 0
+        service_levels:
+          type: string
+          minLength: 2
+          maxLength: 4000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    CostEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        project_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        managed_service_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        category:
+          type: string
+          enum:
+          - staff
+          - subcontractor
+          - infrastructure
+          - third_party
+          - ai_and_data_providers
+          - travel
+          - other
+        description:
+          type: string
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        incurred_on:
+          type: string
+          format: date
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - contract_id
+      - category
+      - amount_minor
+      - currency
+      - incurred_on
+      additionalProperties: false
+    CostEntryCreate:
+      type: object
+      properties:
+        project_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        managed_service_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        category:
+          type: string
+          enum:
+          - staff
+          - subcontractor
+          - infrastructure
+          - third_party
+          - ai_and_data_providers
+          - travel
+          - other
+        description:
+          type: string
+          minLength: 2
+          maxLength: 500
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        incurred_on:
+          type: string
+          format: date
+      required:
+      - category
+      - description
+      - amount_minor
+      - currency
+      - incurred_on
+      additionalProperties: false
+    FinancialMetrics:
+      type: object
+      properties:
+        as_of:
+          type: string
+          format: date
+        reporting_currency:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{3}$
+        note:
+          type: string
+        arr:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        acv:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        tcv:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        backlog:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        recognised:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        invoiced:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        collected:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        recurring_contracted:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        non_recurring_contracted:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        perpetual_licence_revenue:
+          type: object
+          properties:
+            by_currency:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Minor units by ISO 4217 currency
+            reporting:
+              type: object
+              properties:
+                amount_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Null without a reporting currency
+                unconverted:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                  description: Amounts with no exchange rate entered
+              required:
+              - amount_minor
+              - unconverted
+              additionalProperties: false
+          required:
+          - by_currency
+          - reporting
+          additionalProperties: false
+        renewal:
+          type: object
+          additionalProperties: true
+          description: Subscriptions due in the year to the day, those renewed (a new subscription of the customer starting near the end), and
+            the rate
+        maintenance_attachment:
+          type: object
+          additionalProperties: true
+        concentration:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+          description: Shares of ARR (top customer, top five) and the Herfindahl index
+        expansion:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        implementation_margin:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+          description: Only where costs are recorded
+        managed_services_margin:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        receivables:
+          type: object
+          additionalProperties: true
+        tcv_reconciliation:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        customer_acquisition_cost:
+          type: 'null'
+          description: Not recorded by THYRON
+      required:
+      - as_of
+      - reporting_currency
+      - arr
+      - acv
+      - tcv
+      - backlog
+      - recognised
+      - invoiced
+      - collected
+      - recurring_contracted
+      - non_recurring_contracted
+      - perpetual_licence_revenue
+      - renewal
+      - maintenance_attachment
+      - concentration
+      - expansion
+      - implementation_margin
+      - managed_services_margin
+      - receivables
+      additionalProperties: false
+    CurrencyExposure:
+      type: object
+      properties:
+        as_of:
+          type: string
+          format: date
+        reporting_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        currencies:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        missing_rates:
+          type: array
+          items:
+            type: string
+      required:
+      - as_of
+      - reporting_currency
+      - currencies
+      additionalProperties: false
+    ScenarioYear:
+      type: object
+      properties:
+        scenario_code:
+          type: string
+        year:
+          type: integer
+        recurring_licensing_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        implementation_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        managed_operations_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        unallocated_revenue_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        gross_margin_pct:
+          type:
+          - number
+          - 'null'
+        operating_expenses_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Minor units of the currency
+        revenue_minor:
+          type: integer
+        gross_profit_minor:
+          type:
+          - integer
+          - 'null'
+        ebitda_minor:
+          type:
+          - integer
+          - 'null'
+          description: Illustrative
+        cumulative_revenue_minor:
+          type: integer
+      required:
+      - year
+      - revenue_minor
+      additionalProperties: false
+    FinancialScenario:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        label:
+          type: string
+          description: Illustrative planning assumption, not a forecast
+        notes:
+          type:
+          - string
+          - 'null'
+        sort_order:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        years:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScenarioYear'
+        total_revenue_minor:
+          type: integer
+      required:
+      - code
+      - years
+      - total_revenue_minor
+      additionalProperties: false
+    ScenarioYearUpdate:
+      type: object
+      properties:
+        recurring_licensing_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        implementation_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        managed_operations_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        unallocated_revenue_minor:
+          type: integer
+          minimum: 0
+          description: Minor units of the currency
+        gross_margin_pct:
+          type:
+          - number
+          - 'null'
+          minimum: -100
+          maximum: 100
+        operating_expenses_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Minor units of the currency
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    PilotCriterion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        criterion:
+          type: string
+        measure:
+          type: string
+        target:
+          type: string
+        measured_result:
+          type:
+          - string
+          - 'null'
+        met:
+          type:
+          - boolean
+          - 'null'
+        measured_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - criterion
+      - measure
+      - target
+      additionalProperties: false
+    PilotCriterionCreate:
+      type: object
+      properties:
+        criterion:
+          type: string
+          minLength: 2
+          maxLength: 300
+        measure:
+          type: string
+          minLength: 2
+          maxLength: 500
+        target:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - criterion
+      - measure
+      - target
+      additionalProperties: false
+    PilotCriterionMeasure:
+      type: object
+      properties:
+        measured_result:
+          type: string
+          minLength: 1
+          maxLength: 500
+        met:
+          type: boolean
+      required:
+      - measured_result
+      - met
+      additionalProperties: false
+    Pilot:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+          description: A pilot contract
+        use_cases:
+          type: array
+          items:
+            type: string
+        data_access_limits:
+          type: string
+        modules:
+          type: array
+          items:
+            type: string
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        evaluator:
+          type:
+          - string
+          - 'null'
+        independent_evaluation:
+          type: boolean
+        procurement_route:
+          type: string
+        no_commitment_statement:
+          type: string
+        status:
+          type: string
+          enum:
+          - planned
+          - running
+          - evaluating
+          - concluded
+        evaluation_summary:
+          type:
+          - string
+          - 'null'
+        result:
+          type:
+          - string
+          - 'null'
+          enum:
+          - met
+          - partially_met
+          - not_met
+          - null
+        decision:
+          type:
+          - string
+          - 'null'
+          enum:
+          - convert
+          - extend
+          - end
+          - null
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        successor_contract_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/PilotCriterion'
+      required:
+      - id
+      - contract_id
+      - use_cases
+      - period_start
+      - period_end
+      - status
+      additionalProperties: false
+    PilotCreate:
+      type: object
+      properties:
+        contract_id:
+          type: string
+          format: uuid
+        use_cases:
+          type: array
+          items:
+            type: string
+            minLength: 2
+            maxLength: 300
+          minItems: 1
+          maxItems: 20
+        data_access_limits:
+          type: string
+          minLength: 2
+          maxLength: 2000
+        modules:
+          type: array
+          items:
+            type: string
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        evaluator:
+          type:
+          - string
+          - 'null'
+          minLength: 2
+          maxLength: 200
+        independent_evaluation:
+          type: boolean
+        procurement_route:
+          type: string
+          minLength: 5
+          maxLength: 1000
+        no_commitment_statement:
+          type: string
+          minLength: 10
+          maxLength: 500
+      required:
+      - contract_id
+      - use_cases
+      - data_access_limits
+      - period_start
+      - period_end
+      - procurement_route
+      - no_commitment_statement
+      additionalProperties: false
+    PilotUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - planned
+          - running
+          - evaluating
+          - concluded
+        evaluation_summary:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        result:
+          type: string
+          enum:
+          - met
+          - partially_met
+          - not_met
+        decision:
+          type: string
+          enum:
+          - convert
+          - extend
+          - end
+        decision_reason:
+          type: string
+          minLength: 5
+          maxLength: 1000
+        successor_contract_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        period_end:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - reason
+      additionalProperties: false
+    UsageLimit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        licence_id:
+          type: string
+          format: uuid
+        metric:
+          type: string
+          enum:
+          - institutional_users
+          - connected_accounts
+          - storage_gb
+          - ai_tokens
+          - api_requests
+          - images_generated
+          - video_minutes
+          - monitoring_items
+          - publishing_operations
+          - private_infrastructure_hours
+        period:
+          type: string
+          enum:
+          - instant
+          - day
+          - month
+          - year
+        contracted_limit:
+          type: number
+        alert_threshold_pct:
+          type: integer
+        hard_limit:
+          type: boolean
+      required:
+      - licence_id
+      - metric
+      - period
+      - contracted_limit
+      - hard_limit
+      additionalProperties: false
+    UsageLimitSet:
+      type: object
+      properties:
+        period:
+          type: string
+          enum:
+          - instant
+          - day
+          - month
+          - year
+          description: instant for users, connected accounts and storage
+        contracted_limit:
+          type: number
+          minimum: 0
+        alert_threshold_pct:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 80
+        hard_limit:
+          type: boolean
+          default: true
+          description: 'Hard: use past the limit is refused. Soft: only warned.'
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; recorded in the platform audit chain
+      required:
+      - period
+      - contracted_limit
+      - reason
+      additionalProperties: false
+    CapacityRow:
+      type: object
+      properties:
+        licence_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        metric:
+          type: string
+          enum:
+          - institutional_users
+          - connected_accounts
+          - storage_gb
+          - ai_tokens
+          - api_requests
+          - images_generated
+          - video_minutes
+          - monitoring_items
+          - publishing_operations
+          - private_infrastructure_hours
+        period:
+          type: string
+          enum:
+          - instant
+          - day
+          - month
+          - year
+        contracted_limit:
+          type: number
+        alert_threshold_pct:
+          type: integer
+        hard_limit:
+          type: boolean
+        used:
+          type: number
+        limit_reached:
+          type: boolean
+        alert:
+          type: boolean
+      required:
+      - metric
+      - period
+      - contracted_limit
+      - used
+      - limit_reached
+      - alert
+      additionalProperties: false
+    TenantUsage:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapacityRow'
+        api_requests_per_minute:
+          type:
+          - integer
+          - 'null'
+          description: 'Null: no licence in force records one; the deployment''s rate applies'
+      required:
+      - tenant_id
+      - limits
+      additionalProperties: false
+    Capacity:
+      type: object
+      properties:
+        licences:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              licence_model:
+                type: string
+                enum:
+                - subscription
+                - perpetual
+              edition:
+                type: string
+              licensed_entity:
+                type: string
+              licensed_version_scope:
+                type:
+                - string
+                - 'null'
+              term_months:
+                type:
+                - integer
+                - 'null'
+              term_start:
+                type: string
+                format: date
+              term_end:
+                type:
+                - string
+                - 'null'
+                format: date
+              status:
+                type: string
+              standing:
+                type: string
+                description: in_term, in_grace, lapsed or perpetual (migration 0024)
+              terms:
+                type:
+                - object
+                - 'null'
+                additionalProperties: true
+                description: Jurisdictions, environments, users, connected accounts, API rate, data limits, deployment model and support; no prices
+            required:
+            - id
+            - licence_model
+            - edition
+            - licensed_entity
+            - term_start
+            - term_end
+            - status
+            - standing
+            additionalProperties: false
+        modules:
+          type: array
+          items:
+            type: object
+            properties:
+              module_code:
+                type: string
+              name:
+                type:
+                - string
+                - 'null'
+              workspace_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              enabled:
+                type: boolean
+              licence_id:
+                type: string
+                format: uuid
+            required:
+            - module_code
+            - enabled
+            - licence_id
+            additionalProperties: false
+        usage:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapacityRow'
+        api_rate:
+          type: object
+          properties:
+            requests_per_minute:
+              type: integer
+            source:
+              type: string
+              enum:
+              - licence
+              - deployment_default
+          required:
+          - requests_per_minute
+          - source
+          additionalProperties: false
+      required:
+      - licences
+      - modules
+      - usage
+      - api_rate
+      additionalProperties: false
+    PriceCatalogueVersionListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceCatalogueVersion'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PriceCatalogueEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PriceCatalogue'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PriceCatalogueItemEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PriceCatalogueItem'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PriceBandEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PriceBand'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    FinanceSettingsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FinanceSettings'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RevenueStreamEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RevenueStream'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ExchangeRateListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExchangeRate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ExchangeRateEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ExchangeRate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractValueLineListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractValueLine'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractValueLineEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContractValueLine'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ValueLineCheckEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ValueLineCheck'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContractFinancialsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContractFinancials'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ImplementationProjectListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImplementationProject'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ImplementationProjectEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ImplementationProject'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ManagedServiceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagedService'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ManagedServiceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ManagedService'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CostEntryListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CostEntry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CostEntryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CostEntry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InvoiceBalanceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceBalance'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InvoiceBalanceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/InvoiceBalance'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PaymentRecordedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PaymentRecorded'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CreditNoteIssuedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CreditNoteIssued'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RevenueScheduleEntryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RevenueScheduleEntry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RecogniseDueResultEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RecogniseDueResult'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    FinancialMetricsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FinancialMetrics'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CurrencyExposureEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CurrencyExposure'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    FinancialScenarioListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinancialScenario'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    FinancialScenarioEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FinancialScenario'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PilotListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pilot'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PilotEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Pilot'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PilotCriterionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PilotCriterion'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    UsageLimitListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageLimit'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    UsageLimitEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/UsageLimit'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantUsageEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TenantUsage'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CapacityEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Capacity'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

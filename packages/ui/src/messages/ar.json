@@ -150,5 +150,13 @@
   "ui.toast.dismiss": "إغلاق الرسالة",
   "ui.status.blocked": "محظور",
   "ui.status.executed": "منفّذ",
-  "ui.status.scheduled": "مجدول"
+  "ui.status.scheduled": "مجدول",
+  "ui.status.concluded": "منتهٍ",
+  "ui.status.evaluating": "قيد التقييم",
+  "ui.status.issued": "صادرة",
+  "ui.status.overdue": "متأخرة",
+  "ui.status.paid": "مدفوعة",
+  "ui.status.recognised": "معترف به",
+  "ui.status.running": "جارٍ",
+  "ui.status.void": "ملغاة"
 }

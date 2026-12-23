@@ -97,3 +97,8 @@
 .ga-check { display: block; margin-block: var(--thy-space-1); }
 .ga-filters { display: flex; flex-wrap: wrap; gap: var(--thy-space-3); align-items: flex-end; }
 .ga-warning { color: var(--thy-color-danger); font-weight: var(--thy-font-weight-strong); }
+
+/* M18 money screens: price bands, scenarios, contract money. */
+.ga-band { display: block; white-space: nowrap; }
+.ga-scenario { margin-block-start: var(--thy-space-4); }
+.ga-money { display: flex; flex-direction: column; gap: var(--thy-space-3); margin-block-start: var(--thy-space-3); }

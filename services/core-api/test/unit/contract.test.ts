@@ -23,6 +23,8 @@ import { EditorialController } from '../../src/content/editorial.controller';
 import { PortabilityController } from '../../src/portability/portability.controller';
 import { DeploymentRegistrationsController } from '../../src/portability/registrations.controller';
 import { TenantDeletionsController } from '../../src/portability/tenant-deletions.controller';
+import { FinanceController } from '../../src/global/finance.controller';
+import { CapacityController } from '../../src/commercial/capacity.controller';
 import { ALLOW_STAFF, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
 
 /**
@@ -34,7 +36,7 @@ const contract = parse(readFileSync(join(__dirname, '../../../../packages/contra
 const controllers = [IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController, AccountsController,
   AiController, ContentController, EditorialController, PublishingController, CampaignsController,
   AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
-  TenantDeletionsController];
+  TenantDeletionsController, FinanceController, CapacityController];
 
 interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean; signedIn: boolean }
 

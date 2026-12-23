@@ -12,7 +12,7 @@ export const CORS_ALLOWED_METHODS = ['GET', 'POST', 'PUT', 'PATCH'] as const;
 /** Request headers the contract uses. Content-Type covers application/json bodies. */
 export const CORS_ALLOWED_HEADERS = ['authorization', 'content-type', 'idempotency-key', 'x-request-id', 'x-workspace-id'] as const;
 /** Response headers a web client may read (correlation, created resources, rate limits). */
-export const CORS_EXPOSED_HEADERS = ['X-Request-Id', 'Location', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'WWW-Authenticate'] as const;
+export const CORS_EXPOSED_HEADERS = ['X-Request-Id', 'Location', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'WWW-Authenticate', 'Thyron-Usage-Warning'] as const;
 /** How long a browser may cache a successful preflight. */
 export const CORS_MAX_AGE_SECONDS = 600;
 

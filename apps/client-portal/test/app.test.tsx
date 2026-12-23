@@ -161,3 +161,35 @@ describe('publishing', () => {
     expect(posts[1]!.body).toMatchObject({ content_version_id: VERSION, account_ids: [ACCOUNT], approval_reference: 'ap-1' });
   });
 });
+
+describe('licence and usage (M18)', () => {
+  const CAPACITY = {
+    licences: [{ id: '00000000-0000-4000-8000-000000000111', licence_model: 'perpetual', edition: 'Institutional', licensed_entity: 'Example Ministry', term_start: '2026-01-01',
+      term_end: null, status: 'active', standing: 'perpetual', terms: { users: 5 } }],
+    modules: [{ module_code: 'comms_ops', name: 'Communications operations', enabled: true, licence_id: '00000000-0000-4000-8000-000000000111' }],
+    usage: [
+      { metric: 'institutional_users', period: 'instant', contracted_limit: 5, alert_threshold_pct: 80, hard_limit: true, used: 5, limit_reached: true, alert: true },
+      { metric: 'storage_gb', period: 'instant', contracted_limit: 100, alert_threshold_pct: 80, hard_limit: true, used: 12.3456, limit_reached: false, alert: false },
+    ],
+    api_rate: { requests_per_minute: 600, source: 'deployment_default' },
+  };
+
+  it('a tenant owner sees licences, limits and use, and no price', async () => {
+    const routes = { ...baseRoutes(['tenant_owner']), 'GET /commercial/capacity': () => one(CAPACITY) };
+    renderApp('/settings', routes);
+    expect(await screen.findByRole('heading', { name: 'Licence and usage' })).toBeTruthy();
+    expect(await screen.findByText('Perpetual: does not expire')).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Limits with current use' });
+    expect(within(table).getByText('Institutional users')).toBeTruthy();
+    expect(table.querySelector('[data-usage-state="limitReached"]')).not.toBeNull();
+    expect(screen.getByText(/the deployment’s rate; your licence records none/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/price_|_minor|\bUSD\b/);
+  });
+
+  it('a content creator is not offered the licence view', async () => {
+    const { calls } = renderApp('/settings', baseRoutes(['content_creator']));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Licence and usage' })).toBeNull();
+    expect(calls.some((c) => c.path === '/commercial/capacity')).toBe(false);
+  });
+});

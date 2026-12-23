@@ -7,6 +7,7 @@ import { CurrentPrincipal, Roles } from '../auth/decorators';
 import type { Principal } from '../auth/principal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { DbService, type DbContext } from '../db/db.service';
+import { checkCapacity } from '../commercial/capacity';
 import { envelope } from '../http/envelope';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { ApiProblem, Problems } from '../http/problem';
@@ -174,6 +175,8 @@ export class AccountsController {
     }
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
       const acc = await this.account(c, id);
+      // Refuses before the consent when the licence has no connected account left (migration 0036).
+      if (acc.connection_status !== 'connected') await checkCapacity(c, req.res ?? null, acc.tenant_id, 'connected_accounts', 1);
       const connector = this.connectors.get(acc.platform_code);
       const allowed = connector.defaultScopes;
       const scopes = b.scopes ?? allowed;

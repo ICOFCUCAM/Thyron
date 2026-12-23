@@ -48,6 +48,9 @@ import { TenantsController } from './global/tenants.controller';
 import { METRICS, MetricsRegistry } from './metrics/registry';
 import { ResidencyGuard } from './region/residency';
 import { PartnersController } from './global/partners.controller';
+import { FinanceController } from './global/finance.controller';
+import { CapacityController } from './commercial/capacity.controller';
+import { TenantRateLimitGuard } from './commercial/capacity';
 import { PARTNER_EXPIRY_POOL, PARTNER_EXPIRY_SETTINGS, PartnerExpiryRunner } from './global/partner-expiry.runner';
 
 export interface AppDeps {
@@ -87,7 +90,7 @@ export class AppModule {
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
-        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController],
+        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, FinanceController, CapacityController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -124,6 +127,7 @@ export class AppModule {
         PartnerExpiryRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
+        { provide: APP_GUARD, useClass: TenantRateLimitGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },
       ],
     };
