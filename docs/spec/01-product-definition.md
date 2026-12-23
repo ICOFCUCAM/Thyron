@@ -27,7 +27,7 @@ The core software remains common across all countries. Country-specific differen
 |---|---|
 | Document type | Product and Engineering Baseline |
 | Architecture | Global, Multi-Tenant, Modular, Hybrid |
-| Initial deployment | United States |
+| Initial deployment | The first launch country is chosen by the owner (currently Uganda, [D-32](17-decisions-log.md)); no country is a default. The source named the United States, the first market planned before D-32 |
 | Future deployment | Any supported national jurisdiction |
 | Ownership | Proprietary |
 | Status | Engineering baseline for implementation |
@@ -75,7 +75,7 @@ THYRON should be a global platform that can be used by any nation or system. Thi
 
 THYRON should not be designed as an American political communications platform. It should be a globally deployable communications intelligence infrastructure that any eligible nation, institution, organisation, agency or authorised system can configure and use.
 
-The United States will simply be the first deployment environment.
+The first launch country is chosen by the owner, currently Uganda ([D-32](17-decisions-log.md)); it will simply be the first deployment environment, configured like any other, and no country is a default. (The source named the United States, the first market planned before D-32.)
 
 **One platform. Every nation. Configurable systems.**
 
@@ -86,7 +86,7 @@ The United States will simply be the first deployment environment.
 | Multi-system | Supports different institutional structures |
 | Hybrid | Cloud and private deployment |
 
-THYRON should be a global platform with configurable national environments, not a US application that is later adapted to other countries. The United States is simply its first deployment profile. That decision determines whether the product can eventually serve many national markets through configuration rather than expensive redevelopment.
+THYRON should be a global platform with configurable national environments, not a single-country application that is later adapted to other countries. The first launch country (chosen by the owner, currently Uganda, D-32; the source named the United States) is simply its first deployment profile. That decision determines whether the product can eventually serve many national markets through configuration rather than expensive redevelopment.
 
 A new country should not require a new codebase. It should require a new configuration, regulatory assessment, approved integrations and deployment. That is the difference between building a political communications tool and building a global enterprise platform. (Source B)
 
@@ -124,7 +124,7 @@ Its core purpose is to give an organisation one place to manage its legitimate a
 
 - **Ownership:** proprietary platform.
 - **Architecture:** multi-country, multi-tenant, modular, API-first.
-- **Baseline 1.0 parameters:** initial market United States; hybrid deployment; licensed software plus managed services; scale target 1,000 connected accounts.
+- **Baseline 1.0 parameters:** first launch country chosen by the owner (currently Uganda, D-32; the source named the United States); hybrid deployment; licensed software plus managed services; scale target 1,000 connected accounts.
 
 ### 5.1 What the system supports
 
