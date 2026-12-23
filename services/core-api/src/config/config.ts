@@ -133,6 +133,29 @@ const schema = z.object({
   DATA_EXPORT_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
   DATA_EXPORT_RUN_ON_REQUEST: bool.default(true),
   DATA_EXPORT_PAGE_SIZE: z.coerce.number().int().min(10).max(5000).default(1000),
+  /**
+   * Public-information collectors (M17, migration 0034). Off unless the
+   * deployment turns them on; then the workers fetch only hosts on
+   * COLLECTOR_EGRESS_ALLOWED_HOSTS (exact names, or `*.example.org`), and
+   * only for registry entries approved for the tenant's national environment.
+   */
+  COLLECTORS_ENABLED: bool.default(false),
+  COLLECTOR_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  COLLECTOR_BATCH: z.coerce.number().int().min(1).max(100).default(10),
+  COLLECTOR_EGRESS_ALLOWED_HOSTS: commaList(z.string().regex(/^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/,
+    'must be host names or *.domain patterns, comma-separated, lower case'), 500).optional(),
+  /** The product token robots.txt groups name (`thyron-collector`), a version and, where the deployment publishes one, a contact page. */
+  COLLECTOR_USER_AGENT: z.string().regex(/^thyron-collector\/[0-9][\x20-\x7E]{0,190}$/, 'must start with thyron-collector/<version>').default('thyron-collector/1.0'),
+  COLLECTOR_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(15000),
+  COLLECTOR_MAX_BYTES: z.coerce.number().int().min(1024).max(52428800).default(5242880),
+  COLLECTOR_MAX_REDIRECTS: z.coerce.number().int().min(0).max(10).default(3),
+  /** Development and tests only: plain http, and loopback or private addresses on any port. Refused in production. */
+  COLLECTOR_ALLOW_HTTP: bool.default(false),
+  COLLECTOR_ALLOW_PRIVATE_ADDRESSES: bool.default(false),
+  /** Development and tests only: the platform code (global.platforms) the simulated public-data API answers for. Refused in production. */
+  COLLECTOR_SIMULATED_PLATFORM: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).optional(),
+  /** Object-lock retention of collected content on the s3 evidence store, in days: required there when collectors run. */
+  COLLECTED_CONTENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).optional(),
   /** Deletion after exit (M14; NFR-PO-04): how often the deletion worker looks for due deletions, and the most rows one batch deletes from one table. */
   TENANT_DELETION_INTERVAL_MS: z.coerce.number().int().min(1000).max(86400000).default(3600000),
   TENANT_DELETION_BATCH_SIZE: z.coerce.number().int().min(1).max(10000).default(1000),
@@ -270,6 +293,14 @@ const schema = z.object({
       if (c.NODE_ENV === 'production' && u.protocol !== 'https:') ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'must use https in production' });
     }
   }
+  if (c.COLLECTORS_ENABLED) {
+    if (c.WORKER_DATABASE_URL === undefined) ctx.addIssue({ code: 'custom', path: ['WORKER_DATABASE_URL'], message: 'required when COLLECTORS_ENABLED: collectors run on the workers\' login' });
+    if ((c.COLLECTOR_EGRESS_ALLOWED_HOSTS ?? []).length === 0) ctx.addIssue({ code: 'custom', path: ['COLLECTOR_EGRESS_ALLOWED_HOSTS'], message: 'required when COLLECTORS_ENABLED: the hosts collectors may reach' });
+    if (c.THYRON_PLANE === 'control') ctx.addIssue({ code: 'custom', path: ['COLLECTORS_ENABLED'], message: 'the control plane runs no tenant work: collectors run on data planes' });
+    if (c.EVIDENCE_STORE === 's3' && c.COLLECTED_CONTENT_RETENTION_DAYS === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['COLLECTED_CONTENT_RETENTION_DAYS'], message: 'required for the s3 evidence store when collectors run' });
+    }
+  }
   if (c.EVIDENCE_STORE === 's3') {
     for (const k of ['EVIDENCE_S3_BUCKET', 'EVIDENCE_S3_REGION', 'EVIDENCE_RETENTION_DAYS', 'DATA_EXPORT_RETENTION_DAYS'] as const) {
       if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the s3 evidence store' });
@@ -292,6 +323,10 @@ const schema = z.object({
     if (c.EVIDENCE_STORE !== 's3' && c.THYRON_PLANE !== 'control') ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE'], message: 'must be s3 (object-locked storage) in production' });
     if (c.EVIDENCE_STORE === 's3' && c.EVIDENCE_S3_KMS_KEY_ID === undefined) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_S3_KMS_KEY_ID'], message: 'is required in production' });
     if (c.EVIDENCE_S3_ENDPOINT !== undefined && !c.EVIDENCE_S3_ENDPOINT.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_S3_ENDPOINT'], message: 'must use https in production' });
+    for (const k of ['COLLECTOR_ALLOW_HTTP', 'COLLECTOR_ALLOW_PRIVATE_ADDRESSES'] as const) {
+      if (c[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'is for development and tests only, never production' });
+    }
+    if (c.COLLECTOR_SIMULATED_PLATFORM !== undefined) ctx.addIssue({ code: 'custom', path: ['COLLECTOR_SIMULATED_PLATFORM'], message: 'the simulated platform is for development and tests only' });
   }
 });
 

@@ -18,6 +18,10 @@ import { EVIDENCE_SETTINGS, EVIDENCE_STORE, type EvidenceStore } from './intelli
 import { evidenceStoreFromConfig } from './intelligence/evidence-backends';
 import { IntelligenceController } from './intelligence/intelligence.controller';
 import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
+import { CollectionController } from './intelligence/collection.controller';
+import { COLLECTOR_SETTINGS, COLLECTORS, CollectorService, defaultCollectors } from './intelligence/collectors/collector.service';
+import type { Collector } from './intelligence/collectors/types';
+import { PublicSourcesController } from './national/public-sources.controller';
 import { TENANT_DELETION_SETTINGS, TenantDeletionRunner } from './portability/deletion.runner';
 import { DATA_EXPORT_SETTINGS, DataExportRunner } from './portability/export.runner';
 import { PortabilityController } from './portability/portability.controller';
@@ -66,6 +70,8 @@ export interface AppDeps {
   partnerExpiryPool?: Pool | null;
   /** Prometheus series of this process (M15). Default: a registry of its own. */
   metrics?: MetricsRegistry;
+  /** Public-information collector types (M17, migration 0034). Default: feed, web page and platform API (adapters from configuration). */
+  collectors?: Collector[];
 }
 
 /**
@@ -81,7 +87,7 @@ export class AppModule {
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
-        TenantDeletionsController, PartnersController],
+        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -105,6 +111,9 @@ export class AppModule {
         PublishingRunner,
         { provide: MONITORING_SETTINGS, useValue: { runOnRequest: deps.config.MONITORING_RUN_ON_REQUEST, maintenanceIntervalMs: deps.config.MONITORING_MAINTENANCE_INTERVAL_MS } },
         MonitoringRunner,
+        { provide: COLLECTOR_SETTINGS, useValue: collectorSettings(deps.config) },
+        { provide: COLLECTORS, useValue: deps.collectors ?? defaultCollectors(deps.config.COLLECTOR_SIMULATED_PLATFORM ?? null) },
+        CollectorService,
         { provide: DATA_EXPORT_SETTINGS, useValue: { runOnRequest: deps.config.DATA_EXPORT_RUN_ON_REQUEST, pageSize: deps.config.DATA_EXPORT_PAGE_SIZE } },
         DataExportRunner,
         { provide: TENANT_DELETION_SETTINGS, useValue: { batchSize: deps.config.TENANT_DELETION_BATCH_SIZE } },
@@ -119,6 +128,16 @@ export class AppModule {
       ],
     };
   }
+}
+
+function collectorSettings(c: AppConfig) {
+  return {
+    enabled: c.COLLECTORS_ENABLED,
+    batch: c.COLLECTOR_BATCH,
+    policy: { allowedHosts: c.COLLECTOR_EGRESS_ALLOWED_HOSTS ?? [], userAgent: c.COLLECTOR_USER_AGENT, timeoutMs: c.COLLECTOR_TIMEOUT_MS,
+      maxBytes: c.COLLECTOR_MAX_BYTES, maxRedirects: c.COLLECTOR_MAX_REDIRECTS, allowHttp: c.COLLECTOR_ALLOW_HTTP,
+      allowPrivateAddresses: c.COLLECTOR_ALLOW_PRIVATE_ADDRESSES },
+  };
 }
 
 function vaultFromConfig(c: AppConfig): CredentialVault {

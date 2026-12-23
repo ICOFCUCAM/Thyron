@@ -15,7 +15,8 @@ const UNPROCESSABLE = new Set(['intelligence.outside_authorisation', 'intelligen
   'commercial.transfer_mechanism_required', 'commercial.deployment_mismatch', 'commercial.ai_locations_required', 'commercial.reason_required',
   'compliance.export_scope_invalid', 'compliance.export_format_unsupported', 'compliance.exit_case_invalid',
   'compliance.deletion_too_early', 'compliance.contract_reference_required', 'compliance.key_step_invalid', 'compliance.certificate_invalid',
-  'partner.reason_required', 'partner.arrangement_period', 'partner.notice_invalid', 'partner.customer_environment']);
+  'partner.reason_required', 'partner.arrangement_period', 'partner.notice_invalid', 'partner.customer_environment',
+  'national.public_source_invalid']);
 
 /**
  * Maps database refusals to problems. The database is the last line of

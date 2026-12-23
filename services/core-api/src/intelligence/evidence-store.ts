@@ -9,8 +9,8 @@ export const EVIDENCE_STORE = Symbol('EVIDENCE_STORE');
 export const EVIDENCE_SETTINGS = Symbol('EVIDENCE_SETTINGS');
 export interface EvidenceSettings { maxBytes: number; exportMaxBytes: number }
 
-/** Why an object is stored: evidence (custody, court export) or a file of a data export. Each has its own retention. */
-export type StorePurpose = 'evidence' | 'export';
+/** Why an object is stored: evidence (custody, court export), a file of a data export, or content a collector collected (migration 0034). Each has its own retention. */
+export type StorePurpose = 'evidence' | 'export' | 'collected';
 export interface PutOptions {
   purpose?: StorePurpose;
   /** Place a legal hold on the object at write time (the case or workspace is under a hold in force). */

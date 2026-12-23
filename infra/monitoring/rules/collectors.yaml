@@ -1,0 +1,42 @@
+# THYRON public-information collectors (M17; migration 0034; specification 19
+# §2.1; docs/intelligence/collector-operations.md). The collector worker counts
+# its runs per collector type and national environment. A series never names
+# a tenant, a source or a URL: those are in intelligence.collection_runs and
+# the audit chain, where the runbooks look them up.
+groups:
+  - name: thyron-collector-alerts
+    interval: 1m
+    rules:
+      - alert: ThyronCollectorFailing
+        expr: |
+          (
+            sum by (deployment_id, region, national_environment, collector_type) (increase(thyron_collector_runs_total{outcome="failed"}[1h]))
+            /
+            sum by (deployment_id, region, national_environment, collector_type) (increase(thyron_collector_runs_total[1h]))
+          ) > 0.5
+          and
+          sum by (deployment_id, region, national_environment, collector_type) (increase(thyron_collector_runs_total{outcome="failed"}[1h])) >= 3
+        for: 30m
+        labels:
+          severity: sev3
+          page: "false"
+          team: integration
+          alert_id: THY-MON-34
+        annotations:
+          summary: "More than half the {{ $labels.collector_type }} collection runs in {{ $labels.national_environment }} on {{ $labels.deployment_id }} failed in the last hour"
+          description: "Collection runs end in failure (http_error, timeout, network_error, parse_error, storage_error or internal_error) for more than half of the runs of a collector type in a national environment, at least three in an hour, for 30 min. Monitoring tasks receive nothing from the sources concerned; each failing source backs off (its interval doubled per failure, up to 7 days). The failure reasons are in thyron_collector_failures_total and intelligence.collection_runs."
+          runbook_url: docs/runbooks/collector-failing.md
+
+      - alert: ThyronCollectorSourceRefusing
+        expr: |
+          sum by (deployment_id, region, national_environment, collector_type, reason) (increase(thyron_collector_refusals_total[1h])) > 0
+        for: 0m
+        labels:
+          severity: notice
+          page: "false"
+          team: compliance
+          alert_id: THY-MON-35
+        annotations:
+          summary: "{{ $labels.collector_type }} collection in {{ $labels.national_environment }} on {{ $labels.deployment_id }} was refused ({{ $labels.reason }}) in the last hour"
+          description: "A collector refused to collect, or a source refused it: robots.txt or the page forbids it (robots_disallowed, robots_unreachable), the source denied access (access_denied, rate_limited), the egress policy stopped it (host_not_allowed, redirect_not_allowed, private_address, scheme_not_allowed, port_not_allowed, too_many_redirects), the content broke the entry's limits (oversize, content_type), or no adapter serves the platform (no_platform_adapter). Nothing was collected from that source. The registry entry's terms, robots rules or limits may have changed: compliance reviews it before collection resumes."
+          runbook_url: docs/runbooks/collector-source-refusing.md

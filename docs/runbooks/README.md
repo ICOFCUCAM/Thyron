@@ -68,3 +68,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Edge origin failing its health check](edge-origin-unhealthy.md) | `ThyronEdgeOriginUnhealthy` | THY-MON-29 | SEV2 | platform-on-call |
 | [Control plane without exactly one database writer](control-plane-writer-not-single.md) | `ThyronControlPlaneWriterNotSingle` | THY-MON-30 | SEV2 | platform-on-call |
 | [External metrics API unavailable](metrics-adapter-unavailable.md) | `ThyronMetricsAdapterUnavailable` | THY-MON-31 | SEV3 | platform-on-call |
+| [Public-information collector failing](collector-failing.md) | `ThyronCollectorFailing` | THY-MON-34 | SEV3 | integration |
+| [Public-information collection refused](collector-source-refusing.md) | `ThyronCollectorSourceRefusing` | THY-MON-35 | Notice | compliance |

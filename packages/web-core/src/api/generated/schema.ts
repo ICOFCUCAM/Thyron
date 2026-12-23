@@ -1560,6 +1560,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/national/environments/{environmentId}/public-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public-source registry: list entries
+         * @description A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listPublicSources"];
+        put?: never;
+        /**
+         * Public-source registry: draft an entry
+         * @description A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain. Emits `national.public_source.drafted`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["draftPublicSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/national/environments/{environmentId}/public-sources/{publicSourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public-source registry: read an entry
+         * @description A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getPublicSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Public-source registry: edit a draft or tighten limits
+         * @description A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        patch: operations["editPublicSource"];
+        trace?: never;
+    };
+    "/national/environments/{environmentId}/public-sources/{publicSourceId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Public-source registry: approve, suspend, resume or withdraw
+         * @description A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain. Approve and resume: THYRON super administrators only; the approver is not the author (409 `national.second_person_required`), and an entry whose terms do not permit automated collection is never approved (409 `national.terms_forbid_collection`). Suspending or withdrawing turns collection off on every workspace source linked to it. Emits `national.public_source.approved`, `.suspended` or `.withdrawn`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["reviewPublicSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/national/environments/{environmentId}/rules/{profileId}/withdraw": {
         parameters: {
             query?: never;
@@ -2926,6 +3004,60 @@ export interface paths {
         head?: never;
         /** Update, pause or retire a source */
         patch: operations["updateSource"];
+        trace?: never;
+    };
+    "/intelligence/public-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the approved public sources of the tenant's national registry */
+        get: operations["listRegistrySources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/sources/{sourceId}/collector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a source to a registry entry and turn its collection on or off
+         * @description Collection is off on every source until turned on. The entry must be approved, of the tenant's national environment and of the source's type (409 `intelligence.public_source_not_approved`, `intelligence.source_invalid`); a suspended or withdrawn entry turns collection off. Emits `intelligence.source.collection_enabled` or `.collection_disabled`.
+         */
+        put: operations["setSourceCollector"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/sources/{sourceId}/collection-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the collectors' runs for a source */
+        get: operations["listCollectionRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/intelligence/collection-tasks": {
@@ -5849,6 +5981,217 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+            /**
+             * Format: uuid
+             * @description The national registry entry it is collected from (migration 0034)
+             */
+            readonly public_source_id?: string | null;
+            /** @description Whether the collectors collect it; off until an administrator turns it on */
+            readonly collection_enabled?: boolean;
+            /** Format: uuid */
+            readonly collection_enabled_by?: string | null;
+            /** Format: date-time */
+            readonly collection_enabled_at?: string | null;
+        };
+        /** @description Drafted; approved separately. No entry exists by default: sources are data. */
+        PublicSourceCreate: {
+            code: string;
+            name: string;
+            publisher: string;
+            /**
+             * Format: uri
+             * @description The feed, page or API endpoint (https; http only in development)
+             */
+            endpoint_url: string;
+            /** @description The hosts the collector may reach for this source; the endpoint's host must be one of them */
+            allowed_hosts: string[];
+            /** @description The law or instrument under which the source may be collected */
+            legal_basis: string;
+            /** @description Where the source's terms of use are, and what they say about automated access */
+            terms_reference: string;
+            /** @description Whether the terms permit automated collection; an entry is approved only if they do */
+            terms_permit_automated: boolean;
+            /** Format: date */
+            terms_reviewed_on: string;
+            /** @description BCP 47 language tag */
+            language?: string | null;
+            /**
+             * @description Admiralty reliability baseline
+             * @enum {string}
+             */
+            reliability: "A" | "B" | "C" | "D" | "E" | "F";
+            /** @description Admiralty credibility given to its observations */
+            credibility_baseline: number;
+            min_interval_seconds: number;
+            max_requests_per_hour: number;
+            max_bytes?: number | null;
+            /** @enum {string} */
+            source_type: "public_web" | "news_media" | "official_platform_api" | "public_social_post" | "licensed_feed" | "partner_feed";
+            /** @enum {string} */
+            collector_type: "feed" | "web_page" | "platform_api";
+            /** @description For a platform API: the platform (global.platforms) */
+            platform_code?: string | null;
+            /** @description Why; stored with the configuration version and in the platform audit chain */
+            reason: string;
+        };
+        /** @description A draft may change; once reviewed, an entry is never edited (409 `national.immutable`) and its limits can only be made stricter (409 `national.limits_relaxed`). */
+        PublicSourceUpdate: {
+            name?: string;
+            publisher?: string;
+            /**
+             * Format: uri
+             * @description The feed, page or API endpoint (https; http only in development)
+             */
+            endpoint_url?: string;
+            /** @description The hosts the collector may reach for this source; the endpoint's host must be one of them */
+            allowed_hosts?: string[];
+            /** @description The law or instrument under which the source may be collected */
+            legal_basis?: string;
+            /** @description Where the source's terms of use are, and what they say about automated access */
+            terms_reference?: string;
+            /** @description Whether the terms permit automated collection; an entry is approved only if they do */
+            terms_permit_automated?: boolean;
+            /** Format: date */
+            terms_reviewed_on?: string;
+            /** @description BCP 47 language tag */
+            language?: string | null;
+            /**
+             * @description Admiralty reliability baseline
+             * @enum {string}
+             */
+            reliability?: "A" | "B" | "C" | "D" | "E" | "F";
+            /** @description Admiralty credibility given to its observations */
+            credibility_baseline?: number;
+            min_interval_seconds?: number;
+            max_requests_per_hour?: number;
+            max_bytes?: number | null;
+            /** @description Why; stored with the configuration version and in the platform audit chain */
+            reason: string;
+        };
+        PublicSourceReview: {
+            /** @enum {string} */
+            decision: "approve" | "suspend" | "resume" | "withdraw";
+            /** @description Why; stored with the configuration version and in the platform audit chain */
+            reason: string;
+        };
+        PublicSource: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly environment_id: string;
+            code: string;
+            name: string;
+            publisher?: string;
+            /**
+             * Format: uri
+             * @description The feed, page or API endpoint (https; http only in development)
+             */
+            endpoint_url: string;
+            /** @description The hosts the collector may reach for this source; the endpoint's host must be one of them */
+            allowed_hosts: string[];
+            /** @description The law or instrument under which the source may be collected */
+            legal_basis?: string;
+            /** @description Where the source's terms of use are, and what they say about automated access */
+            terms_reference?: string;
+            /** @description Whether the terms permit automated collection; an entry is approved only if they do */
+            terms_permit_automated?: boolean;
+            /** Format: date */
+            terms_reviewed_on?: string;
+            /** @description BCP 47 language tag */
+            language?: string | null;
+            /**
+             * @description Admiralty reliability baseline
+             * @enum {string}
+             */
+            reliability?: "A" | "B" | "C" | "D" | "E" | "F";
+            /** @description Admiralty credibility given to its observations */
+            credibility_baseline?: number;
+            min_interval_seconds?: number;
+            max_requests_per_hour?: number;
+            max_bytes?: number | null;
+            /** @enum {string} */
+            source_type: "public_web" | "news_media" | "official_platform_api" | "public_social_post" | "licensed_feed" | "partner_feed";
+            /** @enum {string} */
+            collector_type: "feed" | "web_page" | "platform_api";
+            platform_code?: string | null;
+            /** @enum {string} */
+            readonly status: "draft" | "approved" | "suspended" | "withdrawn";
+            readonly status_reason?: string | null;
+            /** Format: uuid */
+            readonly created_by?: string | null;
+            /** Format: uuid */
+            readonly approved_by?: string | null;
+            /** Format: date-time */
+            readonly approved_at?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        /** @description An approved entry of the national registry of the tenant's environment. */
+        RegistrySource: {
+            /** Format: uuid */
+            readonly id: string;
+            code: string;
+            name: string;
+            publisher?: string;
+            /** @enum {string} */
+            source_type: "public_web" | "news_media" | "official_platform_api" | "public_social_post" | "licensed_feed" | "partner_feed";
+            /** @enum {string} */
+            collector_type: "feed" | "web_page" | "platform_api";
+            endpoint_url?: string;
+            platform_code?: string | null;
+            legal_basis?: string;
+            terms_reference?: string;
+            /** Format: date */
+            terms_reviewed_on?: string;
+            /** @description BCP 47 language tag */
+            language?: string | null;
+            /** @enum {string} */
+            reliability?: "A" | "B" | "C" | "D" | "E" | "F";
+            credibility_baseline?: number;
+            min_interval_seconds?: number;
+            max_requests_per_hour?: number;
+            /** @enum {string} */
+            status: "approved";
+            /** Format: date-time */
+            approved_at?: string | null;
+        };
+        SourceCollectorSet: {
+            /**
+             * Format: uuid
+             * @description The registry entry; required the first time, never changed afterwards
+             */
+            public_source_id?: string;
+            enabled: boolean;
+            reason: string;
+        };
+        CollectionRun: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            source_id: string;
+            /** Format: uuid */
+            public_source_id?: string;
+            /** @enum {string} */
+            collector_type?: "feed" | "web_page" | "platform_api";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string;
+            /** @enum {string} */
+            outcome: "collected" | "not_modified" | "refused" | "failed";
+            /** @description Why a run was refused or failed, e.g. robots_disallowed, host_not_allowed, oversize, content_type, http_error */
+            reason_code?: string | null;
+            http_status?: number | null;
+            bytes?: number;
+            requests?: number;
+            items_seen?: number;
+            items_new?: number;
+            items_duplicate?: number;
+            items_unmatched?: number;
+            alerts_raised?: number;
+            detail?: string | null;
         };
         /** @description The closed query vocabulary (ADR-0032; I-018). Nothing else can be asked for, so no voter or persuasion profile can be. */
         CollectionQuery: {
@@ -7555,6 +7898,14 @@ export interface components {
             data: components["schemas"]["JurisdictionProfile"];
             meta: components["schemas"]["Meta"];
         };
+        PublicSourceListEnvelope: {
+            data: components["schemas"]["PublicSource"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PublicSourceEnvelope: {
+            data: components["schemas"]["PublicSource"];
+            meta: components["schemas"]["Meta"];
+        };
         ClientCreatedEnvelope: {
             data: components["schemas"]["ClientCreated"];
             meta: components["schemas"]["Meta"];
@@ -7781,6 +8132,14 @@ export interface components {
         };
         SourceListEnvelope: {
             data: components["schemas"]["Source"][];
+            meta: components["schemas"]["Meta"];
+        };
+        RegistrySourceListEnvelope: {
+            data: components["schemas"]["RegistrySource"][];
+            meta: components["schemas"]["Meta"];
+        };
+        CollectionRunListEnvelope: {
+            data: components["schemas"]["CollectionRun"][];
             meta: components["schemas"]["Meta"];
         };
         CollectionTaskEnvelope: {
@@ -11420,6 +11779,203 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listPublicSources: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter by status */
+                status?: "draft" | "approved" | "suspended" | "withdrawn";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSourceListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    draftPublicSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicSourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSourceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPublicSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                environmentId: string;
+                publicSourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSourceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    editPublicSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                environmentId: string;
+                publicSourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicSourceUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSourceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    reviewPublicSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                environmentId: string;
+                publicSourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicSourceReview"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSourceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     withdrawJurisdictionProfile: {
         parameters: {
             query?: never;
@@ -15046,6 +15602,126 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listRegistrySources: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrySourceListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setSourceCollector: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceCollectorSet"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listCollectionRuns: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionRunListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };

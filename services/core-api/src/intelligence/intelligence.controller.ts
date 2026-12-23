@@ -52,7 +52,8 @@ const AlertUpdate = z.strictObject({
 const AUTH = `a.id, a.workspace_id, a.reference, a.legal_basis, a.issuing_authority, a.purpose, a.permitted_modules, a.permits_individuals, a.subject_scope,
   a.valid_from, a.valid_until, a.volume_threshold, a.status, a.recorded_by, a.verified_by, a.verified_at, a.verification_note, a.revoked_by, a.revoked_at,
   a.revoke_reason, a.expired_at, a.document_ref, a.created_at`;
-const SOURCE = 's.id, s.workspace_id, s.source_type, s.name, s.access_terms, s.reliability, s.status, s.created_by, s.created_at, s.updated_at';
+const SOURCE = `s.id, s.workspace_id, s.source_type, s.name, s.access_terms, s.reliability, s.status, s.created_by, s.created_at, s.updated_at,
+  s.public_source_id, s.collection_enabled, s.collection_enabled_by, s.collection_enabled_at`;
 const TASK = `t.id, t.workspace_id, t.module_code, t.purpose, t.query_definition, t.targets_individuals, t.authorisation_id, t.starts_at, t.ends_at, t.status,
   t.created_by, t.created_at, t.activated_by, t.activated_at, t.stopped_by, t.stopped_at, t.stop_reason, t.ended_at`;
 const ALERT = `l.id, l.workspace_id, l.module_code, l.severity, l.title, l.observation_id, l.indicator_id, l.generated_by, l.rule_code, l.collection_task_id,

@@ -159,6 +159,19 @@ series instead.
 | `pg_replication_is_replica` | gauge | `instance`, `deployment_id`, `region` | third-party | postgres_exporter (1 when `pg_is_in_recovery()`), one exporter per control-plane region's database, writer and replicas alike (THY-MON-30) |
 | `aggregator_unavailable_apiservice` | gauge | `name`, `deployment_id`, `region` | third-party | kube-apiserver: 1 while an aggregated API (here `v1beta1.external.metrics.k8s.io`, the Prometheus adapter) is unavailable (THY-MON-31) |
 
+### Public-information collectors (M17)
+
+Emitted by core-api's collector worker (`src/intelligence/collectors/collector.service.ts`, migration 0034) after every run. `collector_type` is `feed`, `web_page` or `platform_api`; `national_environment` is the tenant's environment. No series names a tenant, source or URL.
+
+| Metric | Type | Labels | Status | Source and notes |
+|---|---|---|---|---|
+| `thyron_collector_runs_total` | counter | `collector_type`, `outcome` (`collected`, `not_modified`, `refused`, `failed`), `deployment_id`, `region`, `national_environment` | emitted | One per run of a source (THY-MON-34) |
+| `thyron_collector_refusals_total` | counter | `collector_type`, `reason` (`host_not_allowed`, `scheme_not_allowed`, `port_not_allowed`, `private_address`, `redirect_not_allowed`, `too_many_redirects`, `robots_disallowed`, `robots_unreachable`, `access_denied`, `rate_limited`, `oversize`, `content_type`, `no_platform_adapter`), `deployment_id`, `region`, `national_environment` | emitted | Refused runs by reason (THY-MON-35) |
+| `thyron_collector_failures_total` | counter | `collector_type`, `reason` (`http_error`, `timeout`, `network_error`, `parse_error`, `storage_error`, `internal_error`), `deployment_id`, `region`, `national_environment` | emitted | Failed runs by reason (diagnosis of THY-MON-34) |
+| `thyron_collector_items_total` | counter | `collector_type`, `result` (`new`, `duplicate`, `unmatched`), `deployment_id`, `region`, `national_environment` | emitted | Items read: new observations, already collected for every matching task, or matching no active task |
+| `thyron_collector_bytes_total` | counter | `collector_type`, `deployment_id`, `region`, `national_environment` | emitted | Bytes received, robots.txt included |
+| `thyron_collector_last_success_timestamp_seconds` | gauge | `collector_type`, `deployment_id`, `region`, `national_environment` | emitted | When a run last collected or found the source unchanged |
+
 ### Hybrid link
 
 Emitted by `services/hybrid-link` (spec 10 §2, ADR-0035). The gateway runs

@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { AiRunner } from './ai/runner';
 import { PublishingRunner } from './publishing/runner';
 import { MonitoringRunner } from './intelligence/monitoring.runner';
+import { CollectorService } from './intelligence/collectors/collector.service';
 import { TenantDeletionRunner } from './portability/deletion.runner';
 import { DataExportRunner } from './portability/export.runner';
 import { PartnerExpiryRunner } from './global/partner-expiry.runner';
@@ -58,6 +59,8 @@ async function main() {
   runner.start(config.AI_RUNNER_INTERVAL_MS);
   app.get(PublishingRunner).start(config.PUBLISHING_INTERVAL_MS);
   app.get(MonitoringRunner).start(config.MONITORING_INTERVAL_MS);
+  // Public-information collectors (M17): only where COLLECTORS_ENABLED and the workers have their login.
+  app.get(CollectorService).start(config.COLLECTOR_INTERVAL_MS);
   app.get(DataExportRunner).start(config.DATA_EXPORT_INTERVAL_MS);
   app.get(TenantDeletionRunner).start(config.TENANT_DELETION_INTERVAL_MS);
   const partnerExpiry = app.get(PartnerExpiryRunner);

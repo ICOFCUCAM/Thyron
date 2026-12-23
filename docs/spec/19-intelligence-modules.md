@@ -100,7 +100,7 @@ See migrations 0011 and 0012, `database/tests/08_own_mention_addon.sql`, and the
 1. A workspace administrator registers each source with its access terms; sources whose terms do not permit the intended use are not registered ◆.
 2. An analyst creates a `collection_task` with a written `purpose`, a `query_definition` (topics, keywords, languages, regions) and an end date. Topic- and narrative-level tasks have `targets_individuals = false`.
 3. On activation the database checks the module licence (G-2) and, if the task targets individuals, the legal authorisation (G-3).
-4. Collectors fetch through official APIs or licensed feeds only, and write `observations` with a content hash, language, credibility and retention date.
+4. Collectors fetch through official APIs or licensed feeds only, and write `observations` with a content hash, language, credibility and retention date. Since M17 the public-information collectors do this for sources linked to an approved entry of the national registry of public sources ([§2.1](#21-public-information-collectors-m17)).
 5. The Monitoring agent clusters observations into topics and narratives and proposes `alerts`; analysts acknowledge, escalate or dismiss them.
 6. Aggregate results feed `analytics.snapshots` (topic volume, sentiment, reach by region) and scheduled reports.
 7. The task ends on its end date; observations are deleted or anonymised at `retention_until`.
@@ -114,6 +114,37 @@ See migrations 0011 and 0012, `database/tests/08_own_mention_addon.sql`, and the
 **Outputs.** Topic and narrative dashboards; daily or weekly briefings; alerts; exportable reports with source citations.
 
 **Metrics ◆.** Observation freshness (NFR-PF-12); share of observations with a reliability grade; alert precision (share not dismissed as false positive); time from observation to alert.
+
+### 2.1 Public-information collectors (M17)
+
+Implemented in M17 (migration 0034, `services/core-api/src/intelligence/collectors/`). Operations: [collector operations guide](../intelligence/collector-operations.md).
+
+**National registry of public sources** (`national.public_sources`). Each national environment keeps its own list of the public sources that may be collected. An entry records the publisher, the source and collector types, the endpoint and the hosts the collector may reach for it, the **legal basis**, the **terms-of-use reference** and whether the terms permit automated collection, when they were reviewed, the language, the admiralty reliability and credibility baseline ([§10](#10-source-reliability-and-information-credibility)), the minimum interval between runs, the maximum requests per hour and an optional size limit. No entry exists by default and no source, platform or country is built in: sources are data.
+
+- A national administrator (or a THYRON super administrator) drafts an entry; a THYRON super administrator who is not its author approves it. An entry whose terms do not permit automated collection is never approved (`national.terms_forbid_collection`).
+- Once reviewed, an entry is never edited (`national.immutable`), and its limits can only become stricter (`national.limits_relaxed`); a moved source is a new entry. Suspension and withdrawal take a reason; withdrawal is final.
+- Suspending or withdrawing an entry turns collection off at once on every workspace source linked to it, in every tenant of the environment.
+- Customers see the approved entries of their own environment (`GET /intelligence/public-sources`); staff manage them under `/national/environments/{environmentId}/public-sources`. Every change is audited in the platform chain and announced (`national.public_source.*`).
+
+**Collection switch.** A workspace source (`intelligence.sources`) is registered with collection off. A workspace administrator links it to an approved registry entry of the same type in the tenant's environment and turns collection on (`PUT /intelligence/sources/{sourceId}/collector`, with a reason; audited, `intelligence.source.collection_enabled` / `_disabled`). The link never changes once made. A paused or retired source stops collecting.
+
+**Scheduling.** A source is collected only while it is switched on, its entry approved, its tenant and environment active, and its workspace has an active, in-period collection task (other than own-mention monitoring) of an entitled module. The worker claims due sources (`intelligence.claim_due_sources`) and moves each one's next run on by the entry's interval before fetching, so two workers never collect the same source. A failure doubles the interval (at most 7 days) until a run succeeds.
+
+**Collector types.** Each behind one interface (`Collector`):
+
+| Type | Reads | Rules |
+|---|---|---|
+| `feed` | RSS 2.0, RSS 1.0 (RDF) and Atom feeds | robots.txt honoured; document types and entities refused; conditional requests (ETag, Last-Modified) |
+| `web_page` | One official page per entry: its title, language, publication time and main text | robots.txt honoured; a page whose `robots` meta forbids archiving is not collected; no crawling, no links followed |
+| `platform_api` | A platform's public API through an adapter (`PlatformPublicApi`) | Only adapters the deployment configures; none exists for a real platform until its registration is agreed. A simulated adapter serves development and tests |
+
+**Egress.** The collector reaches only hosts on the deployment's allow-list (`COLLECTOR_EGRESS_ALLOWED_HOSTS`, no default) **and** the entry's own hosts, over https on the standard port; every redirect is checked again (at most `COLLECTOR_MAX_REDIRECTS`), names are resolved once and the connection pinned to the checked address, and private, loopback, link-local and other reserved addresses are refused. Responses must be of the type the collector reads, uncompressed and within the size limit (the entry's, capped by `COLLECTOR_MAX_BYTES`); one deadline covers the whole exchange. The collector identifies itself as `thyron-collector/…` and keeps to the entry's hourly request limit. robots.txt is read once a day per origin under RFC 9309: a missing file (4xx) allows all, an unreachable one (5xx, network) refuses the run.
+
+**What is kept.** Each item is normalised into a canonical document (`thyron.collected/1`) and stored in the evidence store (purpose `collected`, write-once, its own retention `COLLECTED_CONTENT_RETENTION_DAYS`). It becomes an observation of every active task it matches (topics, keywords, subjects as whole words; languages), with the entry's credibility, a summary of at most 300 characters with e-mail addresses and phone numbers redacted, and `contains_personal_data` set when it holds an e-mail address, a phone number or comes from a person's account. The same item is recorded once per task (deduplication by content hash). Collected text is data: it is never executed or followed as an instruction (I-014). Person-level tasks remain under §8, and the threshold alert ALR-09 is raised as for any observation.
+
+**Records and alerts.** Each run is kept in `intelligence.collection_runs` (append-only: outcome, reason code, HTTP status, bytes, requests, items seen, new, duplicate, unmatched, alerts) and audited in the tenant's chain (`intelligence.collection.run`); refusals and failures are announced (`intelligence.collector.refused`, `.failed`). Metrics `thyron_collector_*` carry the collector type and national environment only. Alerts THY-MON-34 (collector failing) and THY-MON-35 (collection refused) ([23 §3.2](23-operations.md)).
+
+**Not yet decided** (owner): which sources come first in each environment; which platforms, under which registrations; the production allow-list and retention; whether the registry travels with the national configuration package.
 
 ---
 
@@ -375,7 +406,7 @@ Paths follow F's style ([07 §2](07-api-contracts.md)). **Implemented in M9 part
 
 ### 11.2 Events ◆
 
-Implemented in M9 part 1: `intelligence.authorisation.activated`, `.revoked` and `.expired`, `intelligence.collection.started`, `.stopped` and `.refused`, `intelligence.alert.raised`. Implemented in M9 part 2: `intelligence.case.opened` and `.status_changed`, `intelligence.finding.released` and `.withdrawn`, `intelligence.evidence.registered` and `.integrity_failed`, `intelligence.case.exported`. Implemented in M9 part 3: `incident.declared`, `incident.severity.changed` and `incident.closed`. Specified: `intelligence.authorisation.activated`, `intelligence.authorisation.expired`, `intelligence.collection.refused`, `intelligence.alert.raised`, `intelligence.case.opened`, `intelligence.finding.released`, `intelligence.evidence.registered`, `intelligence.evidence.integrity_failed`, `incident.declared`, `incident.severity.changed`, `incident.closed`. They are written to `events.outbox` in the same transaction as the change ([05 §4](05-technical-architecture.md#4-event-architecture-source-f)).
+Implemented in M9 part 1: `intelligence.authorisation.activated`, `.revoked` and `.expired`, `intelligence.collection.started`, `.stopped` and `.refused`, `intelligence.alert.raised`. Implemented in M9 part 2: `intelligence.case.opened` and `.status_changed`, `intelligence.finding.released` and `.withdrawn`, `intelligence.evidence.registered` and `.integrity_failed`, `intelligence.case.exported`. Implemented in M9 part 3: `incident.declared`, `incident.severity.changed` and `incident.closed`. Implemented in M17: `national.public_source.drafted`, `.approved`, `.suspended` and `.withdrawn`, `intelligence.source.collection_enabled` and `.collection_disabled`, `intelligence.collector.refused` and `.failed`. Specified: `intelligence.authorisation.activated`, `intelligence.authorisation.expired`, `intelligence.collection.refused`, `intelligence.alert.raised`, `intelligence.case.opened`, `intelligence.finding.released`, `intelligence.evidence.registered`, `intelligence.evidence.integrity_failed`, `incident.declared`, `incident.severity.changed`, `incident.closed`. They are written to `events.outbox` in the same transaction as the change ([05 §4](05-technical-architecture.md#4-event-architecture-source-f)).
 
 ---
 

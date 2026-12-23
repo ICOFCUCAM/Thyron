@@ -575,7 +575,56 @@ S['SourceUpdate'] = obj({'name': T('text', maxLength=200), 'access_terms': T('te
     'status': E('active', 'paused', 'retired')}, (), 'A retired source is final; its type and workspace never change.')
 S['Source'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'source_type': E(*SOURCE_TYPES), 'name': T('text'), 'access_terms': T('text'),
     'reliability': E('A', 'B', 'C', 'D', 'E', 'F'), 'status': E('active', 'paused', 'retired'), 'created_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts')),
-    'updated_at': RO(T('ts'))}, ['id', 'workspace_id', 'source_type', 'name', 'access_terms', 'reliability', 'status'])
+    'updated_at': RO(T('ts')),
+    'public_source_id': RO(NUL(T('uuid', description='The national registry entry it is collected from (migration 0034)'))),
+    'collection_enabled': RO(T('bool', description='Whether the collectors collect it; off until an administrator turns it on')),
+    'collection_enabled_by': RO(NUL(T('uuid'))), 'collection_enabled_at': RO(NUL(T('ts')))},
+    ['id', 'workspace_id', 'source_type', 'name', 'access_terms', 'reliability', 'status'])
+# Public-information collectors (M17, migration 0034).
+PUBLIC_SOURCE_TYPES = ('public_web', 'news_media', 'official_platform_api', 'public_social_post', 'licensed_feed', 'partner_feed')
+COLLECTOR_TYPES = ('feed', 'web_page', 'platform_api')
+HOSTS = {'type': 'array', 'minItems': 1, 'maxItems': 10, 'items': T('text', pattern='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$'),
+         'description': 'The hosts the collector may reach for this source; the endpoint\'s host must be one of them'}
+PS_FIELDS = {
+    'name': T('text', minLength=2, maxLength=200), 'publisher': T('text', minLength=2, maxLength=200),
+    'endpoint_url': T('text', format='uri', maxLength=2000, description='The feed, page or API endpoint (https; http only in development)'),
+    'allowed_hosts': HOSTS,
+    'legal_basis': T('text', minLength=5, maxLength=1000, description='The law or instrument under which the source may be collected'),
+    'terms_reference': T('text', minLength=5, maxLength=1000, description='Where the source\'s terms of use are, and what they say about automated access'),
+    'terms_permit_automated': T('bool', description='Whether the terms permit automated collection; an entry is approved only if they do'),
+    'terms_reviewed_on': T('date'), 'language': NUL(T('lang')), 'reliability': E('A', 'B', 'C', 'D', 'E', 'F', description='Admiralty reliability baseline'),
+    'credibility_baseline': T('int', minimum=1, maximum=6, description='Admiralty credibility given to its observations'),
+    'min_interval_seconds': T('int', minimum=60, maximum=604800), 'max_requests_per_hour': T('int', minimum=1, maximum=120),
+    'max_bytes': NUL(T('int', minimum=1024, maximum=52428800)),
+}
+S['PublicSourceCreate'] = obj({'code': T('text', pattern='^[a-z0-9][a-z0-9_.-]{1,62}$'), **{k: v for k, v in PS_FIELDS.items()},
+    'source_type': E(*PUBLIC_SOURCE_TYPES), 'collector_type': E(*COLLECTOR_TYPES),
+    'platform_code': NUL(T('text', pattern='^[a-z][a-z0-9_]{1,40}$', description='For a platform API: the platform (global.platforms)')),
+    'reason': CHANGE_REASON},
+    ['code', 'name', 'publisher', 'source_type', 'collector_type', 'endpoint_url', 'allowed_hosts', 'legal_basis', 'terms_reference', 'terms_permit_automated',
+     'terms_reviewed_on', 'reliability', 'credibility_baseline', 'min_interval_seconds', 'max_requests_per_hour', 'reason'],
+    'Drafted; approved separately. No entry exists by default: sources are data.')
+S['PublicSourceUpdate'] = obj({**PS_FIELDS, 'reason': CHANGE_REASON}, ['reason'],
+    'A draft may change; once reviewed, an entry is never edited (409 `national.immutable`) and its limits can only be made stricter (409 `national.limits_relaxed`).')
+S['PublicSourceReview'] = obj({'decision': E('approve', 'suspend', 'resume', 'withdraw'), 'reason': CHANGE_REASON}, ['decision', 'reason'])
+S['PublicSource'] = obj({'id': RO(T('uuid')), 'environment_id': RO(T('uuid')), 'code': T('text'), **PS_FIELDS, 'source_type': E(*PUBLIC_SOURCE_TYPES),
+    'collector_type': E(*COLLECTOR_TYPES), 'platform_code': NUL(T('text')),
+    'status': RO(E('draft', 'approved', 'suspended', 'withdrawn')), 'status_reason': RO(NUL(T('text'))), 'created_by': RO(NUL(T('uuid'))),
+    'approved_by': RO(NUL(T('uuid'))), 'approved_at': RO(NUL(T('ts'))), 'created_at': RO(T('ts')), 'updated_at': RO(T('ts'))},
+    ['id', 'environment_id', 'code', 'name', 'source_type', 'collector_type', 'endpoint_url', 'allowed_hosts', 'status'])
+S['RegistrySource'] = obj({'id': RO(T('uuid')), 'code': T('text'), 'name': T('text'), 'publisher': T('text'), 'source_type': E(*PUBLIC_SOURCE_TYPES),
+    'collector_type': E(*COLLECTOR_TYPES), 'endpoint_url': T('text'), 'platform_code': NUL(T('text')), 'legal_basis': T('text'), 'terms_reference': T('text'),
+    'terms_reviewed_on': T('date'), 'language': NUL(T('lang')), 'reliability': E('A', 'B', 'C', 'D', 'E', 'F'), 'credibility_baseline': T('int'),
+    'min_interval_seconds': T('int'), 'max_requests_per_hour': T('int'), 'status': E('approved'), 'approved_at': NUL(T('ts'))},
+    ['id', 'code', 'name', 'source_type', 'collector_type', 'status'], 'An approved entry of the national registry of the tenant\'s environment.')
+S['SourceCollectorSet'] = obj({'public_source_id': T('uuid', description='The registry entry; required the first time, never changed afterwards'),
+    'enabled': T('bool'), 'reason': T('text', minLength=5, maxLength=500)}, ['enabled', 'reason'])
+S['CollectionRun'] = obj({'id': RO(T('uuid')), 'source_id': T('uuid'), 'public_source_id': T('uuid'), 'collector_type': E(*COLLECTOR_TYPES),
+    'started_at': T('ts'), 'finished_at': T('ts'), 'outcome': E('collected', 'not_modified', 'refused', 'failed'),
+    'reason_code': NUL(T('text', description='Why a run was refused or failed, e.g. robots_disallowed, host_not_allowed, oversize, content_type, http_error')),
+    'http_status': NUL(T('int')), 'bytes': T('int'), 'requests': T('int'), 'items_seen': T('int'), 'items_new': T('int'), 'items_duplicate': T('int'),
+    'items_unmatched': T('int'), 'alerts_raised': T('int'), 'detail': NUL(T('text'))},
+    ['id', 'source_id', 'outcome', 'started_at', 'finished_at'])
 QTERMS = {'type': 'array', 'items': T('text', maxLength=200), 'minItems': 1, 'maxItems': 100}
 S['CollectionQuery'] = {'type': 'object', 'additionalProperties': False,
     'properties': {'topics': QTERMS, 'keywords': QTERMS, 'languages': QTERMS, 'regions': QTERMS,
@@ -1270,6 +1319,23 @@ op('post', '/national/environments/{environmentId}/rules/{profileId}/submit', 's
 op('post', '/national/environments/{environmentId}/rules/{profileId}/review', 'reviewJurisdictionProfile', 'Rules registry: approve or return', 'National',
    ['platform_super_admin'], body='JurisdictionProfileReview', resp='JurisdictionProfile', ws=False, staff=True, source=M3,
    desc='Emits `national.rules.approved` and `national.configuration.updated` on approval.')
+PS_NOTE = NAT_NOTE + ' Every change is audited in the platform chain.'
+op('get', '/national/environments/{environmentId}/public-sources', 'listPublicSources', 'Public-source registry: list entries', 'National', NAT_READ,
+   lst=True, resp='PublicSource', ws=False, staff=True, source='editor (M17)', desc=PS_NOTE,
+   query=[q('status', E('draft', 'approved', 'suspended', 'withdrawn'), 'Filter by status')])
+op('post', '/national/environments/{environmentId}/public-sources', 'draftPublicSource', 'Public-source registry: draft an entry', 'National', NAT_EDIT,
+   body='PublicSourceCreate', resp='PublicSource', status='201', ws=False, staff=True, source='editor (M17)',
+   desc=PS_NOTE + ' Emits `national.public_source.drafted`.')
+op('get', '/national/environments/{environmentId}/public-sources/{publicSourceId}', 'getPublicSource', 'Public-source registry: read an entry', 'National',
+   NAT_READ, resp='PublicSource', ws=False, staff=True, source='editor (M17)', desc=PS_NOTE)
+op('patch', '/national/environments/{environmentId}/public-sources/{publicSourceId}', 'editPublicSource', 'Public-source registry: edit a draft or tighten limits',
+   'National', NAT_EDIT, body='PublicSourceUpdate', resp='PublicSource', ws=False, staff=True, source='editor (M17)', desc=PS_NOTE)
+op('post', '/national/environments/{environmentId}/public-sources/{publicSourceId}/review', 'reviewPublicSource',
+   'Public-source registry: approve, suspend, resume or withdraw', 'National', NAT_EDIT, body='PublicSourceReview', resp='PublicSource', ws=False, staff=True,
+   source='editor (M17)',
+   desc=PS_NOTE + ' Approve and resume: THYRON super administrators only; the approver is not the author (409 `national.second_person_required`), and an entry '
+        'whose terms do not permit automated collection is never approved (409 `national.terms_forbid_collection`). Suspending or withdrawing turns '
+        'collection off on every workspace source linked to it. Emits `national.public_source.approved`, `.suspended` or `.withdrawn`.')
 op('post', '/national/environments/{environmentId}/rules/{profileId}/withdraw', 'withdrawJurisdictionProfile', 'Rules registry: withdraw a profile', 'National',
    NAT_EDIT, body='ChangeReason', resp='JurisdictionProfile', ws=False, staff=True, source=M3,
    desc=NAT_NOTE + ' A national administrator may withdraw only drafts; approved rules are withdrawn by a THYRON super administrator.')
@@ -1487,6 +1553,15 @@ op('get', '/intelligence/sources', 'listSources', 'List sources', 'Intelligence'
    lst=True, resp='Source', source='19 section 11.1')
 op('patch', '/intelligence/sources/{sourceId}', 'updateSource', 'Update, pause or retire a source', 'Intelligence', ['client_admin', 'tenant_owner'], body='SourceUpdate',
    resp='Source', source='editor (ADR-0032)')
+op('get', '/intelligence/public-sources', 'listRegistrySources', 'List the approved public sources of the tenant\'s national registry', 'Intelligence',
+   ['client_admin', 'tenant_owner', 'case_investigator', 'analyst', 'compliance_officer'], lst=True, resp='RegistrySource', source='editor (M17)')
+op('put', '/intelligence/sources/{sourceId}/collector', 'setSourceCollector', 'Link a source to a registry entry and turn its collection on or off',
+   'Intelligence', ['client_admin', 'tenant_owner'], body='SourceCollectorSet', resp='Source', errors=('400', '401', '403', '404', '409', '429'),
+   desc='Collection is off on every source until turned on. The entry must be approved, of the tenant\'s national environment and of the source\'s type '
+        '(409 `intelligence.public_source_not_approved`, `intelligence.source_invalid`); a suspended or withdrawn entry turns collection off. '
+        'Emits `intelligence.source.collection_enabled` or `.collection_disabled`.', source='editor (M17)')
+op('get', '/intelligence/sources/{sourceId}/collection-runs', 'listCollectionRuns', 'List the collectors\' runs for a source', 'Intelligence',
+   ['client_admin', 'tenant_owner', 'analyst', 'compliance_officer'], lst=True, resp='CollectionRun', source='editor (M17)')
 INT = ['case_investigator']
 op('post', '/intelligence/collection-tasks', 'createCollectionTask', 'Create collection task (draft)', 'Intelligence', INT, module=['psi', 'threat_detection', 'crime_intel', 'media_monitoring'],
    body='CollectionTaskCreate', resp='CollectionTask', status='201', errors=('400', '401', '403', '409', '422', '429'),

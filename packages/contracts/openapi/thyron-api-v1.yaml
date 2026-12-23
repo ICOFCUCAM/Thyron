@@ -4925,6 +4925,317 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /national/environments/{environmentId}/public-sources:
+    get:
+      operationId: listPublicSources
+      summary: 'Public-source registry: list entries'
+      tags:
+      - National
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - national_admin
+      x-thyron-source: editor (M17)
+      security:
+      - staffBearer: []
+      description: |-
+        A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: environmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - approved
+          - suspended
+          - withdrawn
+        description: Filter by status
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSourceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: draftPublicSource
+      summary: 'Public-source registry: draft an entry'
+      tags:
+      - National
+      x-thyron-roles:
+      - platform_super_admin
+      - national_admin
+      x-thyron-source: editor (M17)
+      security:
+      - staffBearer: []
+      description: |-
+        A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain. Emits `national.public_source.drafted`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: environmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicSourceCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSourceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /national/environments/{environmentId}/public-sources/{publicSourceId}:
+    get:
+      operationId: getPublicSource
+      summary: 'Public-source registry: read an entry'
+      tags:
+      - National
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      - national_admin
+      x-thyron-source: editor (M17)
+      security:
+      - staffBearer: []
+      description: |-
+        A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: environmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: publicSourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSourceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: editPublicSource
+      summary: 'Public-source registry: edit a draft or tighten limits'
+      tags:
+      - National
+      x-thyron-roles:
+      - platform_super_admin
+      - national_admin
+      x-thyron-source: editor (M17)
+      security:
+      - staffBearer: []
+      description: |-
+        A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: environmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: publicSourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicSourceUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSourceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /national/environments/{environmentId}/public-sources/{publicSourceId}/review:
+    post:
+      operationId: reviewPublicSource
+      summary: 'Public-source registry: approve, suspend, resume or withdraw'
+      tags:
+      - National
+      x-thyron-roles:
+      - platform_super_admin
+      - national_admin
+      x-thyron-source: editor (M17)
+      security:
+      - staffBearer: []
+      description: |-
+        A national administrator reaches only its own environment; any other answers 404. Every change is audited in the platform chain. Approve and resume: THYRON super administrators only; the approver is not the author (409 `national.second_person_required`), and an entry whose terms do not permit automated collection is never approved (409 `national.terms_forbid_collection`). Suspending or withdrawing turns collection off on every workspace source linked to it. Emits `national.public_source.approved`, `.suspended` or `.withdrawn`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: environmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: publicSourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicSourceReview'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSourceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /national/environments/{environmentId}/rules/{profileId}/withdraw:
     post:
       operationId: withdrawJurisdictionProfile
@@ -9693,6 +10004,157 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/public-sources:
+    get:
+      operationId: listRegistrySources
+      summary: List the approved public sources of the tenant's national registry
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      - case_investigator
+      - analyst
+      - compliance_officer
+      x-thyron-source: editor (M17)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrySourceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/sources/{sourceId}/collector:
+    put:
+      operationId: setSourceCollector
+      summary: Link a source to a registry entry and turn its collection on or off
+      description: Collection is off on every source until turned on. The entry must be approved, of the tenant's national environment and of
+        the source's type (409 `intelligence.public_source_not_approved`, `intelligence.source_invalid`); a suspended or withdrawn entry turns
+        collection off. Emits `intelligence.source.collection_enabled` or `.collection_disabled`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: editor (M17)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCollectorSet'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/sources/{sourceId}/collection-runs:
+    get:
+      operationId: listCollectionRuns
+      summary: List the collectors' runs for a source
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      - analyst
+      - compliance_officer
+      x-thyron-source: editor (M17)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionRunListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /intelligence/collection-tasks:
@@ -18521,6 +18983,29 @@ components:
           type: string
           format: date-time
           readOnly: true
+        public_source_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The national registry entry it is collected from (migration 0034)
+          readOnly: true
+        collection_enabled:
+          type: boolean
+          description: Whether the collectors collect it; off until an administrator turns it on
+          readOnly: true
+        collection_enabled_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        collection_enabled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
       required:
       - id
       - workspace_id
@@ -18529,6 +19014,550 @@ components:
       - access_terms
       - reliability
       - status
+      additionalProperties: false
+    PublicSourceCreate:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9_.-]{1,62}$
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        publisher:
+          type: string
+          minLength: 2
+          maxLength: 200
+        endpoint_url:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: The feed, page or API endpoint (https; http only in development)
+        allowed_hosts:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+            pattern: ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$
+          description: The hosts the collector may reach for this source; the endpoint's host must be one of them
+        legal_basis:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: The law or instrument under which the source may be collected
+        terms_reference:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: Where the source's terms of use are, and what they say about automated access
+        terms_permit_automated:
+          type: boolean
+          description: Whether the terms permit automated collection; an entry is approved only if they do
+        terms_reviewed_on:
+          type: string
+          format: date
+        language:
+          type:
+          - string
+          - 'null'
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        reliability:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          description: Admiralty reliability baseline
+        credibility_baseline:
+          type: integer
+          minimum: 1
+          maximum: 6
+          description: Admiralty credibility given to its observations
+        min_interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 604800
+        max_requests_per_hour:
+          type: integer
+          minimum: 1
+          maximum: 120
+        max_bytes:
+          type:
+          - integer
+          - 'null'
+          minimum: 1024
+          maximum: 52428800
+        source_type:
+          type: string
+          enum:
+          - public_web
+          - news_media
+          - official_platform_api
+          - public_social_post
+          - licensed_feed
+          - partner_feed
+        collector_type:
+          type: string
+          enum:
+          - feed
+          - web_page
+          - platform_api
+        platform_code:
+          type:
+          - string
+          - 'null'
+          pattern: ^[a-z][a-z0-9_]{1,40}$
+          description: 'For a platform API: the platform (global.platforms)'
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; stored with the configuration version and in the platform audit chain
+      required:
+      - code
+      - name
+      - publisher
+      - source_type
+      - collector_type
+      - endpoint_url
+      - allowed_hosts
+      - legal_basis
+      - terms_reference
+      - terms_permit_automated
+      - terms_reviewed_on
+      - reliability
+      - credibility_baseline
+      - min_interval_seconds
+      - max_requests_per_hour
+      - reason
+      description: 'Drafted; approved separately. No entry exists by default: sources are data.'
+      additionalProperties: false
+    PublicSourceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        publisher:
+          type: string
+          minLength: 2
+          maxLength: 200
+        endpoint_url:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: The feed, page or API endpoint (https; http only in development)
+        allowed_hosts:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+            pattern: ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$
+          description: The hosts the collector may reach for this source; the endpoint's host must be one of them
+        legal_basis:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: The law or instrument under which the source may be collected
+        terms_reference:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: Where the source's terms of use are, and what they say about automated access
+        terms_permit_automated:
+          type: boolean
+          description: Whether the terms permit automated collection; an entry is approved only if they do
+        terms_reviewed_on:
+          type: string
+          format: date
+        language:
+          type:
+          - string
+          - 'null'
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        reliability:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          description: Admiralty reliability baseline
+        credibility_baseline:
+          type: integer
+          minimum: 1
+          maximum: 6
+          description: Admiralty credibility given to its observations
+        min_interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 604800
+        max_requests_per_hour:
+          type: integer
+          minimum: 1
+          maximum: 120
+        max_bytes:
+          type:
+          - integer
+          - 'null'
+          minimum: 1024
+          maximum: 52428800
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; stored with the configuration version and in the platform audit chain
+      required:
+      - reason
+      description: A draft may change; once reviewed, an entry is never edited (409 `national.immutable`) and its limits can only be made stricter
+        (409 `national.limits_relaxed`).
+      additionalProperties: false
+    PublicSourceReview:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - suspend
+          - resume
+          - withdraw
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Why; stored with the configuration version and in the platform audit chain
+      required:
+      - decision
+      - reason
+      additionalProperties: false
+    PublicSource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        environment_id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        publisher:
+          type: string
+          minLength: 2
+          maxLength: 200
+        endpoint_url:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: The feed, page or API endpoint (https; http only in development)
+        allowed_hosts:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+            pattern: ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$
+          description: The hosts the collector may reach for this source; the endpoint's host must be one of them
+        legal_basis:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: The law or instrument under which the source may be collected
+        terms_reference:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: Where the source's terms of use are, and what they say about automated access
+        terms_permit_automated:
+          type: boolean
+          description: Whether the terms permit automated collection; an entry is approved only if they do
+        terms_reviewed_on:
+          type: string
+          format: date
+        language:
+          type:
+          - string
+          - 'null'
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        reliability:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          description: Admiralty reliability baseline
+        credibility_baseline:
+          type: integer
+          minimum: 1
+          maximum: 6
+          description: Admiralty credibility given to its observations
+        min_interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 604800
+        max_requests_per_hour:
+          type: integer
+          minimum: 1
+          maximum: 120
+        max_bytes:
+          type:
+          - integer
+          - 'null'
+          minimum: 1024
+          maximum: 52428800
+        source_type:
+          type: string
+          enum:
+          - public_web
+          - news_media
+          - official_platform_api
+          - public_social_post
+          - licensed_feed
+          - partner_feed
+        collector_type:
+          type: string
+          enum:
+          - feed
+          - web_page
+          - platform_api
+        platform_code:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+          - suspended
+          - withdrawn
+          readOnly: true
+        status_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - environment_id
+      - code
+      - name
+      - source_type
+      - collector_type
+      - endpoint_url
+      - allowed_hosts
+      - status
+      additionalProperties: false
+    RegistrySource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+        name:
+          type: string
+        publisher:
+          type: string
+        source_type:
+          type: string
+          enum:
+          - public_web
+          - news_media
+          - official_platform_api
+          - public_social_post
+          - licensed_feed
+          - partner_feed
+        collector_type:
+          type: string
+          enum:
+          - feed
+          - web_page
+          - platform_api
+        endpoint_url:
+          type: string
+        platform_code:
+          type:
+          - string
+          - 'null'
+        legal_basis:
+          type: string
+        terms_reference:
+          type: string
+        terms_reviewed_on:
+          type: string
+          format: date
+        language:
+          type:
+          - string
+          - 'null'
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        reliability:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+        credibility_baseline:
+          type: integer
+        min_interval_seconds:
+          type: integer
+        max_requests_per_hour:
+          type: integer
+        status:
+          type: string
+          enum:
+          - approved
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - code
+      - name
+      - source_type
+      - collector_type
+      - status
+      description: An approved entry of the national registry of the tenant's environment.
+      additionalProperties: false
+    SourceCollectorSet:
+      type: object
+      properties:
+        public_source_id:
+          type: string
+          format: uuid
+          description: The registry entry; required the first time, never changed afterwards
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - enabled
+      - reason
+      additionalProperties: false
+    CollectionRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        source_id:
+          type: string
+          format: uuid
+        public_source_id:
+          type: string
+          format: uuid
+        collector_type:
+          type: string
+          enum:
+          - feed
+          - web_page
+          - platform_api
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum:
+          - collected
+          - not_modified
+          - refused
+          - failed
+        reason_code:
+          type:
+          - string
+          - 'null'
+          description: Why a run was refused or failed, e.g. robots_disallowed, host_not_allowed, oversize, content_type, http_error
+        http_status:
+          type:
+          - integer
+          - 'null'
+        bytes:
+          type: integer
+        requests:
+          type: integer
+        items_seen:
+          type: integer
+        items_new:
+          type: integer
+        items_duplicate:
+          type: integer
+        items_unmatched:
+          type: integer
+        alerts_raised:
+          type: integer
+        detail:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - source_id
+      - outcome
+      - started_at
+      - finished_at
       additionalProperties: false
     CollectionQuery:
       type: object
@@ -22991,6 +24020,30 @@ components:
       - data
       - meta
       additionalProperties: false
+    PublicSourceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicSource'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PublicSourceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PublicSource'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     ClientCreatedEnvelope:
       type: object
       properties:
@@ -23650,6 +24703,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Source'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RegistrySourceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistrySource'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CollectionRunListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionRun'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

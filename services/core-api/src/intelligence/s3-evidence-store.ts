@@ -14,8 +14,8 @@ export interface S3EvidenceSettings {
   forcePathStyle: boolean;
   /** The deployment's key for server-side encryption (SSE-KMS); unset only outside production. */
   kmsKeyId?: string;
-  /** Object-lock retention (compliance mode) per purpose, in days. */
-  retentionDays: Record<StorePurpose, number>;
+  /** Object-lock retention (compliance mode) per purpose, in days. Collected content has one only where collectors run (COLLECTED_CONTENT_RETENTION_DAYS). */
+  retentionDays: Record<Exclude<StorePurpose, 'collected'>, number> & { collected?: number };
 }
 
 const DAY = 86_400_000;
@@ -112,7 +112,9 @@ export class S3EvidenceStore implements EvidenceStore {
     if (existing) return this.existing(tenantId, ref, existing);
 
     const purpose = opts.purpose ?? 'evidence';
-    const retainUntil = new Date(this.now().getTime() + this.s.retentionDays[purpose] * DAY);
+    const days = this.s.retentionDays[purpose];
+    if (days === undefined) throw new EvidenceStoreError(`no retention is configured for ${purpose} objects`);
+    const retainUntil = new Date(this.now().getTime() + days * DAY);
     let versionId: string | undefined;
     try {
       const out = await this.s3.send(new PutObjectCommand({

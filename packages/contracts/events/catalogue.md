@@ -28,6 +28,10 @@ Payload fields are the minimum for version 1. All ids are UUIDs and all times ar
 | `national.configuration.updated` | F | national-config | all services (config cache), compliance | `environment_id`, `configuration_version`, `changed_by`, `change_reason` |
 | `national.environment.status_changed` | Proposed (M3) | national-config | global-control, billing, notifications, all services (config cache) | `environment_id`, `country_id`, `from`, `to`, `reason` |
 | `national.rules.approved` | Proposed (M3) | national-config | compliance, publishing (rule checks), intelligence (legal basis) | `environment_id`, `jurisdiction_id`, `profile_type`, `version`, `reviewed_by`, `effective_from`, `effective_until` |
+| `national.public_source.drafted` | Editor (M17) | national-config | compliance | `public_source_id`, `environment_id`, `code`, `collector_type`, `source_type`, `status` |
+| `national.public_source.approved` | Editor (M17) | national-config | intelligence (collectors), compliance | as `drafted`, plus `reason`; also on resumption |
+| `national.public_source.suspended` | Editor (M17) | national-config | intelligence (collection stopped on linked sources), compliance | as `approved` |
+| `national.public_source.withdrawn` | Editor (M17) | national-config | intelligence (collection stopped on linked sources), compliance | as `approved` |
 
 ## Organisation and membership
 
@@ -172,6 +176,10 @@ Implemented in M8 ([ADR-0031](../../../docs/spec/adr/0031-publishing-engine.md))
 | `intelligence.collection.stopped` | Editor | intelligence | collection workers, compliance | `collection_task_id`, `status`, `reason` |
 | `intelligence.collection.refused` | Proposed (M9; named in 19 §11.2) | intelligence | compliance | `collection_task_id`, `module_code`, `reason` (the problem code) |
 | `intelligence.alert.raised` | Editor | intelligence (rules, AI agents) | notifications, incident | `alert_id`, `module_code`, `severity`, `generated_by`, `rule_code` |
+| `intelligence.source.collection_enabled` | Editor (M17) | intelligence | compliance | `source_id`, `public_source_id`, `collection_enabled`, `reason` |
+| `intelligence.source.collection_disabled` | Editor (M17) | intelligence | compliance | as `collection_enabled` |
+| `intelligence.collector.refused` | Editor (M17) | intelligence (collector worker) | compliance, operations | `source_id`, `public_source_id`, `run_id`, `collector_type`, `reason_code`, `http_status` |
+| `intelligence.collector.failed` | Editor (M17) | intelligence (collector worker) | operations | as `refused` |
 
 Implemented in M9 part 1 ([ADR-0032](../../../docs/spec/adr/0032-monitoring-and-analytics.md)): the authorisation, collection and alert events above, and `analytics.report.ready` and `.failed`. The worker's events carry actor `service`, `monitoring-worker`.
 | `intelligence.case.opened` | Editor | intelligence | compliance | `case_id`, `case_type`, `classification`, `authorisation_id` |

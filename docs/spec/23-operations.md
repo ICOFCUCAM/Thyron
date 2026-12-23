@@ -89,6 +89,8 @@ Alerts added with the multi-region control plane and queue-based autoscaling (M1
 | THY-MON-29 | An origin of the edge (a control-plane region or a data plane) fails its `/health/ready` check from every probe location, for 5 min (M16) | SEV2 | On-call engineer |
 | THY-MON-30 | The global control plane's databases report no writer, or more than one, for 2 min (M16) | SEV2 | On-call engineer |
 | THY-MON-31 | The External metrics API (Prometheus adapter) is unavailable, so workers scale on CPU and memory only, for 10 min (M16) | SEV3 | On-call engineer |
+| THY-MON-34 | More than half of a collector type's runs in a national environment failed in the last hour, at least three, for 30 min (M17) | SEV3 | Integration engineering |
+| THY-MON-35 | A public-information collector was refused (robots.txt, terms, egress policy, limits or the source itself) in the last hour (M17) | Notice | Compliance |
 
 ---
 
