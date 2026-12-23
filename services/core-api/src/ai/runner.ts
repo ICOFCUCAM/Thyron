@@ -6,7 +6,9 @@ import { setContext, type DbContext } from '../db/db.service';
 import { emitEvent } from '../events/outbox';
 import { LOGGER } from '../logger.provider';
 import { AGENT_INSTRUCTIONS, OUTPUT_SCHEMAS, taskMessage, TaskInput, type OutputKind, type PromptMaterial } from './agents';
-import { LLM_PROVIDER, type GenerateResult, type LlmProvider } from './gateway';
+import { METRICS, type MetricsRegistry } from '../metrics/registry';
+import { LLM_PROVIDER, ProviderChain, type ChainResult, type LlmProvider } from './gateway';
+import { recordGatewayMetrics } from './providers-config';
 
 export const WORKER_POOL = Symbol('WORKER_POOL');
 export const AI_SETTINGS = Symbol('AI_SETTINGS');
@@ -20,6 +22,10 @@ interface TaskRow {
   id: string; tenant_id: string; workspace_id: string; requested_by: string; parent_task_id: string | null; task_type: string; agent_code: string;
   asset_id: string | null; input: TaskInput; token_budget: number; status: string;
   type_name: string; output_kind: OutputKind; primary_tool: string | null; allowed_tools: string[];
+  /** Where this task may be processed (ai.permitted_ai_regions, migration 0040), read when it starts. */
+  permitted_regions: string[];
+  /** The customer's country code, for the gateway's metrics labels. */
+  national_environment: string;
 }
 
 /** The supervisor's workflow for a content package: each step a sub-task of its own agent. */
@@ -45,10 +51,16 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   /** Aborted at shutdown once the grace period has passed: a model call still running is cancelled and its task fails with a reason. */
   private readonly stopping = new AbortController();
 
+  /** The deployment's providers in order (M19): a single provider is a chain of one. */
+  private readonly llm: ProviderChain | null;
+
   constructor(@Optional() @Inject(WORKER_POOL) private readonly pool: Pool | null,
-              @Optional() @Inject(LLM_PROVIDER) private readonly llm: LlmProvider | null,
+              @Optional() @Inject(LLM_PROVIDER) llm: LlmProvider | ProviderChain | null,
               @Inject(AI_SETTINGS) private readonly settings: AiSettings,
-              @Inject(LOGGER) private readonly logger: Logger) {}
+              @Inject(LOGGER) private readonly logger: Logger,
+              @Optional() @Inject(METRICS) private readonly metrics: MetricsRegistry | null = null) {
+    this.llm = llm == null ? null : llm instanceof ProviderChain ? llm : new ProviderChain([llm]);
+  }
 
   get enabled(): boolean { return this.pool != null && this.llm != null; }
 
@@ -80,7 +92,7 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
 
   /** The workers' pool is ended once every worker has stopped (onModuleDestroy runs first, on all of them). */
   async beforeApplicationShutdown() {
-    this.llm?.close?.();
+    this.llm?.close();
     await this.pool?.end();
   }
 
@@ -139,19 +151,25 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   /** Moves a queued task to executing, in the current transaction; on refusal fails it instead. */
   private async start_(c: PoolClient, id: string): Promise<TaskRow | null> {
     await c.query('SAVEPOINT start');
+    // The first provider of the chain whose region is permitted for this customer. With none, the
+    // primary is named and the database refuses the start with its own reason (fail closed).
+    const where = (await c.query('SELECT ai.permitted_ai_regions() AS r, ai.national_environment_code() AS n')).rows[0];
+    const permitted: string[] = where.r ?? [];
+    const first = this.llm!.permitted(permitted)[0] ?? this.llm!.primary;
     try {
       await c.query(`UPDATE ai.tasks SET status = 'executing', model_provider = $2, model_name = $3, model_region = $4 WHERE id = $1`,
-        [id, this.llm!.name, this.llm!.model, this.llm!.region]);
+        [id, first.name, first.model, first.region]);
     } catch (e) {
       await c.query('ROLLBACK TO SAVEPOINT start');
       const t = (await c.query(`UPDATE ai.tasks SET status = 'failed', error = $2 WHERE id = $1 RETURNING tenant_id, workspace_id, agent_code`, [id, reasonOf(e)])).rows[0];
       await this.event(c, { id, ...t }, 'ai.task.failed', { task_id: id, status: 'failed', error_code: codeOf(reasonOf(e)) });
       return null;
     }
-    return (await c.query(
+    const row = (await c.query(
       `SELECT t.id, t.tenant_id, t.workspace_id, t.requested_by, t.parent_task_id, t.task_type, t.agent_code, t.asset_id, t.input, t.token_budget, t.status,
               y.name AS type_name, y.output_kind, y.primary_tool, g.allowed_tools
          FROM ai.tasks t JOIN global.ai_task_types y ON y.code = t.task_type JOIN global.ai_agents g ON g.code = t.agent_code WHERE t.id = $1`, [id])).rows[0];
+    return { ...row, permitted_regions: permitted, national_environment: where.n ?? 'unknown' };
   }
 
   private step(c: PoolClient, t: TaskRow, step: string, tool: string | null, model: string | null, inTok: number, outTok: number,
@@ -219,16 +237,26 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
     const system = AGENT_INSTRUCTIONS[t.agent_code];
     if (!system) throw new TaskFailed(`no instructions for the ${t.agent_code} agent`);
     const user = taskMessage(await this.material(t, prior));
-    let res: GenerateResult<Record<string, unknown>> | null = null;
+    let res: ChainResult<Record<string, unknown>> | null = null;
     // A reply that does not match the schema is discarded and asked for once more.
     for (let attempt = 1; attempt <= 2; attempt++) {
       const left = await this.tx(this.ctxOf(t), async (c) => Number((await this.step(c, t, 'budget.check', null, null, 0, 0, 'ok', {})).rows[0].left));
       if (left <= 0) throw new TaskFailed('the task\'s token budget is spent');
-      res = await this.llm!.generate({ system, user, schema, maxTokens: Math.min(16000, left), signal: this.stopping.signal }) as GenerateResult<Record<string, unknown>>;
+      res = await this.llm!.generate({ system, user, schema, maxTokens: Math.min(16000, left), signal: this.stopping.signal }, t.permitted_regions) as ChainResult<Record<string, unknown>>;
       const r = res;
+      if (this.metrics) recordGatewayMetrics(this.metrics, r, t.national_environment);
       const outcome = r.ok ? 'ok' : r.reason === 'refused' ? 'blocked_by_policy' : 'error';
-      await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'model.generate', null, r.model, r.inputTokens, r.outputTokens, outcome,
-        r.ok ? { attempt } : { attempt, reason: r.reason, detail: r.detail }));
+      // Which providers were asked or passed over, and which one served (ai.provider_calls; the task then names it).
+      const providers = r.attempts.map((a) => ({ position: a.position, provider: a.provider, region: a.region, outcome: a.outcome }));
+      const served = r.servedBy ? { provider: r.servedBy.provider, region: r.servedBy.region, fallback: r.attempts.some((a) => a.outcome === 'outage') } : {};
+      await this.tx(this.ctxOf(t), async (c) => {
+        for (const a of r.attempts) {
+          await c.query('SELECT ai.record_provider_call($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+            [t.id, attempt, a.position, a.provider, a.model, a.region, a.outcome, a.reason ?? null, Math.min(a.durationMs, 86_400_000)]);
+        }
+        await this.step(c, t, 'model.generate', null, r.model || null, r.inputTokens, r.outputTokens, outcome,
+          r.ok ? { attempt, ...served, providers } : { attempt, reason: r.reason, detail: r.detail, providers });
+      });
       if (r.ok || r.reason !== 'invalid_output') break;
     }
     if (!res || !res.ok) {

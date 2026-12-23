@@ -21,9 +21,19 @@ export interface GenerateRequest<S extends z.ZodType> {
   signal?: AbortSignal;
 }
 
+export type GenerateFailureReason = 'refused' | 'truncated' | 'invalid_output' | 'unavailable';
 export type GenerateResult<T> =
   | { ok: true; output: T; inputTokens: number; outputTokens: number; model: string }
-  | { ok: false; reason: 'refused' | 'truncated' | 'invalid_output' | 'unavailable'; detail: string; inputTokens: number; outputTokens: number; model: string };
+  | {
+    ok: false; reason: GenerateFailureReason; detail: string; inputTokens: number; outputTokens: number; model: string;
+    /**
+     * True only for an outage-like failure of the provider itself: no connection, a timeout, a 5xx
+     * status, rate limiting or overload (429, 529). Only then may the gateway ask the next provider
+     * of the deployment's chain (ProviderChain). Never true for a refusal, a content-policy result,
+     * invalid output, a rejected request or refused credentials.
+     */
+    outage?: boolean;
+  };
 
 export interface LlmProvider {
   readonly name: string;
@@ -73,13 +83,22 @@ export class AnthropicProvider implements LlmProvider {
       }
       return { ok: true, output: res.parsed_output as z.infer<S>, ...usage };
     } catch (e) {
-      if (e instanceof Anthropic.RateLimitError) return { ok: false, reason: 'unavailable', detail: 'The provider is rate limiting; try again later', ...base };
+      // Most specific first: the connection errors and the user abort are APIErrors without a status.
+      if (e instanceof Anthropic.APIUserAbortError) return { ok: false, reason: 'unavailable', detail: 'The request to the provider was cancelled', ...base };
+      if (e instanceof Anthropic.APIConnectionTimeoutError) return { ok: false, reason: 'unavailable', detail: 'The provider did not answer in time', outage: true, ...base };
+      if (e instanceof Anthropic.APIConnectionError) return { ok: false, reason: 'unavailable', detail: 'The provider could not be reached', outage: true, ...base };
+      if (e instanceof Anthropic.RateLimitError) return { ok: false, reason: 'unavailable', detail: 'The provider is rate limiting; try again later', outage: true, ...base };
       if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
         return { ok: false, reason: 'unavailable', detail: 'The provider refused THYRON\'s credentials', ...base };
       }
       if (e instanceof Anthropic.BadRequestError) return { ok: false, reason: 'unavailable', detail: 'The provider rejected the request', ...base };
-      if (e instanceof Anthropic.APIError) return { ok: false, reason: 'unavailable', detail: `The provider failed (HTTP ${e.status ?? 'none'})`, ...base };
-      // Structured-output parse errors and network failures.
+      if (e instanceof Anthropic.APIError) {
+        const status = typeof e.status === 'number' ? e.status : undefined;
+        // 5xx (529 is overload) and 408 are the provider's own trouble; other statuses are the request's.
+        const outage = status !== undefined && (status >= 500 || status === 408);
+        return { ok: false, reason: 'unavailable', detail: `The provider failed (HTTP ${status ?? 'none'})`, outage, ...base };
+      }
+      // Structured-output parse errors; anything else is unexpected and not treated as an outage.
       return { ok: false, reason: e instanceof SyntaxError ? 'invalid_output' : 'unavailable', detail: 'The provider call failed', ...base };
     }
   }
@@ -91,13 +110,12 @@ export class AnthropicProvider implements LlmProvider {
  * "model" says, including attempts to break out of its instructions.
  */
 export class ScriptedProvider implements LlmProvider {
-  readonly name = 'scripted';
   readonly model = 'scripted';
   readonly calls: GenerateRequest<z.ZodType>[] = [];
   private readonly queue: ((r: GenerateRequest<z.ZodType>) => unknown)[] = [];
-  constructor(readonly region = 'test-region', private readonly tokens = { input: 500, output: 300 }) {}
+  constructor(readonly region = 'test-region', private readonly tokens = { input: 500, output: 300 }, readonly name = 'scripted') {}
 
-  /** Queues the next answers: a value is the model's raw output, validated against the agent's schema like a real reply. */
+  /** Queues the next answers ('REFUSE' and 'OUTAGE' script a refusal and an outage): a value is the model's raw output, validated against the agent's schema like a real reply. */
   answer(...outputs: (unknown | ((r: GenerateRequest<z.ZodType>) => unknown))[]) {
     for (const o of outputs) this.queue.push(typeof o === 'function' ? (o as (r: GenerateRequest<z.ZodType>) => unknown) : () => o);
     return this;
@@ -110,8 +128,106 @@ export class ScriptedProvider implements LlmProvider {
     if (!next) return { ok: false, reason: 'unavailable', detail: 'No scripted answer left', ...usage };
     const raw = next(r);
     if (raw === 'REFUSE') return { ok: false, reason: 'refused', detail: 'The model declined the request', ...usage };
+    if (raw === 'OUTAGE') return { ok: false, reason: 'unavailable', detail: 'The provider could not be reached', outage: true, model: this.model, inputTokens: 0, outputTokens: 0 };
     const parsed = r.schema.safeParse(raw);
     if (!parsed.success) return { ok: false, reason: 'invalid_output', detail: 'The output did not match the schema', ...usage };
     return { ok: true, output: parsed.data, ...usage };
   }
+}
+
+/** Which provider, model and processing region a call went to. */
+export interface ServedBy { provider: string; model: string; region: string }
+
+/**
+ * One provider of the chain asked (or passed over) for one call, in chain order. `not_permitted`: the
+ * provider's region is not one the customer's country and deployment registration allow, so the task
+ * was never sent to it.
+ */
+export interface ProviderAttempt extends ServedBy {
+  position: number;
+  outcome: 'served' | 'outage' | 'failed' | 'refused' | 'not_permitted';
+  reason?: GenerateFailureReason;
+  durationMs: number;
+}
+
+export type ChainResult<T> = GenerateResult<T> & { attempts: ProviderAttempt[]; servedBy: ServedBy | null };
+
+/** The problem code the worker records when no permitted provider could serve a call. */
+export const NO_PERMITTED_PROVIDER = 'ai.no_permitted_provider';
+export const ALL_PROVIDERS_UNAVAILABLE = 'ai.providers_unavailable';
+
+/**
+ * The deployment's ordered AI providers (M19, D-37): the primary first, then its fallbacks, each with
+ * its own key, model and processing region from configuration. THYRON names no provider by default.
+ *
+ * For each call:
+ *  - providers whose processing region is not among the regions permitted for the task (the country's
+ *    AI processing regions, narrowed to the customer's registered AI locations: ai.permitted_ai_regions,
+ *    migration 0040) are passed over, and the task is never sent to them;
+ *  - the first permitted provider is asked; the next one only when the failure is outage-like
+ *    (`outage` on the result: no connection, timeout, 5xx, 429 or overload). A refusal, a
+ *    content-policy result, invalid or truncated output, a rejected request or refused credentials end
+ *    the call there: another provider is not asked to do what one has declined or what is wrong with
+ *    the request itself;
+ *  - with no permitted provider, or every permitted one out, the call fails closed with a clear reason.
+ * Every provider asked or passed over is reported in `attempts`, and `servedBy` names the one that
+ * answered, so the worker records them (ai.provider_calls) and the customer sees who processed the task.
+ */
+export class ProviderChain {
+  constructor(readonly providers: readonly LlmProvider[]) {
+    if (providers.length === 0) throw new Error('the AI provider chain needs at least one provider');
+    const names = providers.map((p) => p.name);
+    if (new Set(names).size !== names.length) throw new Error('a provider appears twice in the AI provider chain');
+  }
+
+  get primary(): LlmProvider { return this.providers[0]!; }
+
+  /** The providers allowed to process a task whose permitted regions are these, in chain order. */
+  permitted(regions: readonly string[]): LlmProvider[] {
+    return this.providers.filter((p) => regions.includes(p.region));
+  }
+
+  async generate<S extends z.ZodType>(r: GenerateRequest<S>, permittedRegions: readonly string[]): Promise<ChainResult<z.infer<S>>> {
+    const attempts: ProviderAttempt[] = [];
+    let last: GenerateResult<z.infer<S>> | null = null;
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let asked = 0;
+    for (const [i, p] of this.providers.entries()) {
+      const ref = { position: i + 1, provider: p.name, model: p.model, region: p.region };
+      if (!permittedRegions.includes(p.region)) {
+        const a: ProviderAttempt = { ...ref, outcome: 'not_permitted', durationMs: 0 };
+        attempts.push(a);
+        continue;
+      }
+      if (r.signal?.aborted) break;
+      const started = Date.now();
+      let res: GenerateResult<z.infer<S>>;
+      try {
+        res = await p.generate(r);
+      } catch {
+        res = { ok: false, reason: 'unavailable', detail: 'The provider call failed', model: p.model, inputTokens: 0, outputTokens: 0 };
+      }
+      asked++;
+      inputTokens += res.inputTokens;
+      outputTokens += res.outputTokens;
+      const outcome = res.ok ? 'served' : res.reason === 'refused' ? 'refused' : res.outage ? 'outage' : 'failed';
+      const a: ProviderAttempt = { ...ref, model: res.model || p.model, outcome, ...(res.ok ? {} : { reason: res.reason }), durationMs: Date.now() - started };
+      attempts.push(a);
+      last = res;
+      if (res.ok) return { ...res, inputTokens, outputTokens, attempts, servedBy: { provider: a.provider, model: a.model, region: a.region } };
+      if (!res.outage) return { ...res, inputTokens, outputTokens, attempts, servedBy: null };
+    }
+    if (last === null) {
+      return { ok: false, reason: 'unavailable', outage: false, model: '', inputTokens, outputTokens, attempts, servedBy: null,
+        detail: `${NO_PERMITTED_PROVIDER}: no configured AI provider processes in a region the customer's country and deployment registration allow` };
+    }
+    if (last.ok) throw new Error('unreachable');
+    // One provider asked: its own reason stands. Several: say that the chain is exhausted.
+    if (asked === 1) return { ...last, inputTokens, outputTokens, attempts, servedBy: null } as ChainResult<z.infer<S>>;
+    return { ...last, inputTokens, outputTokens, attempts, servedBy: null,
+      detail: `${ALL_PROVIDERS_UNAVAILABLE}: every permitted AI provider is unavailable (${asked} asked); the last said: ${last.detail}` } as ChainResult<z.infer<S>>;
+  }
+
+  close() { for (const p of this.providers) p.close?.(); }
 }

@@ -26,6 +26,21 @@ const acrList = commaList(z.string().regex(/^[\x21-\x2B\x2D-\x7E]{1,255}$/, 'mus
 // A claim name: a plain name or a namespaced URI (some identity providers require namespaced custom claims).
 const claimName = z.string().regex(/^[A-Za-z0-9_.:/-]{1,200}$/, 'must be a claim name (letters, digits and _ . : / -)');
 
+/** The AI providers a deployment can configure (M6, M14, M19); none is a default. */
+export const AI_PROVIDER_NAMES = ['anthropic', 'openai', 'hetzner', 'self_hosted'] as const;
+export type AiProviderName = typeof AI_PROVIDER_NAMES[number];
+const modelName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$/, 'must be a model name without spaces (letters, digits and . _ : / @ + -)');
+const regionLabel = z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/);
+/** Each fallback provider's own model and region variables. */
+export const AI_FALLBACK_VARS = {
+  anthropic: ['AI_ANTHROPIC_MODEL', 'AI_ANTHROPIC_REGION'],
+  openai: ['AI_OPENAI_MODEL', 'AI_OPENAI_REGION'],
+  hetzner: ['AI_HETZNER_MODEL', 'AI_HETZNER_REGION'],
+  self_hosted: ['AI_SELF_HOSTED_MODEL', 'AI_SELF_HOSTED_REGION'],
+} as const satisfies Record<AiProviderName, readonly [string, string]>;
+/** Each provider's key variable (self_hosted's only when AI_SELF_HOSTED_AUTH is bearer). Presence is checked; values never enter the configuration. */
+export const AI_KEY_VARS = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY', hetzner: 'HETZNER_INFERENCE_API_KEY', self_hosted: 'AI_SELF_HOSTED_TOKEN' } as const;
+
 /** Asymmetric algorithms only: `none` and shared-secret HMAC are never accepted. */
 export const ALLOWED_ALGS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'] as const;
 
@@ -94,12 +109,39 @@ const schema = z.object({
   // The provider's API key is read from its own variable (ANTHROPIC_API_KEY) by the provider's SDK,
   // server-side only, and is never part of this configuration.
   // 'self_hosted' (M14) is an inference server the customer runs in its own country or premises (src/ai/self-hosted.ts).
-  AI_PROVIDER: z.enum(['none', 'anthropic', 'self_hosted']).default('none'),
+  // 'openai' and 'hetzner' (M19) are OpenAI's API and the Hetzner Inference API (src/ai/openai-compatible.ts).
+  // AI_PROVIDER is the deployment's primary provider; nothing is chosen by default.
+  AI_PROVIDER: z.enum(['none', ...AI_PROVIDER_NAMES]).default('none'),
+  // M19: the primary's fallbacks, in order (comma-separated, at most three). The gateway asks the next one
+  // only on an outage (no connection, timeout, 5xx, 429 or overload), never on a refusal or invalid output,
+  // and never one whose region the customer's country and registration do not allow (src/ai/gateway.ts).
+  // Each fallback's model and region are AI_<PROVIDER>_MODEL and AI_<PROVIDER>_REGION (below); the primary's
+  // are AI_MODEL and AI_PROVIDER_REGION. Keys: ANTHROPIC_API_KEY, OPENAI_API_KEY, HETZNER_INFERENCE_API_KEY,
+  // AI_SELF_HOSTED_TOKEN, read from the process environment (secret store) and never part of this configuration.
+  AI_FALLBACK_PROVIDERS: commaList(z.string(), 3).pipe(z.array(z.enum(AI_PROVIDER_NAMES))).default([]),
+  AI_ANTHROPIC_MODEL: modelName.optional(),
+  AI_ANTHROPIC_REGION: regionLabel.optional(),
+  AI_OPENAI_MODEL: modelName.optional(),
+  AI_OPENAI_REGION: regionLabel.optional(),
+  AI_HETZNER_MODEL: modelName.optional(),
+  AI_HETZNER_REGION: regionLabel.optional(),
+  AI_SELF_HOSTED_MODEL: modelName.optional(),
+  AI_SELF_HOSTED_REGION: regionLabel.optional(),
+  // The hosted chat-completions providers' endpoints (https), e.g. an OpenAI project's regional endpoint.
+  // No address is compiled in: the deployment states where its requests go.
+  AI_OPENAI_ENDPOINT: z.string().url().optional(),
+  AI_HETZNER_ENDPOINT: z.string().url().optional(),
+  // Limits for OpenAI and Hetzner calls (each attempt; the chain then moves on after an outage).
+  AI_HOSTED_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).default(120000),
+  AI_HOSTED_MAX_TOKENS: z.coerce.number().int().min(256).max(200000).default(16000),
+  AI_HOSTED_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+  // Hetzner's structured-output support is unverified (spec 03 §6.2); json_object or none if it refuses a schema.
+  AI_HETZNER_STRUCTURED_OUTPUT: z.enum(['json_schema', 'json_object', 'none']).default('json_schema'),
   // An opaque name chosen at deployment and passed to the provider as given; no model is named in code.
   // The Anthropic provider keeps its stricter form (checked below); a self-hosted server's names may hold / : @ +.
-  AI_MODEL: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$/, 'must be a model name without spaces (letters, digits and . _ : / @ + -)').optional(),
+  AI_MODEL: modelName.optional(),
   // Where the provider processes requests, in the national environments' region vocabulary (ai_processing_regions).
-  AI_PROVIDER_REGION: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/).optional(),
+  AI_PROVIDER_REGION: regionLabel.optional(),
   // The AI processing locations of this deployment's registration (commercial.deployment_registrations), comma-separated.
   // When given, start-up refuses an AI_PROVIDER_REGION outside them; required for self_hosted. The database checks
   // each task again against the country's regions and the customer's live registrations.
@@ -339,10 +381,44 @@ const schema = z.object({
       ctx.addIssue({ code: 'custom', path: ['AI_PROVIDER_REGION'], message: 'is not one of the AI processing locations of the deployment registration (AI_REGISTERED_LOCATIONS)' });
     }
   }
-  if (c.AI_PROVIDER === 'anthropic' && c.AI_MODEL !== undefined && !/^[a-z0-9][a-z0-9._-]{1,100}$/.test(c.AI_MODEL)) {
-    ctx.addIssue({ code: 'custom', path: ['AI_MODEL'], message: 'is not a valid model name for this provider' });
+  if (c.AI_PROVIDER === 'none' && c.AI_FALLBACK_PROVIDERS.length > 0) {
+    ctx.addIssue({ code: 'custom', path: ['AI_FALLBACK_PROVIDERS'], message: 'needs a primary provider (AI_PROVIDER)' });
   }
-  if (c.AI_PROVIDER === 'self_hosted') {
+  const chain = aiChain(c);
+  if (new Set(chain.map((e) => e.provider)).size !== chain.length) {
+    ctx.addIssue({ code: 'custom', path: ['AI_FALLBACK_PROVIDERS'], message: 'lists a provider twice, or the primary provider' });
+  }
+  for (const p of AI_PROVIDER_NAMES) {
+    if (c.AI_FALLBACK_PROVIDERS.includes(p)) continue;
+    for (const k of AI_FALLBACK_VARS[p]) {
+      if (c[k] !== undefined) ctx.addIssue({ code: 'custom', path: [k], message: `is only for ${p} as a fallback (AI_FALLBACK_PROVIDERS); the primary's settings are AI_MODEL and AI_PROVIDER_REGION` });
+    }
+  }
+  for (const p of c.AI_FALLBACK_PROVIDERS) {
+    const [m, r] = AI_FALLBACK_VARS[p];
+    for (const k of [m, r]) if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: `required when ${p} is a fallback provider` });
+    const region = c[r];
+    if (region !== undefined && c.AI_REGISTERED_LOCATIONS.length > 0 && !c.AI_REGISTERED_LOCATIONS.includes(region)) {
+      ctx.addIssue({ code: 'custom', path: [r], message: 'is not one of the AI processing locations of the deployment registration (AI_REGISTERED_LOCATIONS)' });
+    }
+  }
+  for (const e of chain) {
+    const modelVar = e.primary ? 'AI_MODEL' : AI_FALLBACK_VARS[e.provider][0];
+    if (e.provider === 'anthropic' && e.model !== undefined && !/^[a-z0-9][a-z0-9._-]{1,100}$/.test(e.model)) {
+      ctx.addIssue({ code: 'custom', path: [modelVar], message: 'is not a valid model name for this provider' });
+    }
+    if (e.provider === 'openai' || e.provider === 'hetzner') {
+      const k = e.provider === 'openai' ? 'AI_OPENAI_ENDPOINT' : 'AI_HETZNER_ENDPOINT';
+      const url = c[k];
+      if (url === undefined) ctx.addIssue({ code: 'custom', path: [k], message: `required when ${e.provider} is configured` });
+      else {
+        const u = new URL(url);
+        if (u.protocol !== 'https:') ctx.addIssue({ code: 'custom', path: [k], message: 'must use https' });
+        if (u.username || u.password) ctx.addIssue({ code: 'custom', path: [k], message: `must not carry credentials; use ${AI_KEY_VARS[e.provider]}` });
+      }
+    }
+  }
+  if (chain.some((e) => e.provider === 'self_hosted')) {
     if (c.AI_SELF_HOSTED_ENDPOINT === undefined) ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'required when AI_PROVIDER is self_hosted' });
     if (c.AI_REGISTERED_LOCATIONS.length === 0) {
       ctx.addIssue({ code: 'custom', path: ['AI_REGISTERED_LOCATIONS'], message: 'required when AI_PROVIDER is self_hosted: the registration\'s AI processing locations' });
@@ -434,16 +510,30 @@ export function commercialLifecycleSpacingSeconds(c: AppConfig): number {
   return Math.min(86400, Math.floor((c.COMMERCIAL_LIFECYCLE_INTERVAL_MS * 0.9) / 1000));
 }
 
+/** One provider of the deployment's AI chain, from the configuration: the primary first, then the fallbacks in order. */
+export interface AiChainEntry { provider: AiProviderName; model: string | undefined; region: string | undefined; primary: boolean }
+
+/** The configured AI provider chain (empty when AI_PROVIDER is none). */
+export function aiChain(c: Pick<AppConfig, 'AI_PROVIDER' | 'AI_MODEL' | 'AI_PROVIDER_REGION' | 'AI_FALLBACK_PROVIDERS'> & Partial<AppConfig>): AiChainEntry[] {
+  if (c.AI_PROVIDER === 'none') return [];
+  return [
+    { provider: c.AI_PROVIDER, model: c.AI_MODEL, region: c.AI_PROVIDER_REGION, primary: true },
+    ...c.AI_FALLBACK_PROVIDERS.map((p) => ({ provider: p, model: c[AI_FALLBACK_VARS[p][0]], region: c[AI_FALLBACK_VARS[p][1]], primary: false })),
+  ];
+}
+
 /** Validates the environment at start-up. Error text names fields, never values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const r = schema.safeParse(env);
   const issues = r.success ? [] : [...r.error.issues];
   // Checked for presence only: the key itself never enters the configuration.
-  if (r.success && r.data.AI_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
-    issues.push({ code: 'custom', path: ['ANTHROPIC_API_KEY'], message: 'required when AI_PROVIDER is anthropic', input: undefined } as never);
-  }
-  if (r.success && r.data.AI_PROVIDER === 'self_hosted' && r.data.AI_SELF_HOSTED_AUTH === 'bearer' && !env.AI_SELF_HOSTED_TOKEN) {
-    issues.push({ code: 'custom', path: ['AI_SELF_HOSTED_TOKEN'], message: 'required when AI_SELF_HOSTED_AUTH is bearer', input: undefined } as never);
+  for (const e of r.success ? aiChain(r.data) : []) {
+    const k = AI_KEY_VARS[e.provider];
+    if (e.provider === 'self_hosted' && r.data!.AI_SELF_HOSTED_AUTH !== 'bearer') continue;
+    if (!env[k]) {
+      const why = e.provider === 'self_hosted' ? 'required when AI_SELF_HOSTED_AUTH is bearer' : e.primary ? `required when AI_PROVIDER is ${e.provider}` : `required when ${e.provider} is a fallback provider`;
+      issues.push({ code: 'custom', path: [k], message: why, input: undefined } as never);
+    }
   }
   // FlyttMail's key and webhook secret: checked for presence and form only; they never enter the configuration.
   if (r.success && r.data.NOTIFICATION_EMAIL_PROVIDER === 'flyttmail') {

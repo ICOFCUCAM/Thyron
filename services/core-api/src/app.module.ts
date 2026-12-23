@@ -3,9 +3,9 @@ import { CONNECTORS, connectorsFromEnv, type ConnectorRegistry } from './account
 import { CREDENTIAL_VAULT, KvVault, MemoryVault, type CredentialVault } from './accounts/vault';
 import { DynamicModule, Module } from '@nestjs/common';
 import { AiController } from './ai/ai.controller';
-import { AnthropicProvider, LLM_PROVIDER, type LlmProvider } from './ai/gateway';
+import { LLM_PROVIDER, type LlmProvider, type ProviderChain } from './ai/gateway';
 import { AI_SETTINGS, AiRunner, WORKER_POOL } from './ai/runner';
-import { selfHostedFromConfig } from './ai/self-hosted-config';
+import { llmChainFromConfig } from './ai/providers-config';
 import { ContentController } from './content/content.controller';
 import { EditorialController } from './content/editorial.controller';
 import { CampaignsController, PublishingController } from './publishing/publishing.controller';
@@ -79,7 +79,7 @@ export interface AppDeps {
   connectors?: ConnectorRegistry;
   /** AI orchestration (M6), publishing (M8) and monitoring (M9): the workers' pool (a thyron_worker login) and the LLM provider. Without the pool, both workers are off. */
   workerPool?: Pool | null;
-  llm?: LlmProvider | null;
+  llm?: LlmProvider | ProviderChain | null;
   /** Evidence (M9 part 2): the write-once evidence store. Default: from configuration. */
   evidenceStore?: EvidenceStore;
   /** The partner-expiry check's own login (M16, migration 0032): the global control plane (and development). Without it, the check is off here. */
@@ -127,7 +127,7 @@ export class AppModule {
         { provide: WORKER_POOL, useValue: deps.workerPool ?? null },
         { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config) },
         { provide: EVIDENCE_SETTINGS, useValue: { maxBytes: deps.config.EVIDENCE_MAX_BYTES, exportMaxBytes: deps.config.EVIDENCE_EXPORT_MAX_BYTES } },
-        { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : llmFromConfig(deps.config, deps.logger) },
+        { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : llmChainFromConfig(deps.config, process.env, deps.logger) },
         { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST, shutdownGraceMs: deps.config.WORKER_SHUTDOWN_GRACE_MS } },
         { provide: METRICS, useValue: deps.metrics ?? new MetricsRegistry() },
         ResidencyGuard,
@@ -192,10 +192,3 @@ function vaultFromConfig(c: AppConfig): CredentialVault {
   return new MemoryVault();
 }
 
-function llmFromConfig(c: AppConfig, logger: Logger): LlmProvider | null {
-  if (c.AI_PROVIDER === 'self_hosted') return selfHostedFromConfig(c, process.env, logger);
-  if (c.AI_PROVIDER === 'anthropic') {
-    return new AnthropicProvider(c.AI_MODEL!, c.AI_PROVIDER_REGION!, { effort: c.AI_EFFORT, fallbacks: c.AI_FALLBACKS, inferenceGeo: c.AI_INFERENCE_GEO });
-  }
-  return null;
-}

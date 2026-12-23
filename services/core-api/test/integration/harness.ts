@@ -12,7 +12,7 @@ import { staffVerifierConfig, TokenVerifier } from '../../src/auth/token-verifie
 import { loadConfig } from '../../src/config/config';
 import { ConnectorRegistry } from '../../src/accounts/connectors';
 import { MemoryVault, type CredentialVault } from '../../src/accounts/vault';
-import type { LlmProvider } from '../../src/ai/gateway';
+import type { LlmProvider, ProviderChain } from '../../src/ai/gateway';
 
 /**
  * Integration harness: a fresh database with every migration and the shared
@@ -98,7 +98,7 @@ export interface HarnessOptions {
   vault?: CredentialVault;
   connectors?: ConnectorRegistry;
   /** An LLM provider: starts the AI worker with its own thyron_worker login. */
-  llm?: LlmProvider;
+  llm?: LlmProvider | ProviderChain;
   /** Gives the workers their thyron_worker login without an LLM provider (the publishing worker, M8). */
   worker?: boolean;
   /** Gives the partner-expiry check its own thyron_partner_expiry login (the control plane's, M16). */

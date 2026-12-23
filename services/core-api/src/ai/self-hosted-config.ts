@@ -9,7 +9,8 @@ import { SelfHostedProvider } from './self-hosted';
  * secret store, workers only) and handed to the provider alone; the CA bundle
  * is read once at start-up. Start-up fails if the bundle cannot be read.
  */
-export function selfHostedFromConfig(c: AppConfig, env: NodeJS.ProcessEnv, logger?: Logger): SelfHostedProvider {
+export function selfHostedFromConfig(c: AppConfig, env: NodeJS.ProcessEnv, logger?: Logger,
+                                     at: { model: string; region: string } = { model: c.AI_MODEL!, region: c.AI_PROVIDER_REGION! }): SelfHostedProvider {
   let ca: Buffer | undefined;
   if (c.AI_SELF_HOSTED_CA_FILE !== undefined) {
     try {
@@ -18,7 +19,7 @@ export function selfHostedFromConfig(c: AppConfig, env: NodeJS.ProcessEnv, logge
       throw new Error('invalid configuration: AI_SELF_HOSTED_CA_FILE: cannot be read');
     }
   }
-  const p = new SelfHostedProvider(c.AI_MODEL!, c.AI_PROVIDER_REGION!, {
+  const p = new SelfHostedProvider(at.model, at.region, {
     endpoint: c.AI_SELF_HOSTED_ENDPOINT!,
     token: c.AI_SELF_HOSTED_AUTH === 'bearer' ? env.AI_SELF_HOSTED_TOKEN : undefined,
     ca,

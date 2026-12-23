@@ -75,3 +75,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Notification e-mails given up](notification-email-failing.md) | `ThyronNotificationEmailFailing` | THY-MON-45 | Notice | platform-on-call |
 | [Retention round or authorisation expiry check not completing](scheduled-job-stale.md) | `ThyronScheduledJobStale` | THY-MON-46 | SEV3 | platform-on-call |
 | [Dead letters left unresolved for a day](dead-letters-unresolved.md) | `ThyronDeadLettersUnresolved` | THY-MON-47 | SEV3 | platform-on-call |
+| [AI provider failing, tasks moving to a fallback](ai-provider-failing.md) | `ThyronAiProviderFailing` | THY-MON-48 | Notice | platform-on-call |
+| [AI tasks failing: no permitted provider could serve them](ai-providers-unavailable.md) | `ThyronAiProvidersUnavailable` | THY-MON-49 | SEV3 | platform-on-call |

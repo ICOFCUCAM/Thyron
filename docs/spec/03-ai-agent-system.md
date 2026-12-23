@@ -132,3 +132,42 @@ The publishing path that enforces this is in [08, section 3](08-security.md#3-cr
 - The worker can write only a draft version of the item its task is about, and only for an agent holding `draft.write`.
 - Only a person verifies a source or reviews a result.
 - No agent can reach platform credentials or publish.
+
+---
+
+## 6. The LLM provider gateway and its providers (M19, editor)
+
+Every model call goes through the LLM provider gateway (`services/core-api/src/ai/gateway.ts`); no agent calls a provider itself. The owner chose Claude (Anthropic) as THYRON's AI provider, with OpenAI and the Hetzner Inference API as fallbacks (D-37). Nothing in the code chooses for a deployment: the provider, the model, the processing region and the endpoint are each deployment settings, and with none set the AI worker is off.
+
+### 6.1 The ordered provider chain
+
+A deployment lists its providers in order: the primary (`AI_PROVIDER`) and up to three fallbacks (`AI_FALLBACK_PROVIDERS`). Each has its own key, model, processing region and, for the hosted chat-completions providers, endpoint. Supported providers: `anthropic` (Messages API through the official SDK, structured outputs), `openai` (Chat Completions with a strict JSON schema), `hetzner` (the Hetzner Inference API, OpenAI-compatible) and `self_hosted` (an inference server in the customer's country or premises, spec 10 §6.3).
+
+For each model call of a task:
+
+1. **Residency first.** When the task starts, the worker reads the regions where it may be processed (`ai.permitted_ai_regions()`, migration 0040): the national environment's AI processing regions, narrowed to the customer's registered AI locations when it has live deployment registrations. A provider whose region is not among them is passed over (`not_permitted`); the task is never sent to it. The database refuses to record a call to such a provider, and refuses a task's serving region outside the country's AI regions at the start and mid-task.
+2. **Fallback only on an outage.** The first permitted provider is asked. The next permitted one is asked only when the failure is outage-like: no connection, a timeout, a 5xx status, rate limiting or overload (429, 529). A refusal, a content-policy result, output that does not match the schema, a truncated answer, a rejected request or refused credentials end the call there: no other provider is asked to do what one declined, or what is wrong with the request itself. (Anthropic's own server-side refusal fallback to another Claude model, `AI_FALLBACKS`, is separate and stays within Anthropic.)
+3. **Fail closed.** With no permitted provider, or every permitted provider out, the task fails with `ai.no_permitted_provider` or `ai.providers_unavailable` (a single provider keeps its own reason). A task whose first provider cannot start in a permitted region is refused by the database (`ai.region_not_allowed`, `ai.region_not_registered`).
+4. **Recorded.** Every provider asked or passed over is recorded, in order, in `ai.provider_calls` (provider, model, region, outcome, reason, duration), append-only. The provider that served is written on the task (`model_provider`, `model_name`, `model_region`), which the customer sees with the task, and the `model.generate` step lists the providers asked and whether a fallback served.
+5. **Keys server-side.** Each key is read from the API process's environment (from the secret store) and handed to its provider alone. Keys are never part of the configuration object, never logged, never in a task, an event or an error; logs hold only metadata (provider, endpoint host, attempt, status, duration).
+6. **Metrics and alerts.** `thyron_ai_gateway_requests_total` (by provider, region, outcome and country), `thyron_ai_provider_fallback_served_total` and `thyron_ai_provider_unavailable_total`; alerts THY-MON-48 (a provider failing, tasks moving to a fallback) and THY-MON-49 (tasks failing because no permitted provider could serve them).
+
+### 6.2 What a deployment sets
+
+| Setting | Meaning |
+|---|---|
+| `AI_PROVIDER` | The primary: `anthropic`, `openai`, `hetzner` or `self_hosted`; `none` (default) turns the AI worker off |
+| `AI_MODEL`, `AI_PROVIDER_REGION` | The primary's model (an opaque name from the provider agreement) and processing region (in the national environments' region vocabulary) |
+| `AI_FALLBACK_PROVIDERS` | The fallbacks in order, comma-separated, at most three, none repeating the primary |
+| `AI_ANTHROPIC_MODEL`, `AI_ANTHROPIC_REGION`; `AI_OPENAI_MODEL`, `AI_OPENAI_REGION`; `AI_HETZNER_MODEL`, `AI_HETZNER_REGION`; `AI_SELF_HOSTED_MODEL`, `AI_SELF_HOSTED_REGION` | Each fallback's own model and region; required for a provider listed as a fallback, refused otherwise |
+| `AI_REGISTERED_LOCATIONS` | The registration's AI processing locations; when given, start-up refuses any provider region outside them (required with `self_hosted`) |
+| `AI_OPENAI_ENDPOINT`, `AI_HETZNER_ENDPOINT` | The https chat-completions endpoint of each hosted provider (for OpenAI, the project's endpoint, regional where the project has data residency). No address is compiled in |
+| `AI_HOSTED_TIMEOUT_MS` (120000), `AI_HOSTED_MAX_TOKENS` (16000), `AI_HOSTED_MAX_RETRIES` (2) | Limits for OpenAI and Hetzner calls; retries only where the server did not process the request (refused connection, 429, 502–504), never a timeout |
+| `AI_HETZNER_STRUCTURED_OUTPUT` | `json_schema` (default), `json_object` or `none`, in case the service does not accept a JSON schema |
+| `AI_EFFORT`, `AI_FALLBACKS`, `AI_INFERENCE_GEO` | Anthropic only, wherever it is in the chain |
+| `AI_SELF_HOSTED_*` | The self-hosted server ([self-hosted AI](../../services/core-api/docs/self-hosted-ai.md)) |
+| Keys (secret store, API process only) | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `HETZNER_INFERENCE_API_KEY`, `AI_SELF_HOSTED_TOKEN` (with `AI_SELF_HOSTED_AUTH=bearer`); each required when its provider is in the chain |
+
+The regions given must be the provider's real processing regions under THYRON's agreement with it, and each must be in the AI processing regions of every country the deployment serves that is to use that provider; a country that permits none of the chain's regions gets no AI processing (`ai.no_permitted_provider`) rather than processing elsewhere. The Hetzner Inference API is described by Hetzner as experimental and runs in Europe only (D-37), so it can serve only countries that permit AI processing in its European region.
+
+**Not verified.** Hetzner's documentation (docs.hetzner.com) could not be reached when the adapter was written, so it follows the plain OpenAI-compatible shape (bearer key, `max_tokens`, temperature 0, JSON-schema output) and is tested only against a simulator of that shape. Before a deployment relies on it, check its endpoint, authentication, structured-output support, error statuses and processing location against Hetzner's documentation and terms. The OpenAI and Anthropic adapters are likewise tested against local simulators of their APIs, not the live services.
