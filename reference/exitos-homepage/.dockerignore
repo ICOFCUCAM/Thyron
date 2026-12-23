@@ -1,0 +1,4 @@
+# Build context exclusions
+node_modules
+dist
+*.log
