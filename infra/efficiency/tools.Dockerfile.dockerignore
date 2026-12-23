@@ -1,0 +1,23 @@
+# Build context: the repository root. Only what the tools image needs is sent.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages/observability/package.json
+!packages/audit-sdk/package.json
+!services/core-api/package.json
+!database/migrations/
+!database/scripts/
+!database/tests/fixtures/helpers.sql
+!database/tests/fixtures/seed.sql
+!tests/load/
+!tools/rehearsal/
+!tools/synthetic-model/
+!infra/efficiency/setup.sh
+!infra/efficiency/init.sql
+!infra/efficiency/ai-throughput.ts
+!infra/efficiency/package.json
+!infra/efficiency/rehearsal-env.ts
+!infra/efficiency/rehearse.sh
+**/node_modules
+**/rehearsal-results

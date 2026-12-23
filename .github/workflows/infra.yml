@@ -130,7 +130,9 @@ jobs:
       - name: Shell scripts
         run: |
           bash -n infra/migrate/migrate.sh infra/tools/rollout.sh
-          sh -n infra/web/start.sh infra/test-site/core/start.sh
+          sh -n infra/web/start.sh infra/test-site/core/start.sh infra/test-site/core/ai-settings.sh
+      - name: Test site AI settings (infra/test-site, M17)
+        run: sh infra/test-site/core/test-ai-settings.sh
       - name: Test site sign-in realms are current (infra/test-site)
         run: python3 -I infra/test-site/id/make_realms.py --check
           shellcheck -S warning infra/migrate/migrate.sh infra/tools/rollout.sh infra/web/start.sh

@@ -1,0 +1,13 @@
+# THYRON efficiency test environment (M17): scrapes core-api's metrics port
+# (METRICS_PORT 9464: queue depths, oldest waiting work, residency) on every
+# API and worker replica, found through the compose network's DNS.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+scrape_configs:
+  - job_name: core-api
+    dns_sd_configs:
+      - { names: [api], type: A, port: 9464, refresh_interval: 15s }
+  - job_name: worker
+    dns_sd_configs:
+      - { names: [worker], type: A, port: 9464, refresh_interval: 15s }

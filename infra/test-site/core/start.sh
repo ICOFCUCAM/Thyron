@@ -20,6 +20,7 @@
 #   THYRON_TEST_AGENCY_URL  agency portal origin
 #   THYRON_TEST_ADMIN_URL   staff console origin
 #   PORT                    API port (default 8080)
+#   THYRON_TEST_AI_*        AI, off by default (M17): see ai-settings.sh and the README
 set -eu
 
 DATA=/var/lib/thyron-test
@@ -36,6 +37,12 @@ for v in THYRON_TEST_ID_URL THYRON_TEST_CLIENT_URL THYRON_TEST_AGENCY_URL THYRON
   case "$val" in https://*) ;; *) [ "${THYRON_TEST_ALLOW_HTTP:-}" = 1 ] || fail "$v must use https" ;; esac
 done
 ID="${THYRON_TEST_ID_URL%/}"
+
+# AI (M17): read first, so that the key leaves this script's environment before
+# anything is started; only core-api is given it, and it is never printed.
+. /usr/local/lib/thyron-test/ai-settings.sh
+ai_settings || fail "$AI_SET_NOTE"
+echo "thyron-test-core: $AI_SET_NOTE"
 
 [ "$(id -un)" = postgres ] || fail "must run as the postgres user (the image's USER)"
 umask 077
@@ -122,6 +129,7 @@ pg_ctl -D "$PGDATA" -o "-c listen_addresses='' -c unix_socket_directories=$SOCK"
 
 stop() {
   [ -n "${api:-}" ] && kill -TERM "$api" 2>/dev/null && wait "$api" 2>/dev/null || true
+  [ -n "${synthetic:-}" ] && kill -TERM "$synthetic" 2>/dev/null || true
   pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null || true
   [ -n "${watcher:-}" ] && kill -TERM "$watcher" 2>/dev/null || true
   exit 0
@@ -167,6 +175,22 @@ pg_ctl -D "$PGDATA" reload >/dev/null
 
 url() { printf 'postgres://%s:%s@localhost:5432/%s?host=%s' "$1" "$(cat "$SECRETS/$2")" "$DB" "$SOCK"; }
 
+# core-api's AI variables, as positional parameters (POSIX sh has no arrays).
+set -- AI_PROVIDER="$AI_SET_PROVIDER"
+if [ "$AI_SET_PROVIDER" != none ]; then
+  set -- "$@" AI_MODEL="$AI_SET_MODEL" AI_PROVIDER_REGION="$AI_SET_REGION" AI_REGISTERED_LOCATIONS="$AI_SET_REGION"
+  if [ -n "$AI_SET_ENDPOINT" ]; then set -- "$@" AI_SELF_HOSTED_ENDPOINT="$AI_SET_ENDPOINT" AI_SELF_HOSTED_AUTH="$AI_SET_AUTH"; fi
+  if [ -n "$AI_SET_SECRET_NAME" ]; then set -- "$@" "$AI_SET_SECRET_NAME=$AI_SET_SECRET"; fi
+fi
+if [ "$AI_SET_SYNTHETIC" = 1 ]; then
+  # Its token in a file only this account reads, written afresh at each start.
+  (umask 077; printf '%s' "$AI_SET_SECRET" > "$SECRETS/synthetic-model-token")
+  env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent SYNTHETIC_MODEL_TOKEN_FILE="$SECRETS/synthetic-model-token" \
+    node --experimental-strip-types --no-warnings /app/tools/synthetic-model/synthetic-model.ts --host 127.0.0.1 --port "$AI_SYNTHETIC_PORT" 9>&- &
+  synthetic=$!
+fi
+AI_SET_SECRET=
+
 cd /app/services/core-api
 env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent \
   NODE_ENV=test PORT="${PORT:-8080}" LOG_LEVEL="${LOG_LEVEL:-info}" \
@@ -176,11 +200,12 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent \
   OIDC_ISSUER="$ID/realms/thyron" OIDC_JWKS_URI="$ID/realms/thyron/protocol/openid-connect/certs" OIDC_AUDIENCE=thyron-api \
   PLATFORM_OIDC_ISSUER="$ID/realms/thyron-staff" PLATFORM_OIDC_JWKS_URI="$ID/realms/thyron-staff/protocol/openid-connect/certs" \
   PLATFORM_OIDC_AUDIENCE=thyron-global-admin \
-  OIDC_ALGORITHMS=RS256 REQUIRE_MFA=true AI_PROVIDER=none CREDENTIAL_VAULT=memory \
+  OIDC_ALGORITHMS=RS256 REQUIRE_MFA=true CREDENTIAL_VAULT=memory \
   EVIDENCE_STORE=fs EVIDENCE_STORE_DIR="$DATA/evidence" \
   WEB_ALLOWED_ORIGINS="${THYRON_TEST_CLIENT_URL%/},${THYRON_TEST_AGENCY_URL%/},${THYRON_TEST_ADMIN_URL%/}" \
-  node dist/main.js 9>&- &
+  "$@" node dist/main.js 9>&- &
 api=$!
+set --
 
 # The watcher: hand the folder over when a newer container asks for it.
 main=$$

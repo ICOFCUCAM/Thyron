@@ -13,6 +13,9 @@
 !tests/e2e/fixtures/agency-portal/seed.sql
 !tests/e2e/fixtures/staff/staff.sql
 !infra/test-site/core/start.sh
+!infra/test-site/core/ai-settings.sh
+!tools/synthetic-model/synthetic-model.ts
+!tools/synthetic-model/package.json
 **/node_modules
 **/dist
 **/coverage

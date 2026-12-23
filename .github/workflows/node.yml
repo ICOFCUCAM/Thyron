@@ -3,10 +3,10 @@ name: node
 on:
   push:
     paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**',
-            'tools/idp-conformance/**', 'tools/rehearsal/**', 'docs/identity/requirements.md', 'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
+            'tools/idp-conformance/**', 'tools/rehearsal/**', 'tools/synthetic-model/**', 'infra/efficiency/**', 'docs/identity/requirements.md', 'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
   pull_request:
     paths: ['packages/observability/**', 'packages/audit-sdk/**', 'packages/release-tools/**', 'services/**', 'database/**', 'tests/**',
-            'tools/idp-conformance/**', 'tools/rehearsal/**', 'docs/identity/requirements.md', 'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
+            'tools/idp-conformance/**', 'tools/rehearsal/**', 'tools/synthetic-model/**', 'infra/efficiency/**', 'docs/identity/requirements.md', 'package.json', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/node.yml']
 
 permissions:
   contents: read
@@ -55,6 +55,13 @@ jobs:
         run: npx tsc -p tests/reliability/tsconfig.json && npx jest -c tests/reliability/jest.config.js --runInBand
       - name: Load test scripts compile (k6 runs against staging, see tests/load/README.md)
         run: npx tsc -p tests/load/tsconfig.json && for f in tests/load/*.js tests/load/lib/*.js; do node --check "$f"; done
+      - name: Synthetic model (tools/synthetic-model, M17) - type check and tests
+        run: npx tsc -p tools/synthetic-model/tsconfig.json && node --test tools/synthetic-model/test/*.test.ts
+      - name: Efficiency test environment (infra/efficiency, M17) - type check, tests, compose file valid
+        run: |
+          npx tsc -p infra/efficiency/tsconfig.json && node --test infra/efficiency/test/*.test.ts
+          bash -n infra/efficiency/run.sh && sh -n infra/efficiency/setup.sh infra/efficiency/rehearse.sh
+          EFF_PG_PASSWORD=x EFF_WORKER_PASSWORD=x docker compose -f infra/efficiency/compose.yaml config -q
       - name: Production rehearsal harness (tools/rehearsal) - type check, tests, and a run against a local stack
         # Exit 3 is "incomplete": nothing failed, and the steps whose infrastructure is not built yet
         # (control-plane failover, tenant exit) and the load step (no k6 here) are not available.
