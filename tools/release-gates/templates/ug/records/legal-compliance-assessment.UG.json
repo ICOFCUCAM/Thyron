@@ -1,0 +1,15 @@
+{
+  "format": "thyron.release-evidence/1",
+  "release": "<release version>",
+  "evidence": "legal-compliance-assessment",
+  "scope": {
+    "jurisdiction": "UG"
+  },
+  "outcome": null,
+  "date": null,
+  "reference": null,
+  "approver": null,
+  "prepared_by": null,
+  "documents": [],
+  "notes": "Blank record for Uganda (UG), the first launch country chosen by the owner (D-32), prepared by engineering for milestone M18. NOT SIGNED: it has no approver, date, reference or outcome, so the release-gate runner reports it as missing evidence. Fill this record only when the named approver has signed. See docs/pilot/launch-ug.md. Approver: legal counsel qualified in Uganda (role legal_counsel), named in the sign-off record of docs/legal-review/jurisdictions/ug/README.md section 4; attach the signed assessment under documents/ with its SHA-256."
+}

@@ -1,0 +1,20 @@
+{
+  "format": "thyron.release-evidence/1",
+  "release": "<release version>",
+  "evidence": "monitoring-operational",
+  "scope": {
+    "jurisdiction": "UG"
+  },
+  "outcome": null,
+  "date": null,
+  "reference": null,
+  "approver": null,
+  "prepared_by": null,
+  "measurements": {
+    "alert_rules_loaded": null,
+    "test_page_acknowledged": null,
+    "dashboards_cover_slos": null
+  },
+  "documents": [],
+  "notes": "Blank record for Uganda (UG), the first launch country chosen by the owner (D-32), prepared by engineering for milestone M18. NOT SIGNED: it has no approver, date, reference or outcome, so the release-gate runner reports it as missing evidence. Fill this record only when the named approver has signed. See docs/pilot/launch-ug.md. Covers the deployments serving the Uganda national environment (platform deployment ug-shared-1 in tools/pilot/countries/ug.json); alerts carry national_environment=\"UG\". Approver: platform on-call lead or engineering lead."
+}

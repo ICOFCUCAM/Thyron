@@ -9,7 +9,9 @@ import { startHarness, type Harness } from './harness';
 // provisioned through the public API by tools/pilot/provision.ts, for the
 // first market (the United States) and a second, different country
 // (Ghana) in the same run: residency, currency and module availability
-// follow each customer's own country, and the two stay apart.
+// follow each customer's own country, and the two stay apart. Milestone M18
+// adds Uganda, the first launch country chosen by the owner (D-32), as a
+// third country in the same run; no country is a default.
 // Run with THYRON_API_TEST_DB=thyron_api_test_pilot.
 let h: Harness;
 const ROOT = join(__dirname, '../../../../tools/pilot');
@@ -19,7 +21,7 @@ const today = new Date().toISOString().slice(0, 10);
 const addMonths = (d: string, m: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };
 
 interface Country { iso: string; cfg: NationalConfig; pilot: PilotDefinition; ownerSub: string; ownerInvitation?: string; last?: RunResult }
-const countries: Record<'us' | 'gh', Country> = {} as never;
+const countries: Record<'us' | 'gh' | 'ug', Country> = {} as never;
 
 function pilotFor(file: string): PilotDefinition {
   const p = load<PilotDefinition>(file);
@@ -66,6 +68,7 @@ beforeAll(async () => {
       ('99999999-0000-0000-0000-000000000c02', 'staff|admin2', 'Second admin', 'human', 'platform_super_admin', 'active');`);
   countries.us = { iso: 'US', cfg: load<NationalConfig>('countries/us.json'), pilot: pilotFor('pilots/us-example.json'), ownerSub: 'idp|us-pilot-owner' };
   countries.gh = { iso: 'GH', cfg: load<NationalConfig>('countries/gh.json'), pilot: pilotFor('pilots/gh-example.json'), ownerSub: 'idp|gh-pilot-owner' };
+  countries.ug = { iso: 'UG', cfg: load<NationalConfig>('countries/ug.json'), pilot: pilotFor('pilots/ug-example.json'), ownerSub: 'idp|ug-pilot-owner' };
 });
 afterAll(async () => { await h?.close(); });
 
@@ -73,7 +76,7 @@ const envId = (c: Country) => c.last!.ids.environment!;
 const tenantId = (c: Country) => c.last!.ids.tenant!;
 
 describe('first run: the configurations are applied, the pilots wait for counsel', () => {
-  it.each(['us', 'gh'] as const)('%s: applies the country, drafts the rules and provisions up to go-live', async (k) => {
+  it.each(['us', 'gh', 'ug'] as const)('%s: applies the country, drafts the rules and provisions up to go-live', async (k) => {
     const c = countries[k];
     const r = await runFor(c);
     expect(r.outcome).toBe('blocked');
@@ -99,7 +102,7 @@ describe('first run: the configurations are applied, the pilots wait for counsel
   });
 
   it('a second run, and a dry run, change nothing', async () => {
-    for (const c of [countries.us, countries.gh]) {
+    for (const c of [countries.us, countries.gh, countries.ug]) {
       const before = await counts();
       const dry = await runFor(c, { dryRun: true });
       expect(writes(dry)).toEqual([]);
@@ -112,7 +115,7 @@ describe('first run: the configurations are applied, the pilots wait for counsel
 });
 
 describe('counsel approves the data-protection rules; the pilots go live', () => {
-  it.each(['us', 'gh'] as const)('%s: a second super administrator records counsel\'s approval, outside the tool', async (k) => {
+  it.each(['us', 'gh', 'ug'] as const)('%s: a second super administrator records counsel\'s approval, outside the tool', async (k) => {
     const c = countries[k];
     const admin = await h.staffToken('staff|admin');
     const rules = (await http().get(`/api/v1/national/environments/${envId(c)}/rules?review_status=draft&limit=200`).set(as(admin)).expect(200)).body.data;
@@ -128,7 +131,7 @@ describe('counsel approves the data-protection rules; the pilots go live', () =>
       .send({ decision: 'approve', reviewed_by: 'Qualified counsel (integration test only)', reason: 'Reviewed by counsel' }).expect(200);
   });
 
-  it.each(['us', 'gh'] as const)('%s: the next run activates the environment, takes the customer live and waits for its owner', async (k) => {
+  it.each(['us', 'gh', 'ug'] as const)('%s: the next run activates the environment, takes the customer live and waits for its owner', async (k) => {
     const c = countries[k];
     const r = await runFor(c);
     expect(r.outcome).toBe('blocked');
@@ -141,7 +144,7 @@ describe('counsel approves the data-protection rules; the pilots go live', () =>
 
 describe('the customer\'s own set-up', () => {
   const ownerTokens: Record<string, string> = {};
-  it.each(['us', 'gh'] as const)('%s: accept, then provision to the end', async (k) => {
+  it.each(['us', 'gh', 'ug'] as const)('%s: accept, then provision to the end', async (k) => {
     const c = countries[k];
     const token = c.ownerInvitation!;
     await http().post('/api/v1/invitations/accept').set(as(await h.token(c.ownerSub, { email: c.pilot.customer.owner_email, email_verified: true, name: 'Pilot owner' })))
@@ -157,8 +160,8 @@ describe('the customer\'s own set-up', () => {
     expect(inv).toHaveLength(c.pilot.administrators.length);
   });
 
-  it('a final run of both countries changes nothing at all', async () => {
-    for (const c of [countries.us, countries.gh]) {
+  it('a final run of every country changes nothing at all', async () => {
+    for (const c of [countries.us, countries.gh, countries.ug]) {
       const before = await counts();
       const r = await runFor(c, { customer: true });
       expect(r.outcome).toBe('complete');
@@ -173,6 +176,8 @@ describe('the customer\'s own set-up', () => {
     const gh = (await http().get('/api/v1/commercial/contracts').set(as(await h.token(countries.gh.ownerSub))).expect(200)).body.data;
     expect(us.map((x: { reference: string; currency: string }) => [x.reference, x.currency])).toEqual([['PILOT-US-0001', 'USD']]);
     expect(gh.map((x: { reference: string; currency: string }) => [x.reference, x.currency])).toEqual([['PILOT-GH-0001', 'GHS']]);
+    const ug = (await http().get('/api/v1/commercial/contracts').set(as(await h.token(countries.ug.ownerSub))).expect(200)).body.data;
+    expect(ug.map((x: { reference: string; currency: string }) => [x.reference, x.currency])).toEqual([['PILOT-UG-0001', 'UGX']]);
     const usWs = (await http().get('/api/v1/workspaces').set(as(await h.token(countries.us.ownerSub))).expect(200)).body.data;
     expect(usWs.every((w: { tenant_id: string }) => w.tenant_id === tenantId(countries.us))).toBe(true);
   });
@@ -180,7 +185,7 @@ describe('the customer\'s own set-up', () => {
 
 describe('what each country allows', () => {
   it('licences are in their term, with the terms of the pilot recorded', async () => {
-    for (const c of [countries.us, countries.gh]) {
+    for (const c of [countries.us, countries.gh, countries.ug]) {
       const l = (await q(`SELECT l.status, commercial.licence_standing(l.term_start, l.term_end) AS standing, l.term_months, e.jurisdictions, e.environments, e.deployment_model
         FROM commercial.licences l JOIN commercial.licence_entitlements e ON e.licence_id = l.id WHERE l.tenant_id = $1`, [tenantId(c)]));
       expect(l).toEqual([{ status: 'active', standing: 'in_term', term_months: 12, jurisdictions: [c.iso], environments: 1, deployment_model: 'vendor_operated' }]);
@@ -193,10 +198,11 @@ describe('what each country allows', () => {
     const mods = async (c: Country) => (await q('SELECT module_code FROM commercial.module_entitlements WHERE tenant_id = $1 AND enabled ORDER BY 1', [tenantId(c)])).map((x) => x.module_code);
     expect(await mods(countries.us)).toEqual(['analytics', 'comms_ops', 'governance', 'incident', 'media_monitoring', 'platform_admin']);
     expect(await mods(countries.gh)).toEqual(['analytics', 'comms_ops', 'governance', 'incident', 'platform_admin']);
+    expect(await mods(countries.ug)).toEqual(['analytics', 'comms_ops', 'governance', 'incident', 'platform_admin']);
     // Nothing entitled anywhere is unavailable in its own country.
     expect(await q(`SELECT e.module_code FROM commercial.module_entitlements e JOIN organisation.tenants t ON t.id = e.tenant_id
       LEFT JOIN national.service_availability s ON s.environment_id = t.national_environment_id AND s.module_code = e.module_code
-      WHERE e.tenant_id = ANY($1) AND (s.status IS NULL OR s.status = 'unavailable')`, [[tenantId(countries.us), tenantId(countries.gh)]])).toEqual([]);
+      WHERE e.tenant_id = ANY($1) AND (s.status IS NULL OR s.status = 'unavailable')`, [[tenantId(countries.us), tenantId(countries.gh), tenantId(countries.ug)]])).toEqual([]);
     expect(countries.gh.last!.actions).toContainEqual(expect.objectContaining({ step: 'module', kind: 'skipped', detail: expect.stringMatching(/^media_monitoring: not available in the customer's country/) }));
     expect(countries.us.last!.actions).toContainEqual(expect.objectContaining({ step: 'module', kind: 'skipped', detail: expect.stringMatching(/^crime_intel: not available/) }));
     // Asking the API directly is refused by the platform's rule too.
@@ -207,7 +213,7 @@ describe('what each country allows', () => {
 
   it('registrations are planned in each country\'s own regions; another country\'s location is refused', async () => {
     const commercial = await h.staffToken('staff|commercial');
-    for (const c of [countries.us, countries.gh]) {
+    for (const c of [countries.us, countries.gh, countries.ug]) {
       const reg = (await http().get(`/api/v1/global/deployment-registrations/${c.last!.ids.registration}`).set(as(commercial)).expect(200)).body.data;
       const regions = [c.cfg.environment.data_region, ...c.cfg.environment.processing_regions];
       expect(reg).toMatchObject({ status: 'planned', technical_mode: 'shared_cloud', deployment_model: 'vendor_operated' });
@@ -220,8 +226,10 @@ describe('what each country allows', () => {
     expect((await patch(countries.us, { backup_locations: ['af-south-1'], reason: 'Try the Ghana region' }).expect(422)).body.code).toBe('commercial.residency_violation');
     // Ghana allows transfers only with safeguards: a US location needs a documented transfer mechanism.
     expect((await patch(countries.gh, { backup_locations: ['us-east-1'], reason: 'Try a US region' }).expect(422)).body.code).toBe('commercial.transfer_mechanism_required');
+    // Uganda allows transfers only with safeguards too: Ghana's region is a transfer that needs a mechanism.
+    expect((await patch(countries.ug, { backup_locations: ['af-south-1'], reason: 'Try the Ghana region' }).expect(422)).body.code).toBe('commercial.transfer_mechanism_required');
     // Refused changes leave nothing behind: each registration's log holds only its registration.
-    for (const c of [countries.us, countries.gh]) {
+    for (const c of [countries.us, countries.gh, countries.ug]) {
       expect(await q('SELECT change_type FROM commercial.deployment_registration_changes WHERE registration_id = $1', [c.last!.ids.registration])).toEqual([{ change_type: 'registered' }]);
     }
   });
@@ -232,7 +240,13 @@ describe('what each country allows', () => {
     const gh = (await http().get(`/api/v1/national/environments/${envId(countries.gh)}/package`).set(as(admin)).expect(200)).body.data;
     expect(us.jurisdictions.every((j: { code: string }) => j.code.startsWith('US'))).toBe(true);
     expect(gh.jurisdictions.every((j: { code: string }) => j.code.startsWith('GH'))).toBe(true);
-    expect([us.currency, gh.currency]).toEqual(['USD', 'GHS']);
+    const ug = (await http().get(`/api/v1/national/environments/${envId(countries.ug)}/package`).set(as(admin)).expect(200)).body.data;
+    expect(ug.jurisdictions.every((j: { code: string }) => j.code.startsWith('UG'))).toBe(true);
+    expect([us.currency, gh.currency, ug.currency]).toEqual(['USD', 'GHS', 'UGX']);
+    expect(ug.data_residency).toMatchObject({ cross_border_transfers: 'with_safeguards', data_region: 'ug-incountry-1' });
+    expect(ug.languages).toMatchObject({ default: 'en-UG', additional: ['sw'] });
+    expect(ug.time_zones).toEqual(['Africa/Kampala']);
+    expect(ug.service_availability.find((s: { module: string }) => s.module === 'media_monitoring').status).toBe('unavailable');
     expect(us.data_residency).toMatchObject({ cross_border_transfers: 'prohibited', data_region: 'us-east-1' });
     expect(gh.data_residency).toMatchObject({ cross_border_transfers: 'with_safeguards', data_region: 'af-south-1' });
     expect(us.security_requirements.mfa_required).toBe(true);

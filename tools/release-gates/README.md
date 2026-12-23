@@ -52,6 +52,10 @@ configuration error.
   from its national configuration (`tools/pilot/countries/`);
   `templates/gh/records/` holds Ghana's blank, unsigned records for G-04, G-06
   and G-10 (milestone M14), which the runner reports as missing evidence.
+  `scope-ug.example.json` is a release targeting Uganda, the first launch
+  country chosen by the owner (D-32), and `templates/ug/records/` holds
+  Uganda's blank, unsigned records (milestone M18). No country is a default:
+  the runner takes jurisdictions only from the scope or the command line.
 
 The evidence format and the rules for when evidence counts are in
 [`release-evidence/README.md`](../../release-evidence/README.md).

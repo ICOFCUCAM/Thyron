@@ -1,0 +1,126 @@
+{
+  "format": "thyron.national-configuration/1",
+  "revision": "ug-2026-12-23.1",
+  "change_reason": "National configuration for Uganda, the first launch country chosen by the owner (D-32), applied from tools/pilot/countries/ug.json",
+  "country": { "iso_code": "UG", "name": "Uganda", "status": "supported" },
+  "environment": {
+    "name": "Uganda national",
+    "default_language": "en-UG",
+    "additional_languages": ["sw"],
+    "time_zones": ["Africa/Kampala"],
+    "default_currency": "UGX",
+    "data_region": "ug-incountry-1",
+    "processing_regions": ["ug-incountry-1"],
+    "ai_processing_regions": ["ug-incountry-1"],
+    "cross_border_transfers": "with_safeguards",
+    "security_requirements": {
+      "session_timeout_minutes": 30,
+      "phishing_resistant_mfa": true,
+      "customer_managed_keys": false,
+      "ip_allowlist_required": true
+    },
+    "configuration": {
+      "legal_review": {
+        "status": "pending_counsel_review",
+        "notice": "The rules in this environment are placeholders. They are not legal advice and do not state that any requirement is met. Qualified counsel for Uganda must review and approve them before the environment is activated."
+      },
+      "residency": {
+        "primary_data_region": "ug-incountry-1",
+        "backup_region": null,
+        "note": "ug-incountry-1 is a placeholder THYRON location code for hosting inside Uganda. The cloud provider named by the owner (D-32) and its regions are to be confirmed; replace the code with the provider's real location before the environment is created, because data and processing regions are fixed once it is active. Whether data must stay in Uganda, or may be held or backed up abroad and with which safeguards, is for Ugandan counsel to confirm (docs/legal-review/jurisdictions/ug/questions.md UG-2.4 to UG-2.6). The backup location is an open decision for the owner with counsel (docs/pilot/backup-locations.md); any location outside the regions above needs a documented transfer mechanism on the deployment registration.",
+        "ai_note": "No AI provider region in Uganda has been confirmed. Until one is, AI tasks for this environment are refused (ai.region_not_allowed) unless the AI regions are changed before activation or the in-country model pack is used."
+      },
+      "languages_note": "English and Swahili are Uganda's official languages (counsel to confirm the current constitutional text). English (Uganda) is the default because only it has a complete pack; Swahili (sw) and the other Ugandan language packs are beta (migrations 0014 and 0039).",
+      "requirement_areas": ["election", "political_advertising", "campaign_finance", "privacy", "data_protection", "platform_rules", "accessibility", "records", "intelligence_law", "evidence"]
+    },
+    "activate_when_approved": true
+  },
+  "platform_deployments": [
+    { "code": "ug-shared-1", "deployment_mode": "shared_cloud", "region": "ug-incountry-1" }
+  ],
+  "jurisdictions": [
+    { "code": "UG", "name": "Uganda (national)", "level": "national" },
+    { "code": "UG-C", "name": "Central", "level": "region", "parent": "UG" },
+    { "code": "UG-E", "name": "Eastern", "level": "region", "parent": "UG" },
+    { "code": "UG-N", "name": "Northern", "level": "region", "parent": "UG" },
+    { "code": "UG-W", "name": "Western", "level": "region", "parent": "UG" },
+    { "code": "UG-102", "name": "Kampala", "level": "district", "parent": "UG-C" }
+  ],
+  "jurisdiction_profiles": [
+    { "jurisdiction": "UG", "profile_type": "data_protection", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Data protection: collection, access, retention, deletion and transfer of personal data",
+      "questions_for_counsel": ["How do the Data Protection and Privacy Act, 2019 and the Data Protection and Privacy Regulations, 2021 apply to each customer category and to THYRON?", "Must THYRON, each customer, or both register with the Personal Data Protection Office, and must registration name processing locations or transfers?", "May personal data be stored, processed or backed up outside Uganda, and which safeguards would be needed?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "privacy", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Privacy of communications and public-source monitoring",
+      "questions_for_counsel": ["Which limits apply to monitoring public sources for each customer category, given the constitutional right to privacy and the Regulation of Interception of Communications Act, 2010?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "election", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Election rules and election-period communications",
+      "questions_for_counsel": ["What limits apply to government and political communications during election periods, and how should the platform behave if access to social platforms is restricted during an election?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "political_advertising", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Political advertising: sponsor, funding and disclosure records",
+      "questions_for_counsel": ["Which sponsor and disclosure records must be kept?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "campaign_finance", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Funding of political organisations and campaigns, including foreign funding",
+      "questions_for_counsel": ["Could services supplied to a political organisation by a foreign supplier count as funding or a contribution, and which records would be required?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Public records retention, archives and access to information for government customers",
+      "questions_for_counsel": ["Which retention and disposal obligations apply to a government customer's published communications and records, and how do access-to-information requests reach them?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "accessibility", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Accessibility and language of published content",
+      "questions_for_counsel": ["Which accessibility and language-of-publication requirements (English, Swahili, local languages, Ugandan Sign Language) apply to government customers?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "platform_rules", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Platform rules: provider-specific political content and automation policies, and platform access in Uganda",
+      "questions_for_counsel": ["Which provider policies apply to each customer category in Uganda, and may a customer lawfully publish to a platform whose access is restricted in Uganda?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "intelligence_law", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Legal basis for public-source intelligence and crime-intelligence support",
+      "questions_for_counsel": ["What legal authorisation would a customer need for the intelligence modules, and how do the interception, computer misuse and anti-terrorism laws bear on them?"],
+      "checks": [] } },
+    { "jurisdiction": "UG", "profile_type": "evidence", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Digital evidence: custody, integrity, admissibility and court export",
+      "questions_for_counsel": ["How are electronic records authenticated and admitted under the Evidence Act and the Electronic Transactions Act, 2011, and which custody records are expected?"],
+      "checks": [] } },
+    { "jurisdiction": "UG-102", "profile_type": "records", "rules": {
+      "counsel_review_required": true, "review_status": "pending_counsel_review",
+      "requirement_area": "Local government records retention (Kampala)", "questions_for_counsel": ["Do the Kampala Capital City Authority and district local governments have their own records obligations?"], "checks": [] } }
+  ],
+  "platform_availability": [
+    { "platform": "facebook",  "status": "unavailable", "note": "Independent measurements report that access to Facebook in Uganda has been blocked by regulatory order since January 2021 (not verified by THYRON). Not offered until access, lawfulness of use and Pages permissions are verified for Uganda" },
+    { "platform": "instagram", "status": "unverified", "note": "To verify for Uganda: reachability on Ugandan networks (same provider as Facebook), professional account permissions" },
+    { "platform": "x",         "status": "unverified", "note": "To verify for Uganda: reachability (access was reported restricted around the 2021 and 2026 elections), API access tier and automation rules" },
+    { "platform": "linkedin",  "status": "unverified", "note": "To verify for Uganda: organisation page permissions" },
+    { "platform": "tiktok",    "status": "unverified", "note": "To verify for Uganda: reachability, business API access and political content policy" },
+    { "platform": "youtube",   "status": "unverified", "note": "To verify for Uganda: Data API quota and channel permissions" }
+  ],
+  "service_availability": [
+    { "module": "platform_admin",   "status": "available" },
+    { "module": "comms_ops",        "status": "available" },
+    { "module": "analytics",        "status": "available" },
+    { "module": "governance",       "status": "available" },
+    { "module": "incident",         "status": "available" },
+    { "module": "integration",      "status": "restricted", "restriction_note": "API access only for integrations reviewed by THYRON" },
+    { "module": "media_monitoring", "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the privacy and intelligence-law profiles" },
+    { "module": "psi",              "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the privacy and intelligence-law profiles" },
+    { "module": "threat_detection", "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the intelligence-law profile" },
+    { "module": "evidence",         "status": "unavailable", "restriction_note": "Not offered until counsel has reviewed the evidence profile" },
+    { "module": "crime_intel",      "status": "unavailable", "restriction_note": "Needs an approved intelligence-law profile (migration 0014)" },
+    { "module": "own_mention_monitoring", "status": "unavailable", "restriction_note": "Political organisation add-on not offered until counsel has reviewed the election and campaign-finance profiles" }
+  ]
+}

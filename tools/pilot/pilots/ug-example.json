@@ -1,0 +1,78 @@
+{
+  "format": "thyron.pilot/1",
+  "country": "UG",
+  "customer": {
+    "legal_name": "Example Ugandan Public Body (pilot customer not yet named, D-32)",
+    "tenant_type": "government",
+    "edition": "institutional",
+    "registration_country": "UG",
+    "owner_email": "pilot-owner@ug-pilot.example"
+  },
+  "contract": {
+    "reference": "PILOT-UG-0001",
+    "approval_authority": "executive_and_legal",
+    "term_start": "2027-01-04",
+    "term_end": "2027-07-04",
+    "total_contract_value_minor": null,
+    "signature": null
+  },
+  "licence": {
+    "licence_model": "subscription",
+    "licensed_entity": "Example Ugandan Public Body (pilot customer not yet named, D-32)",
+    "term_months": 12,
+    "term_start": "2027-01-04",
+    "terms": {
+      "jurisdictions": ["UG"],
+      "environments": 1,
+      "institutional_users": 25,
+      "connected_accounts": 5,
+      "api_requests_per_minute": 120,
+      "deployment_model": "vendor_operated",
+      "support_entitlement": "Pilot support: business hours, named THYRON contact, severity targets of specification 23",
+      "audit_rights": "Customer may audit its own audit log and the pilot evaluation data; contract audit clause to be drafted by counsel",
+      "renewal_terms": "No automatic renewal: the pilot ends, converts to a procurement or exits (specification 11 section 14.4)"
+    }
+  },
+  "modules": ["platform_admin", "comms_ops", "analytics", "governance", "incident"],
+  "go_live": true,
+  "deployment": {
+    "deployment_model": "vendor_operated",
+    "technical_mode": "shared_cloud",
+    "platform_deployment": "ug-shared-1",
+    "data_storage_locations": ["ug-incountry-1"],
+    "processing_locations": ["ug-incountry-1"],
+    "backup_locations": ["ug-incountry-1"],
+    "access_locations": ["ug-incountry-1"],
+    "ai_processing_locations": ["ug-incountry-1"],
+    "vendor_access": "just_in_time"
+  },
+  "workspaces": [
+    {
+      "name": "Public information",
+      "purpose": "Pilot use case 1: drafting, approving and publishing official communications"
+    },
+    {
+      "name": "Incident coordination",
+      "purpose": "Pilot use case 2: coordinating communications during an incident exercise"
+    }
+  ],
+  "administrators": [
+    {
+      "email": "pilot-operator@ug-pilot.example",
+      "role_code": "tenant_operator"
+    },
+    {
+      "email": "pilot-compliance@ug-pilot.example",
+      "role_code": "compliance_officer"
+    },
+    {
+      "email": "pilot-evaluator@ug-pilot.example",
+      "role_code": "auditor"
+    },
+    {
+      "email": "pilot-comms-lead@ug-pilot.example",
+      "role_code": "client_admin",
+      "workspace": "Public information"
+    }
+  ]
+}
