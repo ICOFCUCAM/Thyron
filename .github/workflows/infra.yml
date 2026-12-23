@@ -110,6 +110,8 @@ jobs:
         run: python3 -I infra/tools/test_check_policies.py
       - name: Control-plane failover tool (M16)
         run: python3 -I infra/tools/test_control_plane_failover.py
+      - name: Keycloak production realm templates (reference identity provider, M16)
+        run: python3 -I infra/identity/keycloak/test_make_production_realms.py
       - name: Components (rendered alone; Kyverno policies against the CRD catalogue)
         run: |
           set -euo pipefail

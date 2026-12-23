@@ -62,7 +62,7 @@ export class AuthGuard implements CanActivate {
     }
     if (this.reflector.getAllAndOverride<boolean>(SIGNED_IN, targets)) {
       const v = await this.verifier.verify(token);
-      if (this.cfg.REQUIRE_MFA && !v.mfa) throw Problems.mfaRequired();
+      if (this.cfg.REQUIRE_MFA) this.verifier.assertSignInStrength(v);
       req.identity = { subject: v.subject, verifiedEmail: v.verifiedEmail, name: v.name };
       return true;
     }
@@ -79,7 +79,7 @@ export class AuthGuard implements CanActivate {
     }
     // People always need multi-factor sign-in here, whatever REQUIRE_MFA says.
     // Service accounts (client credentials) can only report deployment health.
-    if (op.kind === 'human' && !verified.mfa) throw Problems.mfaRequired();
+    if (op.kind === 'human') this.staffVerifier!.assertSignInStrength(verified);
     if (roles && !roles.includes(op.role_code)) throw Problems.roleRequired();
     if (!roles && op.role_code === 'deployment_reporter') throw Problems.roleRequired();
     // A national administrator is bound to one environment; an account without one is refused.
@@ -91,7 +91,7 @@ export class AuthGuard implements CanActivate {
 
   private async authenticateCustomer(req: Request, token: string): Promise<boolean> {
     const verified = await this.verifier.verify(token);
-    if (this.cfg.REQUIRE_MFA && !verified.mfa) throw Problems.mfaRequired();
+    if (this.cfg.REQUIRE_MFA) this.verifier.assertSignInStrength(verified);
 
     const { rows } = await this.db.query<PrincipalRow & Record<string, unknown>>('SELECT * FROM identity.resolve_principal($1)', [verified.subject]);
     const wsHeader = req.header('x-workspace-id');

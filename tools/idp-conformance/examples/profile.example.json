@@ -1,0 +1,35 @@
+{
+  "format": "thyron.idp-conformance/1",
+  "name": "Candidate identity provider (staging copy)",
+  "realms": {
+    "customer": {
+      "issuer": "https://sign-in.staging.example.invalid/realms/thyron",
+      "audience": "thyron-api",
+      "clients": [
+        { "client_id": "thyron-client-portal", "redirect_uri": "https://portal.staging.example.invalid/auth/callback" },
+        { "client_id": "thyron-agency-portal", "redirect_uri": "https://agency.staging.example.invalid/auth/callback" }
+      ],
+      "core_api": { "OIDC_MFA_AMR_VALUES": "otp,hwk" },
+      "expect": { "verified_email": true, "tenant_claim": false },
+      "access_token_max_seconds": 900,
+      "phishing_resistant_acr": [],
+      "tokens": [
+        { "label": "password and one-time code", "file": "tokens/customer-otp.access.jwt", "expect": "accepted" },
+        { "label": "password and security key", "file": "tokens/customer-key.access.jwt", "expect": "accepted" },
+        { "label": "password only (conformance client)", "file": "tokens/customer-pwd.access.jwt", "expect": "mfa_required" },
+        { "label": "ID token", "file": "tokens/customer-otp.id.jwt", "kind": "id_token", "expect": "invalid" }
+      ]
+    },
+    "staff": {
+      "issuer": "https://staff-sign-in.internal.example.invalid/realms/thyron-staff",
+      "audience": "thyron-global-admin",
+      "clients": [ { "client_id": "thyron-global-admin", "redirect_uri": "https://admin.internal.example.invalid/auth/callback" } ],
+      "core_api": { "PLATFORM_OIDC_MFA_AMR_VALUES": "hwk", "PLATFORM_OIDC_MAX_AUTH_AGE_SECONDS": "43200" },
+      "tokens": [
+        { "label": "password and security key", "file": "tokens/staff-key.access.jwt", "expect": "accepted" },
+        { "label": "password and one-time code (conformance client)", "file": "tokens/staff-otp.access.jwt", "expect": "mfa_required" },
+        { "label": "password only (conformance client)", "file": "tokens/staff-pwd.access.jwt", "expect": "mfa_required" }
+      ]
+    }
+  }
+}

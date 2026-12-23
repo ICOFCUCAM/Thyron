@@ -103,6 +103,10 @@ configuration and nginx's temporary files).
 The API allows browser calls only from the origins in `WEB_ALLOWED_ORIGINS`
 (core-api configuration, set by each overlay to the web address).
 
+## Identity providers
+
+Each data plane trusts one customer identity provider (core-api `OIDC_*`) and the global control plane THYRON's staff identity provider (`PLATFORM_OIDC_*`); the web images name theirs in `THYRON_OIDC_*`. The production product is an open owner decision: nothing here deploys one. For candidates, [docs/identity](../docs/identity/README.md) has the requirements, the guides and how to check one with `tools/idp-conformance`. `infra/identity/keycloak` writes production realm templates for the self-hosted Keycloak candidate (a reference, not a choice), without users, hardened beyond the test site's (`infra/test-site/id`, synthetic users, file database, for the test site only). The customer identity provider runs where the tenants' data is, one per data plane region, so identity data follows the national environment's residency; the staff one runs with the global control plane.
+
 ## Technical modes
 
 | Mode | Stack | Who applies it | Keys | THYRON access |
@@ -408,6 +412,7 @@ renderer and fails if they differ.
 | Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
 | Policy tests | `python3 -I infra/tools/test_check_policies.py` |
 | Failover tool | `python3 -I infra/tools/test_control_plane_failover.py` (refusals, dry run, promotion and secret rewrite against a fake provider and a fake `aws` command) |
+| Keycloak realm templates | `python3 -I infra/identity/keycloak/test_make_production_realms.py` (the reference production templates, M16) |
 | Migrations | `.github/workflows/infra.yml` runs the migration runner twice on PostgreSQL 16 as a non-superuser login |
 
 All of these run in `.github/workflows/infra.yml`, with image builds for the
@@ -457,6 +462,7 @@ its headers and `/config.json` checked).
 - **Prometheus adapter: its image digest.** Installed by
   `k8s/platform/prometheus-adapter` (M16), pinned by tag only until the
   digest is resolved (`--release` fails); not yet run against a real cluster.
+- **The production identity provider.** Not chosen (owner decision) and not deployed: no manifests or Terraform for it, and the overlays' `OIDC_*` addresses are placeholders. Requirements, guides, the Keycloak realm templates and the conformance checker are in `docs/identity`, `infra/identity` and `tools/idp-conformance`.
 - **Further web applications.** The `web` component serves one
   application; the agency portal and global administration need their own
   copies (name, image, client id), global administration only on the

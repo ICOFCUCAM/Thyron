@@ -1,7 +1,7 @@
 import * as oauth from 'oauth4webapi';
 import { isLoopbackHttp, type RuntimeConfig } from '../config/runtime-config.js';
 
-/** Authentication methods (RFC 8176 `amr`) that count as multi-factor, as the API counts them. */
+/** Authentication methods (RFC 8176 `amr`) that count as multi-factor by default (the API decides from its own configuration, OIDC_MFA_AMR_VALUES). */
 const MFA_AMR = new Set(['mfa', 'otp', 'hwk', 'swk', 'sc', 'fpt', 'face', 'iris', 'retina', 'vbm']);
 const PENDING_KEY = 'thyron.oidc.pending';
 const PENDING_MAX_AGE_MS = 10 * 60_000;

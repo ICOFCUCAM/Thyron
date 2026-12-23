@@ -1,0 +1,14 @@
+{
+  "name": "@thyron/idp-conformance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "THYRON identity-provider conformance checker: a candidate provider against docs/identity/requirements.md, with core-api's own verifier",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "src/check.mjs",
+  "bin": { "thyron-idp-conformance": "src/cli.mjs" },
+  "scripts": {
+    "check": "node src/cli.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -106,6 +106,14 @@ These roles are stored as `identity.memberships.role_code` in F's initial SQL ([
 
 Editor's note (GAP): the roles needed for the intelligence modules (for example case investigator, evidence custodian, incident coordinator) and for commercial administration (contract manager, licence administrator) are still to be defined.
 
+### 4.1 Sign-in and the identity providers (M1, M2, M16)
+
+Customers and THYRON staff sign in through OpenID Connect with two separate identity providers: different issuers, audiences (`thyron-api`, `thyron-global-admin`) and keys; core-api refuses the same issuer for both. The API verifies every access token itself (signature against the provider's key set, issuer, audience, expiry, asymmetric algorithms only) and requires a second factor from the token's `amr` or `acr` claim: customers whenever `REQUIRE_MFA` is on (always in production), staff people always. Without it the API answers `auth.mfa_required` with an RFC 9470 step-up challenge, and the applications sign in again.
+
+Built for production identity providers (M16): which `amr` and `acr` values count as a second factor (`OIDC_MFA_AMR_VALUES`, `OIDC_MFA_ACR_VALUES`; a password or other knowledge-only method can never be listed), set separately for staff (`PLATFORM_OIDC_MFA_*`, phishing-resistant factors only); a maximum sign-in age from `auth_time` (`OIDC_MAX_AUTH_AGE_SECONDS`, `PLATFORM_OIDC_MAX_AUTH_AGE_SECONDS`) and a maximum token age; the tenant claim's name; key-set caching with an immediate fetch on an unknown key id (rotation). The requirements a production provider must meet, a conformance checker that runs core-api's own verifier against a candidate's tokens, and configuration guides for self-hosted Keycloak (with production realm templates), a managed cloud provider and a national provider through a broker are in [docs/identity](../identity/README.md). The Keycloak templates were checked against Keycloak 26.4.5 locally; a staff sign-in with a security key was not (no key available).
+
+Not decided or not built: the production identity provider (an owner decision), its deployment, and its conformance run with real evidence.
+
 ---
 
 ## 5. Credential architecture (sources C, F)
