@@ -26,7 +26,8 @@ RUN test -f /usr/share/nginx/html/index.html -a -f /usr/share/nginx/html/404.htm
  && chown -R root:root /usr/share/nginx/html /etc/nginx \
  && chmod -R a=rX /usr/share/nginx/html /etc/nginx/thyron-site \
  && chmod 0444 /etc/nginx/nginx.conf \
- && nginx -t -q
+ && nginx -t -q \
+ && rm -rf /tmp/* /var/cache/nginx/*
 
 USER 101:101
 EXPOSE 8080

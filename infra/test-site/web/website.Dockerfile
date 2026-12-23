@@ -26,7 +26,8 @@ COPY --from=build /src/apps/web/dist/ /usr/share/nginx/html/
 RUN chown -R root:root /usr/share/nginx/html /etc/nginx \
  && chmod -R a=rX /usr/share/nginx/html /etc/nginx/thyron-site \
  && chmod 0444 /etc/nginx/nginx.conf \
- && nginx -t -q
+ && nginx -t -q \
+ && rm -rf /tmp/* /var/cache/nginx/*
 USER 101:101
 EXPOSE 8080
 STOPSIGNAL SIGQUIT
