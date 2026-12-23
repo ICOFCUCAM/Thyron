@@ -80,10 +80,13 @@ mv "$RUNTIME/config.json.tmp" "$RUNTIME/config.json"
 # connect-src: this origin, the API and the identity provider (discovery, token, refresh) only.
 api_origin="$(origin_of "$THYRON_API_BASE_URL")"
 issuer_origin="$(origin_of "$THYRON_OIDC_ISSUER")"
+# The single quotes are part of the CSP value, not shell quoting.
+# shellcheck disable=SC2089,SC2090
 THYRON_CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' $api_origin $issuer_origin$extra; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 THYRON_RUNTIME_DIR="$RUNTIME"
 THYRON_WEB_ROOT="$WEB_ROOT"
 THYRON_WEB_PORT="$PORT"
+# shellcheck disable=SC2090
 export THYRON_CSP THYRON_RUNTIME_DIR THYRON_WEB_ROOT THYRON_WEB_PORT
 vars='${THYRON_RUNTIME_DIR} ${THYRON_WEB_ROOT} ${THYRON_WEB_PORT} ${THYRON_CSP}'
 envsubst "$vars" < "$TEMPLATES/nginx.conf.template" > "$RUNTIME/nginx.conf"

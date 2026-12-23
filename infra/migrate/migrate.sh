@@ -70,7 +70,7 @@ fi
   echo "SELECT pg_advisory_unlock(hashtext('thyron-migrations')) AS unlocked \\gset"
 } > "$driver"
 
-if [ -n "$baseline" ] && ! printf '%s\n' "${files[@]##*/}" | grep -qx -- "$baseline"; then
+if [ -n "$baseline" ] && ! grep -qx -- "$baseline" < <(printf '%s\n' "${files[@]##*/}"); then
   echo "MIGRATE_BASELINE names no migration file" >&2
   exit 2
 fi

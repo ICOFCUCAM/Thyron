@@ -134,7 +134,8 @@ jobs:
       - name: Test site AI settings (infra/test-site, M17)
         run: sh infra/test-site/core/test-ai-settings.sh
       - name: Test site sign-in realms are current (infra/test-site)
-        run: python3 -I infra/test-site/id/make_realms.py --check
+        run: |
+          python3 -I infra/test-site/id/make_realms.py --check
           shellcheck -S warning infra/migrate/migrate.sh infra/tools/rollout.sh infra/web/start.sh
 
   migrations:
