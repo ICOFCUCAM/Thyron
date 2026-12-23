@@ -1,0 +1,6 @@
+// THYRON: security updates are installed daily; reboots are never automatic.
+// Kernel updates take effect at a planned, one-node-at-a-time reboot
+// (docs/runbooks/contabo/cluster-upgrade.md).
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Automatic-Reboot "false";

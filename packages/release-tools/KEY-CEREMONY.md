@@ -10,24 +10,30 @@ software or licences that every THYRON site trusts, so production keys are
 held in a hardware security module (HSM) or a cloud key service, never in a
 file, and are used only at a recorded ceremony (ADR-0035).
 
-This procedure is **product-neutral**. It names no HSM product, no cloud key
-service and no person: the HSM and the key holders are open owner decisions
-(D-30). Section 3 gives the criteria for choosing the HSM; section 2 the
-criteria for choosing the key holders. Every command below works with any
-HSM that offers a PKCS#11 library with Ed25519, and has been run against
-SoftHSM (section 9).
+**Custodian: Wankong Inc.** The owner decided that Wankong Inc holds
+THYRON's release-signing keys (D-37, which corrects D-32). Wankong Inc's
+named people hold the HSM credentials, at least two of them for every key
+(the two-person rule, section 2); who they are is still to be given by the
+owner, and the custody terms between THYRON and Wankong Inc are in
+section 2.1.
+
+The procedure stays **product-neutral**: it names no HSM product and no
+cloud key service, which remain open owner decisions (the YubiHSM 2 was
+recommended earlier; section 3 sets out what to confirm about it). Every
+command below works with any HSM that offers a PKCS#11 library with Ed25519,
+and has been run against SoftHSM (section 9).
 
 ## 1. Keys
 
-| Key | Purposes | Held in | Validity |
-|---|---|---|---|
-| Release key | `release` | Primary HSM, signing host A | 2 years, then rotated |
-| Licence key | `licence`, `revocation` | Primary HSM, signing host A | 2 years, then rotated |
-| Deletion key | `deletion` | Primary HSM, signing host A | 2 years, then rotated |
-| Image attestation key (M15) | `image` | Primary HSM; **which officers hold it is an open owner decision** (below) | 2 years, then rotated |
-| Model pack key (M14) | `model_pack` | HSM of whoever approves models for the site (THYRON AI governance, the customer, or both: two packs, two trusted keys) | 2 years, then rotated |
-| Cosign image-signing key (M15; not an Ed25519 THYRON key) | cosign signatures and attestations on the images, checked by the cluster at admission | A key management service reachable from the release workflow (`THYRON_COSIGN_KEY_REF`, a cosign KMS URI); **which service is an open owner decision** | Rotated with the image attestation key |
-| Standby keys (one per purpose) | as above | the standby HSM, held apart from the primary | trusted from issue; used when a primary key is retired or compromised |
+| Key | Purposes | Held in | Custodian | Validity |
+|---|---|---|---|---|
+| Release key | `release` | Primary HSM, signing host A | Wankong Inc (D-37) | 2 years, then rotated |
+| Licence key | `licence`, `revocation` | Primary HSM, signing host A | Wankong Inc (D-37; to be confirmed, section 10) | 2 years, then rotated |
+| Deletion key | `deletion` | Primary HSM, signing host A | Wankong Inc (D-37; to be confirmed, section 10) | 2 years, then rotated |
+| Image attestation key (M15) | `image` | Primary HSM | Wankong Inc (D-37) | 2 years, then rotated |
+| Model pack key (M14) | `model_pack` | HSM of whoever approves models for the site (THYRON AI governance, the customer, or both: two packs, two trusted keys) | the approving party | 2 years, then rotated |
+| Cosign image-signing key (M15; not an Ed25519 THYRON key) | cosign signatures and attestations on the images, checked by the cluster at admission | A key management service reachable from the release workflow (`THYRON_COSIGN_KEY_REF`, a cosign KMS URI); **which service is an open owner decision** | Wankong Inc administers the key; CI may only use it to sign | Rotated with the image attestation key |
+| Standby keys (one per purpose) | as above | the standby HSM, held apart from the primary | Wankong Inc, other named people than the primary's | trusted from issue; used when a primary key is retired or compromised |
 
 - Keys are generated inside the HSM as Ed25519 keys (PKCS#11 key type
   `CKK_EC_EDWARDS`, curve edwards25519, mechanism `CKM_EDDSA`), sensitive and
@@ -47,8 +53,9 @@ cluster's admission policy can check signatures and attestations in the
 registry. The Ed25519 `image` attestation is signed offline at the ceremony
 and lists the SHA-256 of the cosign public key (`admission_keys`), so a site
 checks the cosign key it was given against a document signed with THYRON's
-offline key. Until the owner decides who holds the `image` key and which
-service holds the cosign key, no production image is signed.
+offline key. Until Wankong Inc's key holders are named and the owner
+chooses the HSM and the service that holds the cosign key, no production
+image is signed.
 
 ## 2. People
 
@@ -57,17 +64,23 @@ Roles at every ceremony:
 | Role | Does | Count |
 |---|---|---|
 | Ceremony administrator | Runs the script, types the commands, reads every output aloud | 1 |
-| Credential holders | Each holds one part of the HSM's user credential (a PIN split between them, or one smart card each for an M-of-N quorum) and enters it; never the whole credential alone | at least 2 |
-| Witness | Checks each step against this script, records the ceremony log, does not touch the keyboard | 1, independent of the document's preparer |
+| Credential holders | Named people of Wankong Inc. Each holds one part of the HSM's user credential (a PIN split between them, or one smart card each for an M-of-N quorum with M at least 2) and enters it; never the whole credential alone | at least 2 |
+| Witness | Checks each step against this script, records the ceremony log, does not touch the keyboard | 1, independent of the document's preparer; THYRON's or an auditor, not one of the credential holders |
 
+- **Two-person rule.** No key is generated, used, backed up or retired unless
+  at least two credential holders are present and each enters their own part;
+  no one holds, learns or writes down another holder's part. A ceremony with
+  fewer than two holders present does not start.
 - No one signs alone, and no one signs a document they prepared.
-- **Who the key holders are is an open owner decision.** Criteria for
-  choosing them:
+- **Who the key holders are:** named people of Wankong Inc, to be given by
+  the owner (at least two for the primary credentials, two others for the
+  standby credentials, and a deputy for each). Criteria:
   - named people with a deputy each, so that a ceremony never depends on one
     person's availability;
-  - employed by THYRON (or, for `model_pack`, by the party that approves
-    models), with background checks appropriate to the most sensitive
-    customer the keys serve, and bound by a signed custody agreement;
+  - employed by Wankong Inc, the custodian (or, for `model_pack`, by the
+    party that approves models), with background checks appropriate to the
+    most sensitive customer the keys serve, and each bound by a signed
+    custody agreement (section 2.1);
   - separation: the people who build a release (engineering, CI owners) are
     not the only holders of the `release` and `image` keys; at least one
     holder of each is outside the engineering line, so that no one pair can
@@ -77,10 +90,50 @@ Roles at every ceremony:
   - holders leave the role through a recorded hand-over (credential change at
     a ceremony), never by passing a credential on.
 
+The custody register, kept by the witness with the ceremony records (names
+only; never a credential):
+
+| Role | Credential | Name | Deputy |
+|---|---|---|---|
+| Primary holder 1 | primary HSM, part 1 | to be given by the owner (Wankong Inc) | to be given |
+| Primary holder 2 | primary HSM, part 2 | to be given by the owner (Wankong Inc) | to be given |
+| Standby holder 1 | standby HSM, part 1 | to be given by the owner (Wankong Inc), not a primary holder | to be given |
+| Standby holder 2 | standby HSM, part 2 | to be given by the owner (Wankong Inc), not a primary holder | to be given |
+| Security officer | HSM administration (section 3, criterion 5), split the same way | to be given | to be given |
+| Cosign key administrator | the key service's administration (no signing) | to be given (Wankong Inc) | to be given |
+
+### 2.1 Custody by Wankong Inc
+
+Wankong Inc keeps the keys; THYRON decides what is signed. The custody
+agreement between them (a legal document, not in this repository) covers at
+least:
+
+- **What Wankong Inc signs:** only a document THYRON has prepared and its
+  release manager has asked for in writing (a release tag and its workflow
+  run, a licence from the contract record, a cancellation list, a deletion
+  certificate, an image attestation), checked by the witness against
+  section 5 before signing. Wankong Inc never signs a document it prepared.
+- **Availability:** a ceremony within an agreed time of a request, and an
+  emergency ceremony (compromise, section 7) within a shorter one.
+- **Where:** the HSMs, the offline signing host and the credentials stay in
+  secure areas Wankong Inc controls (ISO/IEC 27001 A.7), primary and standby
+  in different places.
+- **Records:** the ceremony log, the HSM audit log exports and the custody
+  register are copied to THYRON after each ceremony.
+- **Incidents:** Wankong Inc tells THYRON at once of a lost token, a broken
+  seal, a holder leaving, or any suspected compromise; THYRON then follows
+  section 7.
+- **End of custody:** keys never leave the HSMs. The devices are handed to the
+  new custodian at a ceremony with both parties' holders present, and the
+  credentials changed; or new keys are generated by the new custodian and the
+  old ones retired (section 6) and the devices zeroised.
+
 ## 3. Choosing the HSM (owner decision)
 
 The HSM product is the owner's choice. Any product is acceptable that meets
 the **required** criteria; the **compared** criteria rank the candidates.
+Wankong Inc operates it, so its holders and security officer take part in
+the choice.
 
 Required:
 
@@ -128,6 +181,27 @@ Compared:
 
 Record the decision, the candidates and how each criterion was assessed in
 the decisions log; the ceremony does not start before it.
+
+**The YubiHSM 2 (recommended earlier).** A small USB device that suits an
+offline signing host and is affordable for a primary, a standby and spares.
+Before it is chosen, confirm against the required criteria, on the device:
+
+- criterion 1: that its PKCS#11 module generates and signs Ed25519 keys
+  through `pkcs11-tool` as section 4 runs it (`--key-type EC:edwards25519`,
+  `CKM_EDDSA`); otherwise use its own client through `--sign-command`;
+- criterion 2: how its keys report `CKA_EXTRACTABLE`. A key created with
+  the capability to be exported under wrap (for backup to a second device)
+  may be reported as extractable, which section 4 step 4 refuses; in that
+  case give the standby HSM its own standby keys (section 4 step 8) instead
+  of backing up by wrap;
+- criterion 3: the certification of the exact model and firmware. The FIPS
+  model's validation was to FIPS 140-2, and FIPS 140-2 validations move to
+  NIST's historical list in September 2026; check the current certificate.
+  If it does not meet criterion 3, either the owner approves the difference
+  in writing (recorded here and in the decisions log) or another product is
+  chosen;
+- criteria 5 and 7: how its authentication keys and audit log give the
+  split credential, the security-officer role and the exportable log.
 
 ## 4. Generating the production keys (ceremony script)
 
@@ -251,6 +325,9 @@ made (nothing has a default):
 | `vars.THYRON_COSIGN_PUBLIC_KEY` | the cosign public key, as delivered to sites |
 | `secrets.THYRON_RELEASE_REGISTRY_USER`, `secrets.THYRON_RELEASE_REGISTRY_TOKEN` | registry credentials |
 
+Wankong Inc administers the cosign key in the key service; the workflow's
+identity may only sign with it, never export, rotate or delete it.
+
 ## 9. What has been rehearsed and tested
 
 - Every purpose (`release`, `licence`, `revocation`, `model_pack`,
@@ -271,8 +348,12 @@ made (nothing has a default):
 
 - The choice of HSM product and cosign key service (section 3), and the
   signing hosts.
-- The key holders (section 2), including who holds the `image`, `deletion`
-  and `model_pack` keys.
+- The named key holders within Wankong Inc and their deputies (section 2),
+  and the signed custody agreement (section 2.1).
+- Confirmation that D-37's "release-signing keys" include the licence,
+  cancellation-list and deletion keys (this document assumes Wankong Inc
+  holds every THYRON key; if not, the owner names their custodian). The
+  `model_pack` keys stay with whoever approves models.
 - The production key ceremony itself; no production key exists yet.
 - A signed endorsement of a new key by the old one, so that a trusted-keys file
   can be updated without the controlled channel.

@@ -190,5 +190,80 @@ class AwsAdapter(unittest.TestCase):
         self.assertFalse(os.path.exists(put["argv"][put["argv"].index("--secret-string") + 1][len("file://"):]))
 
 
+class ContaboAdapter(unittest.TestCase):
+    """The Contabo adapter against simulated database servers and secret stores."""
+
+    def make(self, writer_up=False):
+        servers = {
+            "thyron-cp-region-a-db-0": {"in_recovery": False, "upstream": None, "lag_seconds": None, "public_ipv4": "192.0.2.10"},
+            "thyron-cp-region-b-db-0": {"in_recovery": True, "upstream": "192.0.2.10", "lag_seconds": 1.5, "public_ipv4": "192.0.2.20"},
+        }
+        store = {"https://vault.region-b.example.invalid/v1/thyron/data/core-api": {"data": {"data": {
+            "DATABASE_URL": "postgres://thyron_api:not-a-real-password@db.region-a.example.invalid:5432/thyron?sslmode=verify-full"}}}}
+        calls = []
+
+        def ssh(host, command):
+            calls.append((host, command))
+            if host == "thyron-cp-region-a-db-0" and not writer_up:
+                raise RuntimeError("ssh: connect to host: Connection timed out")
+            if command[-1] == "status":
+                return json.dumps(servers[host]) + "\n"
+            if command[-1] == "promote":
+                servers[host].update(in_recovery=False, upstream=None, lag_seconds=None)
+                return "promoted\n"
+            raise AssertionError(command)
+
+        def http(method, url, body=None, token=None):
+            calls.append((method, url))
+            self.assertEqual(token, "vault-token-not-real")
+            if url.startswith("https://vault.region-a"):
+                raise OSError("unreachable")
+            if method == "GET":
+                return store[url]
+            store[url] = {"data": {"data": body["data"]}}
+            return {}
+
+        prov = f.ContaboProvider(ssh=ssh, http=http, endpoint_template="db.{region}.example.invalid",
+                                 vault_addr_template="https://vault.{region}.example.invalid", env={"VAULT_TOKEN": "vault-token-not-real"})
+        return prov, servers, store, calls
+
+    ARGS = ["--regions", "region-a,region-b", "--writer", "region-a", "--to", "region-b", "--provider", "contabo",
+            "--identifier-template", "thyron-cp-{region}-db-0"]
+
+    def test_status_reads_the_server(self):
+        prov, _, _, _ = self.make(writer_up=True)
+        st = prov.status("region-b", "thyron-cp-region-b-db-0")
+        self.assertEqual((st.role, st.source, st.endpoint, st.reference, st.lag_seconds),
+                         ("replica", "192.0.2.10", "db.region-b.example.invalid", "192.0.2.20", 1.5))
+        lost = self.make()[0].status("region-a", "thyron-cp-region-a-db-0")
+        self.assertFalse(lost.exists)
+        self.assertFalse(lost.reachable)
+
+    def test_refused_while_the_writer_answers(self):
+        prov, _, _, calls = self.make(writer_up=True)
+        lines = []
+        self.assertEqual(f.main(self.ARGS + ["--execute", "--confirm", "region-b"], provider=prov, out=lines.append), 1)
+        self.assertFalse(any(c[-1] == "promote" for _, c in [x for x in calls if isinstance(x[1], list)]))
+
+    def test_promotes_and_moves_the_secret_host(self):
+        prov, servers, store, calls = self.make()
+        lines = []
+        code = f.main(self.ARGS + ["--secret", "thyron/core-api:DATABASE_URL", "--execute", "--confirm", "region-b"],
+                      provider=prov, out=lines.append, sleep=lambda s: None)
+        out = "\n".join(lines)
+        self.assertEqual(code, 0, out)
+        self.assertFalse(servers["thyron-cp-region-b-db-0"]["in_recovery"])
+        url = store["https://vault.region-b.example.invalid/v1/thyron/data/core-api"]["data"]["data"]["DATABASE_URL"]
+        self.assertIn("@db.region-b.example.invalid:5432/", url)
+        self.assertNotIn("not-a-real-password", out)
+        self.assertIn("docs/runbooks/contabo/database-failover.md", out)
+
+    def test_the_secret_store_must_use_https(self):
+        prov = f.ContaboProvider(ssh=lambda h, c: "", http=lambda *a, **k: {}, vault_addr_template="http://vault.{region}.invalid",
+                                 env={"VAULT_TOKEN": "t"})
+        with self.assertRaises(RuntimeError):
+            prov.read_secret("region-b", "thyron/core-api")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

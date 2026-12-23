@@ -1,0 +1,7 @@
+[Unit]
+Description=THYRON database backup (diff)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/thyron-backup diff

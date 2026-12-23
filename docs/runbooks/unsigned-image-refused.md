@@ -80,8 +80,8 @@ release workflow.
 ## Escalation
 
 Security lead at once; engineering lead for a broken release or rollout; the
-key holders (KEY-CEREMONY) if the cosign key or the policy's public key is in
-question. For a customer-operated site, the customer's operator owns the
+key holders at Wankong Inc, the custodian of the signing keys (KEY-CEREMONY
+§2), if the cosign key or the policy's public key is in question. For a customer-operated site, the customer's operator owns the
 cluster and the registry: tell them through the support channel.
 
 ## Recovery

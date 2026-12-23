@@ -1,0 +1,19 @@
+# THYRON k3s server settings (cloud-init). The node's own address, name and
+# join settings are added by thyron-k3s-join in 20-node.yaml.
+secrets-encryption: true
+write-kubeconfig-mode: "0600"
+protect-kernel-defaults: true
+flannel-backend: wireguard-native
+disable:
+  - traefik
+  - servicelb
+kube-apiserver-arg:
+  - audit-log-path=/var/log/kubernetes/audit.log
+  - audit-policy-file=/etc/rancher/k3s/audit-policy.yaml
+  - audit-log-maxage=30
+  - audit-log-maxbackup=10
+  - audit-log-maxsize=100
+kubelet-arg:
+  - streaming-connection-idle-timeout=5m
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 28

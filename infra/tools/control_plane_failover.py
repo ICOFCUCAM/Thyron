@@ -30,8 +30,14 @@ to the new one, and reports which properties changed.
 
 The provider is an adapter (class Provider); AwsProvider, using the aws
 command line, is the reference implementation, matching
-infra/terraform/modules/aws/control-plane-region. Exit status 0 on success or a
-clean dry run, 1 when refused, 2 on a usage error.
+infra/terraform/modules/aws/control-plane-region. ContaboProvider (M19,
+--provider contabo) matches infra/terraform/modules/contabo/control-plane-region:
+PostgreSQL on servers it reaches over SSH by the database server's name
+(--identifier-template, e.g. thyron-cp-{region}-db-0, resolved by the
+operator's SSH configuration), promotion with pg_promote, and the regions'
+Vault-compatible secret stores (--vault-addr-template, VAULT_TOKEN in the
+environment). Exit status 0 on success or a clean dry run, 1 when refused,
+2 on a usage error.
 """
 import argparse
 import datetime
@@ -146,7 +152,72 @@ class AwsProvider(Provider):
             shutil.rmtree(d, ignore_errors=True)
 
 
-PROVIDERS = {"aws": AwsProvider}
+class ContaboProvider(Provider):
+    """Contabo adapter: self-run PostgreSQL 16 (thyron-postgres on each database
+    server, over SSH) and a Vault-compatible KV v2 secret store per region."""
+
+    def __init__(self, ssh=None, http=None, endpoint_template=None, vault_addr_template=None, env=None, ssh_user="admin"):
+        self.ssh = ssh or self._ssh
+        self.http = http or self._http
+        self.endpoint_template = endpoint_template
+        self.vault_addr_template = vault_addr_template
+        self.env = os.environ if env is None else env
+        self.ssh_user = ssh_user
+
+    def _ssh(self, host, command):
+        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=20",
+                            f"{self.ssh_user}@{host}", "--"] + command, capture_output=True, text=True)
+        if p.returncode != 0:
+            raise RuntimeError(p.stderr.strip().splitlines()[-1] if p.stderr.strip() else f"ssh exited {p.returncode}")
+        return p.stdout
+
+    def _http(self, method, url, body=None, token=None):
+        import urllib.request
+        req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"X-Vault-Token": token or "", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 (https only, checked below)
+            return json.loads(r.read() or b"{}")
+
+    def status(self, region, identifier):
+        # The host name is configuration, so it is known even for a lost server.
+        endpoint = self.endpoint_template.format(region=region) if self.endpoint_template else identifier
+        try:
+            st = json.loads(self.ssh(identifier, ["sudo", "-n", "/usr/local/sbin/thyron-postgres", "status"]).strip() or "{}")
+        except (RuntimeError, ValueError):
+            return DbStatus(exists=False, reachable=False, endpoint=endpoint)
+        replica = bool(st.get("in_recovery"))
+        return DbStatus(exists=True, available=True, role="replica" if replica else "writer",
+                        source=st.get("upstream") if replica else None, endpoint=endpoint,
+                        reference=st.get("public_ipv4"), lag_seconds=st.get("lag_seconds"))
+
+    def promote(self, region, identifier):
+        self.ssh(identifier, ["sudo", "-n", "/usr/local/sbin/thyron-postgres", "promote"])
+
+    def _kv_url(self, region, secret_id):
+        if not self.vault_addr_template:
+            raise RuntimeError("--vault-addr-template is required to rewrite secrets on Contabo")
+        addr = self.vault_addr_template.format(region=region).rstrip("/")
+        if not addr.startswith("https://"):
+            raise RuntimeError("the secret store must be reached over https")
+        mount, _, path = secret_id.partition("/")
+        if not mount or not path:
+            raise RuntimeError(f"secret id {secret_id} must be <mount>/<path>")
+        return f"{addr}/v1/{mount}/data/{path}"
+
+    def read_secret(self, region, secret_id):
+        token = self.env.get("VAULT_TOKEN")
+        if not token:
+            raise RuntimeError("VAULT_TOKEN is not set")
+        return self.http("GET", self._kv_url(region, secret_id), token=token)["data"]["data"]
+
+    def write_secret(self, region, secret_id, value):
+        token = self.env.get("VAULT_TOKEN")
+        if not token:
+            raise RuntimeError("VAULT_TOKEN is not set")
+        self.http("POST", self._kv_url(region, secret_id), body={"data": value}, token=token)
+
+
+PROVIDERS = {"aws": AwsProvider, "contabo": ContaboProvider}
 
 
 def split_regions(value):
@@ -263,11 +334,15 @@ def main(argv, provider=None, out=print, sleep=time.sleep):
     p.add_argument("--execute", action="store_true")
     p.add_argument("--confirm", help="the target region again, required with --execute")
     p.add_argument("--wait-seconds", type=int, default=1800)
+    p.add_argument("--endpoint-template", help="contabo: the database host name per region, e.g. db.{region}.example (DATABASE_URL's host)")
+    p.add_argument("--vault-addr-template", help="contabo: the region's secret store, e.g. https://vault.{region}.example")
     try:
         args = p.parse_args(argv)
     except SystemExit as e:
         return 2 if e.code else 0
-    provider = provider or PROVIDERS[args.provider]()
+    if provider is None:
+        provider = (ContaboProvider(endpoint_template=args.endpoint_template, vault_addr_template=args.vault_addr_template)
+                    if args.provider == "contabo" else PROVIDERS[args.provider]())
     try:
         regions, writer, target, ident = plan(args, provider, out)
         if not args.execute:
@@ -297,8 +372,12 @@ def main(argv, provider=None, out=print, sleep=time.sleep):
         out("     then kubectl -n thyron rollout restart deployment/core-api deployment/global-admin")
         out(f"  2. in every region's Terraform root: writer_region = \"{args.to}\", and writer_database_reference = "
             f"\"{st.reference}\" in each other region; apply {args.to} first")
-        out(f"  3. every other region's replica still follows the lost writer: rebuild each as a replica of {args.to} "
-            "(terraform apply -replace=module.control_plane.module.region.aws_db_instance.control_plane)")
+        if args.provider == "contabo":
+            out(f"  3. every other region's database still follows the lost writer: rebuild each as a standby of {args.to} "
+                "(docs/runbooks/contabo/database-failover.md, \"Rebuild the other regions\")")
+        else:
+            out(f"  3. every other region's replica still follows the lost writer: rebuild each as a replica of {args.to} "
+                "(terraform apply -replace=module.control_plane.module.region.aws_db_instance.control_plane)")
         out(f"  4. when {args.writer} returns: snapshot its old database, then rebuild it as a replica the same way; never merge it back")
         return 0
     except Refused as e:

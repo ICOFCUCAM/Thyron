@@ -1,0 +1,4 @@
+# THYRON k3s agent settings (cloud-init); see thyron-k3s-join for the rest.
+protect-kernel-defaults: true
+kubelet-arg:
+  - streaming-connection-idle-timeout=5m

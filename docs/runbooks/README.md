@@ -14,6 +14,8 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 
 - [Launch-day checklist](launch-day-checklist.md)
 - [Rolling back a release](rollback.md) (migrations are forward-only)
+- [Operating THYRON on Contabo](contabo/README.md) (M19): database failover,
+  backups and point-in-time recovery, cluster upgrades, server replacement
 - Security incident and account compromise: specification 23 §6
 
 | Runbook | Alert | ID | Severity | Team |

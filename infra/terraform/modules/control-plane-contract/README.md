@@ -19,7 +19,9 @@ No input has a default: the owner chooses the provider regions.
 ## Provider module interface
 
 A provider implementation (the AWS reference is
-`modules/aws/control-plane-region`) takes:
+`modules/aws/control-plane-region`; on Contabo, the owner's choice of D-37,
+`modules/contabo/control-plane-region` through
+`deployments/control_plane_contabo`) takes:
 
 | Input | From |
 |---|---|
@@ -33,7 +35,7 @@ and returns:
 | Output | Meaning |
 |---|---|
 | `database_role` | `writer` or `replica` |
-| `database_reference` | the provider's reference of this region's database (the writer's goes to every replica stack) |
+| `database_reference` | the provider's reference of this region's database (the writer's goes to every replica stack): on AWS its ARN, on Contabo the public address of its first database server |
 | `database_identifier` | the database's name at the provider, for `infra/tools/control_plane_failover.py` |
 | `database_endpoint` | host name; the writer's is the host in `DATABASE_URL` and `PLATFORM_DATABASE_URL` in every region's secret store |
 | `cluster_name`, `data_subnet_cidrs` | for the region's Kubernetes overlay (`allow-database`) |
@@ -50,7 +52,9 @@ tenant data, no evidence and no object storage.
 
 Promotion is an operator's decision, scripted by
 `infra/tools/control_plane_failover.py` (provider adapters; AWS is the
-reference) and described in `docs/runbooks/control-plane-region-down.md`.
+reference, `--provider contabo` the Contabo one) and described in
+`docs/runbooks/control-plane-region-down.md` (on Contabo also
+`docs/runbooks/contabo/database-failover.md`).
 Afterwards `writer_region` names the promoted region in every stack; the
 promoted replica becomes the writer in place, and every other region's
 database is rebuilt as a replica of it.

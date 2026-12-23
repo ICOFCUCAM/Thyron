@@ -2,8 +2,10 @@
 
 Infrastructure as code for milestone M10 (hybrid infrastructure). Terraform
 provisions each deployment; Kubernetes runs the workloads (specification 10,
-section 1.1). The first launch is US-hosted, so the reference implementation
-is on AWS. The contract every deployment must meet is provider-neutral.
+section 1.1). The contract every deployment must meet is provider-neutral.
+The reference implementation is on AWS; the owner chose Contabo as the cloud
+provider (D-37), and `terraform/modules/contabo` implements the same
+contracts there (M19, "Contabo" below). Neither is a default.
 
 This directory is not a running system: values in it are placeholders
 (accounts `111111111111` and so on, host names ending in `.invalid`,
@@ -32,13 +34,19 @@ infra/
         link-endpoint/       hybrid Plane B: interface endpoint, outbound only
         control-plane-region/ one control-plane region: cluster, database writer or cross-region replica (M16)
         edge-dns/            Route 53 health checks and records for the edge (M16)
+      contabo/               M19 (D-37): the same contracts on Contabo: servers, private network,
+                             firewalls, k3s, PostgreSQL 16 with standbys and pgBackRest, Redis,
+                             object storage; README inside (what is verified, evidence storage)
     deployments/             one stack per technical mode
       shared_cloud/  dedicated_cloud/  private/  hybrid/plane_a/  hybrid/plane_b/
       control_plane/         the global control plane, one stack per region (example/region-a, region-b) (M16)
+      control_plane_contabo/ the same on Contabo (M19)
+      shared_cloud_contabo/  the shared cloud on Contabo (M19)
+      contabo_storage_location/ Contabo object storage, one per location and account (M19)
       edge/                  edge and DNS routing; example/routing.yaml is the routing (M16)
       */example/             a root module to copy for each customer deployment
     national_data_plane/     root for one country's THYRON-operated data plane; every placement an input (M16)
-    environments/            THYRON's own shared cloud: dev, staging, prod
+    environments/            THYRON's own shared cloud: dev, staging, prod; contabo/{dev,staging,prod} on Contabo (M19)
   k8s/
     base/                    namespace, policies, API, workers, web application, migration Job, external secrets
     overlays/                shared-cloud-{dev,staging,prod}, dedicated-cloud, private,
@@ -54,7 +62,9 @@ infra/
   docker/migrate.Dockerfile  migration image (PostgreSQL 16 client and the migrations)
   web/                       web application image: unprivileged nginx, runtime configuration, strict headers
   tools/                     policy checks, Kustomize renderer, registration helper, rollout,
-                             control-plane failover (control_plane_failover.py, M16)
+                             control-plane failover (control_plane_failover.py, M16; --provider contabo, M19),
+                             Contabo second boot stage (contabo_bootstrap.py, M19),
+                             evidence object-lock check (check_object_lock.py, M19)
   efficiency/                M17: the efficiency test environment on any provider (Docker Compose,
                              synthetic data, load test, rehearsal, AI throughput, report); README inside
 ```
@@ -211,6 +221,11 @@ Development turns off the database standby and runs fewer replicas; staging
 and production use the full sizing. Customer deployments copy the matching
 `deployments/*/example` root, which keeps its state in the customer's
 deployment account.
+
+`environments/contabo/dev`, `staging` and `prod` are the same shared cloud on
+Contabo (`deployments/shared_cloud_contabo`), each with its own Contabo
+account, state bucket and key; an environment uses one implementation, never
+both.
 
 ## Kubernetes
 
@@ -371,6 +386,29 @@ provider is an adapter; AWS (RDS, Secrets Manager, CloudWatch) is the
 reference. Runbooks `control-plane-region-down` (THY-MON-22) and
 `control-plane-writer-not-single` (THY-MON-30).
 
+### Contabo (M19)
+
+`modules/contabo` implements the control-plane and deployment contracts on
+Contabo, which has no managed Kubernetes, database, cache, key service, load
+balancer or DNS: k3s with embedded etcd, PostgreSQL 16 on two servers per
+stack (a streaming standby, and in a control-plane replica region a
+cross-region standby of the writer over TLS), pgBackRest with WAL archiving
+for point-in-time recovery to two object storage locations, encrypted on the
+server, Redis for data planes, Contabo's firewall plus a host firewall, and
+private buckets. `deployments/control_plane_contabo` (one root per region,
+as `control_plane`), `deployments/shared_cloud_contabo` and
+`deployments/contabo_storage_location` call them; every Contabo region is a
+required input. No secret is in user data or state:
+`tools/contabo_bootstrap.py` delivers join tokens, keys and passwords over
+SSH on stdin. Evidence needs object lock in compliance mode, which Contabo
+does not document (its example is governance mode):
+`tools/check_object_lock.py` checks any S3 store against the evidence
+rules, and the data plane takes the evidence store as an input, in an
+allowed data location. Rule T11 checks the Contabo Terraform. What only a real
+Contabo account can verify, and the gaps against the AWS reference, are in
+[`terraform/modules/contabo/README.md`](terraform/modules/contabo/README.md);
+the operating procedures in [`docs/runbooks/contabo`](../docs/runbooks/contabo/README.md).
+
 ### National data plane (M16)
 
 `national_data_plane/` is the root for one country's THYRON-operated data
@@ -426,12 +464,13 @@ renderer and fails if they differ.
 | Validate | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> validate` for every directory with `.tf` files (CI) |
 | Terraform tests | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> test` in every directory with a `tests/` folder: the deployment, control-plane and edge contracts' refusals (no provider), and the control-plane, edge and national data plane stacks with a mocked AWS provider (CI). Modules that declare provider aliases are validated through the roots that call them |
 | Manifests | `kubeconform -strict` on every rendered overlay and the rendered `k8s/platform/prometheus-adapter`, Kubernetes 1.31, with the CRD catalogue (External Secrets, cert-manager) |
-| Policies | `python3 -I infra/tools/check_policies.py [--release]` (rules K1 to K20 and T1 to T10 in its header; M16 adds K19, the Prometheus adapter install, K20, the edge routing, and T8 to T10, the control plane, national data plane and edge Terraform; `--release` also fails on what is only pending, such as an image not yet pinned by digest; M15 adds K15, regions and residency with queue-based worker autoscaling, K16, the global control plane, K17, the image signature admission policy and its offline key check, and K18, base images pinned by digest and the release workflow's reproducible, signed, attested builds) |
+| Policies | `python3 -I infra/tools/check_policies.py [--release]` (rules K1 to K20 and T1 to T11 in its header; M19 adds T11, the Contabo Terraform; M16 adds K19, the Prometheus adapter install, K20, the edge routing, and T8 to T10, the control plane, national data plane and edge Terraform; `--release` also fails on what is only pending, such as an image not yet pinned by digest; M15 adds K15, regions and residency with queue-based worker autoscaling, K16, the global control plane, K17, the image signature admission policy and its offline key check, and K18, base images pinned by digest and the release workflow's reproducible, signed, attested builds) |
 | Components | `kubeconform -strict` on each rendered component under `k8s/components`, with the CRD catalogue for Kyverno |
 | Supply chain | `python3 -I tools/supply-chain/test_supply_chain.py` |
 | Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
 | Policy tests | `python3 -I infra/tools/test_check_policies.py` |
-| Failover tool | `python3 -I infra/tools/test_control_plane_failover.py` (refusals, dry run, promotion and secret rewrite against a fake provider and a fake `aws` command) |
+| Failover tool | `python3 -I infra/tools/test_control_plane_failover.py` (refusals, dry run, promotion and secret rewrite against a fake provider and a fake `aws` command; the Contabo adapter against simulated servers and secret stores) |
+| Contabo tools (M19) | `python3 -I infra/tools/test_check_object_lock.py` (compliant, governance-only, unlocked and partially conforming stores, simulated); `python3 -I infra/tools/test_contabo_bootstrap.py` (secrets on stdin only, join order, writer and replica regions, simulated SSH) |
 | Keycloak realm templates | `python3 -I infra/identity/keycloak/test_make_production_realms.py` (the reference production templates, M16) |
 | Migrations | `.github/workflows/infra.yml` runs the migration runner twice on PostgreSQL 16 as a non-superuser login |
 

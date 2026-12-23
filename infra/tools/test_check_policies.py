@@ -497,6 +497,7 @@ class TerraformPolicies(unittest.TestCase):
         r = cp.Report()
         cp.check_terraform(r)
         cp.check_terraform_m16(r)
+        cp.check_terraform_contabo(r)
         return {e.split()[0] for e in r.errors}
 
     def edit(self, rel, pattern, repl):
@@ -593,6 +594,41 @@ class TerraformPolicies(unittest.TestCase):
     def test_edge_contract_without_readiness_path(self):
         self.edit("modules/edge-contract/variables.tf", r'var\.health_check\.path == "/health/ready"', 'var.health_check.path != ""')
         self.assertIn("T10", self.rules())
+
+    # --- M19: Contabo (T11) ---
+
+    def test_contabo_region_with_default(self):
+        self.edit("modules/contabo/node-group/variables.tf", r'(variable "contabo_region" \{\n  description = "[^"]*"\n  type        = string)', r'\1\n  default     = "EU"')
+        self.assertIn("T11", self.rules())
+
+    def test_contabo_control_plane_role_not_from_the_contract(self):
+        self.edit("deployments/control_plane_contabo/main.tf", r"role                      = module\.contract\.role", 'role                      = "writer"')
+        self.assertIn("T11", self.rules())
+
+    def test_contabo_control_plane_missing_region_root(self):
+        shutil.rmtree(os.path.join(self.tf, "deployments/control_plane_contabo/example/region-b"))
+        self.assertIn("T11", self.rules())
+
+    def test_contabo_credentials_in_the_provider(self):
+        self.edit("deployments/control_plane_contabo/example/region-a/main.tf", r'provider "contabo" \{\}', 'provider "contabo" {\n  oauth2_user = "someone"\n}')
+        self.assertIn("T11", self.rules())
+
+    def test_contabo_server_reinstalled_in_place(self):
+        self.edit("modules/contabo/node-group/main.tf", r"ignore_changes = \[image_id, ssh_keys, default_user, user_data, root_password\]", "ignore_changes = [root_password]")
+        self.assertIn("T11", self.rules())
+
+    def test_contabo_public_bucket(self):
+        self.edit("modules/contabo/object-storage/main.tf", r"public_sharing    = false", "public_sharing    = true")
+        self.assertIn("T11", self.rules())
+
+    def test_contabo_shared_cloud_without_evidence_location_check(self):
+        self.edit("deployments/shared_cloud_contabo/main.tf", r"contains\(var\.data_storage_locations, var\.evidence_store\.location\)", "true")
+        self.assertIn("T11", self.rules())
+
+    def test_contabo_environments_share_state(self):
+        self.edit("environments/contabo/staging/backend.hcl", r"thyron-tfstate-contabo-staging", "thyron-tfstate-contabo-prod")
+        self.edit("environments/contabo/staging/backend.hcl", r"environments/contabo-staging/", "environments/contabo-prod/")
+        self.assertIn("T11", self.rules())
 
 
 class SupplyChainPolicies(unittest.TestCase):
