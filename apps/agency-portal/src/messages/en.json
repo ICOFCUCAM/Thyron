@@ -415,5 +415,8 @@
   "ui.problem.identity.membership_unchanged": "The membership is already in that state.",
   "ui.problem.identity.self_grant": "Nobody can invite themselves or change their own membership.",
   "ui.problem.organisation.environment_not_active": "Your national environment is not active yet.",
-  "ui.problem.organisation.owner_required": "Only a tenant owner can change the organisation structure."
+  "ui.problem.organisation.owner_required": "Only a tenant owner can change the organisation structure.",
+  "app.nav.notifications": "Notification choices",
+  "app.notifications.title": "Notification choices",
+  "app.notifications.description": "How your notices arrive, per kind. Notices about severe incidents and a suspension of publishing are always shown."
 }

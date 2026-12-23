@@ -55,9 +55,16 @@ export function on(method: string, pattern: string, reply: Reply | ((call: Call,
 }
 
 /** The agency tenant's owner, who also publishes in the agency's newsroom. */
+/** The notification centre in the shell (M18): nothing unread unless a test says otherwise. */
+export const noticeHandlers: Handler[] = [
+  on('GET', '/notifications/summary', { data: { unread: 0, unread_critical: 0 } }),
+  on('GET', '/notifications', { data: [] }),
+];
+
 export function ownerWorld(extra: Handler[] = []): Handler[] {
   return [
     ...extra,
+    ...noticeHandlers,
     on('GET', '/identity/me', { data: W.me(['tenant_owner']) }, null),
     on('GET', '/identity/me', { data: W.me(['tenant_owner', 'publishing_operator'], W.WS_AGENCY) }, W.WS_AGENCY),
     on('GET', '/identity/me', { data: W.me(['tenant_owner'], W.WS_CLIENT) }, W.WS_CLIENT),
@@ -82,6 +89,7 @@ export function ownerWorld(extra: Handler[] = []): Handler[] {
 export function creatorWorld(extra: Handler[] = []): Handler[] {
   return [
     ...extra,
+    ...noticeHandlers,
     on('GET', '/identity/me', { data: W.me(['content_creator'], W.WS_AGENCY) }),
     on('GET', '/workspaces', { data: [W.workspaces[0]] }),
     on('GET', '/global/language-packs', { data: W.packs }),

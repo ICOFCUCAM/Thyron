@@ -415,5 +415,8 @@
   "ui.problem.identity.membership_unchanged": "العضوية في هذه الحالة بالفعل.",
   "ui.problem.identity.self_grant": "لا يمكن لأحد أن يدعو نفسه أو يغيّر عضويته.",
   "ui.problem.organisation.environment_not_active": "بيئتك الوطنية ليست نشطة بعد.",
-  "ui.problem.organisation.owner_required": "لا يغيّر هيكل المؤسسة إلا مالك المستأجر."
+  "ui.problem.organisation.owner_required": "لا يغيّر هيكل المؤسسة إلا مالك المستأجر.",
+  "app.nav.notifications": "خيارات الإشعارات",
+  "app.notifications.title": "خيارات الإشعارات",
+  "app.notifications.description": "كيف تصلك الإشعارات حسب النوع. تظهر دائمًا إشعارات الحوادث الخطيرة وتعليق النشر."
 }

@@ -415,5 +415,8 @@
   "ui.problem.identity.membership_unchanged": "L’adhésion est déjà dans cet état.",
   "ui.problem.identity.self_grant": "Personne ne peut s’inviter soi-même ni modifier sa propre adhésion.",
   "ui.problem.organisation.environment_not_active": "Votre environnement national n’est pas encore actif.",
-  "ui.problem.organisation.owner_required": "Seul un propriétaire du locataire peut modifier la structure de l’organisation."
+  "ui.problem.organisation.owner_required": "Seul un propriétaire du locataire peut modifier la structure de l’organisation.",
+  "app.nav.notifications": "Choix de notification",
+  "app.notifications.title": "Choix de notification",
+  "app.notifications.description": "Comment vos avis arrivent, par type. Les avis sur les incidents graves et une suspension de la publication sont toujours affichés."
 }

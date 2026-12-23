@@ -289,3 +289,34 @@ describe('sign-in strength and modules', () => {
     expect(await axeViolations()).toEqual([]);
   });
 });
+
+describe('notifications (M18)', () => {
+  it('the shell shows unread notices for the workspace; a failed job leads to the job', async () => {
+    const user = userEvent.setup();
+    const n = { id: 'n1', kind: 'publishing.failed', severity: 'warning', subject_type: 'publishing_job', subject_id: W.JOB, workspace_id: W.WS_AGENCY,
+      params: { error_code: 'platform.rejected' }, created_at: W.NOW, read_at: null };
+    const r = renderApp('/', ownerWorld([
+      on('GET', '/notifications/summary', { data: { unread: 1, unread_critical: 0 } }),
+      on('GET', '/notifications', { data: [n] }),
+      on('POST', '/notifications/:id/read', { data: { ...n, read_at: W.NOW } }),
+    ]));
+    await ready();
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    await user.click(await screen.findByRole('link', { name: 'A post failed and will not be retried' }));
+    await waitFor(() => expect(window.location.pathname).toBe(`/calendar/jobs/${W.WS_AGENCY}/${W.JOB}`));
+    expect(r.api.calls.some((c) => c.method === 'POST' && c.path === '/notifications/n1/read')).toBe(true);
+  });
+
+  it('notification choices: a mandatory kind stays on', async () => {
+    renderApp('/notifications', ownerWorld([
+      on('GET', '/notifications/preferences', { data: [
+        { kind: 'publishing.suspended', severity: 'critical', mandatory: true, email_default: true, in_app: true, email: true },
+        { kind: 'publishing.failed', severity: 'warning', mandatory: false, email_default: false, in_app: true, email: false },
+      ] }),
+    ]));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Notification choices' })).toBeTruthy();
+    const box = await screen.findByRole('checkbox', { name: 'Publishing was suspended for the whole organisation: in the application' });
+    expect((box as HTMLInputElement).disabled).toBe(true);
+    expect(await axeViolations()).toEqual([]);
+  });
+});

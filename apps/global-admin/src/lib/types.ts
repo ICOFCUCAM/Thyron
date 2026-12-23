@@ -43,3 +43,10 @@ export interface ConfigurationPackage {
   service_availability?: { module: string; status: string; restriction_note?: string | null }[];
   jurisdictions?: { code: string; name: string; level: string; approved_profiles?: { id: string; type: string; version: number; effective_from?: string | null; effective_until?: string | null }[] }[];
 }
+export type DeadLetter = S['DeadLetter'];
+export type StaffAccessGrant = S['StaffAccessGrant'];
+export type TenantSupportSummary = S['TenantSupportSummary'];
+export type AiAgent = S['AiAgent'];
+export type AiTaskType = S['AiTaskType'];
+export type PlatformRateLimit = S['PlatformRateLimit'];
+export type TenantDeletion = S['TenantDeletion'];

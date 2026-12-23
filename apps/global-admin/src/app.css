@@ -97,3 +97,7 @@
 .ga-check { display: block; margin-block: var(--thy-space-1); }
 .ga-filters { display: flex; flex-wrap: wrap; gap: var(--thy-space-3); align-items: flex-end; }
 .ga-warning { color: var(--thy-color-danger); font-weight: var(--thy-font-weight-strong); }
+
+/* Operations (M18) */
+.ga-pre { overflow-x: auto; max-block-size: 24rem; padding: var(--thy-space-3); background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1); }
+.ga-notice { display: grid; gap: var(--thy-space-2); padding: var(--thy-space-3); border-inline-start: 4px solid var(--thy-color-accent); background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1); margin-block: var(--thy-space-3); }

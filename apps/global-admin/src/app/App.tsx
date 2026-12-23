@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactN
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router';
 import { appCatalogues, staffLocale } from '../i18n/locale.js';
 import { all } from '../lib/load.js';
+import { Controls } from '../pages/Controls.js';
 import { Countries } from '../pages/Countries.js';
 import { EnvironmentPage } from '../pages/Environment.js';
 import { NotFound } from '../pages/NotFound.js';
+import { Operations } from '../pages/Operations.js';
 import { Overview } from '../pages/Overview.js';
 import { PartnerPage, Partners } from '../pages/Partners.js';
 import { RegistrationPage, Registrations } from '../pages/Registrations.js';
@@ -151,6 +153,8 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/partners/:partnerId" element={<PartnerPage />} />
               <Route path="/support-arrangements" element={<SupportArrangements />} />
               <Route path="/support-arrangements/:arrangementId" element={<SupportArrangementPage />} />
+              <Route path="/operations" element={<Operations />} />
+              <Route path="/controls" element={<Controls />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </ErrorBoundary>
