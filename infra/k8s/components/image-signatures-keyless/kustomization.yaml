@@ -1,0 +1,11 @@
+# Keyless image signatures for the shared cloud only (M15): in addition to
+# the offline key check (../image-signatures), the shared and dedicated cloud
+# can require the keyless cosign signature that the release workflow makes
+# with its GitHub OIDC identity, recorded in the public Rekor transparency log.
+# Never for a private, hybrid Plane B, on-premises or sovereign site: it needs
+# the public Sigstore services (check_policies.py rule K17 refuses it there).
+#   python3 -I infra/tools/render_kustomize.py infra/k8s/components/image-signatures-keyless
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cluster-policy.yaml

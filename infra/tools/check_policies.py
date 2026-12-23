@@ -43,6 +43,20 @@ Kubernetes invariants (checked on every rendered overlay):
       runs link-agent with no container ports, no Service and no ingress, its
       egress limited to DNS and TCP 443 to address ranges other than 0.0.0.0/0;
       the link's secrets are mounted only by the link workload they belong to
+  K17 signed images (M15): the image-signature admission policy
+      (infra/k8s/components/image-signatures, a Kyverno ClusterPolicy) exists
+      and, wherever an image-verification policy appears (components and
+      overlays), it is enforced and fails closed, covers every THYRON image
+      (*/thyron/*), requires a signature, digest verification and digest
+      pinning, and checks keys offline (no transparency or certificate log)
+      with signed SLSA v1 provenance and SPDX SBOM attestations; keyless
+      (public Sigstore) verification only in a component named *-keyless and
+      never in a customer-operated or on-premises overlay; an overlay never
+      holds the placeholder key
+  K18 release image builds (M15): every release Dockerfile pins each base
+      image by tag and digest (name:tag@sha256:...), and the release workflow
+      (.github/workflows/release-images.yml) builds each of them reproducibly
+      (SOURCE_DATE_EPOCH) and makes the SBOM, the provenance and the signatures
 
 Terraform invariants (checked on the source):
   T1  every deployment stack exports deployment_registration from the
@@ -100,7 +114,7 @@ SECRET_VALUE = [
 WORKLOAD_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Pod", "ReplicaSet"}
 CLUSTER_SCOPED = {"Namespace", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "PriorityClass",
                   "StorageClass", "ClusterSecretStore", "PersistentVolume", "ValidatingWebhookConfiguration",
-                  "MutatingWebhookConfiguration"}
+                  "MutatingWebhookConfiguration", "ClusterPolicy"}
 
 
 class Report:
@@ -304,6 +318,9 @@ def check_overlay(r, overlay, docs):
     check_sovereign(r, overlay, where, docs, by_kind)
     # K14
     check_link(r, overlay, docs, by_kind)
+    # K17
+    for d in image_policies(docs):
+        check_image_policy(r, f"{where} {name_of(d)}", d, overlay)
 
     # K9
     if overlay == "hybrid-plane-b":
@@ -546,6 +563,183 @@ def check_link(r, overlay, docs, by_kind):
                     r.fail("K14", f"{where} {name_of(n)}", "the agent may reach more than DNS and TCP 443 on the control-plane endpoint's addresses")
 
 
+# --------------------------------------------------------------------------
+# Supply chain (M15): K17 image signatures, K18 release image builds
+# --------------------------------------------------------------------------
+
+COMPONENTS = os.path.join(INFRA, "k8s", "components")
+IMAGE_SIGNATURES_COMPONENT = "image-signatures"
+IMAGE_KEY_PLACEHOLDER = "THYRON-IMAGE-SIGNING-PUBLIC-KEY-PLACEHOLDER"
+THYRON_IMAGE_REFERENCE = "*/thyron/*"
+SLSA_PROVENANCE = "https://slsa.dev/provenance/v1"
+SPDX_SBOM = "https://spdx.dev/Document"
+KEYLESS_ISSUER = "https://token.actions.githubusercontent.com"
+RELEASE_WORKFLOW = os.path.join(REPO, ".github", "workflows", "release-images.yml")
+# The images a release delivers and the Dockerfile each is built from.
+RELEASE_DOCKERFILES = {
+    "core-api": "services/core-api/Dockerfile",
+    "migrate": "infra/docker/migrate.Dockerfile",
+    "web": "infra/web/Dockerfile",
+    "hybrid-link": "services/hybrid-link/Dockerfile",
+}
+PINNED_IMAGE = re.compile(r"^[a-z0-9][a-z0-9._/-]*(:[0-9]{1,5}/[a-z0-9._/-]+)?:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$")
+RELEASE_WORKFLOW_NEEDS = {
+    "SOURCE_DATE_EPOCH": "reproducible builds (SOURCE_DATE_EPOCH)",
+    "rewrite-timestamp=true": "file timestamps rewritten to SOURCE_DATE_EPOCH",
+    "spdx-json": "an SPDX SBOM per image",
+    "slsaprovenance1": "a SLSA v1 provenance attestation per image",
+    "cosign sign": "a cosign signature per image",
+    "cosign attest": "signed SBOM and provenance attestations",
+}
+
+
+def image_policies(docs):
+    """Kyverno policies that verify images."""
+    return [d for d in docs if d.get("kind") in ("ClusterPolicy", "Policy") and str(d.get("apiVersion", "")).startswith("kyverno.io/")
+            and any((rule or {}).get("verifyImages") for rule in ((d.get("spec") or {}).get("rules") or []))]
+
+
+def _entries(attestors):
+    for a in attestors or []:
+        for e in (a or {}).get("entries") or []:
+            yield e or {}
+
+
+def check_image_policy(r, where, doc, overlay=None, component=None):
+    spec = doc.get("spec") or {}
+    if spec.get("failurePolicy") != "Fail":
+        r.fail("K17", where, "failurePolicy must be Fail, so an unreachable admission controller admits nothing")
+    if spec.get("background") is not False:
+        r.fail("K17", where, "background must be false (images are verified at admission)")
+    keyless_allowed = component is not None and component.endswith("-keyless")
+    for rule in spec.get("rules") or []:
+        rw = f"{where} rule {rule.get('name')}"
+        for vi in rule.get("verifyImages") or []:
+            action = vi.get("failureAction") or spec.get("validationFailureAction")
+            if action != "Enforce":
+                r.fail("K17", rw, "image verification must be enforced (failureAction Enforce), not audited")
+            for k in ("required", "verifyDigest", "mutateDigest"):
+                if vi.get(k) is not True:
+                    r.fail("K17", rw, f"{k} must be true (signed images, referenced by digest)")
+            if THYRON_IMAGE_REFERENCE not in (vi.get("imageReferences") or []):
+                r.fail("K17", rw, f"imageReferences must cover every THYRON image ({THYRON_IMAGE_REFERENCE})")
+            entries = list(_entries(vi.get("attestors")))
+            if not entries:
+                r.fail("K17", rw, "no attestor: a signature must be required")
+            keyed = False
+            for e in entries:
+                if "keys" in e:
+                    keyed = True
+                    keys = e["keys"] or {}
+                    if not (isinstance(keys.get("publicKeys"), str) and keys["publicKeys"].strip()) and not keys.get("kms"):
+                        r.fail("K17", rw, "a key attestor names no public key")
+                    if (keys.get("rekor") or {}).get("ignoreTlog") is not True or (keys.get("ctlog") or {}).get("ignoreSCT") is not True:
+                        r.fail("K17", rw, "key attestors are checked offline: set rekor.ignoreTlog and ctlog.ignoreSCT (sovereign sites reach no public log)")
+                elif "keyless" in e:
+                    kl = e["keyless"] or {}
+                    if not keyless_allowed:
+                        r.fail("K17", rw, "keyless verification needs the public Sigstore services; only a *-keyless component may use it")
+                    if overlay in CUSTOMER_OPERATED | NO_CLOUD:
+                        r.fail("K17", rw, f"keyless verification is for the shared cloud; {overlay} is customer-operated")
+                    if kl.get("issuer") != KEYLESS_ISSUER:
+                        r.fail("K17", rw, f"keyless issuer must be {KEYLESS_ISSUER} (the release workflow)")
+                    subj = kl.get("subjectRegExp") or ""
+                    if kl.get("subject") or not (subj.startswith("^") and subj.endswith("$")) or "release-images" not in subj or ".*" in subj:
+                        r.fail("K17", rw, "keyless subject must be an anchored expression naming the release workflow on a version tag")
+                else:
+                    r.fail("K17", rw, "an attestor must name keys or keyless")
+            if keyed:
+                types = {a.get("type") or a.get("predicateType") for a in vi.get("attestations") or []}
+                for t, what in ((SLSA_PROVENANCE, "SLSA v1 build provenance"), (SPDX_SBOM, "SPDX SBOM")):
+                    if t not in types:
+                        r.fail("K17", rw, f"no signed {what} attestation required ({t})")
+                for a in vi.get("attestations") or []:
+                    if not list(_entries(a.get("attestors"))):
+                        r.fail("K17", rw, f"attestation {a.get('type')} names no attestor")
+    if overlay is not None and any(IMAGE_KEY_PLACEHOLDER in s for s in walk_strings(doc)):
+        r.fail("K17", where, "still holds the placeholder key: patch in THYRON's cosign public key delivered with the trusted-keys file")
+
+
+def check_components(r):
+    """K17 on every component that verifies images; the offline component must exist. Returns the components checked."""
+    found, checked = False, 0
+    if not os.path.isdir(COMPONENTS):
+        r.fail("K17", COMPONENTS, "no components directory")
+        return 0
+    for c in sorted(os.listdir(COMPONENTS)):
+        d = os.path.join(COMPONENTS, c)
+        if not os.path.isdir(d):
+            continue
+        try:
+            docs = render_kustomize.render(d)
+        except render_kustomize.RenderError as e:
+            r.fail("K0", f"component {c}", f"render failed: {e}")
+            continue
+        checked += 1
+        for p in image_policies(docs):
+            check_image_policy(r, f"component {c} {name_of(p)}", p, component=c)
+            if c == IMAGE_SIGNATURES_COMPONENT and not any("keys" in e for rule in (p.get("spec") or {}).get("rules") or []
+                                                           for vi in rule.get("verifyImages") or [] for e in _entries(vi.get("attestors"))):
+                r.fail("K17", f"component {c}", "the offline component must verify THYRON's signing key")
+            found = found or c == IMAGE_SIGNATURES_COMPONENT
+    if not found:
+        r.fail("K17", COMPONENTS, f"no image-signature policy in components/{IMAGE_SIGNATURES_COMPONENT}")
+    return checked
+
+
+def dockerfile_bases(text):
+    """(line number, image) for every FROM that names an image rather than an earlier stage."""
+    stages, out = set(), []
+    lines = text.splitlines()
+    for i, line in enumerate(lines, 1):
+        m = re.match(r"^\s*FROM\s+(.*)$", line, re.I)
+        if not m:
+            continue
+        parts = [x for x in m.group(1).split() if not x.startswith("--")]
+        if not parts:
+            continue
+        image = parts[0]
+        if len(parts) >= 3 and parts[1].lower() == "as":
+            stages.add(parts[2].lower())
+        if image.lower() in stages or image == "scratch":
+            continue
+        out.append((i, image))
+    return out
+
+
+def check_release_builds(r, repo=None, workflow=None):
+    """K18: base images pinned by digest; the release workflow builds every release image reproducibly and signs it."""
+    repo = repo or REPO
+    workflow = workflow or RELEASE_WORKFLOW
+    for name, rel in RELEASE_DOCKERFILES.items():
+        path = os.path.join(repo, rel)
+        if not os.path.isfile(path):
+            r.fail("K18", rel, f"release Dockerfile for {name} is missing")
+            continue
+        text = read(path)
+        bases = dockerfile_bases(text)
+        syntax = re.match(r"^#\s*syntax\s*=\s*(\S+)", text)
+        if syntax and not PINNED_IMAGE.match(syntax.group(1)):
+            r.fail("K18", f"{rel}:1", f"the Dockerfile frontend {syntax.group(1)} must be pinned by tag and digest")
+        if not bases:
+            r.fail("K18", rel, "no base image")
+        for line, image in bases:
+            if "$" in image:
+                r.fail("K18", f"{rel}:{line}", f"base image {image} is set by a build argument; pin it in the Dockerfile")
+            elif not PINNED_IMAGE.match(image):
+                r.fail("K18", f"{rel}:{line}", f"base image {image} must be pinned by tag and digest (name:tag@sha256:...)")
+    if not os.path.isfile(workflow):
+        r.fail("K18", os.path.relpath(workflow, repo), "the release image workflow is missing")
+        return
+    text = read(workflow)
+    for name, rel in RELEASE_DOCKERFILES.items():
+        if rel not in text:
+            r.fail("K18", os.path.relpath(workflow, repo), f"does not build {name} from {rel}")
+    for needle, what in RELEASE_WORKFLOW_NEEDS.items():
+        if needle not in text:
+            r.fail("K18", os.path.relpath(workflow, repo), f"does not produce {what}")
+
+
 def check_kubernetes(r, rendered=None):
     overlays = sorted(d for d in os.listdir(OVERLAYS) if os.path.isdir(os.path.join(OVERLAYS, d)))
     if not overlays:
@@ -767,13 +961,16 @@ def main(argv):
         return 2
     r = Report()
     overlays = check_kubernetes(r, rendered)
+    components = check_components(r)
+    check_release_builds(r)
     check_terraform(r)
     if r.errors:
         for e in r.errors:
             print(e)
         print(f"{len(r.errors)} policy violation(s)")
         return 1
-    print(f"policy checks passed: {len(overlays)} Kubernetes overlays, {len(STACKS)} deployment stacks, {len(ENVIRONMENTS)} environments")
+    print(f"policy checks passed: {len(overlays)} Kubernetes overlays, {len(STACKS)} deployment stacks, {len(ENVIRONMENTS)} environments, "
+          f"{components} components, {len(RELEASE_DOCKERFILES)} release images")
     return 0
 
 

@@ -12,8 +12,9 @@ release bundle:
 
 In order:
 
-  1. verify, with thyron-release, the bundle (signature, every file), the
-     cancellation list it carries (refusing one older than the site has
+  1. verify, with thyron-release, the bundle (signature, every file), its
+     signed image attestation (every image by digest, with its SBOM, build
+     provenance and signatures; M15), the cancellation list it carries (refusing one older than the site has
      recorded), the licence (offline, against the bundle's version and the
      list) and, when AI is configured, the signed model pack;
   2. check the site description (thyron.site-description/1 with an
@@ -21,7 +22,8 @@ In order:
   3. render the Kubernetes manifests for the site from the bundle's
      on-premises overlay, pinned to the bundle's image digests in the site's
      registry, and hold them to the bundle's policy checks;
-  4. load the images from the bundle into the site's registry (skopeo);
+  4. load the images from the bundle into the site's registry (skopeo), with
+     their cosign signatures and attestations for the admission controller;
   5. check the cluster's prerequisites (labelled namespaces, Secrets the
      customer created), apply the foundations and the migration Job, wait for
      it, then apply the application and wait for its rollout;
@@ -67,6 +69,7 @@ INSTALLATION_FORMAT = "thyron.installation/1"
 SITE_FORMAT = "thyron.site-description/1"
 NAMESPACE = "thyron"
 REVOCATION_FILE = "thyron-revocations.json"
+IMAGE_ATTESTATION_FILE = "thyron-images.json"
 OVERLAY_IN_BUNDLE = os.path.join("k8s", "overlays", "on-premises")
 RENDERER_IN_BUNDLE = os.path.join("tools", "render_kustomize.py")
 POLICIES_IN_BUNDLE = os.path.join("tools", "check_policies.py")
@@ -110,6 +113,8 @@ REFUSALS = {
     "ai.model_pack_missing": "AI is configured without a signed model pack",
     "ai.model_pack_invalid": "the model pack does not verify, or is for another model",
     "admin.vendor_address": "the first administrator's address is not the customer's",
+    "images.unsigned": "the bundle carries no signed image attestation: its images are unsigned (M15)",
+    "images.mismatch": "the image attestation does not verify, or an image, its digest, SBOM, provenance or signature differs from it",
     "install.downgrade": "the bundle is older than the version this site runs",
     "render.policy": "the rendered manifests fail the bundle's policy checks or pin an image outside the bundle",
 }
@@ -417,6 +422,16 @@ def verify_release(tool, args, site, state_dir, at, dry_run):
         refusals.append(("bundle.incomplete", f"the bundle lacks {', '.join(missing)}"))
         return facts, refusals
 
+    # Signed images (M15): every image component is attested by digest, with its SBOM, build provenance
+    # and signature archives, under a key trusted for "image". Checked offline; no transparency log is used.
+    code, im, err = tool.run(["images", "verify", "--bundle", args.bundle, "--trusted-keys", args.trusted_keys])
+    if code != 0 or not im or not im.get("valid"):
+        unsigned = isinstance(im, dict) and im.get("present") is False
+        refusals.append(("images.unsigned" if unsigned else "images.mismatch",
+                         "; ".join((im or {}).get("problems") or [err.strip()[:300] or "the image attestation does not verify"])))
+        return facts, refusals
+    facts["images"] = {"key_id": im.get("keyId"), "digests": {i["name"]: i["digest"] for i in im.get("images") or []}}
+
     # The cancellation list, against the highest number this site has accepted. A dry run works on a copy of the state.
     state_file = os.path.join(state_dir, "revocations-state.json")
     work = state_file
@@ -501,6 +516,21 @@ def verify_release(tool, args, site, state_dir, at, dry_run):
 # --------------------------------------------------------------------------
 # Rendering
 # --------------------------------------------------------------------------
+
+def image_signatures(bundle_dir):
+    """The signature and attestation archives of each image, from the bundle's image attestation (verified before use)."""
+    path = os.path.join(bundle_dir, IMAGE_ATTESTATION_FILE)
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        att = (json.load(f) or {}).get("attestation") or {}
+    out = {}
+    for img in att.get("images") or []:
+        arch = {k: img[k]["path"] for k in ("signature_archive", "attestations_archive") if isinstance(img.get(k), dict)}
+        if arch:
+            out[img.get("name")] = arch
+    return out
+
 
 def image_components(bundle_dir):
     with open(os.path.join(bundle_dir, "thyron-release.json"), encoding="utf-8") as f:
@@ -697,6 +727,20 @@ def plan_steps(site, args, facts, components, files, k):
                       "probe": ["skopeo", "inspect", "--format", "{{.Digest}}", f"docker://{reg}/{name}@{c['image_digest']}"],
                       "expect": c["image_digest"],
                       "commands": [["skopeo", "copy", "--preserve-digests", f"oci-archive:{archive}", f"docker://{reg}/{name}:{version}"]]})
+    # The cosign signature and attestations go to the site registry next to each image (tags sha256-<hex>.sig and
+    # .att, where an admission controller looks for them: infra/k8s/components/image-signatures).
+    sigs = image_signatures(args.bundle)
+    for c in components:
+        name = base_name(c["image"])
+        for kind, suffix in (("signature_archive", "sig"), ("attestations_archive", "att")):
+            rel = (sigs.get(name) or {}).get(kind)
+            if not rel:
+                continue
+            tag = f"{c['image_digest'].replace(':', '-')}.{suffix}"
+            steps.append({"id": f"{'signature' if suffix == 'sig' else 'attestations'}.{name}",
+                          "title": f"load the {'signature' if suffix == 'sig' else 'SBOM and provenance attestations'} of {name} into {reg}",
+                          "probe": ["skopeo", "inspect", "--format", "{{.Digest}}", f"docker://{reg}/{name}:{tag}"], "expect_nonempty": True,
+                          "commands": [["skopeo", "copy", "--preserve-digests", f"oci-archive:{os.path.join(args.bundle, rel)}", f"docker://{reg}/{name}:{tag}"]]})
     for role, what in ROLE_NAMESPACES.items():
         steps.append({"id": f"prerequisite.namespace.{role}", "title": f"{what} runs in a namespace labelled thyron.io/role={role}",
                       "probe": [k, "get", "namespaces", "-l", f"thyron.io/role={role}", "-o", "name"], "expect_nonempty": True, "commands": [], "required": True})
@@ -957,6 +1001,8 @@ def format_text(code, r):
     v = r.get("verified") or {}
     if "bundle" in v:
         lines.append(f"  bundle {v['bundle']['version']} verified, signed by {v['bundle']['key_id']}")
+    if "images" in v:
+        lines.append(f"  {len(v['images']['digests'])} images verified by digest with SBOM and provenance, attested by {v['images']['key_id']}")
     if "revocations" in v:
         lines.append(f"  cancellation list {v['revocations']['sequence']} verified")
     if "licence" in v and v["licence"].get("licence_id"):

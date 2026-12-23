@@ -1,0 +1,281 @@
+name: release-images
+
+# Signed images with provenance (M15). On a version tag (or by hand), for each
+# release image:
+#   1. build it reproducibly: base images pinned by digest (policy K18), file
+#      timestamps rewritten to the commit time (SOURCE_DATE_EPOCH), no BuildKit
+#      attestation manifests, one platform; push it to the release registry;
+#   2. build it a second time without cache and refuse a different digest;
+#   3. write an SPDX SBOM (syft) and SLSA v1 build provenance
+#      (tools/supply-chain/supply_chain.py provenance);
+#   4. sign it and attest the SBOM and provenance with cosign: with THYRON's
+#      image-signing key in a key service, without the public transparency log,
+#      so a sovereign site can verify offline (infra/k8s/components/image-signatures);
+#      and, when the repository variable THYRON_KEYLESS_SIGNING is "true", also
+#      keyless with this workflow's identity, recorded in the public Rekor log,
+#      for the shared cloud (infra/k8s/components/image-signatures-keyless);
+#   5. export the image, its signature and its attestations as OCI archives.
+# Then it assembles the unsigned THYRON image attestation (thyron.image-attestation/1)
+# and the bundle's image components, and uploads them with the archives as the
+# artifact release-images-<version>. The attestation is signed at the signing
+# ceremony with the offline `image` key (`thyron-release images sign --base DIR`,
+# packages/release-tools/KEY-CEREMONY.md), never here.
+#
+# Configuration (repository settings; nothing has a default):
+#   vars.THYRON_RELEASE_REGISTRY      registry and path the images are pushed to, e.g. registry.example/thyron
+#   vars.THYRON_COSIGN_PUBLIC_KEY     THYRON's cosign public key (PEM), as delivered to sites
+#   secrets.THYRON_COSIGN_KEY_REF     the key service reference of the cosign private key (cosign KMS URI);
+#                                     the key service's own credentials are the owner's choice (open decision)
+#   secrets.THYRON_RELEASE_REGISTRY_USER, secrets.THYRON_RELEASE_REGISTRY_TOKEN   registry credentials
+#   vars.THYRON_KEYLESS_SIGNING       "true" to add keyless signatures (shared cloud only)
+# Without the cosign key reference the images are built, attested and exported
+# unsigned and the job fails at the end: an unsigned release is never complete.
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release version, e.g. 1.0.0 or 1.0.0-rc.1 (the workflow must run on the tag v<release>)'
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  COSIGN_VERSION: 2.4.1
+  COSIGN_SHA256: 8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b
+  SYFT_VERSION: 1.18.1
+  SYFT_SHA256: 066c251652221e4d44fcc4d115ce3df33a91769da38c830a8533199db2f65aab
+  PLATFORM: linux/amd64
+  # The manifests' image names (infra/k8s/base); the site registry replaces the prefix at installation.
+  MANIFEST_PREFIX: registry.example.invalid/thyron
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.s.outputs.release }}
+      epoch: ${{ steps.s.outputs.epoch }}
+      registry: ${{ steps.s.outputs.registry }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: s
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          INPUT_RELEASE: ${{ inputs.release }}
+          REGISTRY: ${{ vars.THYRON_RELEASE_REGISTRY }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "push" ]; then release="${REF_NAME#v}"; else release="$INPUT_RELEASE"; fi
+          if ! printf '%s' "$release" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$'; then
+            echo "::error::bad release version: $release"; exit 2
+          fi
+          if [ "$REF_TYPE" != "tag" ] || [ "$REF_NAME" != "v$release" ]; then
+            echo "::error::release images are built from the tag v$release only (this run is on $REF_TYPE $REF_NAME)"; exit 2
+          fi
+          if ! printf '%s' "$REGISTRY" | grep -Eq '^[a-z0-9.-]+(:[0-9]{1,5})?(/[a-z0-9._-]+)+$'; then
+            echo "::error::set the repository variable THYRON_RELEASE_REGISTRY (registry and path, e.g. registry.example/thyron)"; exit 2
+          fi
+          {
+            echo "release=$release"
+            echo "epoch=$(git log -1 --format=%ct HEAD)"
+            echo "registry=$REGISTRY"
+          } >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: scope
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # keyless signing only (THYRON_KEYLESS_SIGNING)
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: core-api
+            dockerfile: services/core-api/Dockerfile
+            app: ''
+          - name: migrate
+            dockerfile: infra/docker/migrate.Dockerfile
+            app: ''
+          - name: hybrid-link
+            dockerfile: services/hybrid-link/Dockerfile
+            app: ''
+          - name: web
+            dockerfile: infra/web/Dockerfile
+            app: client-portal
+    env:
+      RELEASE: ${{ needs.scope.outputs.release }}
+      SOURCE_DATE_EPOCH: ${{ needs.scope.outputs.epoch }}
+      REGISTRY: ${{ needs.scope.outputs.registry }}
+      NAME: ${{ matrix.name }}
+      DOCKERFILE: ${{ matrix.dockerfile }}
+      APP: ${{ matrix.app }}
+      COSIGN_KEY_REF: ${{ secrets.THYRON_COSIGN_KEY_REF }}
+      COSIGN_PUBLIC_KEY: ${{ vars.THYRON_COSIGN_PUBLIC_KEY }}
+      KEYLESS: ${{ vars.THYRON_KEYLESS_SIGNING }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Base images are pinned by digest (K18)
+        run: python3 -I tools/supply-chain/supply_chain.py bases "$DOCKERFILE"
+      - uses: actions/setup-node@v4
+        if: matrix.app != ''
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Build the web application
+        if: matrix.app != ''
+        run: |
+          npm ci --ignore-scripts
+          npm run build -w "@thyron/$APP"
+      - uses: docker/setup-buildx-action@v3
+      - name: Install cosign and syft (pinned by SHA-256)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/bin/cosign" "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  $RUNNER_TEMP/bin/cosign" | sha256sum -c -
+          curl -fsSLo syft.tar.gz "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          echo "${SYFT_SHA256}  syft.tar.gz" | sha256sum -c -
+          tar -xzf syft.tar.gz -C "$RUNNER_TEMP/bin" syft
+          chmod 0755 "$RUNNER_TEMP/bin/cosign" "$RUNNER_TEMP/bin/syft"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Sign in to the release registry
+        env:
+          REGISTRY_USER: ${{ secrets.THYRON_RELEASE_REGISTRY_USER }}
+          REGISTRY_TOKEN: ${{ secrets.THYRON_RELEASE_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          host="${REGISTRY%%/*}"
+          printf '%s' "$REGISTRY_TOKEN" | docker login "$host" --username "$REGISTRY_USER" --password-stdin
+      - name: Build reproducibly and push
+        id: build
+        run: |
+          set -euo pipefail
+          args=(--platform "$PLATFORM" -f "$DOCKERFILE" --provenance=false --sbom=false
+                --build-arg "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH")
+          if [ -n "$APP" ]; then args+=(--build-arg "APP_DIST=apps/$APP/dist"); fi
+          echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          docker buildx build "${args[@]}" --metadata-file release.json \
+            --output "type=image,name=$REGISTRY/$NAME:$RELEASE,push=true,rewrite-timestamp=true" .
+          digest="$(python3 -c 'import json,sys; print(json.load(open("release.json"))["containerimage.digest"])')"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          # Reproducibility: the same commit, built again without cache, gives the same digest.
+          docker buildx build "${args[@]}" --no-cache --metadata-file rebuild.json \
+            --output "type=oci,dest=$RUNNER_TEMP/rebuild.oci.tar,rewrite-timestamp=true" .
+          python3 -I tools/supply-chain/supply_chain.py same-digest release.json rebuild.json
+      - name: SBOM and provenance
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          STARTED: ${{ steps.build.outputs.started }}
+          FINISHED: ${{ steps.build.outputs.finished }}
+          SERVER: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          out=release-images
+          mkdir -p "$out/sbom" "$out/provenance" "$out/digests"
+          syft scan "registry:$REGISTRY/$NAME@$DIGEST" -o "spdx-json=$out/sbom/$NAME.spdx.json"
+          build_args=(); if [ -n "$APP" ]; then build_args+=(--build-arg "APP_DIST=apps/$APP/dist"); fi
+          python3 -I tools/supply-chain/supply_chain.py provenance --name "$NAME" --image "$MANIFEST_PREFIX/$NAME" --digest "$DIGEST" \
+            --dockerfile "$DOCKERFILE" --repository "$SERVER/$REPOSITORY" --commit "$GITHUB_SHA" --ref "$GITHUB_REF" \
+            --builder-id "$SERVER/$WORKFLOW_REF" --invocation-id "$SERVER/$REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT" \
+            --source-date-epoch "$SOURCE_DATE_EPOCH" --started-at "$STARTED" --finished-at "$FINISHED" --platform "$PLATFORM" \
+            "${build_args[@]}" --out "$out/provenance/$NAME.intoto.json" --predicate-out "$RUNNER_TEMP/predicate.json"
+          printf '{"name":"%s","image":"%s","digest":"%s","dockerfile":"%s"}\n' "$NAME" "$MANIFEST_PREFIX/$NAME" "$DIGEST" "$DOCKERFILE" > "$out/digests/$NAME.json"
+      - name: Sign and attest with THYRON's image-signing key (offline-verifiable)
+        if: env.COSIGN_KEY_REF != ''
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          ref="$REGISTRY/$NAME@$DIGEST"
+          printf '%s\n' "$COSIGN_PUBLIC_KEY" > "$RUNNER_TEMP/cosign.pub"
+          cosign sign --yes --tlog-upload=false --key "$COSIGN_KEY_REF" "$ref"
+          cosign attest --yes --tlog-upload=false --key "$COSIGN_KEY_REF" --type slsaprovenance1 --predicate "$RUNNER_TEMP/predicate.json" "$ref"
+          cosign attest --yes --tlog-upload=false --key "$COSIGN_KEY_REF" --type spdxjson --predicate "release-images/sbom/$NAME.spdx.json" "$ref"
+          # Verify as a disconnected site does: with the public key only, no transparency log.
+          cosign verify --key "$RUNNER_TEMP/cosign.pub" --insecure-ignore-tlog=true "$ref" > /dev/null
+          cosign verify-attestation --key "$RUNNER_TEMP/cosign.pub" --insecure-ignore-tlog=true --type slsaprovenance1 "$ref" > /dev/null
+          cosign verify-attestation --key "$RUNNER_TEMP/cosign.pub" --insecure-ignore-tlog=true --type spdxjson "$ref" > /dev/null
+      - name: Keyless signature for the shared cloud (public Rekor log)
+        if: env.KEYLESS == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "$REGISTRY/$NAME@$DIGEST"
+          cosign attest --yes --type slsaprovenance1 --predicate "$RUNNER_TEMP/predicate.json" "$REGISTRY/$NAME@$DIGEST"
+      - name: Export the image, its signature and attestations as OCI archives
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          out=release-images
+          mkdir -p "$out/images" "$out/signatures"
+          skopeo copy --all --preserve-digests "docker://$REGISTRY/$NAME@$DIGEST" "oci-archive:$out/images/$NAME.oci.tar"
+          if [ -n "$COSIGN_KEY_REF" ]; then
+            skopeo copy --all --preserve-digests "docker://$(cosign triangulate --type signature "$REGISTRY/$NAME@$DIGEST")" "oci-archive:$out/signatures/$NAME.sig.oci.tar"
+            skopeo copy --all --preserve-digests "docker://$(cosign triangulate --type attestation "$REGISTRY/$NAME@$DIGEST")" "oci-archive:$out/signatures/$NAME.att.oci.tar"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-image-${{ matrix.name }}
+          path: release-images/
+          if-no-files-found: error
+          retention-days: 90
+
+  attestation:
+    needs: [scope, image]
+    runs-on: ubuntu-latest
+    env:
+      RELEASE: ${{ needs.scope.outputs.release }}
+      COSIGN_PUBLIC_KEY: ${{ vars.THYRON_COSIGN_PUBLIC_KEY }}
+      COSIGN_KEY_REF: ${{ secrets.THYRON_COSIGN_KEY_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-image-*
+          path: release-images
+          merge-multiple: true
+      - name: Assemble the unsigned image attestation and the bundle's image components
+        env:
+          SERVER: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          key_args=()
+          if [ -n "$COSIGN_PUBLIC_KEY" ]; then printf '%s\n' "$COSIGN_PUBLIC_KEY" > "$RUNNER_TEMP/cosign.pub"; key_args=(--cosign-public-key "$RUNNER_TEMP/cosign.pub"); fi
+          python3 -I tools/supply-chain/supply_chain.py attestation --dir release-images --release "$RELEASE" \
+            --repository "$SERVER/$REPOSITORY" --commit "$GITHUB_SHA" --ref "$GITHUB_REF" --builder-id "$SERVER/$WORKFLOW_REF" \
+            --run-id "$RUN_ID" "${key_args[@]}" --out release-images/thyron-images.unsigned.json --components-out release-images/components.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-images-${{ needs.scope.outputs.release }}
+          path: release-images/
+          if-no-files-found: error
+          retention-days: 90
+      - name: An unsigned release is not complete
+        if: env.COSIGN_KEY_REF == ''
+        run: |
+          echo "::error::THYRON_COSIGN_KEY_REF is not set: the images were built and attested but not signed for admission control"
+          exit 1

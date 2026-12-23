@@ -48,7 +48,11 @@ site is "review", never "pass").
 ## Steps
 
 1. **Verify** with `thyron-release`: the bundle (signature, and no file
-   added, missing or altered); the cancellation list it carries, against the
+   added, missing or altered); its signed image attestation
+   (`thyron-images.json`, M15: every image by digest, signed by a key trusted
+   for the purpose `image`, with its SBOM, build provenance, cosign signature
+   and attestations, matching the bundle's image components); the
+   cancellation list it carries, against the
    highest list the site has accepted (`--state`); the licence, offline,
    against the bundle's version and that list; the model pack, the configured
    model and the weights on disk; and `verify-site` on the description alone,
@@ -59,7 +63,7 @@ site is "review", never "pass").
    provider, database and service address ranges, storage class, secret
    store, key management declaration, site CA, AI settings), and pins every
    image to the bundle's digest in the site's registry. The output is held to
-   the bundle's own policy checks (K1–K13), and every container image must
+   the bundle's own policy checks (its K rules), and every container image must
    be one of the bundle's. It is split into `rendered/10-foundation.yaml`
    (everything not labelled `thyron.io/phase=app`, including the migration
    Job) and `rendered/20-application.yaml`. With `"secrets":
@@ -71,7 +75,12 @@ site is "review", never "pass").
    finds the digest. Other tools do the same job if the site prefers them
    (`crane push <archive> <registry>/<name>:<version>`, `oras cp`,
    `ctr images import` for a single node); the manifests always refer to the
-   digest, so a wrong image cannot start.
+   digest, so a wrong image cannot start. The image's cosign signature and
+   attestations are loaded next to it
+   (`oci-archive:<bundle>/signatures/<name>.sig.oci.tar` to
+   `<registry>/<name>:sha256-<hex>.sig`, and `.att`), so a cluster with the
+   admission policy (`infra/k8s/components/image-signatures`) can check them
+   offline; skipped when the tag already exists.
 5. **Prerequisites**: namespaces labelled `thyron.io/role=ingress` and
    `observability` (and `database` for in-cluster PostgreSQL, `inference`
    with AI); with customer-created Secrets, that each exists with its keys
@@ -115,6 +124,8 @@ script):
 | `usage.site_invalid` | The description or its installation block is incomplete or malformed |
 | `bundle.invalid` | The bundle does not verify |
 | `bundle.incomplete` | It lacks the on-premises overlay, the renderer, the cancellation list, or an image (with digest and archive) for core-api, migrate or web |
+| `images.unsigned` | The bundle has no signed image attestation (`thyron-images.json`) |
+| `images.mismatch` | The image attestation does not verify: wrong, untrusted or wrong-purpose key; an image archive, SBOM, provenance or signature that differs from what was attested; a digest that differs from the bundle's component or that the archive does not hold; an image in the bundle that is not attested, or the other way round |
 | `revocations.invalid` | The cancellation list does not verify |
 | `revocations.older_than_recorded` | The list is older than one the site has accepted |
 | `licence.invalid`, `licence.cancelled` | The licence does not verify, or the list suspends or terminates it |
@@ -140,13 +151,21 @@ holds, besides `thyron-release.json` and its signature:
 thyron-revocations.json          the current signed cancellation list
 k8s/base/, k8s/overlays/on-premises/   from infra/k8s
 tools/render_kustomize.py, tools/check_policies.py   from infra/tools
-images/<name>.oci.tar            one OCI archive per image (core-api, migrate, web)
+images/<name>.oci.tar            one OCI archive per image (core-api, migrate, web, hybrid-link)
+thyron-images.json               the signed image attestation (thyron.image-attestation-file/1)
+sbom/<name>.spdx.json            each image's SBOM
+provenance/<name>.intoto.json    each image's build provenance (in-toto statement, SLSA v1)
+signatures/<name>.sig.oci.tar, .att.oci.tar   each image's cosign signature and attestations
 ```
 
 with one `image` component per archive (`image` the manifests' name, e.g.
 `registry.example.invalid/thyron/core-api`, `image_digest` the image's
-digest, `files` the archive). The release pipeline that assembles this from
-CI's image builds is not built yet.
+digest, `files` the archive). The release workflow
+(`.github/workflows/release-images.yml`, [`tools/supply-chain`](../supply-chain/README.md))
+builds the images, SBOMs, provenance and signatures and assembles the
+unsigned attestation; it is signed at the ceremony
+(`thyron-release images sign`) before `bundle build`. The workflow has not yet
+run on GitHub Actions.
 
 ## The installation block
 
@@ -189,7 +208,8 @@ it.
 
 `python3 -I tools/sovereign-install/test_sovereign_install.py` builds
 `thyron-release` from `packages/release-tools`, signs bundles, licences,
-cancellation lists and model packs with keys made at run time, and runs the
+cancellation lists, image attestations (over generated OCI archives) and
+model packs with keys made at run time, and runs the
 planning, every refusal, rendering, an installation against a fake executor
 and its idempotent second run. No cluster is needed. With `KUBECONFORM` set
 (or `kubeconform` on the path), the rendered manifests are also validated.

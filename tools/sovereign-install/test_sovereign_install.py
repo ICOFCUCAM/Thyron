@@ -11,11 +11,13 @@ Run: python3 -I tools/sovereign-install/test_sovereign_install.py
 """
 import copy
 import datetime as dt
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -40,6 +42,16 @@ def grace_terms():
     end = (_NOW - dt.timedelta(days=10)).date()
     end = end.replace(day=min(end.day, 28))
     return {"term_start": end.replace(year=end.year - 1).isoformat(), "term_end": end.isoformat()}
+
+
+def oci_archive(path, digest):
+    """A minimal OCI image layout archive whose index.json names the digest."""
+    with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT) as t:
+        for name, data in (("oci-layout", b'{"imageLayoutVersion":"1.0.0"}'),
+                           ("index.json", json.dumps({"schemaVersion": 2, "manifests": [{"digest": digest, "size": 2}]}).encode())):
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
 
 
 def text(path):
@@ -101,7 +113,7 @@ class Kit:
         self.dir = tempfile.mkdtemp(prefix="thyron-install-test-")
         self.p = lambda *f: os.path.join(self.dir, *f)
         self.run("keygen", "--private", self.p("k.key"), "--public", self.p("k.pub"))
-        self.run("trust", "--keys", self.p("trusted.json"), "--public", self.p("k.pub"), "--purposes", "release,licence,revocation,model_pack",
+        self.run("trust", "--keys", self.p("trusted.json"), "--public", self.p("k.pub"), "--purposes", "release,licence,revocation,model_pack,image",
                  "--valid-from", "2020-01-01T00:00:00Z")
         self.bundle(VERSION, sequence=5)
         self.licence()
@@ -118,7 +130,7 @@ class Kit:
             json.dump({"format": "thyron.licence-revocations/1", "sequence": sequence, "issued_at": "2026-12-01T00:00:00Z", "entries": list(entries)}, f)
         self.run("revocations", "issue", "--in", self.p("revocations.json"), "--key", self.p("k.key"), "--out", path)
 
-    def bundle(self, version, sequence, entries=(), name="bundle"):
+    def bundle(self, version, sequence, entries=(), name="bundle", sign_images=True):
         b = self.p(name)
         shutil.rmtree(b, ignore_errors=True)
         shutil.copytree(os.path.join(REPO, "infra", "k8s", "base"), os.path.join(b, "k8s", "base"))
@@ -128,17 +140,43 @@ class Kit:
             shutil.copyfile(os.path.join(REPO, "infra", "tools", t), os.path.join(b, "tools", t))
         os.makedirs(os.path.join(b, "images"))
         comps = []
+        for sub in ("sbom", "provenance", "signatures"):
+            os.makedirs(os.path.join(b, sub))
+        images = []
         for n, d in DIGESTS.items():
-            with open(os.path.join(b, "images", f"{n}.oci.tar"), "w") as f:
-                f.write(f"fake image archive {n}")
-            comps.append({"name": n, "version": version, "kind": "image", "image": f"registry.example.invalid/thyron/{n}", "image_digest": d,
+            image = f"registry.example.invalid/thyron/{n}"
+            oci_archive(os.path.join(b, "images", f"{n}.oci.tar"), d)
+            oci_archive(os.path.join(b, "signatures", f"{n}.sig.oci.tar"), "sha256:" + "9" * 64)
+            oci_archive(os.path.join(b, "signatures", f"{n}.att.oci.tar"), "sha256:" + "8" * 64)
+            with open(os.path.join(b, "sbom", f"{n}.spdx.json"), "w") as f:
+                json.dump({"spdxVersion": "SPDX-2.3", "SPDXID": "SPDXRef-DOCUMENT", "name": n}, f)
+            with open(os.path.join(b, "provenance", f"{n}.intoto.json"), "w") as f:
+                json.dump({"_type": "https://in-toto.io/Statement/v1", "predicateType": "https://slsa.dev/provenance/v1",
+                           "subject": [{"name": image, "digest": {"sha256": d[7:]}}], "predicate": {}}, f)
+            comps.append({"name": n, "version": version, "kind": "image", "image": image, "image_digest": d,
                           "files": [f"images/{n}.oci.tar"]})
+            images.append({"name": n, "image": image, "digest": d, "archive": {"path": f"images/{n}.oci.tar", "sha256": ""},
+                           "sbom": {"path": f"sbom/{n}.spdx.json", "sha256": "", "format": "spdx-json"},
+                           "provenance": {"path": f"provenance/{n}.intoto.json", "sha256": "", "predicate_type": "https://slsa.dev/provenance/v1"},
+                           "signature_archive": {"path": f"signatures/{n}.sig.oci.tar", "sha256": ""},
+                           "attestations_archive": {"path": f"signatures/{n}.att.oci.tar", "sha256": ""}, "base_images": []})
         with open(self.p(f"{name}-components.json"), "w") as f:
             json.dump(comps, f)
+        if sign_images:
+            with open(self.p(f"{name}-images.json"), "w") as f:
+                json.dump({"format": "thyron.image-attestation/1", "product": "THYRON", "release": version, "created_at": "2026-12-01T00:00:00Z",
+                           "source": {"repository": "https://example.invalid/thyron", "commit": "d" * 40}, "builder": {"id": "test"},
+                           "admission_keys": [], "images": images}, f)
+            self.run("images", "sign", "--in", self.p(f"{name}-images.json"), "--key", self.p("k.key"), "--out", os.path.join(b, si.IMAGE_ATTESTATION_FILE),
+                     "--base", b)
         self.revocations(os.path.join(b, si.REVOCATION_FILE), sequence, entries)
+        self.rebuild(b, version, name)
+        return b
+
+    def rebuild(self, b, version, name="bundle"):
+        """(Re)writes the bundle's manifest and signature over what the directory holds now."""
         self.run("bundle", "build", "--dir", b, "--version", version, "--key", self.p("k.key"), "--components", self.p(f"{name}-components.json"),
                  "--created-at", "2026-12-01T00:00:00Z")
-        return b
 
     def licence(self, **over):
         lic = {"format": "thyron.licence/1", "licence_id": LICENCE_ID, "licence_model": "perpetual", "edition": "sovereign",
@@ -237,6 +275,11 @@ class TestSovereignInstall(unittest.TestCase):
         self.assertTrue(r["verified"]["model_pack"]["weights_checked"])
         ids = [s["id"] for s in r["steps"]]
         self.assertEqual(ids[:3], ["image.core-api", "image.migrate", "image.web"])
+        self.assertEqual(ids[3:9], ["signature.core-api", "attestations.core-api", "signature.migrate", "attestations.migrate", "signature.web", "attestations.web"])
+        self.assertEqual(set(r["verified"]["images"]["digests"].items()), set(DIGESTS.items()))
+        sig = next(s for s in r["steps"] if s["id"] == "signature.core-api")
+        self.assertEqual(sig["commands"], [f"skopeo copy --preserve-digests oci-archive:{self.kit.p('bundle', 'signatures', 'core-api.sig.oci.tar')} "
+                                           f"docker://registry.institution.example.invalid/thyron/core-api:sha256-{'1' * 64}.sig"])
         self.assertEqual(ids[-4:], ["migrate", "application", "first_administrator", "verify_site"])
         self.assertLess(ids.index("prerequisite.namespace.ingress"), ids.index("migrate"))
         self.assertIn("prerequisite.namespace.inference", ids)
@@ -372,6 +415,27 @@ class TestSovereignInstall(unittest.TestCase):
         self.assertEqual(codes, {"bundle.invalid"})
         self.assertIn("images/web.oci.tar has been altered", r["refusals"][0]["detail"])
 
+    def test_refuses_unsigned_or_swapped_images(self):
+        b = self.kit.bundle(VERSION, sequence=5, name="bundle-unsigned", sign_images=False)
+        codes, r = self.refusals(self.kit.argv(bundle=b, dry_run=True))
+        self.assertEqual(codes, {"images.unsigned"})
+        self.assertIn("images are unsigned", r["refusals"][0]["detail"])
+        # A release-signed bundle whose image archive was swapped after the images were attested.
+        oci_archive(self.kit.p("bundle", "images", "core-api.oci.tar"), "sha256:" + "7" * 64)
+        self.kit.rebuild(self.kit.p("bundle"), VERSION)
+        codes, r = self.refusals(self.kit.argv(dry_run=True))
+        self.assertEqual(codes, {"images.mismatch"})
+        self.assertIn("core-api", r["refusals"][0]["detail"])
+
+    def test_refuses_an_image_attested_by_a_key_not_trusted_for_images(self):
+        doc = jload(self.kit.p("trusted.json"))
+        doc["keys"][0]["purposes"] = ["release", "licence", "revocation", "model_pack"]
+        with open(self.kit.p("trusted.json"), "w") as f:
+            json.dump(doc, f)
+        codes, r = self.refusals(self.kit.argv(dry_run=True))
+        self.assertEqual(codes, {"images.mismatch"})
+        self.assertIn("not trusted to sign image documents", r["refusals"][0]["detail"])
+
     def test_refuses_ai_outside_the_registration_or_without_a_valid_pack(self):
         def m(s):
             s["installation"]["ai"]["location"] = "tl-dc2"
@@ -466,6 +530,7 @@ class TestSovereignInstall(unittest.TestCase):
             answers = ready(self.kit)
             for n, d in DIGESTS.items():
                 answers[f"skopeo inspect --format {{{{.Digest}}}} docker://{reg}/{n}@{d}"] = (0, d + "\n")
+                answers[f"skopeo inspect --format {{{{.Digest}}}} docker://{reg}/{n}:sha256-"] = (0, "sha256:" + "9" * 64 + "\n")
             answers["kubectl -n thyron get job db-migrate"] = (0, f"{reg}/migrate@{DIGESTS['migrate']} 1")
             ex2 = FakeExecutor(answers=answers)
             calls.clear()

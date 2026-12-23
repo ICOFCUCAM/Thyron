@@ -40,6 +40,12 @@ configuration error.
   (who may approve, whether a second person must prepare, thresholds,
   maximum age, whether the evidence must postdate the candidate commit).
 - `release_gates.py`: the runner.
+- `pentest_register.py`: the external penetration test findings register
+  (`thyron.pentest-findings/1`; M15): checks a register and reports each
+  finding's state against its severity SLA
+  (`python3 -I tools/release-gates/pentest_register.py --register FILE [--release V]`).
+  The programme is [`docs/certification/penetration-testing.md`](../../docs/certification/penetration-testing.md);
+  the template is `templates/pentest-findings.template.json`.
 - `test_release_gates.py`: its tests (`python3 -I tools/release-gates/test_release_gates.py`).
 - `templates/`: record and scope templates. `scope.example.json` is a release
   targeting the United States and Ghana, with each country's platforms taken
@@ -63,6 +69,15 @@ passed only with at least one evidence file, whose SHA-256 the report lists.
   output the gate requires (for example the line of a particular test file).
 - **Sign-offs and measurements** must be valid, recent and passing (see
   `release-evidence/README.md`).
+- **Findings registers** (`findings_registers` in `gates.json`; G-03): the
+  register at `release-evidence/<release>/security/pentest-findings.json`
+  must be valid. The requirement fails while a finding of a blocking severity
+  (critical, high) is open past its SLA, was remediated late and not yet
+  retested, is past its 30-day retest window, or is under an expired risk
+  acceptance. It is missing evidence when there is no register, no
+  independent test ended in the last 365 days, or a major release (`N.0.0`)
+  has no test of `N.x`. SLAs: critical 3 days, high 14, medium 60, low 180
+  (NFR-SE-05).
 - **Gate dependencies** (G-12) take the status of the gates they name.
 
 ## CI

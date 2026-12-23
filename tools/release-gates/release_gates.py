@@ -20,6 +20,11 @@ Evidence is of three kinds:
   signoff      a manual sign-off record (who, role, date, reference, outcome)
   measurement  a record with measured values checked against thresholds
                (load test, disaster-recovery drill)
+  findings register  the external penetration test findings register
+               (<evidence-dir>/<release>/security/pentest-findings.json,
+               pentest_register.py): failed while a critical or high finding
+               is open past its SLA; missing while no independent test is
+               recent enough
 
 Signoff and measurement records are JSON files under
 <evidence-dir>/<release>/records/ (format: release-evidence/README.md).
@@ -45,6 +50,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import pentest_register  # noqa: E402
 
 PASSED, FAILED, MISSING = "passed", "failed", "missing_evidence"
 RANK = {PASSED: 0, MISSING: 1, FAILED: 2}
@@ -131,6 +138,23 @@ def load_config(path):
     suites = cfg.get("suites") or {}
     evidence = cfg.get("evidence") or {}
     gates = cfg.get("gates") or []
+    registers = cfg.get("findings_registers") or {}
+    for fid, f in registers.items():
+        where = f"findings register {fid}"
+        if not isinstance(f.get("path"), str) or not f["path"] or os.path.isabs(f["path"]) or ".." in f["path"].split("/"):
+            errs.append(f"{where}: path must be relative to the release folder")
+        if not isinstance(f.get("title"), str) or not f["title"]:
+            errs.append(f"{where}: title is required")
+        sev = f.get("blocking_severities")
+        if not isinstance(sev, list) or not sev or any(x not in pentest_register.SEVERITIES for x in sev):
+            errs.append(f"{where}: blocking_severities must list severities")
+        sla = f.get("sla_days")
+        if not isinstance(sla, dict) or any(k not in pentest_register.SEVERITIES or not isinstance(v, int) or v < 1 for k, v in sla.items()) \
+                or not all(x in sla for x in (sev or [])):
+            errs.append(f"{where}: sla_days must give whole days for every blocking severity")
+        for k in ("retest_days", "max_test_age_days"):
+            if not isinstance(f.get(k), int) or f[k] < 1:
+                errs.append(f"{where}: {k} must be a positive number of days")
     if not isinstance(defaults.get("max_age_days"), int) or defaults["max_age_days"] < 1:
         errs.append("defaults.max_age_days must be a positive integer")
     if not isinstance(defaults.get("must_postdate_commit"), bool):
@@ -190,11 +214,13 @@ def load_config(path):
             errs.append(f"{where}: requires at least one piece of evidence (a gate cannot pass on nothing)")
             reqs = []
         for r in reqs:
-            kinds = [k for k in ("suite", "evidence", "gate") if k in r]
+            kinds = [k for k in ("suite", "evidence", "gate", "findings_register") if k in r]
             if len(kinds) != 1:
-                errs.append(f"{where}: each requirement names exactly one suite, evidence or gate")
+                errs.append(f"{where}: each requirement names exactly one suite, evidence, gate or findings register")
                 continue
             k = kinds[0]
+            if k == "findings_register" and r["findings_register"] not in registers:
+                errs.append(f"{where}: unknown findings register {r['findings_register']}")
             if k == "suite" and r["suite"] not in suites:
                 errs.append(f"{where}: unknown suite {r['suite']}")
             if k == "evidence" and r["evidence"] not in evidence:
@@ -569,6 +595,40 @@ def evaluate_evidence(eid, espec, ctx):
     return results
 
 
+# ----------------------------------------------------------------- findings registers
+def evaluate_findings_register(fid, spec, ctx):
+    """The penetration test findings register: failed while a blocking finding is past its SLA."""
+    out = {"type": "findings_register", "id": fid, "title": spec["title"], "status": MISSING, "reasons": [], "evidence_files": []}
+    path = inside(ctx.release_dir, spec["path"])
+    if not path or not os.path.isfile(path) or os.path.islink(path):
+        out["reasons"].append(f"no findings register at {spec['path']} (format {pentest_register.FORMAT}; tools/release-gates/templates/pentest-findings.template.json)")
+        return out
+    out["evidence_files"].append({"path": os.path.relpath(path, ctx.release_dir), "sha256": sha256_file(path)})
+    try:
+        reg = read_json(path)
+    except (OSError, ValueError) as e:
+        out["reasons"].append(f"{spec['path']}: unreadable: {e}")
+        return out
+    policy = {k: spec[k] for k in ("blocking_severities", "sla_days", "retest_days", "max_test_age_days", "acceptance_roles", "max_acceptance_days") if k in spec}
+    problems = pentest_register.check(reg, ctx.now, policy)
+    if problems:
+        out["reasons"] += [f"{spec['path']}: invalid: {p}" for p in problems]
+        return out
+    r = pentest_register.assess(reg, ctx.now, ctx.release, policy)
+    if r["blocking"]:
+        out["status"] = FAILED
+        out["reasons"] += [f"{b['id']} ({b['severity']}) is {b['state'].replace('_', ' ')}: {b['note'] or 'due ' + str(b['due'])}" for b in r["blocking"]]
+        return out
+    if r["testing"]:
+        out["reasons"] += r["testing"]
+        return out
+    open_ = [f for f in r["findings"] if f["state"] not in ("resolved",)]
+    out["status"] = PASSED
+    out["reasons"].append(f"latest independent test {r['latest_test']['id']} ended {r['latest_test']['ended_at']}; "
+                          f"no {' or '.join(spec['blocking_severities'])} finding past its SLA ({len(open_)} finding(s) open within SLA or accepted)")
+    return out
+
+
 # ----------------------------------------------------------------- gates
 def worst(statuses):
     if not statuses:
@@ -587,6 +647,8 @@ def evaluate(ctx):
                 reqs.append(evaluate_suite(r["suite"], cfg["suites"][r["suite"]], ctx, r.get("require_output")))
             elif "evidence" in r:
                 reqs.extend(evaluate_evidence(r["evidence"], cfg["evidence"][r["evidence"]], ctx))
+            elif "findings_register" in r:
+                reqs.append(evaluate_findings_register(r["findings_register"], cfg["findings_registers"][r["findings_register"]], ctx))
             else:
                 dep = r["gate"]
                 reqs.append({"type": "gate", "id": dep, "title": next(x["title"] for x in cfg["gates"] if x["id"] == dep),

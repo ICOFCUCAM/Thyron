@@ -39,6 +39,7 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Audit hash-chain verification failed](audit-chain-broken.md) | `ThyronAuditChainBroken` | ALR-05 | SEV2 | security-on-call |
 | [Daily audit-chain verification not run](audit-chain-verification-overdue.md) | `ThyronAuditChainVerificationOverdue` | THY-MON-08 | SEV3 | security-on-call |
 | [Evidence custody integrity failure](custody-integrity-failure.md) | `ThyronCustodyIntegrityFailure` | THY-MON-09 | SEV2 | security-on-call |
+| [Unsigned or unattested image refused](unsigned-image-refused.md) | `ThyronUnsignedImageRefused` | THY-MON-28 | SEV2 | security-on-call |
 | [Row-level security errors above baseline](rls-denials-above-baseline.md) | `ThyronRlsDenialsAboveBaseline` | ALR-06 | SEV2 | security-on-call |
 | [Secret pattern found in logs](secret-in-logs.md) | `ThyronSecretInLogs` | ALR-07 | SEV2 | security-on-call |
 | [Collection above an authorisation's volume threshold](collection-above-authorisation.md) | `ThyronCollectionAboveAuthorisation` | ALR-09 | SEV2 | compliance |

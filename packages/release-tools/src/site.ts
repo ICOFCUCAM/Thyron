@@ -46,6 +46,8 @@ export const LEGAL_NOTICE =
 /** Results of checks the kit ran itself (release bundle and licence), passed in by the caller. */
 export interface KitChecks {
   bundle?: { valid: boolean; problems: string[]; version?: string };
+  /** The bundle's signed image attestation (M15); given when the bundle carries images or an attestation. */
+  images?: { present: boolean; valid: boolean; problems: string[]; images?: { name: string; digest: string }[] };
   licence?: { valid: boolean; reasons: string[]; warnings?: string[]; deploymentModel?: string; jurisdictions?: string[] };
 }
 
@@ -266,6 +268,12 @@ function run(s: Record<string, unknown>, kit: KitChecks, at: Date, report: SiteR
     if (kit.bundle.valid) add('technical', 'pass', 'verified', 'release bundle', `signature and every file verified${kit.bundle.version ? ` (version ${kit.bundle.version})` : ''}`);
     else add('technical', 'fail', 'verified', 'release bundle', kit.bundle.problems.join('; '));
   } else add('technical', 'review', 'human', 'release bundle', 'not verified by this run; pass --bundle and --trusted-keys');
+  if (kit.images) {
+    if (kit.images.valid) add('technical', 'pass', 'verified', 'signed images',
+      `every image of the bundle is attested by digest with its SBOM and build provenance (${(kit.images.images ?? []).map((i) => i.name).join(', ')})`);
+    else if (!kit.images.present) add('technical', 'review', 'verified', 'signed images', kit.images.problems.join('; '));
+    else add('technical', 'fail', 'verified', 'signed images', kit.images.problems.join('; '));
+  }
   if (kit.licence) {
     if (!kit.licence.valid) add('technical', 'fail', 'verified', 'licence file', kit.licence.reasons.join('; '));
     else if (kit.licence.warnings?.length) add('technical', 'review', 'verified', 'licence file', kit.licence.warnings.join('; '));

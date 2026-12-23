@@ -11,6 +11,39 @@ THYRON or any deployment of it meets a scheme. Whether a deployment meets a
 scheme is decided by the scheme's assessor or accrediting authority, for that
 deployment, on evidence they examine.
 
+## In this folder
+
+| Document | What it is |
+|---|---|
+| [ISO/IEC 27001:2022 Annex A](iso-iec-27001-2022/README.md) | Readiness map of all 93 Annex A controls, and the management system clauses 4–10 |
+| [SOC 2 Trust Services Criteria](aicpa-soc-2/README.md) | Readiness map of the 61 criteria (Security, Availability, Confidentiality, Processing Integrity, Privacy) |
+| [Penetration testing programme](penetration-testing.md) | Recurring external tests: scope per deployment model, cadence, rules of engagement, severity SLAs, retest, evidence retention; the findings register and its release gate |
+| [TEMPLATE](TEMPLATE/README.md) | For a country's scheme, once counsel names it (‹CC›-8.1) |
+
+The two international mappings are checked, with every link in this folder,
+by [`tools/assurance/check_mappings.py`](../../tools/assurance/check_mappings.py)
+(each control or criterion exactly once, valid statuses, cited C-ids exist in
+04). [`tools/assurance/evidence_pack.py`](../../tools/assurance/README.md)
+builds an evidence pack for an assessor from the repository's checks, the
+mappings, a release's evidence and its signed images.
+
+## Which certification first
+
+**Not decided; the owner decides.** Neither is possible until THYRON
+operates the service in production with an information security management
+system; both need organisational controls the repository cannot provide
+(see the gaps in each mapping). The options:
+
+| Option | For | Against |
+|---|---|---|
+| A. ISO/IEC 27001 first | Recognised in every country and often named in government procurement outside the United States; many national schemes build on it or accept it; a certificate (three years, yearly surveillance) is simpler for customers to check than a report; Annex A covers THYRON's supply chain and development | Needs the full ISMS (clauses 4–10) before the stage 1 audit; less familiar to some US commercial buyers |
+| B. SOC 2 first (Type 1, then Type 2) | Expected by US commercial and many state and local buyers in the first launch market; a Type 1 report can come early, on design only; the criteria map closely to controls already built | A report, not a certificate, read under confidentiality; Type 2 needs an observation period (usually 6–12 months) of operating records; less weight in many other countries |
+| C. Both together, one control set | One set of controls and evidence for both (most rows in the two maps point to the same C-ids and records); one evidence pack | Highest cost and effort at once; two audit firms or one firm with both accreditations |
+| D. Neither yet: country schemes first | Where a launch jurisdiction's scheme is mandatory for government customers (‹CC›-8.1), that scheme decides market access | Country schemes are answered per jurisdiction by counsel and are not known yet; most still expect ISO/IEC 27001-like controls |
+
+Whichever comes first, the scope (vendor-operated service only, or also
+software delivered to customer-operated sites) is a second owner decision.
+
 ## Who is certified
 
 Most schemes accredit a *system* as operated by someone, not a product. Which
@@ -44,7 +77,9 @@ The mapping never restates controls; it points to the existing records:
    controls, export, database rules), and records signed off by named people
    (architecture review, security assessment / penetration test, platform
    permissions, legal compliance assessment per jurisdiction, load test,
-   disaster-recovery drill, monitoring). `release-evidence/<release>/` holds
+   disaster-recovery drill, monitoring), and the external penetration test
+   findings register ([programme](penetration-testing.md); G-03 fails while a
+   critical or high finding is open past its SLA). `release-evidence/<release>/` holds
    what a release was decided on; an assessor can be given that folder and
    the runner's report.
 3. **The site itself** — `thyron-release verify-site`
@@ -53,11 +88,14 @@ The mapping never restates controls; it points to the existing records:
    everything not observed on the site as "review"; the installation record
    of [`tools/sovereign-install`](../../tools/sovereign-install/README.md)
    records what was verified at installation (bundle, licence, cancellation
-   list, model pack and weights digests, rendered manifests).
+   list, signed images by digest with their SBOM and provenance, model pack
+   and weights digests, rendered manifests).
 4. **Infrastructure policy** — [`infra/tools/check_policies.py`](../../infra/tools/check_policies.py)
-   rules K1–K13 and T1–T7 (pinned images, non-root, network policy, no cloud
-   services or standing vendor access on-premises, customer-managed keys for
-   sovereign), run in CI on every change.
+   rules K1 onward and T1–T7 (pinned images, non-root, network policy, no
+   cloud services or standing vendor access on-premises, customer-managed keys
+   for sovereign; K17 the image signature admission policy, K18 base images
+   pinned by digest and reproducible, signed release builds), run in CI on
+   every change.
 5. **Specification** — security ([08](../spec/08-security.md)), threat model
    ([21](../spec/21-threat-model.md)), data governance ([22](../spec/22-data-governance.md)),
    non-functional requirements ([20](../spec/20-non-functional-requirements.md)):
@@ -77,10 +115,10 @@ where to look, not a claim that a requirement is met.
 | Incident management | C-40 | [runbooks](../runbooks/README.md); G-08 |
 | Data protection, retention, subject rights | C-31, C-41–C-45 (C-42, C-45 *Specified*) | G-06 |
 | Data location and sovereignty | C-22, C-46–C-48, C-53 | `verify-site`; residency registration |
-| Supply chain and software integrity | C-52 | signed bundles, cancellation lists, model packs; installation record |
+| Supply chain and software integrity | C-52 | signed bundles, cancellation lists, model packs; signed images with SBOM and SLSA provenance ([`tools/supply-chain`](../../tools/supply-chain/README.md)), admission policy (K17), pinned base images (K18); installation record |
 | Backup, continuity, exit | C-49–C-51, C-54 (C-50 *Specified*) | G-08, G-09 |
 | AI use | C-20–C-25 (C-25 *Specified*) | model pack evaluation and approval record; self-hosted provider ([core-api docs](../../services/core-api/docs/self-hosted-ai.md)) |
-| Secure development and testing | — | CI suites; G-01, G-03, G-12 |
+| Secure development and testing | — | CI suites; G-01, G-03, G-12; [penetration testing programme](penetration-testing.md) |
 | Physical, personnel and environmental security | none in software | the operator's: data centre, staff vetting and clearance |
 | Accessibility (where in scope) | C-55, C-56 (*Specified*) | — |
 
@@ -90,7 +128,8 @@ These are always for people and organisations, and a mapping must say who
 provides each: physical security of the hardware and premises; personnel
 vetting and clearance of operators (customer's and THYRON's); the operator's
 policies and procedures; penetration tests and assessments by an assessor the
-scheme accepts; HSM and hardware certification (for example a cryptographic
+scheme accepts (the [programme](penetration-testing.md) defines how they are
+commissioned and tracked; none has been run); HSM and hardware certification (for example a cryptographic
 module validation the scheme requires); and the assessor's or authority's own
 decision. Gates G-03 (security assessment), G-07 (load test) and G-08
 (disaster recovery) need records signed by people before any release is

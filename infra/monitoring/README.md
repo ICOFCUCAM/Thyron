@@ -7,7 +7,7 @@ runbook for each alert is in [`docs/runbooks`](../../docs/runbooks/README.md).
 ```
 infra/monitoring/
   rules/            Prometheus rule files (api, publishing, queues, integrity,
-                    data-protection, platform, commercial)
+                    data-protection, platform, commercial, supply-chain)
   slos/slos.yaml    SLO definitions: NFRs, objectives, windows, labels, the
                     recording rules and alerts that implement each
   alertmanager/     routing by team and severity; receivers read secrets from files

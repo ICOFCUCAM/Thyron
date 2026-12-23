@@ -405,5 +405,144 @@ class TerraformPolicies(unittest.TestCase):
         self.assertIn("T7", self.rules())
 
 
+class SupplyChainPolicies(unittest.TestCase):
+    """K17 (image-signature admission policy) and K18 (release image builds), M15."""
+
+    def setUp(self):
+        self.policy = find(render_kustomize.render(os.path.join(cp.COMPONENTS, "image-signatures")), "ClusterPolicy", "thyron-signed-images")
+        self.keyless = find(render_kustomize.render(os.path.join(cp.COMPONENTS, "image-signatures-keyless")), "ClusterPolicy", "thyron-keyless-signed-images")
+
+    def rules(self, doc, overlay=None, component="image-signatures"):
+        r = cp.Report()
+        cp.check_image_policy(r, "test", doc, overlay=overlay, component=component)
+        return r.errors
+
+    def vi(self, doc):
+        return doc["spec"]["rules"][0]["verifyImages"][0]
+
+    def test_components_pass(self):
+        r = cp.Report()
+        self.assertEqual(cp.check_components(r), len([d for d in os.listdir(cp.COMPONENTS) if os.path.isdir(os.path.join(cp.COMPONENTS, d))]))
+        self.assertEqual(r.errors, [])
+        self.assertEqual(self.rules(self.keyless, component="image-signatures-keyless"), [])
+
+    def test_audit_only_or_fail_open(self):
+        p = copy.deepcopy(self.policy)
+        self.vi(p)["failureAction"] = "Audit"
+        self.assertTrue(any("Enforce" in e for e in self.rules(p)))
+        p = copy.deepcopy(self.policy)
+        p["spec"]["failurePolicy"] = "Ignore"
+        self.assertTrue(any("failurePolicy" in e for e in self.rules(p)))
+
+    def test_digest_and_signature_required(self):
+        for k in ("required", "verifyDigest", "mutateDigest"):
+            p = copy.deepcopy(self.policy)
+            self.vi(p)[k] = False
+            self.assertTrue(any(k in e for e in self.rules(p)), k)
+        p = copy.deepcopy(self.policy)
+        self.vi(p)["attestors"] = []
+        self.assertTrue(any("no attestor" in e for e in self.rules(p)))
+
+    def test_every_thyron_image_covered(self):
+        p = copy.deepcopy(self.policy)
+        self.vi(p)["imageReferences"] = ["registry.example/thyron/core-api"]
+        self.assertTrue(any("imageReferences" in e for e in self.rules(p)))
+
+    def test_key_checked_offline(self):
+        p = copy.deepcopy(self.policy)
+        self.vi(p)["attestors"][0]["entries"][0]["keys"]["rekor"] = {"url": "https://rekor.sigstore.dev"}
+        self.assertTrue(any("offline" in e for e in self.rules(p)))
+
+    def test_provenance_and_sbom_attestations_required(self):
+        p = copy.deepcopy(self.policy)
+        self.vi(p)["attestations"] = [a for a in self.vi(p)["attestations"] if a["type"] != cp.SLSA_PROVENANCE]
+        self.assertTrue(any("SLSA" in e for e in self.rules(p)))
+        p = copy.deepcopy(self.policy)
+        del self.vi(p)["attestations"]
+        self.assertTrue(any("SPDX" in e for e in self.rules(p)))
+
+    def test_keyless_only_in_keyless_component_and_never_on_customer_sites(self):
+        self.assertTrue(any("only a *-keyless component" in e for e in self.rules(self.keyless, component="image-signatures")))
+        for overlay in ("on-premises", "private", "hybrid-plane-b"):
+            self.assertTrue(any("customer-operated" in e for e in self.rules(self.keyless, overlay=overlay, component=None)), overlay)
+        p = copy.deepcopy(self.keyless)
+        self.vi(p)["attestors"][0]["entries"][0]["keyless"]["subjectRegExp"] = ".*"
+        self.assertTrue(any("anchored" in e for e in self.rules(p, component="image-signatures-keyless")))
+
+    def test_overlay_with_placeholder_key_refused_and_with_real_key_accepted(self):
+        docs = render_kustomize.render(ON_PREM) + [copy.deepcopy(self.policy)]
+        r = cp.Report()
+        cp.check_overlay(r, "on-premises", docs)
+        self.assertTrue(any(e.startswith("K17") and "placeholder" in e for e in r.errors), r.errors)
+        p = copy.deepcopy(self.policy)
+        pem = "-----BEGIN PUBLIC KEY-----\nTEST-ONLY\n-----END PUBLIC KEY-----"
+        for vi in [self.vi(p)] + [a for a in self.vi(p)["attestations"]]:
+            for e in cp._entries(vi["attestors"]):
+                e["keys"]["publicKeys"] = pem
+        r = cp.Report()
+        cp.check_overlay(r, "on-premises", render_kustomize.render(ON_PREM) + [p])
+        self.assertEqual(r.errors, [])
+
+    def test_missing_offline_component(self):
+        saved = cp.COMPONENTS
+        tmp = tempfile.mkdtemp()
+        try:
+            shutil.copytree(os.path.join(saved, "global-admin"), os.path.join(tmp, "global-admin"))
+            cp.COMPONENTS = tmp
+            r = cp.Report()
+            cp.check_components(r)
+            self.assertTrue(any(e.startswith("K17") for e in r.errors))
+        finally:
+            cp.COMPONENTS = saved
+            shutil.rmtree(tmp)
+
+    def release_builds(self, edit=None, workflow_edit=None):
+        tmp = tempfile.mkdtemp()
+        try:
+            for rel in cp.RELEASE_DOCKERFILES.values():
+                os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+                shutil.copyfile(os.path.join(cp.REPO, rel), os.path.join(tmp, rel))
+            wf = os.path.join(tmp, "release-images.yml")
+            shutil.copyfile(cp.RELEASE_WORKFLOW, wf)
+            if edit:
+                rel, old, new = edit
+                with open(os.path.join(tmp, rel), encoding="utf-8") as f:
+                    text = f.read()
+                self.assertIn(old, text)
+                with open(os.path.join(tmp, rel), "w", encoding="utf-8") as f:
+                    f.write(text.replace(old, new))
+            if workflow_edit:
+                with open(wf, encoding="utf-8") as f:
+                    text = f.read()
+                self.assertIn(workflow_edit, text)
+                with open(wf, "w", encoding="utf-8") as f:
+                    f.write(text.replace(workflow_edit, "removed"))
+            r = cp.Report()
+            cp.check_release_builds(r, repo=tmp, workflow=wf)
+            return r.errors
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_release_builds_pass(self):
+        self.assertEqual(self.release_builds(), [])
+
+    def test_unpinned_base_image(self):
+        errs = self.release_builds(("infra/docker/migrate.Dockerfile", "postgres:16.6-bookworm@sha256:", "postgres:16.6-bookworm AS x\n#"))
+        self.assertTrue(any(e.startswith("K18") and "pinned" in e for e in errs), errs)
+
+    def test_base_image_from_build_argument(self):
+        errs = self.release_builds(("infra/web/Dockerfile", "FROM nginxinc/", "ARG BASE\nFROM ${BASE}\n#"))
+        self.assertTrue(any("build argument" in e for e in errs), errs)
+
+    def test_unpinned_frontend(self):
+        errs = self.release_builds(("services/core-api/Dockerfile", "# syntax=docker/dockerfile:1.7@sha256:", "# syntax=docker/dockerfile:1.7\n#"))
+        self.assertTrue(any("frontend" in e for e in errs), errs)
+
+    def test_workflow_must_build_sign_and_attest_every_image(self):
+        self.assertTrue(any("hybrid-link" in e for e in self.release_builds(workflow_edit="services/hybrid-link/Dockerfile")))
+        self.assertTrue(any("reproducible" in e for e in self.release_builds(workflow_edit="SOURCE_DATE_EPOCH")))
+        self.assertTrue(any("provenance" in e for e in self.release_builds(workflow_edit="slsaprovenance1")))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

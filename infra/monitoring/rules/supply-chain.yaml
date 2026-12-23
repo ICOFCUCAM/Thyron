@@ -1,0 +1,23 @@
+# THYRON supply-chain signals (M15: signed images with provenance).
+# The image signature admission policy (infra/k8s/components/image-signatures,
+# Kyverno ClusterPolicy thyron-signed-images, policy rule K17) refuses a Pod
+# whose THYRON image is unsigned, unattested or not pinned by digest. A refusal
+# in a deployment that runs only released images means a botched deployment
+# or an attempt to run an image THYRON did not build.
+groups:
+  - name: thyron-supply-chain-alerts
+    rules:
+      - alert: ThyronUnsignedImageRefused
+        expr: |
+          sum by (deployment_id, region, resource_namespace) (increase(kyverno_policy_results_total{policy_name="thyron-signed-images", rule_result="fail"}[15m])) > 0
+        for: 0m
+        labels:
+          severity: sev2
+          page: "true"
+          team: security-on-call
+          alert_id: THY-MON-28
+          scope: deployment
+        annotations:
+          summary: "An unsigned or unattested image was refused in {{ $labels.deployment_id }} ({{ $labels.resource_namespace }})"
+          description: "The admission policy thyron-signed-images refused a Pod: a THYRON image without a valid signature by THYRON's image-signing key, without its SLSA provenance or SBOM attestation, or not referenced by digest. Nothing unsigned ran, but either a deployment is broken or someone tried to run an image THYRON did not release."
+          runbook_url: docs/runbooks/unsigned-image-refused.md

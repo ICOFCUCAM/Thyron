@@ -36,6 +36,10 @@ infra/
     overlays/                shared-cloud-{dev,staging,prod}, dedicated-cloud, private,
                              hybrid-plane-a, hybrid-plane-b, on-premises (M14: the customer's
                              own Kubernetes, no cloud service; README inside)
+    components/              opt-in pieces an overlay adds as a resource: global-admin;
+                             image-signatures (M15: Kyverno admission of signed, attested
+                             THYRON images by digest, checked offline) and image-signatures-keyless
+                             (shared cloud only); README inside
   migrate/migrate.sh         migration runner used by the Job
   docker/migrate.Dockerfile  migration image (PostgreSQL 16 client and the migrations)
   web/                       web application image: unprivileged nginx, runtime configuration, strict headers
@@ -43,7 +47,11 @@ infra/
 ```
 
 The API image is built by `services/core-api/Dockerfile` from the repository
-root. Workers use the same image.
+root. Workers use the same image. Every base image is pinned by tag and
+digest (rule K18). Release images are built reproducibly, with an SBOM and
+SLSA provenance, and signed by `.github/workflows/release-images.yml`
+([`tools/supply-chain`](../tools/supply-chain/README.md)); a site can require
+signed images at admission with `k8s/components/image-signatures`.
 
 ## Web applications
 
@@ -237,7 +245,9 @@ renderer and fails if they differ.
 | Validate | `terraform -chdir=<dir> init -backend=false && terraform -chdir=<dir> validate` for every directory with `.tf` files (CI) |
 | Contract refusals | `terraform -chdir=infra/terraform/modules/deployment-contract test` |
 | Manifests | `kubeconform -strict` on every rendered overlay, Kubernetes 1.31, with the CRD catalogue for External Secrets |
-| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 to K14, T1 to T7 in its header) |
+| Policies | `python3 -I infra/tools/check_policies.py` (rules K1 onward and T1 to T7 in its header; M15 adds K17, the image signature admission policy and its offline key check, and K18, base images pinned by digest and the release workflow's reproducible, signed, attested builds) |
+| Components | `kubeconform -strict` on each rendered component under `k8s/components`, with the CRD catalogue for Kyverno |
+| Supply chain | `python3 -I tools/supply-chain/test_supply_chain.py` |
 | Web server | `python3 -I infra/web/test_web_server.py` (needs nginx and envsubst; runtime configuration, headers, caching, refusals) |
 | Policy tests | `python3 -I infra/tools/test_check_policies.py` |
 | Migrations | `.github/workflows/infra.yml` runs the migration runner twice on PostgreSQL 16 as a non-superuser login |

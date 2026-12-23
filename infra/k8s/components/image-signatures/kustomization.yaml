@@ -1,0 +1,17 @@
+# Admission control for THYRON images (M15): every THYRON container image
+# must be referenced by digest and carry a cosign signature and the SLSA
+# provenance and SPDX SBOM attestations the release workflow
+# (.github/workflows/release-images.yml) made with THYRON's image-signing key.
+# Verified with the public key only: no transparency log or certificate log is
+# consulted, so it works on a disconnected sovereign site.
+#
+# A cluster-scoped Kyverno ClusterPolicy (Kyverno 1.12 or later). Add it to a
+# site's overlay next to ../../base, with a patch that sets the cosign public
+# key delivered with the trusted-keys file (README.md); check_policies.py
+# rule K17 refuses an overlay that still holds the placeholder key. Render on
+# its own with
+#   python3 -I infra/tools/render_kustomize.py infra/k8s/components/image-signatures
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cluster-policy.yaml
