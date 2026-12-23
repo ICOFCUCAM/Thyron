@@ -2,15 +2,17 @@
 
 A pilot in any country (milestone M12; specification [11 §14.4](../spec/11-commercial-architecture.md#144-institutional-pilots)).
 THYRON is a global platform: a pilot runs in the customer's own national environment and follows that country's configuration.
-The United States is the first market named in the roadmap ([12](../spec/12-roadmap.md), M12); its particulars, and those of a second worked example (Ghana), are in the [country annex](countries.md).
+The first launch country is chosen by the owner: currently Uganda ([17 D-32](../spec/17-decisions-log.md)). No country is a default. The particulars of Uganda, of the United States (the first market planned before D-32) and of a second worked example (Ghana) are in the [country annex](countries.md).
 
 | Document | Purpose |
 |---|---|
 | This plan | Objectives, scope, duration, success criteria, exit or conversion, support, data handling, go/no-go |
 | [Onboarding checklist](onboarding-checklist.md) | The steps from a country's configuration to a pilot customer using the platform, with who does each |
 | [Pilot agreement checklist](agreement-checklist.md) | Commercial points of the pilot agreement. **Every point needs counsel review**; nothing there is legal advice |
-| [Country annex](countries.md) | The first market (United States) and the second worked example (Ghana), and what remains open in each |
+| [Country annex](countries.md) | Uganda (first launch country, D-32), the United States and Ghana, and what remains open in each |
 | [Backup locations](backup-locations.md) | For a country without its own cloud region (Ghana): the options, which checks pass or refuse each, and the decisions needed |
+| [Uganda launch checklist](launch-ug.md) | Every step from the owner's choice of Uganda (D-32) to go-live, each with its evidence |
+| [Pilot plan for Uganda](pilot-plan-ug.md) | This plan applied to Uganda, with blanks for the pilot customer not yet named |
 | [Ghana launch checklist](launch-gh.md) | Every step from the owner's decision to go-live in Ghana (M14 candidate), each with its evidence |
 | [Production rehearsal: infrastructure](production-rehearsal-infrastructure.md) | M16: the control plane in its regions with a failover, the first country's data plane, the edge and worker autoscaling, each with its evidence |
 | [`tools/pilot/`](../../tools/pilot/README.md) | The provisioning tool, the country files and example pilot definitions |
