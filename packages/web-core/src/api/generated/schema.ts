@@ -9219,8 +9219,8 @@ export interface components {
             data: components["schemas"]["NotificationsMarked"];
             meta: components["schemas"]["Meta"];
         };
-        NotificationPreferenceEnvelope: {
-            data: components["schemas"]["NotificationPreference"];
+        NotificationPreferenceListEnvelope: {
+            data: components["schemas"]["NotificationPreference"][];
             meta: components["schemas"]["Meta"];
         };
         NotificationPreferenceSavedEnvelope: {
@@ -9279,20 +9279,24 @@ export interface components {
             data: components["schemas"]["SubjectErasure"];
             meta: components["schemas"]["Meta"];
         };
-        DsrActionEnvelope: {
-            data: components["schemas"]["DsrAction"];
+        DsrActionListEnvelope: {
+            data: components["schemas"]["DsrAction"][];
             meta: components["schemas"]["Meta"];
         };
         RetentionRunListEnvelope: {
             data: components["schemas"]["RetentionRun"][];
             meta: components["schemas"]["Meta"];
         };
+        RetentionReviewListEnvelope: {
+            data: components["schemas"]["RetentionReview"][];
+            meta: components["schemas"]["Meta"];
+        };
         RetentionReviewEnvelope: {
             data: components["schemas"]["RetentionReview"];
             meta: components["schemas"]["Meta"];
         };
-        TenantStaffAccessGrantEnvelope: {
-            data: components["schemas"]["TenantStaffAccessGrant"];
+        TenantStaffAccessGrantListEnvelope: {
+            data: components["schemas"]["TenantStaffAccessGrant"][];
             meta: components["schemas"]["Meta"];
         };
     };
@@ -19311,7 +19315,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationPreferenceEnvelope"];
+                    "application/json": components["schemas"]["NotificationPreferenceListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -20095,7 +20099,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DsrActionEnvelope"];
+                    "application/json": components["schemas"]["DsrActionListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -20166,7 +20170,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RetentionReviewEnvelope"];
+                    "application/json": components["schemas"]["RetentionReviewListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -20238,7 +20242,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantStaffAccessGrantEnvelope"];
+                    "application/json": components["schemas"]["TenantStaffAccessGrantListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];

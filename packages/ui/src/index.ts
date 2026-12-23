@@ -43,3 +43,5 @@ export { ToastProvider, useToast } from './components/Toast.js';
 export type { ToastOptions } from './components/Toast.js';
 export { VisuallyHidden } from './components/util.js';
 export { SignInButton, SignOutButton } from './components/SignIn.js';
+export { NotificationCenter, NotificationPreferences, useNoticeTitle } from './components/Notifications.js';
+export type { Notice, NoticePreference, NoticeSource, NoticeSummary, NotificationCenterProps } from './components/Notifications.js';

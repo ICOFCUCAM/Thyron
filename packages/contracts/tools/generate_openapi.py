@@ -1045,7 +1045,8 @@ ERR = {'400': 'BadRequest', '401': 'Unauthorized', '403': 'Forbidden', '404': 'N
        '413': 'PayloadTooLarge', '415': 'UnsupportedMediaType'}
 
 def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=None, status='200', lst=False, idem=False,
-       desc=None, query=None, errors=('400', '401', '403', '404', '429'), ws=True, source='F', staff=False):
+       desc=None, query=None, errors=('400', '401', '403', '404', '429'), ws=True, source='F', staff=False, arr=False):
+    # arr: the whole (small) collection in one answer, a list envelope without cursor parameters (M18).
     params = [{'$ref': '#/components/parameters/RequestId'}]
     if ws: params.append({'$ref': '#/components/parameters/WorkspaceId'})
     if idem: params.append({'$ref': '#/components/parameters/IdempotencyKey'})
@@ -1078,9 +1079,9 @@ def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=No
     if resp is None:
         rs[status] = {'description': 'Done', 'headers': hdr}
     else:
-        nm = resp + ('List' if lst else '') + 'Envelope'
+        nm = resp + ('List' if lst or arr else '') + 'Envelope'
         if nm not in S:
-            S[nm] = envlist(resp) if lst else env(resp)
+            S[nm] = envlist(resp) if lst or arr else env(resp)
         if status == '201':
             hdr = dict(hdr); hdr['Location'] = {'$ref': '#/components/headers/Location'}
         rs[status] = {'description': {'200': 'OK', '201': 'Created', '202': 'Accepted'}[status], 'headers': hdr,
@@ -1804,7 +1805,7 @@ op('get', '/notifications', 'listNotifications', 'My notifications', 'Notificati
 op('get', '/notifications/summary', 'getNotificationSummary', 'Unread notification counts', 'Notifications', ALL_CUSTOMERS, resp='NotificationSummary', source=PO)
 op('post', '/notifications/{notificationId}/read', 'markNotificationRead', 'Mark a notification read', 'Notifications', ALL_CUSTOMERS, resp='Notification', source=PO)
 op('post', '/notifications/read-all', 'markAllNotificationsRead', 'Mark all my notifications read', 'Notifications', ALL_CUSTOMERS, resp='NotificationsMarked', source=PO)
-op('get', '/notifications/preferences', 'listNotificationPreferences', 'My notification preferences', 'Notifications', ALL_CUSTOMERS, resp='NotificationPreference',
+op('get', '/notifications/preferences', 'listNotificationPreferences', 'My notification preferences', 'Notifications', ALL_CUSTOMERS, resp='NotificationPreference', arr=True,
    ws=False, source=PO, desc='Every kind, with its default and the caller\'s choice. Not paginated.')
 op('put', '/notifications/preferences/{kind}', 'setNotificationPreference', 'Choose how a kind of notification arrives', 'Notifications', ALL_CUSTOMERS,
    body='NotificationPreferenceChange', resp='NotificationPreferenceSaved', ws=False, source=PO,
@@ -1860,15 +1861,15 @@ op('post', '/compliance/data-subject-requests/{requestId}/erasure', 'eraseDataSu
    resp='SubjectErasure', ws=False, source=PO, desc='For erasure requests. Revokes the person\'s memberships, invitations, notices and preferences here and, if they belong '
    'to no other customer, removes their identity; approvals, publication records and the audit trail keep the pseudonymous id (spec 22 §4). Never the last tenant owner '
    '(`409 organisation.last_owner`). Emits `compliance.dsr.subject_erased`.')
-op('get', '/compliance/data-subject-requests/{requestId}/actions', 'listDsrActions', 'Steps taken on a request', 'Compliance', CR, resp='DsrAction', ws=False, source=PO)
+op('get', '/compliance/data-subject-requests/{requestId}/actions', 'listDsrActions', 'Steps taken on a request', 'Compliance', CR, resp='DsrAction', arr=True, ws=False, source=PO)
 op('get', '/compliance/retention-runs', 'listRetentionRuns', 'What the retention rounds did', 'Compliance', CR, lst=True, resp='RetentionRun', ws=False, source=PO,
    desc='One row per data class per nightly round (NFR-PR-04). Nothing under a legal hold is changed; it is counted as held.')
-op('get', '/compliance/retention-reviews', 'listRetentionReviews', 'Data past its period awaiting review', 'Compliance', CR, resp='RetentionReview', ws=False, source=PO,
+op('get', '/compliance/retention-reviews', 'listRetentionReviews', 'Data past its period awaiting review', 'Compliance', CR, resp='RetentionReview', arr=True, ws=False, source=PO,
    query=[q('open', T('bool'), 'Open (true) or resolved (false)')])
 op('post', '/compliance/retention-reviews/{reviewId}/resolution', 'resolveRetentionReview', 'Resolve a retention review', 'Compliance', CO, body='RetentionReviewResolution',
    resp='RetentionReview', ws=False, source=PO)
 op('get', '/compliance/staff-access-grants', 'listTenantStaffAccess', 'THYRON staff access to this tenant', 'Compliance', ['tenant_owner', 'compliance_officer', 'auditor'],
-   resp='TenantStaffAccessGrant', ws=False, source=PO, desc='Every request and grant, with its reason and period (NFR-SE-09).')
+   resp='TenantStaffAccessGrant', arr=True, ws=False, source=PO, desc='Every request and grant, with its reason and period (NFR-SE-09).')
 
 # ---------------------------------------------------------------- document
 doc = OrderedDict()

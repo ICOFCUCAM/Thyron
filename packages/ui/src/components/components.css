@@ -356,3 +356,27 @@
   /* No spinning: the label still says it is busy. */
   .thy-spinner { animation: none; border-color: var(--thy-color-accent); border-style: dotted; }
 }
+
+/* Notification centre (M18) */
+.thy-notices__count {
+  margin-inline-start: var(--thy-space-2);
+  padding: 0 var(--thy-space-2);
+  border-radius: var(--thy-radius-pill);
+  background: var(--thy-color-surface-raised);
+  color: var(--thy-color-text);
+  font-variant-numeric: tabular-nums;
+}
+.thy-notices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--thy-space-3); }
+.thy-notice {
+  padding: var(--thy-space-3);
+  border: 1px solid var(--thy-color-border-subtle);
+  border-radius: var(--thy-radius-2);
+  display: grid;
+  gap: var(--thy-space-2);
+}
+.thy-notice--unread { border-inline-start: 4px solid var(--thy-color-accent); }
+.thy-notice__head, .thy-notice__meta { display: flex; flex-wrap: wrap; gap: var(--thy-space-2); align-items: center; }
+.thy-notice__title { font-weight: 600; }
+.thy-notice__new, .thy-notice__detail, .thy-notice__meta { color: var(--thy-color-text-muted); }
+.thy-notice__detail { margin: 0; }
+.thy-notice-prefs .thy-check { margin: 0; }

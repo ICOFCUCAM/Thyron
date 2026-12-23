@@ -1,4 +1,4 @@
-import { AppShell, Select, SignOutButton, TableReflowProvider, useI18n, type NavItem } from '@thyron/ui';
+import { AppShell, NotificationCenter, Select, SignOutButton, TableReflowProvider, useI18n, type NavItem, type Notice } from '@thyron/ui';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { OperationId } from '../generated/operation-rules.js';
@@ -49,6 +49,34 @@ export function LanguageSwitcher() {
   );
 }
 
+/** Where a notice leads in this application (the API names the subject; links stay inside the portal). */
+export function noticeHref(n: Notice): string | null {
+  const p = (n.params ?? {}) as Record<string, unknown>;
+  switch (n.subject_type) {
+    case 'publishing_job': return '/publishing';
+    case 'content_asset': return `/content/${typeof p.asset_id === 'string' ? p.asset_id : n.subject_id}`;
+    case 'incident': return n.subject_id ? `/incidents/${n.subject_id}` : '/incidents';
+    case 'staff_access_grant': return '/compliance?tab=staff-access';
+    case 'tenant': return '/settings';
+    default: return null;
+  }
+}
+
+function Notifications() {
+  const { api } = useSession();
+  const navigate = useNavigate();
+  return (
+    <NotificationCenter
+      source={{
+        list: async (unread, signal) => (await api.page('/notifications', { query: { limit: 30, ...(unread ? { unread: true } : {}) }, ...(signal ? { signal } : {}) })).items,
+        summary: (signal) => api.get('/notifications/summary', signal ? { signal } : {}),
+        markRead: (id) => api.post('/notifications/{notificationId}/read', { path: { notificationId: id } }),
+        markAllRead: () => api.post('/notifications/read-all'),
+      }}
+      hrefFor={noticeHref} onNavigate={(href) => { void navigate(href); }} />
+  );
+}
+
 function WorkspaceSwitcher() {
   const { t } = useI18n();
   const { workspaces, workspaceId, switchWorkspace } = useSession();
@@ -85,6 +113,7 @@ export function Shell({ children }: { children: ReactNode }) {
         actions={
           <div className="cp-shell-actions">
             <WorkspaceSwitcher />
+            <Notifications />
             <LanguageSwitcher />
             <span className="cp-user">
               <span className="cp-user__name">{me.user.display_name}</span>

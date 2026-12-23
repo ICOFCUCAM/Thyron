@@ -13614,7 +13614,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationPreferenceEnvelope'
+                $ref: '#/components/schemas/NotificationPreferenceListEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -14726,7 +14726,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DsrActionEnvelope'
+                $ref: '#/components/schemas/DsrActionListEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -14811,7 +14811,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RetentionReviewEnvelope'
+                $ref: '#/components/schemas/RetentionReviewListEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -14904,7 +14904,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TenantStaffAccessGrantEnvelope'
+                $ref: '#/components/schemas/TenantStaffAccessGrantListEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -27602,11 +27602,13 @@ components:
       - data
       - meta
       additionalProperties: false
-    NotificationPreferenceEnvelope:
+    NotificationPreferenceListEnvelope:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/NotificationPreference'
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationPreference'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
@@ -27773,11 +27775,13 @@ components:
       - data
       - meta
       additionalProperties: false
-    DsrActionEnvelope:
+    DsrActionListEnvelope:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/DsrAction'
+          type: array
+          items:
+            $ref: '#/components/schemas/DsrAction'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
@@ -27797,6 +27801,19 @@ components:
       - data
       - meta
       additionalProperties: false
+    RetentionReviewListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetentionReview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
     RetentionReviewEnvelope:
       type: object
       properties:
@@ -27808,11 +27825,13 @@ components:
       - data
       - meta
       additionalProperties: false
-    TenantStaffAccessGrantEnvelope:
+    TenantStaffAccessGrantListEnvelope:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/TenantStaffAccessGrant'
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantStaffAccessGrant'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

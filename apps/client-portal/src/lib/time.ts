@@ -24,3 +24,10 @@ export function zonedToInstant(date: string, time: string, timeZone: string): st
   instant = wall - offsetAt(instant);
   return new Date(instant).toISOString();
 }
+
+/** Today's date (YYYY-MM-DD) in the IANA time zone `timeZone`. */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat(FALLBACK_LANGUAGE, { numberingSystem: 'latn', timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(now).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}

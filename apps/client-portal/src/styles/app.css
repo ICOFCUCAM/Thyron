@@ -93,3 +93,8 @@
   .cp-switcher, .cp-switcher .thy-input { inline-size: 100%; max-inline-size: none; }
   .cp-filters > * { flex: 1 1 12rem; min-inline-size: 0; }
 }
+
+/* Compliance (M18): hashes and raw details read left to right and wrap; erasure stands apart. */
+.cp-hash { overflow-wrap: anywhere; font-size: var(--thy-font-size-1, 0.875rem); }
+.cp-pre { overflow-x: auto; max-block-size: 20rem; padding: var(--thy-space-3); background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1); }
+.cp-danger-zone { display: grid; gap: var(--thy-space-2); padding: var(--thy-space-3); border: 1px solid var(--thy-color-danger); border-radius: var(--thy-radius-2); }
