@@ -6,9 +6,10 @@ rule that names a metric missing from this file.
 
 ## What exists today
 
-**Only the hybrid link (`services/hybrid-link`, M14) emits Prometheus
-metrics so far** (its gateway on `/metrics`, its agent as a text file; see
-"Hybrid link" below). The other are written against the names below so that the code, the
+**The hybrid link (`services/hybrid-link`, M14) and, since M15, core-api's
+queue, region and residency series ("Regions and autoscaling" below) are
+the Prometheus metrics emitted so far** (the link's gateway on `/metrics`, its agent as a text
+file; core-api on its metrics port; see the sections below). The others are written against the names below so that the code, the
 exporters and the rules can be built to one contract; until a metric is
 emitted, the alerts that use it stay silent. Gate G-10 ("Production
 monitoring operational") cannot be signed off until the metrics its alerts
@@ -84,8 +85,8 @@ install; the name is that exporter's).
 | `thyron_publishing_operations_total` | counter | `tenant_id`, `platform`, `deployment_id`, `region`, `national_environment` | to be emitted | Publishing worker, per account-level publishing operation (ALR-08) |
 | `thyron_connector_requests_total` | counter | `platform`, `operation`, `outcome` (`success`, `error`, `rate_limited`), `deployment_id`, `region`, `national_environment` | to be emitted | Connector layer (`services/core-api/src/accounts/connectors.ts`) |
 | `thyron_account_tokens_expiring` | gauge | `within` (`7d`), `platform`, `deployment_id`, `region`, `national_environment` | to be emitted | SQL exporter: active accounts whose authorisation expires within 7 days (ALR-11) |
-| `thyron_queue_depth` | gauge | `queue` (`publishing`, `ai_tasks`, `takedowns`, `monitoring`, `data_exports`), `deployment_id`, `region` | to be emitted | Workers or SQL exporter: due items waiting |
-| `thyron_queue_oldest_age_seconds` | gauge | `queue`, `deployment_id`, `region`, `national_environment` | to be emitted | Workers or SQL exporter: age of the oldest due item since it fell due |
+| `thyron_queue_depth` | gauge | `queue` (`publishing`, `ai_tasks`, `takedowns`, `monitoring`, `data_exports`), `deployment_id`, `region` | emitted | Workers (M15), every `QUEUE_METRICS_INTERVAL_MS` from `security.queue_depths()` (migration 0031): due items waiting, summed over the deployment's countries; every queue is published, at 0 when empty. Every worker replica publishes the same value, so read it with `max`. The worker autoscaler's External metric (infra/k8s/platform/prometheus-adapter) |
+| `thyron_queue_oldest_age_seconds` | gauge | `queue`, `deployment_id`, `region`, `national_environment` | emitted | Workers (M15), as above: age of the oldest due item since it fell due, per country. Not published for `takedowns` (a takedown request records no request time) or for an empty queue |
 | `thyron_ai_task_queue_latency_seconds` | histogram | `task_type`, `deployment_id`, `region`, `national_environment` | to be emitted | AI worker, QUEUED to EXECUTING (NFR-PF-09). Buckets 1, 2, 5, 10, 20, 30, 60 s |
 | `thyron_worker_lease_expired_total` | counter | `queue`, `deployment_id`, `region` | to be emitted | Publishing worker, when `publishing.next_job` returns a job still `started` (taken back after the 15-minute lease) |
 | `thyron_worker_leases_overdue` | gauge | `queue`, `deployment_id`, `region` | to be emitted | SQL exporter: started jobs whose lease has passed and that no worker has taken back yet |
@@ -112,6 +113,28 @@ install; the name is that exporter's).
 | `thyron_licence_term_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `term_end` (subscriptions only; perpetual licences have none) |
 | `thyron_licence_grace_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter: `term_end + commercial.licence_grace_days()` |
 | `thyron_data_export_overdue_requests` | gauge | `tenant_id`, `deployment_id`, `region`, `national_environment` | to be emitted | Commercial exporter: requests in `requested` or `in_progress` with `due_at < now()` |
+
+### Regions and autoscaling (M15)
+
+Emitted by core-api on its metrics port (`METRICS_PORT`, 9464; the network
+policy `allow-metrics-scrape` admits the observability namespace only) by
+the API and worker pods, in addition to the queue series above. The
+collector adds `deployment_id`, `region` and `deployment_mode`. The global
+control plane runs in several regions under one `deployment_id` (its code),
+each region's collector setting its own `region`.
+
+| Metric | Type | Labels | Status | Source and notes |
+|---|---|---|---|---|
+| `thyron_plane_info` | gauge | `plane` (`data`, `control`), `home_region`, `deployment_id`, `region` | emitted | Every core-api process with `THYRON_PLANE` set, value 1 |
+| `thyron_control_plane_regions` | gauge | `deployment_id`, `region` | emitted | Control-plane processes: how many regions `CONTROL_PLANE_REGIONS` lists |
+| `thyron_residency_refusals_total` | counter | `reason` (`other_region`, `other_deployment`, `unplaced`, `control_plane`), `deployment_id`, `region` | emitted | API: customer requests answered 421 because this plane is not the tenant's home (`src/region/residency.ts`) |
+| `thyron_residency_tenants_elsewhere` | gauge | `deployment_id`, `region` | emitted | Workers of a data plane, from `security.residency_summary()`: tenants in this database homed in another region or on another deployment |
+| `thyron_residency_tenants_unplaced` | gauge | `deployment_id`, `region` | emitted | As above: tenants whose national environment has no data region (no data plane serves them) |
+| `thyron_queue_sample_timestamp_seconds` | gauge | `deployment_id`, `region` | emitted | Workers: when the queue depths were last read |
+| `thyron_queue_sample_failures_total` | counter | `deployment_id`, `region` | emitted | Workers: failed reads of the queue depths |
+| `thyron_worker_draining` | gauge | `deployment_id`, `region` | emitted | 1 once a process has begun to shut down and takes no new work (scale-down, rollout) |
+| `kube_horizontalpodautoscaler_status_current_replicas` | gauge | `namespace`, `horizontalpodautoscaler`, `deployment_id`, `region` | third-party | kube-state-metrics |
+| `kube_horizontalpodautoscaler_spec_max_replicas` | gauge | `namespace`, `horizontalpodautoscaler`, `deployment_id`, `region` | third-party | kube-state-metrics |
 
 ### Hybrid link
 

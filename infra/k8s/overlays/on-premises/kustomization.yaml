@@ -71,6 +71,10 @@ patches:
                   name: external-secrets-reader
   - target: { kind: ConfigMap, name: core-api-config }
     patch: |-
+      # The site's region code (tools/sovereign-install sets it from the registration's first processing location).
+      - op: replace
+        path: /data/THYRON_REGION
+        value: site-region-1
       - op: replace
         path: /data/OIDC_ISSUER
         value: https://identity.site.example.invalid/

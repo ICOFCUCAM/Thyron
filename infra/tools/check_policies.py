@@ -43,6 +43,24 @@ Kubernetes invariants (checked on every rendered overlay):
       runs link-agent with no container ports, no Service and no ingress, its
       egress limited to DNS and TCP 443 to address ranges other than 0.0.0.0/0;
       the link's secrets are mounted only by the link workload they belong to
+  K15 regions and residency (M15): every overlay names its plane
+      (THYRON_PLANE data or control) and one region code (THYRON_REGION) in
+      core-api-config. A data plane stays in its region: it lists no
+      control-plane or failover regions, carries no staff settings and no
+      staff console, names its deployment (THYRON_DEPLOYMENT_CODE) when THYRON
+      operates it, keeps evidence (EVIDENCE_S3_REGION, once set) and its
+      cloud secret store in its own region. The worker autoscales on the
+      depth of every queue it drains (External metric thyron_queue_depth),
+      scales down slowly, and its termination grace period covers
+      WORKER_SHUTDOWN_GRACE_MS
+  K16 the global control plane (M15): a control-plane overlay lists at least
+      two distinct regions in CONTROL_PLANE_REGIONS, its own among them; it
+      runs the staff console with https staff identity settings, holds no
+      tenant work (AI_PROVIDER none, no evidence bucket, no workers' login, AI
+      key or connector settings) and keeps its secret store in its region.
+      Across the overlays, every control plane lists the same regions and
+      there is exactly one control-plane overlay for each of them, so it runs
+      active in every region it names
 
 Terraform invariants (checked on the source):
   T1  every deployment stack exports deployment_registration from the
@@ -304,6 +322,8 @@ def check_overlay(r, overlay, docs):
     check_sovereign(r, overlay, where, docs, by_kind)
     # K14
     check_link(r, overlay, docs, by_kind)
+    # K15, K16 (the cross-overlay part of K16 is in check_control_planes)
+    check_regions(r, overlay, docs, by_kind)
 
     # K9
     if overlay == "hybrid-plane-b":
@@ -546,10 +566,159 @@ def check_link(r, overlay, docs, by_kind):
                     r.fail("K14", f"{where} {name_of(n)}", "the agent may reach more than DNS and TCP 443 on the control-plane endpoint's addresses")
 
 
+# --------------------------------------------------------------------------
+# Regions (M15): data residency per region and the multi-region control plane
+# --------------------------------------------------------------------------
+
+REGION_CODE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+DEPLOYMENT_CODE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
+PLANES = {"data", "control"}
+WORKER_QUEUES = ("publishing", "ai_tasks", "takedowns", "monitoring", "data_exports")
+PLATFORM_URL_KEYS = ("PLATFORM_OIDC_ISSUER", "PLATFORM_OIDC_JWKS_URI")
+MIN_SCALE_DOWN_WINDOW = 300
+
+
+def is_placeholder(v):
+    return str(v).endswith(".invalid") or str(v) == "set-by-overlay"
+
+
+def split_list(v):
+    return [x.strip() for x in str(v or "").split(",") if x.strip()]
+
+
+def plane_of(docs):
+    """(plane, region, core-api-config data) of a rendered overlay."""
+    cfg = next((d.get("data") or {} for d in docs if d.get("kind") == "ConfigMap" and d["metadata"].get("name") == "core-api-config"), None)
+    if cfg is None:
+        return None, None, {}
+    return cfg.get("THYRON_PLANE"), cfg.get("THYRON_REGION"), cfg
+
+
+def check_worker_scaling(r, where, by_kind, worker_cfg):
+    dep = next((d for d in by_kind.get("Deployment", []) if d["metadata"]["name"] == "worker"), None)
+    hpa = next((h for h in by_kind.get("HorizontalPodAutoscaler", []) if ((h.get("spec") or {}).get("scaleTargetRef") or {}).get("name") == "worker"), None)
+    if dep is None or hpa is None:
+        return  # K6 reports a missing worker or autoscaler
+    spec = hpa.get("spec") or {}
+    hw = f"{where} {name_of(hpa)}"
+    scaled = set()
+    for m in spec.get("metrics") or []:
+        ext = m.get("external") or {}
+        metric = ext.get("metric") or {}
+        if m.get("type") == "External" and metric.get("name") == "thyron_queue_depth":
+            q = ((metric.get("selector") or {}).get("matchLabels") or {}).get("queue")
+            target = ext.get("target") or {}
+            if target.get("type") != "AverageValue" or not target.get("averageValue"):
+                r.fail("K15", hw, f"queue {q}: the target must be an AverageValue per worker (spec 23 section 8)")
+            scaled.add(q)
+    missing = [q for q in WORKER_QUEUES if q not in scaled]
+    if missing:
+        r.fail("K15", hw, f"the workers do not scale on the depth of {', '.join(missing)} (External metric thyron_queue_depth)")
+    down = ((spec.get("behavior") or {}).get("scaleDown") or {})
+    if int(down.get("stabilizationWindowSeconds") or 0) < MIN_SCALE_DOWN_WINDOW:
+        r.fail("K15", hw, f"scale-down must wait at least {MIN_SCALE_DOWN_WINDOW} s (behavior.scaleDown.stabilizationWindowSeconds) so work in hand is not cut short")
+    grace_ms = worker_cfg.get("WORKER_SHUTDOWN_GRACE_MS")
+    period = (pod_spec(dep) or {}).get("terminationGracePeriodSeconds", 30)
+    if grace_ms is None:
+        r.fail("K15", f"{where} ConfigMap/worker-config", "WORKER_SHUTDOWN_GRACE_MS is not set: a worker leaving on scale-down would cut its job short")
+    elif int(period) * 1000 < int(grace_ms) + 10000:
+        r.fail("K15", f"{where} {name_of(dep)}", f"terminationGracePeriodSeconds {period} does not cover WORKER_SHUTDOWN_GRACE_MS {grace_ms} and 10 s to record the outcome")
+
+
+def check_regions(r, overlay, docs, by_kind):
+    where = f"overlay {overlay}"
+    plane, region, cfg = plane_of(docs)
+    cw = f"{where} ConfigMap/core-api-config"
+    if plane not in PLANES:
+        r.fail("K15", cw, "THYRON_PLANE must be data or control")
+        return
+    if not REGION_CODE.match(str(region or "")):
+        r.fail("K15", cw, "THYRON_REGION must be one region code (lower-case letters, digits and hyphens), not a placeholder")
+        return
+    cms = {d["metadata"]["name"]: d.get("data") or {} for d in by_kind.get("ConfigMap", [])}
+    worker_cfg = cms.get("worker-config") or {}
+    deployments = {d["metadata"]["name"] for d in by_kind.get("Deployment", [])}
+    for s in by_kind.get("SecretStore", []) + by_kind.get("ClusterSecretStore", []):
+        aws = ((s.get("spec") or {}).get("provider") or {}).get("aws")
+        if aws and aws.get("region") != region:
+            r.fail("K15" if plane == "data" else "K16", f"{where} {name_of(s)}", f"the secret store is in {aws.get('region')}, not in this plane's region {region}")
+    if plane == "data":
+        if split_list(cfg.get("CONTROL_PLANE_REGIONS")):
+            r.fail("K15", cw, "a data plane stays in its own region: it lists no control-plane or failover regions")
+        for k in cfg:
+            if k.startswith("PLATFORM_"):
+                r.fail("K15", cw, f"{k}: staff settings belong to the global control plane, not a data plane")
+        if "global-admin" in deployments:
+            r.fail("K15", where, "the staff console runs on the global control plane only")
+        code = cfg.get("THYRON_DEPLOYMENT_CODE")
+        if code is not None and not DEPLOYMENT_CODE.match(str(code)):
+            r.fail("K15", cw, "THYRON_DEPLOYMENT_CODE must be a deployment code")
+        if code is None and overlay not in CUSTOMER_OPERATED:
+            r.fail("K15", cw, "a data plane THYRON operates names its deployment (THYRON_DEPLOYMENT_CODE, global.deployments.code)")
+        ev = cfg.get("EVIDENCE_S3_REGION")
+        if ev is not None and not is_placeholder(ev) and ev != region:
+            r.fail("K15", cw, f"evidence is kept in {ev}, outside this data plane's region {region}")
+        check_worker_scaling(r, where, by_kind, worker_cfg)
+        return
+    # The global control plane.
+    regions = split_list(cfg.get("CONTROL_PLANE_REGIONS"))
+    if len(set(regions)) < 2 or len(set(regions)) != len(regions):
+        r.fail("K16", cw, "CONTROL_PLANE_REGIONS must list at least two distinct regions: the control plane runs active in several")
+    if region not in regions:
+        r.fail("K16", cw, "CONTROL_PLANE_REGIONS must list this overlay's own THYRON_REGION")
+    for x in regions:
+        if not REGION_CODE.match(x):
+            r.fail("K16", cw, f"{x} is not a region code")
+    for k in PLATFORM_URL_KEYS:
+        if not HTTPS_URL.match(str(cfg.get(k, ""))):
+            r.fail("K16", cw, f"{k} must be the https address of THYRON's staff identity provider")
+    if not cfg.get("PLATFORM_OIDC_AUDIENCE"):
+        r.fail("K16", cw, "PLATFORM_OIDC_AUDIENCE is required")
+    if "global-admin" not in deployments:
+        r.fail("K16", where, "the control plane runs the staff console (components/global-admin)")
+    if cfg.get("THYRON_DEPLOYMENT_CODE") is not None:
+        r.fail("K16", cw, "THYRON_DEPLOYMENT_CODE names a data plane; the control plane serves no tenant")
+    if str(worker_cfg.get("AI_PROVIDER", "none")) != "none" or str(cfg.get("AI_PROVIDER", "none")) != "none":
+        r.fail("K16", where, "the control plane runs no tenant work: AI_PROVIDER must be none")
+    if cfg.get("EVIDENCE_STORE") == "s3" or any(k.startswith("EVIDENCE_S3_") for k in cfg):
+        r.fail("K16", cw, "the control plane holds no evidence: no evidence bucket is configured there")
+    for e in by_kind.get("ExternalSecret", []):
+        spec = e.get("spec") or {}
+        keys = {(x.get("secretKey") or "") for x in spec.get("data") or []}
+        if "WORKER_DATABASE_URL" in keys:
+            r.fail("K16", f"{where} {name_of(e)}", "the control plane holds no workers' login: it runs no tenant workers")
+        if spec.get("dataFrom"):
+            r.fail("K16", f"{where} {name_of(e)}", "the control plane holds no AI provider key or connector settings (dataFrom)")
+
+
+def check_control_planes(r, planes):
+    """K16 across overlays: one control-plane overlay per region it names, all naming the same regions."""
+    control = {o: (region, tuple(sorted(set(split_list(cfg.get("CONTROL_PLANE_REGIONS"))))))
+               for o, (plane, region, cfg) in planes.items() if plane == "control"}
+    if not control:
+        return
+    sets = {regions for _, regions in control.values()}
+    if len(sets) > 1:
+        r.fail("K16", "control-plane overlays", f"list different CONTROL_PLANE_REGIONS: {', '.join('/'.join(s) for s in sorted(sets))}")
+        return
+    regions = next(iter(sets))
+    by_region = {}
+    for o, (region, _) in control.items():
+        by_region.setdefault(region, []).append(o)
+    for region in regions:
+        found = by_region.get(region, [])
+        if len(found) != 1:
+            r.fail("K16", "control-plane overlays", f"region {region} needs exactly one control-plane overlay, found {len(found)}")
+    for region, found in by_region.items():
+        if region not in regions:
+            r.fail("K16", f"overlay {found[0]}", f"runs the control plane in {region}, which CONTROL_PLANE_REGIONS does not list")
+
+
 def check_kubernetes(r, rendered=None):
     overlays = sorted(d for d in os.listdir(OVERLAYS) if os.path.isdir(os.path.join(OVERLAYS, d)))
     if not overlays:
         r.fail("K0", OVERLAYS, "no overlays")
+    planes = {}
     for o in overlays:
         if rendered:
             path = os.path.join(rendered, f"{o}.yaml")
@@ -564,6 +733,8 @@ def check_kubernetes(r, rendered=None):
                 r.fail("K0", o, f"render failed: {e}")
                 continue
         check_overlay(r, o, docs)
+        planes[o] = plane_of(docs)
+    check_control_planes(r, planes)
     return overlays
 
 

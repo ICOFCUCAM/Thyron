@@ -31,6 +31,13 @@ patches:
         value: thyron-evidence
   - target: { kind: ConfigMap, name: core-api-config }
     patch: |-
+      # This data plane's region and its global.deployments code (M15 residency; K15).
+      - op: replace
+        path: /data/THYRON_REGION
+        value: us-east-1
+      - op: add
+        path: /data/THYRON_DEPLOYMENT_CODE
+        value: dedicated-cloud-example
       - op: replace
         path: /data/OIDC_ISSUER
         value: https://identity.customer.example.invalid/

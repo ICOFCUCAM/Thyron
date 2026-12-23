@@ -1,0 +1,28 @@
+# External metrics for the worker autoscaler (M15; infra/k8s/base/worker.yaml).
+#
+# The Prometheus adapter (kubernetes-sigs/prometheus-adapter) is a platform
+# service each deployment installs in its observability namespace, like the
+# External Secrets Operator and the OpenTelemetry collector; it is not
+# installed by these manifests. This ConfigMap is its rule file: mount it as
+# the adapter's --config. It serves one external metric, thyron_queue_depth,
+# per namespace and queue. Every worker replica publishes the same count
+# (each reads the whole queue), so the rule takes the maximum, never the sum.
+# The series carries the pod's namespace label from the scrape (Prometheus
+# kubernetes_sd relabelling), which the adapter matches to the HPA's namespace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-adapter-thyron
+  namespace: observability
+  labels:
+    app.kubernetes.io/part-of: thyron
+data:
+  config.yaml: |
+    externalRules:
+      - seriesQuery: 'thyron_queue_depth{namespace!="",queue!=""}'
+        resources:
+          overrides:
+            namespace: { resource: namespace }
+        name:
+          as: thyron_queue_depth
+        metricsQuery: 'max by (queue) (max_over_time(<<.Series>>{<<.LabelMatchers>>}[2m]))'

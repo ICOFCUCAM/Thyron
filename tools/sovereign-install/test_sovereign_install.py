@@ -264,6 +264,8 @@ class TestSovereignInstall(unittest.TestCase):
         self.assertEqual(cm["worker-config"]["AI_MODEL"], "site-approved-model")
         self.assertEqual(cm["worker-config"]["AI_REGISTERED_LOCATIONS"], "tl-dc1")
         self.assertEqual(cm["core-api-config"]["WEB_ALLOWED_ORIGINS"], "https://thyron.institution.example.invalid")
+        # M15: the site's region is its first registered processing location.
+        self.assertEqual(cm["core-api-config"]["THYRON_REGION"], "tl-dc1")
         self.assertEqual(cm["thyron-site"]["KEY_MANAGEMENT"], "kmip")
         ing = next(d for d in docs if d["kind"] == "Ingress")
         self.assertEqual(ing["spec"]["ingressClassName"], "site-ingress")
@@ -334,6 +336,12 @@ class TestSovereignInstall(unittest.TestCase):
                                                       "expires_at": None, "logged_in_audit": True}]
         codes, _ = self.refusals(self.kit.argv(site=self.kit.site(recorded), dry_run=True))
         self.assertIn("access.standing_vendor_access", codes)
+
+    def test_refuses_a_site_without_a_region(self):
+        def m(s):
+            s["registration"]["processing_locations"] = []
+        codes, _ = self.refusals(self.kit.argv(site=self.kit.site(m), dry_run=True))
+        self.assertIn("site.no_region", codes)
 
     def test_refuses_a_cancellation_list_older_than_recorded(self):
         # The site has accepted list 7; the bundle carries list 5.

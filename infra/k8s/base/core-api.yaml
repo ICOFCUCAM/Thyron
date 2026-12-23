@@ -47,6 +47,7 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 8080, protocol: TCP }
+            - { name: metrics, containerPort: 9464, protocol: TCP }
           envFrom:
             - configMapRef:
                 name: core-api-config
