@@ -1,5 +1,6 @@
 import { Client } from 'pg';
 import { MemoryVault } from '../../services/core-api/src/accounts/vault';
+import { OutboxRelay } from '../../services/core-api/src/events/relay';
 import { DB, startHarness, T_A, type Harness } from '../../services/core-api/test/integration/harness';
 import { approvedItems, connector, FakePlatform, publish, queue, quietLogger, registry, seedAccounts, seedPublisher, worker, workerPool } from './support';
 
@@ -10,11 +11,10 @@ import { approvedItems, connector, FakePlatform, publish, queue, quietLogger, re
 // is the consumers' record (migration 0007); thyron_relay may read the
 // outbox and mark events published (migration 0008).
 //
-// The relay and the consumers below are REFERENCE implementations written in
-// this test, on the database's contract, because the repository has no relay
-// or consumer yet (see the RELIABILITY GAP at the end). They show that the
-// schema and grants support replay and duplicate handling; they do not test
-// production delivery code.
+// The relay and the consumers in the first tests are REFERENCE implementations
+// written in this test, on the database's contract: they show that the schema
+// and grants support replay and duplicate handling. The last test runs the
+// production relay (M18).
 let h: Harness;
 const vault = new MemoryVault();
 const platform = new FakePlatform('facebook');
@@ -25,7 +25,7 @@ const RELAY_LOGIN = 'thyron_relay_rel';
 
 beforeAll(async () => {
   await platform.start();
-  h = await startHarness({ worker: true, vault, connectors: registry([['facebook', connector('facebook', platform)]]),
+  h = await startHarness({ worker: true, relay: true, vault, connectors: registry([['facebook', connector('facebook', platform)]]),
     env: { PUBLISHING_RUN_ON_REQUEST: 'false' } });
   await seedPublisher(h);
   // The reference consumer's side effect: one row per event it acted on.
@@ -161,21 +161,24 @@ describe('delivery, duplicates and replay (reference relay and consumer)', () =>
   });
 });
 
-// RELIABILITY GAP: no outbox relay and no event consumer exist in the
-// repository (nothing reads events.outbox or writes events.processed_events;
-// services/core-api/src/events has only the writer). Events are therefore
-// never delivered: published_at stays NULL, the outbox grows without bound,
-// NFR-PF-10 (outbox commit to consumer acknowledgement p95 ≤ 2 s) cannot be
-// met, and NFR-RL-05 (poison events moved to a dead-letter after 5 attempts
-// with back-off) has no implementation: the outbox has attempts and
-// last_error columns but no dead-letter. Unskip once a relay runs with the
-// application.
+// Production delivery (M18, migration 0038): the outbox relay
+// (services/core-api/src/events/relay.ts) runs with the application on its
+// own thyron_relay login, delivers every event at least once, in order per
+// aggregate, to the subscribers (the notifications service records
+// events.processed_events), retries with exponential back-off and sets an
+// event aside as a dead letter after RELAY_MAX_ATTEMPTS (NFR-RL-05). Formerly
+// the RELIABILITY GAP of this file.
 describe('production delivery', () => {
-  it.skip('events written by the application are delivered and marked published (RELIABILITY GAP)', async () => {
+  it('events written by the application are delivered and marked published', async () => {
     const accounts = await seedAccounts(h, vault, 'facebook', 1, undefined, 'gap');
     const [it_] = await approvedItems(h, 1);
     await queue(h, it_!, 'rel-ev-gap-00001', accounts);
+    const relay = h.app.get(OutboxRelay);
+    expect(relay.enabled).toBe(true);
+    relay.start(200);
     await new Promise((r) => setTimeout(r, 3000));
     expect((await h.admin.query('SELECT count(*)::int AS n FROM events.outbox WHERE published_at IS NULL')).rows[0].n).toBe(0);
+    expect((await h.admin.query('SELECT count(*)::int AS n FROM events.dead_letters')).rows[0].n).toBe(0);
+    expect((await h.admin.query(`SELECT count(*)::int AS n FROM events.processed_events WHERE consumer = 'notifications'`)).rows[0].n).toBeGreaterThan(0);
   });
 });

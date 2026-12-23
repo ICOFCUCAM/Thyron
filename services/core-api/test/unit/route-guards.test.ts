@@ -38,6 +38,13 @@ const ANY_MEMBER: Record<string, string> = {
   'GET /global/ai-task-types': 'public catalogue (@AllowStaff): AI task types',
   'GET /workspaces': 'the caller\'s own workspaces (RLS-filtered)',
   'GET /identity/me': 'the caller\'s own identity and memberships',
+  'GET /notifications': 'the caller\'s own notifications (RLS: own rows only, M18)',
+  'GET /notifications/summary': 'the caller\'s own unread counts',
+  'POST /notifications/{notificationId}/read': 'marks one of the caller\'s own notifications read',
+  'POST /notifications/read-all': 'marks the caller\'s own notifications read',
+  'GET /notifications/preferences': 'the caller\'s own notification preferences',
+  'PUT /notifications/preferences/{kind}': 'the caller\'s own notification preference (mandatory kinds are refused by the database)',
+  'GET /publishing/suspension': 'whether the customer\'s publishing is suspended: every member is affected by it',
 };
 /**
  * Routes for a person signed in to the customer identity provider with no

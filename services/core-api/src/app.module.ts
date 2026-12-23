@@ -49,6 +49,12 @@ import { METRICS, MetricsRegistry } from './metrics/registry';
 import { ResidencyGuard } from './region/residency';
 import { PartnersController } from './global/partners.controller';
 import { PARTNER_EXPIRY_POOL, PARTNER_EXPIRY_SETTINGS, PartnerExpiryRunner } from './global/partner-expiry.runner';
+import { PlatformOperationsController } from './global/operations.controller';
+import { ComplianceOperationsController } from './compliance/operations.controller';
+import { OPERATIONS_SETTINGS, OperationsRunner } from './compliance/operations.runner';
+import { EVENT_SUBSCRIBERS, OutboxRelay, RELAY_POOL, RELAY_SETTINGS, type EventSubscriber } from './events/relay';
+import { EMAIL_ADAPTER, NotificationsSubscriber, type EmailAdapter } from './notifications/notifications';
+import { NotificationsController, StaffNotificationsController } from './notifications/notifications.controller';
 
 export interface AppDeps {
   config: AppConfig;
@@ -72,6 +78,12 @@ export interface AppDeps {
   metrics?: MetricsRegistry;
   /** Public-information collector types (M17, migration 0034). Default: feed, web page and platform API (adapters from configuration). */
   collectors?: Collector[];
+  /** The outbox relay's own login (M18; a member of thyron_relay). Without it, no relay runs here. */
+  relayPool?: Pool | null;
+  /** Further subscribers of the relay, after the built-in notifications service (for example brokerSubscriber(adapter)). */
+  eventSubscribers?: EventSubscriber[];
+  /** Notification e-mail (M18). None is built in: without an adapter, no e-mail is queued or sent. */
+  emailAdapter?: EmailAdapter | null;
 }
 
 /**
@@ -87,7 +99,8 @@ export class AppModule {
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
         AccountsController, AiController, ContentController, EditorialController, PublishingController, CampaignsController,
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
-        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController],
+        TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, NotificationsController, StaffNotificationsController,
+        PlatformOperationsController, ComplianceOperationsController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -122,6 +135,17 @@ export class AppModule {
         { provide: PARTNER_EXPIRY_SETTINGS, useValue: { noticeDays: deps.config.PARTNER_EXPIRY_NOTICE_DAYS, region: deps.config.THYRON_REGION ?? null,
           minSpacingSeconds: partnerExpirySpacingSeconds(deps.config) } },
         PartnerExpiryRunner,
+        { provide: EMAIL_ADAPTER, useValue: deps.emailAdapter ?? null },
+        { provide: RELAY_POOL, useValue: deps.relayPool ?? null },
+        { provide: RELAY_SETTINGS, useValue: { batch: deps.config.RELAY_BATCH, maxAttempts: deps.config.RELAY_MAX_ATTEMPTS, backoffSeconds: deps.config.RELAY_BACKOFF_SECONDS } },
+        { provide: EVENT_SUBSCRIBERS, useValue: [
+          ...(deps.workerPool ? [new NotificationsSubscriber(deps.workerPool, Boolean(deps.emailAdapter), deps.logger)] : []),
+          ...(deps.eventSubscribers ?? []),
+        ] },
+        OutboxRelay,
+        { provide: OPERATIONS_SETTINGS, useValue: { expiryIntervalMs: deps.config.AUTHORISATION_EXPIRY_INTERVAL_MS, retentionIntervalMs: deps.config.RETENTION_INTERVAL_MS,
+          retentionBatch: deps.config.RETENTION_BATCH, emailIntervalMs: deps.config.NOTIFICATION_EMAIL_INTERVAL_MS } },
+        OperationsRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },

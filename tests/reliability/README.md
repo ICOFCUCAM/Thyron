@@ -28,7 +28,7 @@ The suite is a standalone jest project (its own `jest.config.js` and `tsconfig.j
 | `ai-worker.test.ts` | §6 worker termination for the AI queue | a task whose worker died mid-call is not run twice; 12 tasks claimed by 6 concurrent workers each run once |
 | `events.test.ts` | §6 event replay, duplicate event handling (NFR-RL-04) | an event commits with its change and a refused change leaves none; two reference relays share the outbox and hand each event over once; triple delivery has one effect through `events.processed_events`; a replay has no effect; a duplicated publishing event cannot cause a second post |
 
-`events.test.ts` uses a reference relay and consumer written in the test, on the database's contract (`thyron_relay` grants, `events.processed_events`), because the repository has no relay or consumer yet.
+`events.test.ts` first uses a reference relay and consumer written in the test, on the database's contract (`thyron_relay` grants, `events.processed_events`); its last test runs the production outbox relay (`services/core-api/src/events/relay.ts`, M18) and checks that every event the application wrote is delivered and marked published. Retries, back-off, dead letters and replay are tested in `services/core-api/test/integration/platform-operations.test.ts` and `database/tests/29_platform_operations.sql`.
 
 ## Reliability gaps
 

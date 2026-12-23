@@ -109,6 +109,15 @@ describe('scheduling (NFR-PO-04)', () => {
     const late = await http().post(`/api/v1/global/tenants/${T_A}/deletion`).set(as(await admin()))
       .send({ export_id: exportId, execute_after: new Date(Date.now() + 60 * 86_400_000).toISOString(), reason: 'Exit completed' }).expect(422);
     expect(late.body.code).toBe('compliance.contract_reference_required');
+    // M18 (NFR-SE-09): scheduling needs the administrator's live just-in-time grant, approved by a second super administrator.
+    const refused = await http().post(`/api/v1/global/tenants/${T_A}/deletion`).set(as(await admin())).send({ export_id: exportId, reason: 'Exit completed' }).expect(403);
+    expect(refused.body.code).toBe('global.access_grant_required');
+    await h.admin.query(`INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code, status)
+      VALUES ('99999999-0000-0000-0000-0000000014a2', 'staff|admin-m14', 'Second Admin', 'human', 'platform_super_admin', 'active') ON CONFLICT DO NOTHING`);
+    const grant = await http().post('/api/v1/global/access-grants').set(as(await admin()))
+      .send({ tenant_id: T_A, scopes: ['tenant_deletion'], reason: 'Exit completed; schedule the deletion', duration_minutes: 30 }).expect(201);
+    await http().post(`/api/v1/global/access-grants/${grant.body.data.id}/decision`).set(as(await h.staffToken('staff|admin-m14')))
+      .send({ approve: true, reason: 'Exit and export confirmed' }).expect(200);
     const r = await http().post(`/api/v1/global/tenants/${T_A}/deletion`).set(as(await admin())).send({ export_id: exportId, reason: 'Exit completed' }).expect(201);
     deletionId = r.body.data.id;
     expect(r.headers.location).toBe(`/api/v1/global/tenant-deletions/${deletionId}`);
