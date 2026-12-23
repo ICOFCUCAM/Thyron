@@ -15,8 +15,8 @@ export type { components, operations, paths } from './api/generated/schema.js';
 // Runtime configuration and sign-in
 export { loadRuntimeConfig, parseRuntimeConfig, RUNTIME_CONFIG_PATH, RuntimeConfigError } from './config/runtime-config.js';
 export type { RuntimeConfig } from './config/runtime-config.js';
-export { createAuth, safeReturnPath } from './auth/oidc.js';
-export type { Auth, AuthDeps, AuthError, AuthState, AuthStatus, AuthUser, SignInOptions, TransientStorage } from './auth/oidc.js';
+export { chooseTransientStorage, createAuth, isStandaloneDisplay, safeReturnPath } from './auth/oidc.js';
+export type { Auth, AuthDeps, AuthError, AuthState, AuthStatus, AuthUser, SignInOptions, TransientStorage, TransientStorageEnvironment } from './auth/oidc.js';
 
 // Locale, formatting and messages
 export { directionOf, FALLBACK_LANGUAGE, isValidTimeZone, matchLanguage, resolveLocale, settingsFromPackage } from './locale/resolve.js';

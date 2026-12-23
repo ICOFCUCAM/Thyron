@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAuth, loadRuntimeConfig, parseRuntimeConfig, safeReturnPath, type AuthDeps, type RuntimeConfig } from '../src/index.js';
+import { chooseTransientStorage, createAuth, isStandaloneDisplay, loadRuntimeConfig, parseRuntimeConfig, safeReturnPath, type AuthDeps, type RuntimeConfig } from '../src/index.js';
 
 const ISSUER = 'https://id.example.test';
 const ORIGIN = 'https://app.example.test';
@@ -17,6 +17,8 @@ class MemoryStorage {
   getItem(k: string) { return this.map.get(k) ?? null; }
   setItem(k: string, v: string) { this.map.set(k, v); }
   removeItem(k: string) { this.map.delete(k); }
+  get length() { return this.map.size; }
+  key(i: number) { return [...this.map.keys()][i] ?? null; }
 }
 
 interface Idp {
@@ -129,7 +131,7 @@ describe('sign-in with PKCE', () => {
     expect(p.get('ui_locales')).toBe('ar fr');
     expect(p.get('state')).toBeTruthy();
     // The verifier is kept only for the redirect, in transient storage, and is not in the address.
-    const pending = JSON.parse(idp.storage.getItem('thyron.oidc.pending')!);
+    const pending = JSON.parse(idp.storage.getItem(`thyron.oidc.pending.${p.get('state')}`)!);
     expect(u.href).not.toContain(pending.verifier);
     expect(auth.getState().status).toBe('redirecting');
   });
@@ -260,5 +262,89 @@ describe('silent renewal and sign-out', () => {
     expect(end.searchParams.get('post_logout_redirect_uri')).toBe(`${ORIGIN}/`);
     expect(end.searchParams.get('id_token_hint')).toBeTruthy();
     expect(auth.getState()).toMatchObject({ status: 'signed_out', user: null });
+  });
+});
+
+describe('sign-in from an installed application (M16, device testing)', () => {
+  const blocked = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem: () => undefined };
+
+  it('a browser tab keeps the sign-in in sessionStorage; an installed app in its own localStorage; an unusable one is skipped', () => {
+    const session = new MemoryStorage();
+    const local = new MemoryStorage();
+    expect(chooseTransientStorage({ sessionStorage: session, localStorage: local, standalone: false })).toBe(session);
+    expect(chooseTransientStorage({ sessionStorage: session, localStorage: local, standalone: true })).toBe(local);
+    expect(chooseTransientStorage({ sessionStorage: blocked, localStorage: local, standalone: false })).toBe(local);
+    expect(chooseTransientStorage({ sessionStorage: session, localStorage: blocked, standalone: true })).toBe(session);
+    expect(chooseTransientStorage({ sessionStorage: null, localStorage: blocked, standalone: true })).toBeNull();
+    expect(session.map.size + local.map.size).toBe(0);
+  });
+
+  it('knows an installed application by its display mode, or iOS\'s navigator.standalone', () => {
+    const mq = (standalone: boolean) => (q: string) => ({ matches: standalone && q === '(display-mode: standalone)' });
+    expect(isStandaloneDisplay({ matchMedia: mq(true) })).toBe(true);
+    expect(isStandaloneDisplay({ matchMedia: mq(false) })).toBe(false);
+    expect(isStandaloneDisplay({ matchMedia: mq(false), navigator: { standalone: true } })).toBe(true);
+    expect(isStandaloneDisplay({ navigator: {} })).toBe(false);
+    expect(isStandaloneDisplay({ matchMedia: () => { throw new Error('no media queries'); } })).toBe(false);
+  });
+
+  it('completes when the answer reaches a new browsing context of the same app (the app was ended and relaunched)', async () => {
+    const idp = fakeIdp();
+    await createAuth(config, idp.deps).signIn({ returnTo: '/inbox' });
+    const state = new URL(idp.navigated[0]!).searchParams.get('state')!;
+    // A fresh instance, as after a relaunch: nothing in memory, the record in the app's storage.
+    const relaunched = createAuth(config, idp.deps);
+    expect(await relaunched.initialise(`${ORIGIN}/auth/callback?code=abc&state=${state}&iss=${encodeURIComponent(ISSUER)}`)).toBe('/inbox');
+    expect(relaunched.getState().status).toBe('signed_in');
+    expect(idp.storage.map.size).toBe(0);
+  });
+
+  it('two sign-ins in progress (two tabs, or the app and a tab, sharing storage) do not overwrite each other', async () => {
+    const idp = fakeIdp();
+    const a = createAuth(config, idp.deps);
+    const b = createAuth(config, idp.deps);
+    await a.signIn({ returnTo: '/a' });
+    const stateA = new URL(idp.navigated[0]!).searchParams.get('state')!;
+    await b.signIn({ returnTo: '/b' });
+    const stateB = new URL(idp.navigated[1]!).searchParams.get('state')!;
+    expect(idp.storage.map.size).toBe(2);
+    // The ID token's nonce follows the last request; answer b first, then a with its own nonce.
+    expect(await b.completeSignIn(`${ORIGIN}/auth/callback?code=b&state=${stateB}&iss=${encodeURIComponent(ISSUER)}`)).toBe('/b');
+    const nonceA = new URL(idp.navigated[0]!).searchParams.get('nonce')!;
+    idp.nextToken = () => ({ access_token: 'at-a', token_type: 'Bearer', expires_in: 600, id_token: idToken({ nonce: nonceA }) });
+    expect(await a.completeSignIn(`${ORIGIN}/auth/callback?code=a&state=${stateA}&iss=${encodeURIComponent(ISSUER)}`)).toBe('/a');
+    expect(await a.getAccessToken()).toBe('at-a');
+    expect(idp.storage.map.size).toBe(0);
+  });
+
+  it('drops abandoned sign-ins after ten minutes and the single record of earlier versions; never keeps a token', async () => {
+    const idp = fakeIdp();
+    let t = Date.now();
+    const auth = createAuth(config, { ...idp.deps, now: () => t });
+    idp.storage.setItem('thyron.oidc.pending', '{"state":"old"}');
+    await auth.signIn();
+    const first = new URL(idp.navigated[0]!).searchParams.get('state')!;
+    t += 11 * 60_000;
+    await auth.signIn();
+    const second = new URL(idp.navigated[1]!).searchParams.get('state')!;
+    expect([...idp.storage.map.keys()]).toEqual([`thyron.oidc.pending.${second}`]);
+    await expect(auth.completeSignIn(`${ORIGIN}/auth/callback?code=abc&state=${first}`)).rejects.toThrow(/No sign-in in progress/);
+    const kept = idp.storage.getItem(`thyron.oidc.pending.${second}`)!;
+    expect(Object.keys(JSON.parse(kept)).sort()).toEqual(['created', 'nonce', 'returnTo', 'state', 'stepUp', 'verifier']);
+  });
+
+  it('without any usable storage the answer is refused as no sign-in in progress, never accepted', async () => {
+    const idp = fakeIdp();
+    const auth = createAuth(config, { ...idp.deps, transientStorage: undefined });
+    vi.stubGlobal('sessionStorage', blocked);
+    vi.stubGlobal('localStorage', blocked);
+    try {
+      await auth.signIn();
+      const state = new URL(idp.navigated[0]!).searchParams.get('state')!;
+      await expect(auth.completeSignIn(`${ORIGIN}/auth/callback?code=abc&state=${state}`)).rejects.toThrow(/No sign-in in progress/);
+      expect(idp.tokenRequests).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
