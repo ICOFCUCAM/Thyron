@@ -9,7 +9,7 @@ import { ConnectorRegistry } from '../../src/accounts/connectors';
 import { MemoryVault } from '../../src/accounts/vault';
 import type { AppConfig } from '../../src/config/config';
 import type { EvidenceStore } from '../../src/intelligence/evidence-store';
-import { ALLOW_STAFF, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
+import { ALLOW_STAFF, IS_PUBLIC, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
 
 /**
  * Contract test, both ways: every /api/v1 route the service implements is an
@@ -24,7 +24,7 @@ const contract = parse(readFileSync(join(__dirname, '../../../../packages/contra
 const controllers = (AppModule.register({ config: {} as AppConfig, logger: {} as never, pool: {} as never, verifier: {} as never, staffPool: null, staffVerifier: null,
   vault: new MemoryVault(), connectors: new ConnectorRegistry(new Map()), workerPool: null, llm: null, evidenceStore: {} as EvidenceStore }).controllers ?? []) as Function[];
 
-interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean; signedIn: boolean }
+interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean; signedIn: boolean; isPublic: boolean }
 
 function routes(): Route[] {
   const out: Route[] = [];
@@ -41,7 +41,7 @@ function routes(): Route[] {
       const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, fn) as number]!.toLowerCase();
       const full = `/${base}/${path}`.replace(/\/+/g, '/').replace(/^\/api\/v1/, '').replace(/:([A-Za-z]+)/g, '{$1}').replace(/(.)\/$/, '$1');
       out.push({ method, path: full, roles: Reflect.getMetadata(ROLES, fn), staff: Reflect.getMetadata(STAFF_ROLES, fn), allowStaff: classAllow,
-        signedIn: Boolean(Reflect.getMetadata(SIGNED_IN, fn)) });
+        signedIn: Boolean(Reflect.getMetadata(SIGNED_IN, fn)), isPublic: Boolean(Reflect.getMetadata(IS_PUBLIC, fn) ?? Reflect.getMetadata(IS_PUBLIC, ctl)) });
     }
   }
   return out;
@@ -64,6 +64,10 @@ describe('implementation matches the contract', () => {
     if (r.staff) {
       expect(declared).toEqual(r.staff.slice().sort());
       expect(op!.security).toEqual([{ staffBearer: [] }]);
+    } else if (r.isPublic) {
+      // Called by an outside service and authenticated by its signature (M19): no THYRON token.
+      expect(declared).toEqual(['provider_signed']);
+      expect(op!.security).toEqual([]);
     } else if (r.signedIn) {
       expect(declared).toEqual(['signed_in']);
     } else if (r.roles) {

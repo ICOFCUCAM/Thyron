@@ -5709,6 +5709,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/email-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a delivery report from the e-mail provider
+         * @description Delivered, bounced, complained, failed and the like, recorded on the queued notification e-mail (newest report wins). No THYRON token: the request is authenticated by the provider's signature over the exact bytes of the body, checked as the provider signs. FlyttMail signs with Standard Webhooks: `webhook-signature: v1,<base64 HMAC-SHA256 of "<webhook-id>.<webhook-timestamp>.<body>">` with the deployment's `whsec_` secret; a timestamp more than `FLYTTMAIL_WEBHOOK_TOLERANCE_SECONDS` (default 300) from the clock is refused, and each `webhook-id` is applied once (a retry or replay is acknowledged and not applied again). Every refusal is the same `401 notifications.signature_invalid`, also where e-mail is not configured. Events THYRON does not track (opens, clicks, domain checks) are acknowledged. At most 256 KiB.
+         */
+        post: operations["receiveEmailDeliveryReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/global/notifications": {
         parameters: {
             query?: never;
@@ -13193,6 +13213,10 @@ export interface components {
         NotificationPreferenceSavedEnvelope: {
             data: components["schemas"]["NotificationPreferenceSaved"];
             meta: components["schemas"]["Meta"];
+        };
+        /** @description The provider's event exactly as it sends it. FlyttMail (D-37): its WebhookEventPayload, `{object: "event", id, type, created_at, data}`, where `data.email_id` is its message id and `data.tags` carries `thyron_delivery`, the id of the queued e-mail. */
+        EmailDeliveryReport: {
+            [key: string]: unknown;
         };
         StaffNotificationListEnvelope: {
             data: components["schemas"]["StaffNotification"][];
@@ -27036,6 +27060,40 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    receiveEmailDeliveryReport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description The provider's event id; the same on every retry */
+                "webhook-id": string;
+                /** @description Unix seconds when this attempt was signed */
+                "webhook-timestamp": string;
+                /** @description One or two (during a secret rotation) space-separated signatures */
+                "webhook-signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailDeliveryReport"];
+            };
+        };
+        responses: {
+            /** @description Received (recorded, or acknowledged without change) */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
         };
     };
     listStaffNotifications: {

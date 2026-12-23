@@ -56,6 +56,14 @@ const ANY_MEMBER: Record<string, string> = {
 const SIGNED_IN_ROUTES = new Set(['POST /invitations/accept', 'GET /compliance/deletion-certificates']);
 /** Controllers whose every route is unauthenticated: probes outside /api/v1 with no tenant data. */
 const PUBLIC_CONTROLLERS = new Set(['HealthController']);
+/**
+ * Routes an outside service calls without a THYRON token, authenticated by
+ * its own signature, checked in the handler (M19): the e-mail provider's
+ * delivery reports. The contract declares them `provider_signed`.
+ */
+const PROVIDER_SIGNED: Record<string, string> = {
+  'POST /notifications/email-events': 'EmailEventsController',
+};
 
 const contract = parse(readFileSync(join(__dirname, '../../../../packages/contracts/openapi/thyron-api-v1.yaml'), 'utf8'));
 const shape = (p: string) => p.replace(/\{[^}]+\}/g, '{}');
@@ -120,6 +128,11 @@ describe('route guards (S-001, S-007)', () => {
   });
 
   it.each(all.map((r) => [`${r.method} ${r.path}`, r] as const))('%s has an explicit access marker', (key, r) => {
+    if (r.marker === 'public' && PROVIDER_SIGNED[key] !== undefined) {
+      expect(r.controller).toBe(PROVIDER_SIGNED[key]);
+      expect(contractRoles.get(shape(key))).toEqual(['provider_signed']);
+      return;
+    }
     if (r.marker === 'public') {
       expect(PUBLIC_CONTROLLERS.has(r.controller)).toBe(true);
       expect(r.path.startsWith('/health/')).toBe(true);
@@ -139,9 +152,12 @@ describe('route guards (S-001, S-007)', () => {
     expect(unmarked).toEqual(Object.keys(ANY_MEMBER).sort());
   });
 
-  it('@Public is used by the health probes only, and @AllowStaff only on the read-only catalogue', () => {
-    expect(all.filter((r) => r.marker === 'public').map((r) => r.controller)).toEqual(expect.arrayContaining(['HealthController']));
-    expect(new Set(all.filter((r) => r.marker === 'public').map((r) => r.controller))).toEqual(PUBLIC_CONTROLLERS);
+  it('@Public is used by the health probes and the listed provider-signed routes only, and @AllowStaff only on the read-only catalogue', () => {
+    const open = all.filter((r) => r.marker === 'public' && PROVIDER_SIGNED[`${r.method} ${r.path}`] === undefined);
+    expect(open.map((r) => r.controller)).toEqual(expect.arrayContaining(['HealthController']));
+    expect(new Set(open.map((r) => r.controller))).toEqual(PUBLIC_CONTROLLERS);
+    expect(all.filter((r) => r.marker === 'public' && PROVIDER_SIGNED[`${r.method} ${r.path}`] !== undefined).map((r) => `${r.method} ${r.path}`).sort())
+      .toEqual(Object.keys(PROVIDER_SIGNED).sort());
     const allowStaff = controllers.filter((c) => Reflect.getMetadata(ALLOW_STAFF, c)).map((c) => c.name);
     expect(allowStaff).toEqual(['CatalogueController']);
     expect(all.filter((r) => r.controller === 'CatalogueController').every((r) => r.method === 'GET')).toBe(true);

@@ -2454,6 +2454,27 @@ op('put', '/notifications/preferences/{kind}', 'setNotificationPreference', 'Cho
    desc='A mandatory kind cannot be switched off in the application (`409 notifications.mandatory`); an unknown kind is `409 notifications.kind_unknown`.')
 paths['/notifications/preferences/{kind}']['put']['parameters'] = [p if p.get('name') != 'kind' else
     {'name': 'kind', 'in': 'path', 'required': True, 'schema': {'type': 'string', 'pattern': '^[a-z][a-z_]*(\\.[a-z_]+)+$'}} for p in paths['/notifications/preferences/{kind}']['put']['parameters']]
+# Delivery reports from the deployment's e-mail provider (M19, migration 0041): signed by the provider, not a THYRON sign-in.
+S['EmailDeliveryReport'] = {'type': 'object', 'additionalProperties': True,
+    'description': 'The provider\'s event exactly as it sends it. FlyttMail (D-37): its WebhookEventPayload, `{object: "event", id, type, created_at, data}`, '
+                   'where `data.email_id` is its message id and `data.tags` carries `thyron_delivery`, the id of the queued e-mail.'}
+op('post', '/notifications/email-events', 'receiveEmailDeliveryReport', 'Receive a delivery report from the e-mail provider', 'Notifications', ['provider_signed'],
+   body='EmailDeliveryReport', status='204', ws=False, source='M19',
+   desc='Delivered, bounced, complained, failed and the like, recorded on the queued notification e-mail (newest report wins). No THYRON token: the request is '
+        'authenticated by the provider\'s signature over the exact bytes of the body, checked as the provider signs. FlyttMail signs with Standard Webhooks: '
+        '`webhook-signature: v1,<base64 HMAC-SHA256 of "<webhook-id>.<webhook-timestamp>.<body>">` with the deployment\'s `whsec_` secret; a timestamp more than '
+        '`FLYTTMAIL_WEBHOOK_TOLERANCE_SECONDS` (default 300) from the clock is refused, and each `webhook-id` is applied once (a retry or replay is acknowledged '
+        'and not applied again). Every refusal is the same `401 notifications.signature_invalid`, also where e-mail is not configured. Events THYRON does not '
+        'track (opens, clicks, domain checks) are acknowledged. At most 256 KiB.')
+_er = paths['/notifications/email-events']['post']
+_er['security'] = []
+_er['parameters'] = [{'$ref': '#/components/parameters/RequestId'},
+    {'name': 'webhook-id', 'in': 'header', 'required': True, 'schema': {'type': 'string', 'maxLength': 200}, 'description': 'The provider\'s event id; the same on every retry'},
+    {'name': 'webhook-timestamp', 'in': 'header', 'required': True, 'schema': {'type': 'string', 'pattern': '^[0-9]{1,12}$'}, 'description': 'Unix seconds when this attempt was signed'},
+    {'name': 'webhook-signature', 'in': 'header', 'required': True, 'schema': {'type': 'string', 'pattern': '^v1,[A-Za-z0-9+/=]+( v1,[A-Za-z0-9+/=]+)*$'},
+     'description': 'One or two (during a secret rotation) space-separated signatures'}]
+_er['responses'] = OrderedDict([('204', {'description': 'Received (recorded, or acknowledged without change)', 'headers': {'X-Request-Id': {'$ref': '#/components/headers/X-Request-Id'}}}),
+    ('401', {'$ref': '#/components/responses/Unauthorized'}), ('413', {'$ref': '#/components/responses/PayloadTooLarge'})])
 STAFF_ALL = ['platform_super_admin', 'platform_operator', 'national_admin', 'commercial_admin']
 op('get', '/global/notifications', 'listStaffNotifications', 'My staff notifications', 'Global', STAFF_ALL, lst=True, resp='StaffNotification', ws=False, staff=True,
    source=PO, query=[q('unread', T('bool'), 'Only unread (true) or read (false)')], desc='Dead letters, access requests and their decisions.')

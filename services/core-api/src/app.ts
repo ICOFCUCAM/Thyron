@@ -5,6 +5,7 @@ import { normaliseRequestId, REQUEST_ID_HEADER } from '@thyron/observability';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule, type AppDeps } from './app.module';
 import { browserSecurity } from './http/browser';
+import { EMAIL_EVENTS_MAX_BYTES, EMAIL_EVENTS_PATH } from './notifications/email-events.controller';
 import { NestLoggerAdapter } from './logger.provider';
 
 /** Builds the HTTP application. main.ts and the integration tests both use it. */
@@ -15,6 +16,8 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
   });
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
+  // The e-mail provider's delivery reports are signed over their exact bytes: keep them, unparsed, for that route only.
+  app.use(EMAIL_EVENTS_PATH, rawBody(EMAIL_EVENTS_MAX_BYTES));
   app.useBodyParser('json', { limit: '1mb' });
   app.enableShutdownHooks();
 
@@ -41,4 +44,27 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
   // Security headers on every response; CORS only for the configured web origins (preflights answered here).
   app.use(browserSecurity(deps.config.WEB_ALLOWED_ORIGINS));
   return app;
+}
+
+/** Reads the whole body as bytes (at most `max`) into req.rawBody; the JSON parser then leaves the request alone. */
+function rawBody(max: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'POST') return next();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let done = false;
+    req.on('data', (c: Buffer) => {
+      if (done) return;
+      size += c.length;
+      if (size > max) {
+        done = true;
+        res.status(413).type('application/problem+json').json({ type: 'about:blank', title: 'The body is larger than allowed', status: 413, code: 'request.too_large' });
+        req.resume();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => { if (done) return; done = true; (req as Request & { rawBody?: Buffer }).rawBody = Buffer.concat(chunks); req.body = {}; next(); });
+    req.on('error', (err) => { if (done) return; done = true; next(err); });
+  };
 }

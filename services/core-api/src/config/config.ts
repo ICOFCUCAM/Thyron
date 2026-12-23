@@ -267,6 +267,24 @@ const schema = z.object({
   RETENTION_INTERVAL_MS: z.coerce.number().int().min(60000).max(604800000).default(86400000),
   RETENTION_BATCH: z.coerce.number().int().min(1).max(50000).default(5000),
   NOTIFICATION_EMAIL_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  // Notification e-mail (M19, D-37). 'none' queues and sends no e-mail. 'flyttmail' is the FlyttMail adapter
+  // (src/notifications/flyttmail.ts). Its API key (FLYTTMAIL_API_KEY) and webhook signing secret
+  // (FLYTTMAIL_WEBHOOK_SECRET) are read from their own variables, server-side, and are never part of this configuration.
+  NOTIFICATION_EMAIL_PROVIDER: z.enum(['none', 'flyttmail']).default('none'),
+  // The client portal's address: the e-mail's link is this address and the notice's path.
+  NOTIFICATION_EMAIL_PORTAL_URL: z.string().url().optional(),
+  // FlyttMail's API root, without /v1; the sender on a domain verified there; the template (its id) for every kind,
+  // and optionally per kind (kind=template id, comma-separated). No default: each deployment chooses.
+  FLYTTMAIL_API_URL: z.string().url().optional(),
+  FLYTTMAIL_FROM: z.string().regex(/^(?:[^<>\r\n"]{1,200} <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/, 'must be an address or Name <address>').optional(),
+  FLYTTMAIL_TEMPLATE_ID: z.string().uuid().optional(),
+  FLYTTMAIL_TEMPLATE_IDS: z.string().default('')
+    .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
+    .pipe(z.array(z.string().regex(/^[a-z][a-z_]*(\.[a-z_]+)+=[0-9a-fA-F-]{36}$/, 'must be kind=template id pairs')).max(100))
+    .transform((pairs) => Object.fromEntries(pairs.map((p) => p.split('=') as [string, string]))),
+  FLYTTMAIL_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  // How far a webhook's timestamp may be from this clock; FlyttMail's proposed tolerance is 5 minutes.
+  FLYTTMAIL_WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
   // At shutdown (scale-down, rollout), workers stop taking new work and give work in hand this long to finish.
   WORKER_SHUTDOWN_GRACE_MS: z.coerce.number().int().min(0).max(3600000).default(25000),
   // The AI worker's own database login, a member of thyron_worker only.
@@ -335,6 +353,23 @@ const schema = z.object({
       if (u.protocol !== 'https:' && u.protocol !== 'http:') ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'must be an http(s) URL' });
       if (u.username || u.password) ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'must not carry credentials; use AI_SELF_HOSTED_TOKEN' });
       if (c.NODE_ENV === 'production' && u.protocol !== 'https:') ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'must use https in production' });
+    }
+  }
+  if (c.NOTIFICATION_EMAIL_PROVIDER === 'flyttmail') {
+    for (const k of ['FLYTTMAIL_API_URL', 'FLYTTMAIL_FROM', 'FLYTTMAIL_TEMPLATE_ID', 'NOTIFICATION_EMAIL_PORTAL_URL', 'WORKER_DATABASE_URL'] as const) {
+      if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required when NOTIFICATION_EMAIL_PROVIDER is flyttmail' });
+    }
+    if (c.THYRON_PLANE === 'control') ctx.addIssue({ code: 'custom', path: ['NOTIFICATION_EMAIL_PROVIDER'], message: 'must be none on the control plane, which sends no tenant notices' });
+    for (const k of ['FLYTTMAIL_API_URL', 'NOTIFICATION_EMAIL_PORTAL_URL'] as const) {
+      const v = c[k];
+      if (v === undefined) continue;
+      const u = new URL(v);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') ctx.addIssue({ code: 'custom', path: [k], message: 'must be an http(s) URL' });
+      if (u.username || u.password || u.search || u.hash) ctx.addIssue({ code: 'custom', path: [k], message: 'must not carry credentials, a query or a fragment' });
+      if (c.NODE_ENV === 'production' && u.protocol !== 'https:') ctx.addIssue({ code: 'custom', path: [k], message: 'must use https in production' });
+    }
+    if (c.FLYTTMAIL_API_URL !== undefined && /\/v1\/?$/.test(new URL(c.FLYTTMAIL_API_URL).pathname)) {
+      ctx.addIssue({ code: 'custom', path: ['FLYTTMAIL_API_URL'], message: 'is the API root, without /v1' });
     }
   }
   if (c.COLLECTORS_ENABLED) {
@@ -409,6 +444,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   if (r.success && r.data.AI_PROVIDER === 'self_hosted' && r.data.AI_SELF_HOSTED_AUTH === 'bearer' && !env.AI_SELF_HOSTED_TOKEN) {
     issues.push({ code: 'custom', path: ['AI_SELF_HOSTED_TOKEN'], message: 'required when AI_SELF_HOSTED_AUTH is bearer', input: undefined } as never);
+  }
+  // FlyttMail's key and webhook secret: checked for presence and form only; they never enter the configuration.
+  if (r.success && r.data.NOTIFICATION_EMAIL_PROVIDER === 'flyttmail') {
+    if (!/^fm_(live|test)_[A-Za-z0-9_-]{8,}$/.test(env.FLYTTMAIL_API_KEY ?? '')) {
+      issues.push({ code: 'custom', path: ['FLYTTMAIL_API_KEY'], message: 'required when NOTIFICATION_EMAIL_PROVIDER is flyttmail: a FlyttMail API key (fm_live_… or fm_test_…)', input: undefined } as never);
+    }
+    if (env.FLYTTMAIL_WEBHOOK_SECRET && !/^whsec_[A-Za-z0-9+/]+={0,2}$/.test(env.FLYTTMAIL_WEBHOOK_SECRET)) {
+      issues.push({ code: 'custom', path: ['FLYTTMAIL_WEBHOOK_SECRET'], message: 'must be a FlyttMail signing secret (whsec_…)', input: undefined } as never);
+    }
   }
   if (!r.success || issues.length > 0) {
     const fields = issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');

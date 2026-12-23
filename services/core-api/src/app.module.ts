@@ -63,6 +63,8 @@ import { OPERATIONS_SETTINGS, OperationsRunner } from './compliance/operations.r
 import { EVENT_SUBSCRIBERS, OutboxRelay, RELAY_POOL, RELAY_SETTINGS, type EventSubscriber } from './events/relay';
 import { EMAIL_ADAPTER, NotificationsSubscriber, type EmailAdapter } from './notifications/notifications';
 import { NotificationsController, StaffNotificationsController } from './notifications/notifications.controller';
+import { EmailEventsController } from './notifications/email-events.controller';
+import { flyttmailFromConfig } from './notifications/flyttmail';
 
 export interface AppDeps {
   config: AppConfig;
@@ -92,7 +94,7 @@ export interface AppDeps {
   relayPool?: Pool | null;
   /** Further subscribers of the relay, after the built-in notifications service (for example brokerSubscriber(adapter)). */
   eventSubscribers?: EventSubscriber[];
-  /** Notification e-mail (M18). None is built in: without an adapter, no e-mail is queued or sent. */
+  /** Notification e-mail (M18). Default: the adapter NOTIFICATION_EMAIL_PROVIDER names (M19: flyttmail), or none: then no e-mail is queued or sent. */
   emailAdapter?: EmailAdapter | null;
 }
 
@@ -104,6 +106,7 @@ export interface AppDeps {
 @Module({})
 export class AppModule {
   static register(deps: AppDeps): DynamicModule {
+    const emailAdapter = deps.emailAdapter !== undefined ? deps.emailAdapter : emailFromConfig(deps.config);
     return {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
@@ -111,7 +114,7 @@ export class AppModule {
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
         TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController,
         ContractLifecycleController, CommercialLifecycleController, OwnMentionController, NotificationsController, StaffNotificationsController,
-        PlatformOperationsController, ComplianceOperationsController],
+        PlatformOperationsController, ComplianceOperationsController, EmailEventsController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -149,11 +152,11 @@ export class AppModule {
         { provide: COMMERCIAL_LIFECYCLE_POOL, useValue: deps.commercialLifecyclePool ?? null },
         { provide: COMMERCIAL_LIFECYCLE_SETTINGS, useValue: { region: deps.config.THYRON_REGION ?? null, minSpacingSeconds: commercialLifecycleSpacingSeconds(deps.config) } },
         CommercialLifecycleRunner,
-        { provide: EMAIL_ADAPTER, useValue: deps.emailAdapter ?? null },
+        { provide: EMAIL_ADAPTER, useValue: emailAdapter },
         { provide: RELAY_POOL, useValue: deps.relayPool ?? null },
         { provide: RELAY_SETTINGS, useValue: { batch: deps.config.RELAY_BATCH, maxAttempts: deps.config.RELAY_MAX_ATTEMPTS, backoffSeconds: deps.config.RELAY_BACKOFF_SECONDS } },
         { provide: EVENT_SUBSCRIBERS, useValue: [
-          ...(deps.workerPool ? [new NotificationsSubscriber(deps.workerPool, Boolean(deps.emailAdapter), deps.logger)] : []),
+          ...(deps.workerPool ? [new NotificationsSubscriber(deps.workerPool, emailAdapter !== null, deps.logger)] : []),
           ...(deps.eventSubscribers ?? []),
         ] },
         OutboxRelay,
@@ -177,6 +180,11 @@ function collectorSettings(c: AppConfig) {
       maxBytes: c.COLLECTOR_MAX_BYTES, maxRedirects: c.COLLECTOR_MAX_REDIRECTS, allowHttp: c.COLLECTOR_ALLOW_HTTP,
       allowPrivateAddresses: c.COLLECTOR_ALLOW_PRIVATE_ADDRESSES },
   };
+}
+
+/** E-mail only where the deployment configured a provider, on a process with the workers' login (which sends and records it). */
+function emailFromConfig(c: AppConfig): EmailAdapter | null {
+  return c.NOTIFICATION_EMAIL_PROVIDER === 'flyttmail' ? flyttmailFromConfig(c) : null;
 }
 
 function vaultFromConfig(c: AppConfig): CredentialVault {

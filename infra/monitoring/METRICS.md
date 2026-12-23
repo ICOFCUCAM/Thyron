@@ -100,7 +100,9 @@ install; the name is that exporter's).
 | `thyron_scheduled_job_failures_total` | counter | `job`, `deployment_id`, `region` | emitted | As above, per failed run |
 | `thyron_notification_emails_total` | counter | `outcome` (`sent`, `failed`), `deployment_id`, `region` | emitted | Notification e-mail dispatch (M18), only where an e-mail adapter is configured |
 | `thyron_notification_emails_pending` | gauge | `deployment_id`, `region` | emitted | As above: e-mails waiting to be sent |
-| `thyron_notification_emails_failed_24h` | gauge | `deployment_id`, `region` | emitted | As above: e-mails given up after five attempts in the last 24 hours (THY-MON-45) |
+| `thyron_notification_emails_failed_24h` | gauge | `deployment_id`, `region` | emitted | As above: e-mails given up (five failed attempts, or refused by the provider) in the last 24 hours (THY-MON-45) |
+| `thyron_notification_emails_undelivered_24h` | gauge | `deployment_id`, `region` | emitted | As above: e-mails the provider reported bounced, failed, suppressed or canceled in the last 24 hours (M19, delivery reports) |
+| `thyron_notification_email_events_total` | counter | `result` (`recorded`, `duplicate`, `stale`, `unknown`, `ignored`, `refused`), `deployment_id`, `region` | emitted | Delivery reports received from the e-mail provider's signed webhooks (M19); `refused` is a request whose signature, timestamp or form failed |
 | `thyron_events_emitted_total` | counter | `event_type`, `deployment_id`, `region`, `national_environment` | emitted | Outbox relay (M18), per event delivered (`national_environment` not yet set by the relay) |
 | `thyron_audit_chain_verifications_total` | counter | `result` (`intact`, `broken`), `deployment_id`, `region`, `national_environment` | to be emitted | Daily audit-chain verification job (not built) and the compliance API's verification |
 | `thyron_audit_chain_last_verified_timestamp_seconds` | gauge | `deployment_id`, `region` | to be emitted | Daily verification job, at each complete run |

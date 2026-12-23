@@ -25,9 +25,55 @@ export interface EmailNotice {
   path: string;
 }
 
+/** What the provider answered for an accepted e-mail: its own id of the message, when it gave one. */
+export interface EmailSendResult { providerMessageId?: string | null }
+
+/**
+ * How a hand-over failed, for the queue (migration 0041): `retry` (a network
+ * error or a fault at the provider: counted, retried with back-off),
+ * `deferred` (the provider asked to wait: not counted, tried again after
+ * retryAfterSeconds) or `rejected` (refused for good: given up at once). Any
+ * other error an adapter throws is a `retry`. The message is recorded as the
+ * reason: it names the provider's answer, never the key or the message body.
+ */
+export class EmailSendError extends Error {
+  constructor(message: string, readonly outcome: 'retry' | 'deferred' | 'rejected', readonly retryAfterSeconds: number | null = null) {
+    super(message);
+    this.name = 'EmailSendError';
+  }
+}
+
+/** Delivery statuses a provider may report (notifications.email_deliveries.delivery_status). */
+export type EmailDeliveryStatus = 'sent' | 'delivered' | 'delayed' | 'uncertain' | 'bounced' | 'complained' | 'failed' | 'suppressed' | 'canceled';
+
+/** One verified report from the provider about a message. status null: an event THYRON does not track (acknowledged, not recorded). */
+export interface EmailDeliveryEvent {
+  eventId: string;
+  deliveryId: string | null;
+  providerMessageId: string | null;
+  status: EmailDeliveryStatus | null;
+  occurredAt: Date | null;
+  detail: string | null;
+}
+
+/** Why a webhook request was refused (all are answered alike, 401; the reason goes to the metrics only). */
+export class EmailEventRejected extends Error {
+  constructor(readonly reason: 'missing' | 'malformed' | 'expired' | 'signature') {
+    super(`delivery report refused: ${reason}`);
+    this.name = 'EmailEventRejected';
+  }
+}
+
+/** The receiving half of an adapter: checks a webhook request exactly as the provider signs it, and reads the report. */
+export interface EmailEventReceiver {
+  verify(headers: Record<string, string | string[] | undefined>, rawBody: Buffer, now?: Date): EmailDeliveryEvent;
+}
+
 export interface EmailAdapter {
   readonly name: string;
-  send(notice: EmailNotice): Promise<void>;
+  send(notice: EmailNotice): Promise<void | EmailSendResult>;
+  /** Present when the provider reports delivery by signed webhooks and the deployment configured the secret. */
+  readonly events?: EmailEventReceiver | null;
 }
 
 /** Kept in memory: development and tests only. */
@@ -117,23 +163,46 @@ export class NotificationsSubscriber implements EventSubscriber {
 interface EmailRow { delivery_id: string; tenant_id: string; email: string; kind: string; severity: EmailNotice['severity']; subject_type: string; subject_id: string;
   params: Record<string, unknown>; created_at: Date }
 
-/** Sends due e-mails through the adapter (retried by the database, at most five times). Returns how many were sent and failed. */
-export async function dispatchEmails(pool: Pool, adapter: EmailAdapter, limit: number, logger: Logger): Promise<{ sent: number; failed: number; pending: number; failed24h: number }> {
+/**
+ * Sends due e-mails through the adapter and records each outcome (migration
+ * 0041: sent, retried at most five times, deferred when the provider asks
+ * to wait, or rejected for good). Returns the counts and the queue's health.
+ */
+export async function dispatchEmails(pool: Pool, adapter: EmailAdapter, limit: number, logger: Logger):
+  Promise<{ sent: number; failed: number; pending: number; failed24h: number; undelivered24h: number }> {
   const due = await workerTx(pool, async (c) => (await c.query<EmailRow>('SELECT * FROM notifications.claim_emails($1)', [limit])).rows);
   let sent = 0; let failed = 0;
   for (const r of due) {
-    let error: string | null = null;
+    let outcome: 'sent' | 'retry' | 'deferred' | 'rejected' = 'sent';
+    let error: string | null = null; let retryAfter: number | null = null; let providerId: string | null = null;
     try {
-      await adapter.send({ deliveryId: r.delivery_id, tenantId: r.tenant_id, to: r.email, kind: r.kind, severity: r.severity, subjectType: r.subject_type,
+      const res = await adapter.send({ deliveryId: r.delivery_id, tenantId: r.tenant_id, to: r.email, kind: r.kind, severity: r.severity, subjectType: r.subject_type,
         subjectId: r.subject_id, params: r.params ?? {}, createdAt: r.created_at, path: noticePath(r.subject_type, r.subject_id, r.params ?? {}) });
+      providerId = (res && res.providerMessageId) || null;
       sent++;
     } catch (err) {
       failed++;
+      outcome = err instanceof EmailSendError ? err.outcome : 'retry';
+      retryAfter = err instanceof EmailSendError ? err.retryAfterSeconds : null;
       error = err instanceof Error ? err.message.slice(0, 1000) : 'failed';
-      logger.warn({ delivery_id: r.delivery_id, kind: r.kind, adapter: adapter.name }, 'notification e-mail failed');
+      logger.warn({ delivery_id: r.delivery_id, kind: r.kind, adapter: adapter.name, outcome }, 'notification e-mail failed');
     }
-    await workerTx(pool, (c) => c.query('SELECT notifications.record_email($1, $2, $3)', [r.delivery_id, error === null, error]));
+    await workerTx(pool, (c) => c.query('SELECT notifications.record_email_attempt($1, $2, $3, $4, $5, $6)',
+      [r.delivery_id, outcome, error, retryAfter, adapter.name, providerId]));
   }
-  const h = await workerTx(pool, async (c) => (await c.query<{ pending: string; failed_24h: string }>('SELECT * FROM notifications.email_health()')).rows[0]!);
-  return { sent, failed, pending: Number(h.pending), failed24h: Number(h.failed_24h) };
+  const h = await workerTx(pool, async (c) => (await c.query<{ pending: string; failed_24h: string; undelivered_24h: string }>('SELECT * FROM notifications.email_health()')).rows[0]!);
+  return { sent, failed, pending: Number(h.pending), failed24h: Number(h.failed_24h), undelivered24h: Number(h.undelivered_24h) };
+}
+
+/**
+ * Records one verified delivery report on the queued e-mail it names
+ * (migration 0041): `recorded`, `duplicate` (this provider event was
+ * already received: a retry or a replay), `stale` (older than what is
+ * recorded), `unknown` (no such e-mail of this provider) or `ignored` (an
+ * event THYRON does not track).
+ */
+export async function recordEmailEvent(pool: Pool, provider: string, e: EmailDeliveryEvent): Promise<string> {
+  if (e.status === null || e.deliveryId === null) return 'ignored';
+  return workerTx(pool, async (c) => (await c.query<{ r: string }>('SELECT notifications.record_email_event($1, $2, $3, $4, $5, $6, $7) AS r',
+    [provider, e.eventId, e.deliveryId, e.providerMessageId, e.status, e.occurredAt, e.detail])).rows[0]!.r);
 }

@@ -140,7 +140,7 @@ export class OperationsRunner implements OnModuleDestroy {
 
   /** Sends due e-mails, if an adapter is configured. */
   sendEmails() {
-    if (!this.enabled || !this.email) return Promise.resolve({ sent: 0, failed: 0, pending: 0, failed24h: 0 });
+    if (!this.enabled || !this.email) return Promise.resolve({ sent: 0, failed: 0, pending: 0, failed24h: 0, undelivered24h: 0 });
     return this.serial('email_run', async () => {
       const r = await dispatchEmails(this.pool!, this.email!, 50, this.logger);
       this.ran('email');
@@ -148,7 +148,8 @@ export class OperationsRunner implements OnModuleDestroy {
         this.metrics.counter('thyron_notification_emails_total', 'Notification e-mails handed to the adapter, by outcome', { outcome: 'sent' }).inc(r.sent);
         this.metrics.counter('thyron_notification_emails_total', 'Notification e-mails handed to the adapter, by outcome', { outcome: 'failed' }).inc(r.failed);
         this.metrics.gauge('thyron_notification_emails_pending', 'Notification e-mails waiting to be sent').set(r.pending);
-        this.metrics.gauge('thyron_notification_emails_failed_24h', 'Notification e-mails given up after five attempts in the last 24 hours (THY-MON-45)').set(r.failed24h);
+        this.metrics.gauge('thyron_notification_emails_failed_24h', 'Notification e-mails given up (five failed attempts, or refused by the provider) in the last 24 hours (THY-MON-45)').set(r.failed24h);
+        this.metrics.gauge('thyron_notification_emails_undelivered_24h', 'Notification e-mails the provider reported bounced, failed, suppressed or canceled in the last 24 hours').set(r.undelivered24h);
       }
       return r;
     });

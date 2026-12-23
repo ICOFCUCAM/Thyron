@@ -362,6 +362,7 @@ export const OPERATIONS: readonly OperationInfo[] = [
   { operationId: "changeEnvironmentStatus", method: "POST", path: "/national/environments/{environmentId}/status", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: true },
   { operationId: "listNotifications", method: "GET", path: "/notifications", idempotencyKey: "none", workspaceScoped: true, paginated: true, staff: false },
   { operationId: "markNotificationRead", method: "POST", path: "/notifications/{notificationId}/read", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },
+  { operationId: "receiveEmailDeliveryReport", method: "POST", path: "/notifications/email-events", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
   { operationId: "listNotificationPreferences", method: "GET", path: "/notifications/preferences", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
   { operationId: "setNotificationPreference", method: "PUT", path: "/notifications/preferences/{kind}", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
   { operationId: "markAllNotificationsRead", method: "POST", path: "/notifications/read-all", idempotencyKey: "none", workspaceScoped: true, paginated: false, staff: false },

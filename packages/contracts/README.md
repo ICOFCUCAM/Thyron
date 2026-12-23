@@ -21,6 +21,7 @@ Machine-readable contracts of the THYRON platform. They are the source of truth 
   - `RateLimit-*` and `Retry-After` report rate limits.
 - **Authorisation markers.**
   - `x-thyron-roles` lists the roles that may call an operation. The values are the role codes in `identity.roles`.
+    `provider_signed` marks the one operation an outside service calls without a THYRON token, authenticated by its signature instead: the e-mail provider's delivery reports (`receiveEmailDeliveryReport`, M19; `security: []`).
   - `x-thyron-module` names the licensed module the tenant needs. The values are the codes in `global.service_modules`.
   - `x-thyron-source` records where an operation comes from: source F's catalogue, source C's bodies, or an editor addition that closes a gap.
 - **Tenant.** The tenant always comes from the token, never from the path, query or body.

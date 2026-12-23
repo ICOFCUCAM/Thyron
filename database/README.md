@@ -47,6 +47,7 @@ with a test suite that proves the security rules hold in the database itself
 | `0037_threat_detection.sql` | M18 (specification 19 §3.1): detection rules as data (`intelligence.threat_rules`: whole-word keywords or a pattern, credibility threshold, sightings in a window; drafted, activated, retired, never edited), indicator origin, sightings (append-only) and hand-kept indicators with a reason for each status change, the worker's `intelligence.evaluate_threat_rules` raising indicators and alerts for topic-level tasks only, and an alert's escalation links to an incident and a case, set once |
 | `0038_platform_operations.sql` | M18 (spec 05 §4, 08, 22 §4–§5): the outbox relay (ordered per aggregate, back-off, dead letters), staff and customer notifications, just-in-time staff access grants (two people, at most 4 h), publishing suspension, data-subject requests, and the retention round with legal holds respected. |
 | `0039_language_packs_uganda.sql` | M18 (D-32): the English (Uganda) language pack; Swahili and Luganda keep their 0014 packs; Runyankore, Lusoga, Ateso and Acholi as beta packs with no interface text yet |
+| `0041_notification_email_provider.sql` | M19 (D-37, D-38): the outcome of each hand-over to the e-mail provider (sent with its message id, retried, deferred by `Retry-After` without counting, rejected for good, given up past the 23-hour idempotency window) and the delivery status its signed webhooks report, each provider event applied once (`notifications.email_provider_events`) |
 
 ## Rules the database enforces
 
