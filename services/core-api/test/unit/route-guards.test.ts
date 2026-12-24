@@ -54,6 +54,14 @@ const ANY_MEMBER: Record<string, string> = {
   'POST /calendar-feeds': 'a calendar feed for the caller, listing only what their roles see',
   'POST /calendar-feeds/{feedId}/rotate': 'rotates one of the caller\'s own feed addresses',
   'DELETE /calendar-feeds/{feedId}': 'revokes one of the caller\'s own feeds',
+  // M22 E
+  'GET /onboarding': 'the customer\'s onboarding progress (counts only); each step says whether the caller\'s roles may act on it',
+  'GET /academy/courses': 'the published courses and the caller\'s own progress (RLS: own rows only)',
+  'GET /academy/courses/{versionId}': 'a published course\'s lessons and quiz (never the answer key) and the caller\'s own progress',
+  'PUT /academy/courses/{versionId}/progress': 'the caller\'s own lesson progress (the database refuses anyone else\'s)',
+  'POST /academy/courses/{versionId}/quiz': 'the caller\'s own quiz attempt (organisation.academy_submit_quiz uses the session\'s actor)',
+  'GET /academy/certificates': 'the caller\'s own certificates',
+  'GET /academy/certificates/{certificateId}/pdf': 'one of the caller\'s own certificates',
 };
 /**
  * Routes for a person signed in to the customer identity provider with no
@@ -79,6 +87,7 @@ const PROVIDER_SIGNED: Record<string, string> = {
  */
 const CREDENTIAL_CONTROLLERS: Record<string, string> = {
   calendar_feed: 'PersonalController', share_link: 'ExternalAccessController', scim_token: 'ScimController', partner_portal: 'PartnerPortalController',
+  certificate_code: 'SuccessController',   // M22: an academy certificate's verification code, looked up in the handler
 };
 /** The public API (M21, @ApiKey): a workspace API key, never a person's token; the contract declares them `api_key`. */
 const API_KEY_CONTROLLERS = new Set(['PublicApiController']);

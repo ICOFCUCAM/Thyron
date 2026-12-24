@@ -30,6 +30,13 @@
 --     global.verify_certificate answers a verification code with the course,
 --     the holder's name and the dates only.
 --
+--   * Feature switches (D-45 leaves "Training academy and sandbox" open):
+--     the sandbox works only where the national environment switches
+--     `training_sandbox` on, and the customer track of the academy only
+--     where it switches `training_academy` on
+--     (configuration.feature_switches, national.feature_switch). Both are
+--     off by default. Certificates already issued always verify.
+--
 -- Course content is an owner decision (THYRON or partners write it, D-45);
 -- this migration ships one short course, "Getting started with THYRON", in
 -- English (published), with French and Arabic drafts marked for review.
@@ -170,6 +177,9 @@ DECLARE t uuid := security.current_tenant_id(); actor uuid := security.current_a
 BEGIN
   IF t IS NULL OR actor IS NULL OR NOT identity.actor_holds_role(t, NULL, ARRAY['tenant_owner']) THEN
     RAISE EXCEPTION 'the tenant owner opens the training sandbox' USING ERRCODE = 'insufficient_privilege', HINT = 'sandbox.not_permitted';
+  END IF;
+  IF NOT national.feature_switch(t, 'training_sandbox') THEN
+    RAISE EXCEPTION 'the training sandbox is not switched on in this country' USING ERRCODE = 'check_violation', HINT = 'sandbox.not_enabled';
   END IF;
   PERFORM organisation.check_sandbox_choice(p_language, p_time_zone);
   IF NOT EXISTS (SELECT 1 FROM organisation.organisations o WHERE o.id = p_organisation AND o.tenant_id = t) THEN
@@ -492,6 +502,9 @@ BEGIN
   IF current_user = 'thyron_app' AND NEW.user_id IS DISTINCT FROM security.current_actor_id() THEN
     RAISE EXCEPTION 'each person records their own progress' USING ERRCODE = 'insufficient_privilege', HINT = 'academy.not_permitted';
   END IF;
+  IF TG_OP = 'INSERT' AND NOT national.feature_switch(NEW.tenant_id, 'training_academy') THEN
+    RAISE EXCEPTION 'the training academy is not switched on in this country' USING ERRCODE = 'check_violation', HINT = 'academy.not_enabled';
+  END IF;
   SELECT cv.review_status, cv.lessons, c.tracks INTO v FROM global.academy_course_versions cv JOIN global.academy_courses c ON c.id = cv.course_id
    WHERE cv.id = NEW.course_version_id;
   IF v.review_status IS DISTINCT FROM 'published' OR NOT ('customer' = ANY (v.tracks)) THEN
@@ -552,6 +565,9 @@ DECLARE t uuid := security.current_tenant_id(); actor uuid := security.current_a
 BEGIN
   IF t IS NULL OR actor IS NULL OR NOT EXISTS (SELECT 1 FROM identity.memberships m WHERE m.tenant_id = t AND m.user_id = actor AND m.status = 'active') THEN
     RAISE EXCEPTION 'a quiz is taken by a member of the customer' USING ERRCODE = 'insufficient_privilege', HINT = 'academy.not_permitted';
+  END IF;
+  IF NOT national.feature_switch(t, 'training_academy') THEN
+    RAISE EXCEPTION 'the training academy is not switched on in this country' USING ERRCODE = 'check_violation', HINT = 'academy.not_enabled';
   END IF;
   SELECT * INTO p FROM organisation.academy_progress WHERE tenant_id = t AND user_id = actor AND course_version_id = p_version FOR UPDATE;
   IF p.id IS NULL THEN

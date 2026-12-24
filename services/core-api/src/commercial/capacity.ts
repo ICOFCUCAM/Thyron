@@ -50,8 +50,9 @@ export async function warnAtThreshold(c: PoolClient, res: Response | null | unde
  * routes are not a customer's API use). The limit is the licence's
  * api_requests_per_minute, else API_RATE_LIMIT_PER_MINUTE; an exhausted
  * minute answers 429 `request.rate_limited` with Retry-After. Every
- * customer request is counted, and the counts are written to
- * commercial.usage_records (api_requests) every API_USAGE_FLUSH_MS.
+ * customer request is counted (except in a training sandbox workspace, M22),
+ * and the counts are written to commercial.usage_records (api_requests)
+ * every API_USAGE_FLUSH_MS.
  */
 @Injectable()
 export class TenantRateLimitGuard implements CanActivate, OnModuleInit, OnModuleDestroy {
@@ -82,6 +83,19 @@ export class TenantRateLimitGuard implements CanActivate, OnModuleInit, OnModule
     await this.flush();
   }
 
+  private readonly sandboxes = new Map<string, { sandbox: boolean; until: number }>();
+
+  /** Whether a workspace is a training sandbox (organisation.is_sandbox_workspace), cached like the limits. A workspace never becomes one later. */
+  async isSandbox(workspaceId: string): Promise<boolean> {
+    const now = Date.now();
+    const hit = this.sandboxes.get(workspaceId);
+    if (hit && hit.until > now) return hit.sandbox;
+    const sandbox = (await this.db.transaction((c) => c.query('SELECT organisation.is_sandbox_workspace($1) AS s', [workspaceId]))).rows[0].s === true;
+    if (this.sandboxes.size > 10_000) this.sandboxes.clear();
+    this.sandboxes.set(workspaceId, { sandbox, until: now + this.cfg.API_RATE_LIMIT_CACHE_SECONDS * 1000 });
+    return sandbox;
+  }
+
   /** The tenant's limit, cached for API_RATE_LIMIT_CACHE_SECONDS. */
   async limitOf(tenantId: string): Promise<number> {
     const now = Date.now();
@@ -98,7 +112,8 @@ export class TenantRateLimitGuard implements CanActivate, OnModuleInit, OnModule
     const req = ctx.switchToHttp().getRequest<Request>();
     const tenantId = req.principal?.tenantId;
     if (req.staff || !tenantId) return true;
-    this.tally.add(tenantId);
+    // A request in the training sandbox (M22) is not the customer's billable use: rate-limited, not metered.
+    if (!(req.principal?.workspaceId && await this.isSandbox(req.principal.workspaceId))) this.tally.add(tenantId);
     if (!this.counter) return true;
     const limit = await this.limitOf(tenantId);
     const t = await this.counter.take(tenantId, limit);

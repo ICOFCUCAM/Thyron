@@ -3414,6 +3414,9 @@ op('get', '/approvals/pending', 'listPendingApprovals', 'Decisions waiting for t
    desc='Open review requests the caller may decide (not their own), with the exact version and hash. The decision is POST /content/{contentId}/approvals, '
         'which asks for a recent sign-in (step-up, `401 auth.mfa_required` with max_age).')
 
+# ---------------------------------------------------------------- M22 E: customer success and commercial (a file of its own)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m22_success.py')).read(), 'openapi_m22_success.py', 'exec'))
+
 doc = OrderedDict()
 doc['openapi'] = '3.1.0'
 doc['info'] = {

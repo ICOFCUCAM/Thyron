@@ -93,6 +93,8 @@ import { IntegrationsController } from './integrations/integrations.controller';
 import { InProcessLiveChannel, LIVE_CHANNEL, type LiveChannel } from './integrations/live';
 import { SafeHttpsTransport, type OutboundTransport } from './integrations/outbound';
 import { PARTNER_VERIFIER, PartnerPortalController, partnerVerifierFromConfig } from './integrations/partner-portal.controller';
+import { SuccessController } from './success/success.controller';
+import { SuccessStaffController } from './success/success-staff.controller';
 import { PersonalController } from './integrations/personal.controller';
 import { PublicApiController } from './integrations/public-api.controller';
 import { INTEGRATIONS_SETTINGS, IntegrationsRunner, PUSH_SENDER, pushSenderFromEnv, WEBHOOK_TRANSPORT } from './integrations/runner';
@@ -165,7 +167,8 @@ export class AppModule {
         DraftController, CommentsController, StudioController, TemplatesController, StyleGuidesController, VariantsController, MediaController,
         MediaDeliveryController, CampaignPlannerController, BestTimesController, InboxController, PendingApprovalsController,
         CollaborationController, PersonalController, ExternalAccessController, IntegrationsController, FederationController, ScimController, PublicApiController,
-        ExchangeController, PartnerPortalController],
+        ExchangeController, PartnerPortalController,
+        SuccessController, SuccessStaffController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },

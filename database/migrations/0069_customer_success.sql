@@ -285,6 +285,36 @@ $$;
 CREATE TRIGGER onboarding_skips_rules BEFORE INSERT OR DELETE ON organisation.onboarding_skips
   FOR EACH ROW EXECUTE FUNCTION organisation.check_onboarding_skip();
 
+-- What the customer has done of each onboarding step, from its own records
+-- (sandbox workspaces left out): an organisation, a second person (a member
+-- or an open invitation), a connected official account, a registered
+-- source, and an alerting saved search or an active detection rule.
+-- Counts only, whoever in the tenant asks: the wizard shows the same
+-- progress to everyone and lets each person act only where their roles do.
+CREATE FUNCTION organisation.onboarding_progress() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE t uuid := security.current_tenant_id(); was text[]; r jsonb;
+BEGIN
+  IF t IS NULL THEN RETURN NULL; END IF;
+  was := commercial.with_tenant_begin(t);
+  SELECT jsonb_build_object(
+    'organisation', EXISTS (SELECT 1 FROM organisation.organisations o WHERE o.tenant_id = t),
+    'people', (SELECT count(DISTINCT m.user_id) FROM identity.memberships m WHERE m.tenant_id = t AND m.status = 'active') > 1
+              OR EXISTS (SELECT 1 FROM identity.invitations i WHERE i.tenant_id = t AND i.status = 'pending'),
+    'accounts', EXISTS (SELECT 1 FROM accounts.social_accounts a WHERE a.tenant_id = t AND a.connection_status = 'connected'
+                          AND NOT organisation.is_sandbox_workspace(a.workspace_id)),
+    'sources', EXISTS (SELECT 1 FROM intelligence.sources s WHERE s.tenant_id = t AND NOT organisation.is_sandbox_workspace(s.workspace_id)),
+    'alert_rule', EXISTS (SELECT 1 FROM intelligence.saved_searches x WHERE x.tenant_id = t AND x.status = 'active' AND x.alert_severity IS NOT NULL
+                            AND NOT organisation.is_sandbox_workspace(x.workspace_id))
+                  OR EXISTS (SELECT 1 FROM intelligence.threat_rules x WHERE x.tenant_id = t AND x.status = 'active'
+                            AND NOT organisation.is_sandbox_workspace(x.workspace_id))) INTO r;
+  PERFORM commercial.with_tenant_end(was);
+  RETURN r;
+END
+$$;
+REVOKE ALL ON FUNCTION organisation.onboarding_progress() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION organisation.onboarding_progress() TO thyron_app;
+
 -- ======================================================================
 -- 5. Customer health (THYRON staff with commercial access)
 -- ======================================================================

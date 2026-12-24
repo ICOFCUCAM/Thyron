@@ -144,4 +144,9 @@ RESET ROLE;
 SELECT test.as_actor('thyron_app', 'b0000000-0000-0000-0000-000000000000', NULL, '22222222-0000-0000-0000-000000005501', 'tenant');
 SELECT test.ok((SELECT count(*) FROM organisation.onboarding_skips) = 0, 'another customer does not see A''s skipped steps');
 RESET ROLE;
+SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', '11111111-0000-0000-0000-000000000001', 'workspace');
+SELECT test.ok((SELECT (p ->> 'organisation')::boolean AND (p ->> 'people')::boolean AND (p ->> 'accounts')::boolean FROM organisation.onboarding_progress() p),
+  'onboarding progress comes from the records: an organisation, several people, a connected account');
+SELECT test.ok((SELECT p ?& ARRAY['organisation', 'people', 'accounts', 'sources', 'alert_rule'] FROM organisation.onboarding_progress() p), 'for each of the five steps');
+RESET ROLE;
 ROLLBACK;

@@ -19,6 +19,14 @@ INSERT INTO identity.memberships (tenant_id, user_id, workspace_id, role_code) V
   ('b0000000-0000-0000-0000-000000000000', '22222222-0000-0000-0000-000000005601', NULL, 'tenant_owner');
 
 -- ================================================================ the sandbox
+SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', NULL, '11111111-0000-0000-0000-000000005601', 'tenant');
+SELECT test.fails($$SELECT organisation.create_sandbox('a0000000-0000-0000-0000-0000000000a1', 'fr', 'Europe/Paris', 1)$$, '23514',
+  'off by default: the sandbox needs the country''s training_sandbox switch [sandbox.not_enabled]');
+SELECT test.fails($$INSERT INTO organisation.academy_progress (tenant_id, user_id, course_version_id) VALUES ('a0000000-0000-0000-0000-000000000000',
+  '11111111-0000-0000-0000-000000005601', '7a0c0000-0000-4000-8000-0000000000e1')$$, '23514', 'and the academy its training_academy switch [academy.not_enabled]');
+RESET ROLE;
+UPDATE national.environments SET configuration = configuration || '{"feature_switches": {"training_sandbox": true, "training_academy": true}}'
+ WHERE id = 'e0000000-0000-0000-0000-000000000001';
 SELECT test.as_actor('thyron_app', 'a0000000-0000-0000-0000-000000000000', NULL, '11111111-0000-0000-0000-000000000001', 'tenant');
 SELECT test.fails($$SELECT organisation.create_sandbox('a0000000-0000-0000-0000-0000000000a1', 'fr', 'Africa/Kampala', 1)$$, '42501', 'only the tenant owner opens the sandbox');
 RESET ROLE;
