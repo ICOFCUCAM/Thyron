@@ -7,6 +7,7 @@ import { useLocation, useNavigate } from 'react-router';
 import type { OperationId } from '../generated/operation-rules.js';
 import { NavigationCount } from './components.js';
 import { hitHref } from '../screens/Search.js';
+import { SandboxBanner } from '../screens/success/Sandbox.js';
 import { useLocaleControl } from './LocaleRoot.js';
 import { INTEL_OPS, INTEL_PARTS, oversightRole } from '../screens/intelligence/common.js';
 import { useSession } from './session.js';
@@ -30,6 +31,10 @@ export const SECTIONS: readonly Section[] = [
   { href: '/compliance', key: 'app.nav.compliance', op: 'listComplianceCases', match: (p) => p.startsWith('/compliance'), icon: 'compliance', shortcut: 'c', group: 'protection' },
   { href: '/ai', key: 'app.nav.ai', op: 'getAiStatus', match: (p) => p === '/ai', icon: 'ai', shortcut: 'g', group: 'account' },
   { href: '/guest', key: 'app.nav.guest', op: 'listGuestCases', match: (p) => p.startsWith('/guest'), icon: 'compliance', shortcut: 'u', group: 'protection' },
+  { href: '/onboarding', key: 'app.nav.onboarding', op: 'getOnboarding', match: (p) => p.startsWith('/onboarding'), icon: 'registrations', shortcut: 'o', group: 'account' },
+  { href: '/commercial', key: 'app.nav.commercial', op: ['listMyPilots', 'getBusinessReview', 'listBillingInvoices'], match: (p) => p.startsWith('/commercial'), icon: 'finance', shortcut: 'b', group: 'account' },
+  { href: '/academy', key: 'app.nav.academy', op: 'listAcademyCourses', match: (p) => p.startsWith('/academy'), icon: 'licence', shortcut: 'y', group: 'account' },
+  { href: '/sandbox', key: 'app.nav.sandbox', op: 'getSandbox', match: (p) => p.startsWith('/sandbox'), icon: 'structure', shortcut: 'r', group: 'account' },
   { href: '/settings', key: 'app.nav.settings', op: 'getMe', match: (p) => p.startsWith('/settings'), icon: 'settings', shortcut: 's', group: 'account' },
 ];
 
@@ -167,7 +172,7 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         {/* On a phone, tables become cards (mobile access). */}
         <TableReflowProvider value="cards">
-          <NavigationCount.Provider value={navigations}>{children}</NavigationCount.Provider>
+          <NavigationCount.Provider value={navigations}><SandboxBanner />{children}</NavigationCount.Provider>
         </TableReflowProvider>
       </AppShell>
     </div>

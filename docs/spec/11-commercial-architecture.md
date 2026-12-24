@@ -644,6 +644,15 @@ Offer controlled pilots with:
 
 A pilot should not imply that a government has committed to a national contract.
 
+**Guided pilots in the product (M22, migration 0069).** Each acceptance criterion may name a success metric from
+`global.success_metrics` (alerts triaged, median hours to triage or to an approval decision, publications, incidents
+handled, median hours to resolve an incident, active people, sources registered, connected accounts) with a numeric
+target, an owner (the customer or THYRON, by name) and a due date. Commercial administration measures them from the
+customer's own records (`POST /global/pilots/{id}/measure`, `commercial.measure_pilot`): aggregates only, over the
+pilot's period up to the due date, with training sandbox activity left out. A product-data result is never typed by a
+person; criteria without a metric stay manual. The customer sees its pilot and criteria in the client portal (never
+THYRON's decision notes or procurement route), and either side downloads the pilot review report (PDF on the M20 brand).
+
 ---
 
 # 15. Compliance, trust and responsible operations
@@ -747,6 +756,53 @@ The following decisions constitute the THYRON commercial baseline.
 | Sovereign infrastructure | Separately designed and priced |
 | Contract duration | 1, 3 and 5 years |
 | Financial planning | Conservative, base and expansion scenarios |
+
+## M22 customer success and commercial (additive, D-45)
+
+Built in M22 workstream E (migrations 0069-0071; review items 231-237, 239-241). Nothing here assumes a country,
+currency, language or time zone, and no figure is shown that the records do not hold.
+
+- **Onboarding wizard** (client portal): five steps — organisation details, people with roles, connected accounts,
+  monitoring sources, the first alert rule — each done when the customer's records show it
+  (`organisation.onboarding_progress`), each using the existing operation, resumable, and shown but not actionable to a
+  person whose roles cannot do it. A tenant owner or client administrator may skip a step (`organisation.onboarding_skips`).
+  It links into the M20 first-run checklist and replaces nothing.
+- **Training sandbox** (per customer): its own workspace, opened and reset by the tenant owner, with synthetic example
+  data generated in the language and time zone the trainer chooses (invented organisations and places only, every row
+  labelled as example data). It never publishes (a simulator answers), connects accounts, runs AI or collects, and it is
+  left out of usage records, API request metering, success measurements, the health score and business reviews. A reset
+  archives the old workspace and opens a fresh one.
+- **Training academy**: courses with versioned content per language, fixed once published, translations held for review;
+  per-person progress, quizzes graded against a key no customer role reads, certificates (PDF) with a verification code
+  that anyone holding it can check. The partner track is shown in the partner portal. The first course, "Getting started
+  with THYRON", is published in English; French and Arabic drafts are marked for review.
+- **Customer health score** (commercial administration only): adoption (35), usage (25), issues (25) and renewal
+  proximity (15), each with its inputs, rule and weight and a plain explanation; bands healthy (70+), watch (40+), at
+  risk. Renewal and expansion insights list every customer's nearest term end, use against limits and health.
+- **Quarterly business reviews** (JSON and PDF) from the customer's own records: month by month and against the previous
+  period of the same length. No benchmarks: THYRON compares a customer only with itself.
+- **Invoices per country** (`global.invoice_country_configs`): legal entity, tax identifiers, tax rules, numbering,
+  required wording and language, contract wording and language, currencies, per country or national environment.
+  Recorded as a draft, approved by a second commercial administrator who names the counsel and the accountant who
+  confirmed it, then fixed. An invoice is issued only under the approved configuration of the customer's country
+  (`billing.country_config_required`); it is numbered, taxed and snapshotted from it. There is no default country, entity
+  or tax. Uganda is recorded as an example draft, "to be confirmed by counsel and an accountant", and is not used until
+  approved.
+- **Self-service billing view** (tenant owners and contract managers): invoices with balance and standing, payments,
+  credit notes, statements and PDFs. No catalogue prices.
+
+**Feature switches (D-45 open decisions; all off by default):**
+
+| Switch | Mechanism | What it turns on |
+|---|---|---|
+| `training_sandbox` | `national.environments.configuration.feature_switches` (per national environment, `national.feature_switch`) | Opening and resetting the training sandbox |
+| `training_academy` | As above | The academy's customer track (courses, quizzes, certificates); certificates already issued always verify |
+| `ACADEMY_PARTNER_TRACK` | Deployment variable of the core API (`true`/`false`, default `false`) | The academy's partner track in the partner portal |
+| Country invoicing | An approved `global.invoice_country_configs` version per country | Issuing invoices for that country's customers |
+
+Open owner decisions: who writes courses and certificates (THYRON or partners); what sample data may show; each launch
+country's legal entity, tax and invoice rules (counsel and an accountant confirm them); whether contract signing should
+also require an approved country configuration (today only invoices do, so existing contracts are not disturbed).
 
 ## Final commercial positioning
 

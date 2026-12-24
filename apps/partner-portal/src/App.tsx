@@ -4,6 +4,7 @@ import {
 } from '@thyron/ui';
 import { directionOf, FALLBACK_LANGUAGE, resolveLocale, type ApiClient, type Auth, type LanguagePack, type LocaleContext } from '@thyron/web-core';
 import { useEffect, useMemo, useState } from 'react';
+import { PartnerAcademy } from './Academy.js';
 import { appCatalogues, appCatalogueStatus, appLanguages, languageName } from './messages/index.js';
 
 /**
@@ -11,8 +12,9 @@ import { appCatalogues, appCatalogueStatus, appLanguages, languageName } from '.
  * organisation's certifications, the countries it serves and the
  * deployments it supports. Partners sign in through their own sign-in
  * service (not the customers' and not THYRON staff's); the API reads
- * through a narrow, read-only database role. Nothing here writes, and no
- * commercial terms are shown.
+ * through a narrow, read-only database role. Nothing else here writes, and no
+ * commercial terms are shown. The academy's partner track (M22) is the one
+ * place an engineer records something: their own lessons and quiz answers.
  */
 export interface Overview {
   engineer: { id: string; display_name: string };
@@ -142,6 +144,7 @@ export function OverviewPage({ api }: { api: ApiClient }) {
         <p className="pp-muted">{t('pp.support.intro')}</p>
         <Table caption={t('pp.support')} columns={support} rows={d.support} rowKey={(s) => s.id} empty={t('pp.support.empty')} />
       </section>
+      <PartnerAcademy api={api} />
     </div>
   );
 }

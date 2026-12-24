@@ -89,3 +89,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Platform token refresh failing](token-refresh-failing.md) | `ThyronTokenRefreshFailing` | THY-MON-55 | SEV3 | platform-on-call |
 | [Webhook deliveries falling behind](webhook-backlog.md) | `ThyronWebhookBacklog` | THY-MON-58 | SEV3 | platform-on-call |
 | [Single sign-on or SCIM changes failing](identity-federation-failing.md) | `ThyronIdentityFederationFailing` | THY-MON-59 | SEV3 | platform-on-call |
+| [Invoices could not be generated](invoice-generation-failing.md) | `ThyronInvoiceGenerationFailing` | THY-MON-68 | SEV3 | commercial |
+| [Training sandbox resets failing](sandbox-reset-failing.md) | `ThyronSandboxResetFailing` | THY-MON-69 | SEV3 | platform-on-call |

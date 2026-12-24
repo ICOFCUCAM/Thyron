@@ -34,7 +34,7 @@ describe('shell', () => {
     renderApp({ routes: { ...roleRoutes('commercial_admin'), ...overviewData } });
     const nav = await screen.findByRole('navigation', { name: 'Staff console' });
     // In the side navigation's groups: platform, customers and partners, commercial.
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Customers', 'Approvers', 'Partners', 'Finance', 'Price catalogue', 'Deployment registrations', 'Renewals']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Customers', 'Approvers', 'Partners', 'Finance', 'Price catalogue', 'Deployment registrations', 'Renewals', 'Customer success', 'Invoicing by country']);
     expect(within(nav).getByRole('list', { name: 'Commercial' })).toBeTruthy();
   });
 

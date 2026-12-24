@@ -149,7 +149,7 @@ export class OrganisationController {
   async workspaces(@Req() req: Request, @CurrentPrincipal() p: Principal, @Query() q: Record<string, unknown>) {
     const { limit, after } = parsePage(q);
     const rows = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
-      `SELECT ${WS} FROM organisation.workspaces w
+      `SELECT ${WS}, organisation.is_sandbox_workspace(w.id) AS sandbox FROM organisation.workspaces w
         WHERE ($1::uuid IS NULL OR w.id > $1::uuid)
           AND ($2::boolean OR EXISTS (SELECT 1 FROM identity.memberships m WHERE m.workspace_id = w.id AND m.user_id = $3 AND m.status = 'active'))
         ORDER BY w.id LIMIT $4`, [after, p.scope === 'tenant', p.userId, limit + 1])).rows);

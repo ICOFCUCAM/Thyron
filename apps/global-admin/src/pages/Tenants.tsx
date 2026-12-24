@@ -186,6 +186,7 @@ export function TenantPage() {
           </Section>
           {can.commercial(role) && <Commercial tenant={tenant} />}
           {can.commercial(role) && <Money tenant={tenant} />}
+          {can.commercial(role) && <p><Link href={`/tenants/${tenant.id}/success`}>{t('ga.success.tenantLink')}</Link></p>}
           <TenantOperations tenant={tenant} onChanged={loaded.reload} />
         </>
       )}

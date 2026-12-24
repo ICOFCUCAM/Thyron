@@ -39,6 +39,10 @@ import { GuestCaseScreen, GuestCasesScreen } from '../screens/integrations/Guest
 import { IntegrationsScreen } from '../screens/integrations/Integrations.js';
 import { PersonalAlertsScreen } from '../screens/integrations/Personal.js';
 import { SharedBriefingPage } from '../screens/integrations/SharedBriefing.js';
+import { AcademyScreen, CourseScreen, VerifyCertificatePage } from '../screens/success/Academy.js';
+import { CommercialScreen } from '../screens/success/Commercial.js';
+import { OnboardingScreen } from '../screens/success/Onboarding.js';
+import { SandboxScreen } from '../screens/success/Sandbox.js';
 import { Loading, ProblemNotice } from './components.js';
 import { RuntimeContext, useRuntime, useStore } from './context.js';
 import { LocaleRoot } from './LocaleRoot.js';
@@ -147,6 +151,11 @@ function SignedInRoutes() {
       <Route path="/guest" element={<GuestCasesScreen />} />
       <Route path="/guest/cases/:caseId" element={<GuestCaseScreen />} />
       <Route path="/invitation" element={<InvitationScreen />} />
+      <Route path="/onboarding" element={<OnboardingScreen />} />
+      <Route path="/academy" element={<AcademyScreen />} />
+      <Route path="/academy/:versionId" element={<CourseScreen />} />
+      <Route path="/sandbox" element={<SandboxScreen />} />
+      <Route path="/commercial" element={<CommercialScreen />} />
       <Route path="*" element={<NotFoundScreen />} />
     </Routes>
   );
@@ -155,6 +164,10 @@ function SignedInRoutes() {
 function Root() {
   // A briefing shared by link (M21) is read without signing in: the secret in its address is the credential.
   if (useLocation().pathname.startsWith('/shared/')) return <Routes><Route path="/shared/:token" element={<SharedBriefingPage />} /></Routes>;
+  // A certificate is verified by its code (M22) without signing in: the code is the credential.
+  if (useLocation().pathname.startsWith('/verify-certificate')) {
+    return <Routes><Route path="/verify-certificate" element={<VerifyCertificatePage />} /><Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} /></Routes>;
+  }
   return <SignedInRoot />;
 }
 

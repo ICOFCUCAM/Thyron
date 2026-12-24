@@ -165,3 +165,22 @@
 .cp-secret:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); outline-offset: var(--thy-focus-offset); }
 .cp-prewrap { margin: var(--thy-space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cp-watermark { font-size: var(--thy-font-size-1); }
+
+/* M22 customer success: the onboarding wizard, course cards, the example-data label. */
+.cp-wizard { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--thy-space-2); min-inline-size: 0; }
+.cp-wizard__step, .cp-wizard__button { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
+.cp-wizard__button { flex: 1 1 12rem; }
+.cp-wizard__step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--thy-space-2);
+  padding: var(--thy-space-2) var(--thy-space-3); border: 1px solid var(--thy-color-border); border-radius: var(--thy-radius-1); }
+.cp-wizard__button { display: inline-flex; align-items: center; gap: var(--thy-space-2); min-block-size: 44px; padding: 0 var(--thy-space-2);
+  background: none; border: 0; color: var(--thy-color-text); font: inherit; text-align: start; cursor: pointer; border-radius: var(--thy-radius-1); }
+.cp-wizard__button:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); outline-offset: var(--thy-focus-offset); }
+.cp-wizard__button[aria-current='step'] { font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
+.cp-wizard__number { display: inline-grid; place-items: center; inline-size: 1.75em; block-size: 1.75em; border-radius: 50%;
+  border: 1px solid currentColor; font-variant-numeric: tabular-nums; }
+.cp-wizard__step[data-state='done'] .cp-wizard__number { background: var(--thy-tone-success-bg); color: var(--thy-tone-success-fg); }
+.cp-cards h3 { margin: 0; font-size: var(--thy-font-size-3); }
+.cp-example { border-inline-start-color: var(--thy-tone-warning-fg); background: var(--thy-tone-warning-bg); color: var(--thy-tone-warning-fg); font-weight: 600; }
+.cp-sandbox-banner { margin-block-end: var(--thy-space-3); }
+section[tabindex='-1']:focus { outline: none; }
+section[tabindex='-1']:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); }

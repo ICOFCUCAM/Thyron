@@ -92,6 +92,13 @@ Alerts added with the multi-region control plane and queue-based autoscaling (M1
 | THY-MON-34 | More than half of a collector type's runs in a national environment failed in the last hour, at least three, for 30 min (M17) | SEV3 | Integration engineering |
 | THY-MON-35 | A public-information collector was refused (robots.txt, terms, egress policy, limits or the source itself) in the last hour (M17) | Notice | Compliance |
 
+Alerts added with customer success and commercial (M22 workstream E; rule file `infra/monitoring/rules/customer-success.yaml`, runbooks in `docs/runbooks`):
+
+| Alert ID | Condition | Severity | Routed to |
+|---|---|---|---|
+| THY-MON-68 | An invoice could not be generated in the last hour: no approved country configuration, a currency it does not allow, or an unexpected failure (`thyron_invoice_generation_failures_total`) | SEV3 | Commercial administration |
+| THY-MON-69 | A training sandbox reset failed with a server error in the last hour (`thyron_sandbox_reset_failures_total`) | SEV3 | On-call engineer |
+
 ---
 
 ## 4. On-call
@@ -206,6 +213,16 @@ Aligned with the managed-services catalogue in source E §8. Staffing figures ar
 Managed services are separately contracted, with clear responsibility for content, account ownership, approvals and publishing (source C). THYRON staff acting for a customer use the customer's workspace with their own named accounts; every action is attributed to them in the audit trail.
 
 ---
+
+### 9.1 Customer success operations (M22)
+
+Commercial administration runs the guided pilot (criteria measured from product data, the pilot review report), reads
+each customer's health score and the renewal and expansion insights, and prepares quarterly business reviews from the
+customer's own records; each read of a customer's figures is in the staff audit trail. Customers train in their own
+training sandbox (example data only; never published, metered or billed) and in the academy. Invoices are issued only
+under a country's approved invoicing configuration, approved by a second person on the word of counsel and an
+accountant; a failure to issue one raises THY-MON-68.
+
 
 ## 10. RACI
 

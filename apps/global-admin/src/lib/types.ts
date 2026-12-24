@@ -74,3 +74,10 @@ export type AiAgent = S['AiAgent'];
 export type AiTaskType = S['AiTaskType'];
 export type PlatformRateLimit = S['PlatformRateLimit'];
 export type TenantDeletion = S['TenantDeletion'];
+
+// M22 customer success and commercial (workstream E).
+export type CustomerHealth = S['CustomerHealth'];
+export type RenewalInsight = S['RenewalInsight'];
+export type BusinessReview = S['BusinessReview'];
+export type PilotCriterion = S['PilotCriterion'];
+export type InvoiceCountryConfig = S['InvoiceCountryConfig'];

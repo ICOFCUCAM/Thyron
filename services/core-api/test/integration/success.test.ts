@@ -47,13 +47,13 @@ describe('the onboarding wizard', () => {
     const r = (await http().get('/api/v1/onboarding').set(as(await owner())).expect(200)).body.data;
     expect(r.steps.map((s: { code: string }) => s.code)).toEqual(['organisation', 'people', 'accounts', 'sources', 'alert_rule']);
     expect(r.steps.find((s: { code: string }) => s.code === 'organisation')).toMatchObject({ done: true, allowed: true });
-    expect(r.steps.find((s: { code: string }) => s.code === 'alert_rule')).toMatchObject({ allowed: false });   // analysts and investigators set alert rules
+    expect(r.steps.find((s: { code: string }) => s.code === 'alert_rule')).toMatchObject({ allowed: true, href: '/search' });   // the roles createSavedSearch allows
     const skipped = (await http().put('/api/v1/onboarding/skips/sources').set(as(await owner())).expect(200)).body.data;
     expect(skipped.steps.find((s: { code: string }) => s.code === 'sources')).toMatchObject({ skipped: true });
     expect((await http().put('/api/v1/onboarding/skips/sources').set(as(await creator(), W_A1)).expect(403)).body.code).toBe('auth.role_required');
     const viewer = (await http().get('/api/v1/onboarding').set(as(await creator(), W_A1)).expect(200)).body.data;
     expect(viewer.can_skip).toBe(false);
-    expect(viewer.steps.every((s: { allowed: boolean }) => !s.allowed)).toBe(true);
+    expect(viewer.steps.filter((s: { allowed: boolean }) => s.allowed).map((s: { code: string }) => s.code)).toEqual(['alert_rule']);
     await http().delete('/api/v1/onboarding/skips/sources').set(as(await owner())).expect(200);
     expect(await audit('organisation.onboarding.step_skipped')).toEqual([{ details: { step: 'sources' } }]);
   });

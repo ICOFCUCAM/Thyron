@@ -18,6 +18,9 @@ def pdf_response(path, method='get', desc='The PDF, as an attachment, on the THY
 SUCCESS_METRICS = ('alerts_triaged', 'alert_triage_hours_median', 'approval_hours_median', 'publications', 'incidents_handled',
                    'incident_resolution_hours_median', 'active_people', 'sources_registered', 'connected_accounts')
 
+# The workspace list says which workspace is the training sandbox, so every portal can label its example data (review item 233).
+S['Workspace']['properties']['sandbox'] = RO(T('bool', description='The training sandbox: example data only (listed by GET /workspaces)'))
+
 # ------------------------------------------------ pilot criteria: metric, target, owner and due date (review item 231)
 S['PilotCriterion']['properties'].update({
     'metric': NUL(E(*SUCCESS_METRICS, description='A success metric measured from the customer\'s records (global.success_metrics)')),
@@ -164,7 +167,7 @@ S['SandboxSimulationCreate'] = obj({'asset_id': T('uuid', description='Content o
 S['SandboxSimulation'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'asset_id': T('uuid'), 'simulator': T('text'), 'simulated_post': T('text'),
     'simulated_at': T('ts'), 'simulated': {'type': 'boolean', 'const': True}, 'published': {'type': 'boolean', 'const': False}},
     ['id', 'asset_id', 'simulated_post', 'simulated', 'published'])
-SBX_DESC = ('Off unless the national environment switches `training_sandbox` on (422 `sandbox.not_enabled`). A workspace of its own holding invented example '
+SBX_DESC = ('Off unless the national environment switches `training_sandbox` on (409 `sandbox.not_enabled`). A workspace of its own holding invented example '
             'data, labelled as such; it never publishes, connects accounts, runs AI or collects, and is left out of usage, measurements and billing.')
 op('get', '/sandbox', 'getSandbox', 'The training sandbox', 'Organisation', ['tenant_owner', 'client_admin'], resp='SandboxState', ws=False, source=M22E, desc=SBX_DESC)
 op('post', '/sandbox', 'createSandbox', 'Open the training sandbox with example data', 'Organisation', ['tenant_owner'], body='SandboxCreate', resp='SandboxState',

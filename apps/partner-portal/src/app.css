@@ -14,3 +14,8 @@
 .pp-list { margin: 0; padding-inline-start: var(--thy-space-4); display: grid; gap: var(--thy-space-1); }
 .pp-muted { margin: 0; color: var(--thy-color-text-muted); }
 @media (max-width: 40rem) { .pp-header, .pp-main { padding: var(--thy-space-3); } }
+
+/* M22: the academy's partner track. */
+.pp-course { display: grid; gap: var(--thy-space-2); padding-block: var(--thy-space-3); border-block-start: 1px solid var(--thy-color-border); }
+.pp-course h3, .pp-course h4 { margin: 0; }
+.pp-prewrap { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

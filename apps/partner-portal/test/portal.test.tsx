@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createApiClient, compareCatalogues, type Auth, type AuthState } from '@thyron/web-core';
 import axe from 'axe-core';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -50,14 +51,45 @@ describe('the partner portal', () => {
   });
 
   it('shows the partner’s certifications, countries and supported deployments, read with the partner token', async () => {
-    const a = api(() => ({ status: 200, body: { data: OVERVIEW, meta } }));
+    // The academy's partner track is off in this deployment: the API answers 404 and nothing of it is shown.
+    const a = api((path) => (path === '/partner-portal/academy' ? { status: 404, body: { type: 'about:blank', title: 'Not found', status: 404, code: 'request.not_found', request_id: 'r3' } }
+      : { status: 200, body: { data: OVERVIEW, meta } }));
     render(<App auth={fakeAuth('signed_in')} api={a.client} languages={['en']} />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Accra Integration Ltd' })).toBeTruthy();
     const certs = screen.getByRole('table', { name: 'Certifications' });
     expect(within(certs).getByText('Professional')).toBeTruthy();
     expect(within(certs).getByText('You')).toBeTruthy();
     expect(within(screen.getByRole('table', { name: 'Deployments you support' })).getByText('Ministry of Information')).toBeTruthy();
-    expect(a.seen).toEqual([{ path: '/partner-portal/overview', auth: 'Bearer partner-token' }]);
+    await waitFor(() => expect(a.seen.map((x) => x.path).sort()).toEqual(['/partner-portal/academy', '/partner-portal/overview']));
+    expect(a.seen.every((x) => x.auth === 'Bearer partner-token')).toBe(true);
+    expect(screen.queryByRole('heading', { name: /Academy/ })).toBeNull();
+    expect(await serious()).toEqual([]);
+  });
+
+  it('where the deployment switches the partner track on, the engineer takes a course and passes its quiz', async () => {
+    const course = { version_id: 'v1', code: 'getting_started', version: 1, language: 'en', title: 'Getting started with THYRON', summary: 'The basics.', estimated_minutes: 30, pass_mark_pct: 80,
+      lessons: [{ id: 'l1', title: 'Your workspace', body: 'Text.' }], quiz: [{ id: 'q1', question: 'Who approves?', options: ['A reviewer', 'Nobody'] }], completed_lessons: [], completed_at: null };
+    const posted: { path: string; body: unknown }[] = [];
+    const seen: string[] = [];
+    const fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const req = new Request(input, init);
+      const path = new URL(req.url).pathname.replace(/^\/api\/v1/, '');
+      seen.push(path);
+      if (req.method === 'POST') posted.push({ path, body: JSON.parse(await req.text()) });
+      const data = path === '/partner-portal/overview' ? OVERVIEW : path === '/partner-portal/academy' ? { courses: [course], certificates: [] }
+        : path.endsWith('/lessons') ? { completed_lessons: ['l1'] } : { score_pct: 100, passed: true, questions: { q1: true }, lessons_complete: true, certificate_id: 'x', verification_code: 'THY-ABCD-EFGH-JKLM' };
+      return new Response(JSON.stringify({ data, meta }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const client = createApiClient({ baseUrl: 'https://api.test/api/v1', getAccessToken: async () => 'partner-token', fetch: fetch as typeof globalThis.fetch, retry: { attempts: 1 } });
+    const user = userEvent.setup();
+    render(<App auth={fakeAuth('signed_in')} api={client} languages={['en']} />);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Academy: partner track' })).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: 'I have completed “Your workspace”' }));
+    await waitFor(() => expect(posted[0]).toEqual({ path: '/partner-portal/academy/courses/v1/lessons', body: { lesson_id: 'l1' } }));
+    await user.click(screen.getByRole('radio', { name: 'A reviewer' }));
+    await user.click(screen.getByRole('button', { name: 'Submit my answers' }));
+    expect(await screen.findByText(/Passed with 100 %/)).toBeTruthy();
+    expect(posted[1]).toEqual({ path: '/partner-portal/academy/courses/v1/quiz', body: { answers: { q1: 0 } } });
     expect(await serious()).toEqual([]);
   });
 

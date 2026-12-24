@@ -18,6 +18,9 @@ import { PriceCatalogue, PriceCatalogueVersionPage } from '../pages/PriceCatalog
 import { PartnerPage, Partners } from '../pages/Partners.js';
 import { RegistrationPage, Registrations } from '../pages/Registrations.js';
 import { Renewals } from '../pages/Renewals.js';
+import { Insights } from '../pages/success/Insights.js';
+import { Invoicing } from '../pages/success/Invoicing.js';
+import { TenantSuccessPage } from '../pages/success/TenantSuccess.js';
 import { SupportArrangementPage, SupportArrangements } from '../pages/SupportArrangements.js';
 import { Registries } from '../pages/Registries.js';
 import { ContractPage } from '../pages/tenant/ContractLifecycle.js';
@@ -155,6 +158,7 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/tenants" element={<Tenants />} />
               <Route path="/tenants/:tenantId" element={<TenantPage />} />
               <Route path="/tenants/:tenantId/contracts/:contractId" element={<ContractPage />} />
+              <Route path="/tenants/:tenantId/success" element={<TenantSuccessPage />} />
               <Route path="/renewals" element={<Renewals />} />
               <Route path="/approvers" element={<Approvers />} />
               <Route path="/identity-providers" element={<IdentityProviders />} />
@@ -170,6 +174,8 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/operations" element={<Operations />} />
               <Route path="/controls" element={<Controls />} />
               <Route path="/ai" element={<AiControls />} />
+              <Route path="/success" element={<Insights />} />
+              <Route path="/invoicing" element={<Invoicing />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </ErrorBoundary>

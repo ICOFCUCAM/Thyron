@@ -33943,7 +33943,7 @@ paths:
     get:
       operationId: getSandbox
       summary: The training sandbox
-      description: Off unless the national environment switches `training_sandbox` on (422 `sandbox.not_enabled`). A workspace of its own holding
+      description: Off unless the national environment switches `training_sandbox` on (409 `sandbox.not_enabled`). A workspace of its own holding
         invented example data, labelled as such; it never publishes, connects accounts, runs AI or collects, and is left out of usage, measurements
         and billing.
       tags:
@@ -33983,7 +33983,7 @@ paths:
     post:
       operationId: createSandbox
       summary: Open the training sandbox with example data
-      description: Off unless the national environment switches `training_sandbox` on (422 `sandbox.not_enabled`). A workspace of its own holding
+      description: Off unless the national environment switches `training_sandbox` on (409 `sandbox.not_enabled`). A workspace of its own holding
         invented example data, labelled as such; it never publishes, connects accounts, runs AI or collects, and is left out of usage, measurements
         and billing.
       tags:
@@ -36333,6 +36333,10 @@ components:
         created_at:
           type: string
           format: date-time
+          readOnly: true
+        sandbox:
+          type: boolean
+          description: 'The training sandbox: example data only (listed by GET /workspaces)'
           readOnly: true
       required:
       - id

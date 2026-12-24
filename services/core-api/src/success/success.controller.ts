@@ -27,11 +27,13 @@ const tenantCtx = (p: Principal): DbContext => ({ tenantId: p.tenantId, workspac
 
 /** The wizard's five steps, in order, and who may act on each (the roles of the operations it links to). */
 export const ONBOARDING_STEPS = [
-  { code: 'organisation', operation: 'createOrganisation', roles: ['tenant_owner'], href: '/settings/organisation' },
-  { code: 'people', operation: 'inviteMember', roles: ['tenant_owner', 'client_admin'], href: '/settings/people' },
+  { code: 'organisation', operation: 'createOrganisation', roles: ['tenant_owner'], href: '/onboarding?step=organisation' },
+  { code: 'people', operation: 'inviteMember', roles: ['tenant_owner', 'client_admin'], href: '/onboarding?step=people' },
   { code: 'accounts', operation: 'connectAccount', roles: ['tenant_owner', 'client_admin'], href: '/accounts' },
   { code: 'sources', operation: 'registerSource', roles: ['tenant_owner', 'client_admin'], href: '/intelligence/sources' },
-  { code: 'alert_rule', operation: 'createSavedSearch', roles: ['analyst', 'case_investigator'], href: '/intelligence/search' },
+  { code: 'alert_rule', operation: 'createSavedSearch', href: '/search',
+    roles: ['analyst', 'auditor', 'case_investigator', 'client_admin', 'compliance_officer', 'content_creator', 'editorial_manager', 'evidence_custodian', 'incident_coordinator',
+      'publishing_operator', 'tenant_owner'] },
 ] as const;
 type StepCode = typeof ONBOARDING_STEPS[number]['code'];
 
