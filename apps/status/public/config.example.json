@@ -1,0 +1,4 @@
+{
+  "feedUrl": "https://status.example.invalid/feed.json",
+  "apiBaseUrl": "https://api.example.invalid/api/v1"
+}

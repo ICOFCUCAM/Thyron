@@ -18,6 +18,7 @@
     "services/hybrid-link",
     "apps/global-admin",
     "apps/partner-portal",
+    "apps/status",
     "apps/web"
   ],
   "scripts": {
