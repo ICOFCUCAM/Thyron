@@ -1,0 +1,36 @@
+# THYRON customer success and commercial (M22 workstream E, migrations 0069-0071):
+# invoices that could not be generated (no approved country configuration, a
+# currency the configuration does not allow, or an unexpected failure) and
+# training sandbox resets that failed. services/core-api/src/success.
+groups:
+  - name: thyron-customer-success-alerts
+    rules:
+      - alert: ThyronInvoiceGenerationFailing
+        expr: |
+          sum by (deployment_id, reason) (increase(thyron_invoice_generation_failures_total[1h])) > 0
+        for: 5m
+        labels:
+          severity: sev3
+          page: "false"
+          team: commercial
+          alert_id: THY-MON-68
+          scope: deployment
+        annotations:
+          summary: "Invoices could not be generated ({{ $labels.reason }}) in {{ $labels.deployment_id }}"
+          description: "An invoice could not be issued in the last hour: the customer's country has no approved invoicing configuration (country_config_missing), the invoice's currency is not one the configuration allows (currency_not_configured), or the issue failed unexpectedly. The invoice was not written, so nothing is wrong on the customer's account, but billing is late until it is issued. THYRON never falls back to a default country or tax."
+          runbook_url: docs/runbooks/invoice-generation-failing.md
+
+      - alert: ThyronSandboxResetFailing
+        expr: |
+          sum by (deployment_id) (increase(thyron_sandbox_reset_failures_total[1h])) > 0
+        for: 5m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-69
+          scope: deployment
+        annotations:
+          summary: "Training sandbox resets failing in {{ $labels.deployment_id }}"
+          description: "A customer's training sandbox could not be reset in the last hour for a reason the customer could not correct. The reset is one transaction: the old sandbox stays as it was, and no real data is touched; trainers cannot start a fresh session until it works."
+          runbook_url: docs/runbooks/sandbox-reset-failing.md

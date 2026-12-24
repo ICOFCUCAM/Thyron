@@ -34590,6 +34590,1780 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /global/pilots/{pilotId}/measure:
+    post:
+      operationId: measurePilot
+      summary: Measure a pilot's criteria from product data
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: |-
+        Every criterion that names a success metric is measured from the customer's own records over the pilot's period, up to its due date (training sandbox activity left out), and marked met or not met against its target. Criteria without data stay unmeasured; manual criteria are untouched.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: pilotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotMeasuredEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/pilots/{pilotId}/report:
+    get:
+      operationId: getPilotReport
+      summary: The pilot review report (PDF)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: pilotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        description: 'Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request''s'
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /commercial/pilots:
+    get:
+      operationId: listMyPilots
+      summary: My organisation's pilots and their success criteria
+      description: The criteria with their metric, target, owner, due date and measured result, as tracked in the staff console.
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      - client_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyPilotListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /commercial/pilots/{pilotId}/report:
+    get:
+      operationId: getMyPilotReport
+      summary: The pilot review report (PDF)
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      - client_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: pilotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        description: 'Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request''s'
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /onboarding:
+    get:
+      operationId: getOnboarding
+      summary: Onboarding progress
+      description: Five steps (organisation, people with roles, connected accounts, monitoring sources, the first alert rule), each done when
+        the customer's records show it (training sandbox left out). The wizard resumes at the first open step the caller may do.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /onboarding/skips/{stepCode}:
+    put:
+      operationId: skipOnboardingStep
+      summary: Skip an onboarding step
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: stepCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z_]{1,40}$
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: resumeOnboardingStep
+      summary: Bring a skipped step back
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: stepCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z_]{1,40}$
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /commercial/business-review:
+    get:
+      operationId: getBusinessReview
+      summary: Business review from my organisation's records
+      description: Month by month and against the previous period of the same length; training sandbox activity left out.
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      - client_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First day of the period
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Day after the last day (exclusive); at most 400 days after from
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessReviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /commercial/business-review/pdf:
+    get:
+      operationId: getBusinessReviewPdf
+      summary: Business review (PDF)
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      - client_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First day of the period
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Day after the last day (exclusive); at most 400 days after from
+      - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        description: 'Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request''s'
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/business-review:
+    get:
+      operationId: getTenantBusinessReview
+      summary: A customer's business review
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: |-
+        The same figures the customer sees; audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First day of the period
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Day after the last day (exclusive); at most 400 days after from
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessReviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/business-review/pdf:
+    get:
+      operationId: getTenantBusinessReviewPdf
+      summary: A customer's business review (PDF)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First day of the period
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Day after the last day (exclusive); at most 400 days after from
+      - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        description: 'Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request''s'
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/renewal-insights:
+    get:
+      operationId: listRenewalInsights
+      summary: Renewal and expansion insights
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: |-
+        Every customer not offboarded: its nearest term end, open renewal alerts, use against limits and health; from the records only. Audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalInsightListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/tenants/{tenantId}/health:
+    get:
+      operationId: getCustomerHealth
+      summary: A customer's health score, explained
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: |-
+        Adoption, usage, issues and renewal proximity; visible to commercial administration only. Audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerHealthEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/invoice-country-configs:
+    get:
+      operationId: listInvoiceCountryConfigs
+      summary: Invoicing configurations per country
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: |-
+        There is no default country or tax: an invoice is issued only under the approved configuration of the customer's country (422 refusals otherwise, `billing.country_config_required`).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceCountryConfigListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordInvoiceCountryConfig
+      summary: Record a country's invoicing configuration
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: |-
+        Recorded as a draft, the next version for its country.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCountryConfigCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceCountryConfigEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/invoice-country-configs/{configId}/approval:
+    post:
+      operationId: approveInvoiceCountryConfig
+      summary: Approve a country's invoicing configuration
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: |-
+        By someone other than who recorded it, naming the counsel and the accountant who confirmed it; the approved version is then fixed and the previous one retired (its counter carried forward). Emits `billing.country_config.approved`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: configId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCountryConfigApproval'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceCountryConfigEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/invoices/{invoiceId}/pdf:
+    get:
+      operationId: getInvoicePdf
+      summary: An invoice (PDF)
+      tags:
+      - Global
+      x-thyron-roles:
+      - commercial_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /billing/invoices:
+    get:
+      operationId: listBillingInvoices
+      summary: My organisation's invoices
+      description: 'Tenant owners and contract managers: invoices with their balance and standing, as issued under the country''s configuration.'
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingInvoiceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /billing/invoices/{invoiceId}/pdf:
+    get:
+      operationId: getBillingInvoicePdf
+      summary: An invoice (PDF)
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /billing/payments:
+    get:
+      operationId: listBillingPayments
+      summary: Payments and credit notes
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingPaymentsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /billing/statement:
+    get:
+      operationId: getBillingStatement
+      summary: Statement of account
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First day of the period
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Day after the last day (exclusive); at most 400 days after from
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingStatementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /billing/statement/pdf:
+    get:
+      operationId: getBillingStatementPdf
+      summary: Statement of account (PDF)
+      tags:
+      - Commercial
+      x-thyron-roles:
+      - tenant_owner
+      - contract_manager
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First day of the period
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Day after the last day (exclusive); at most 400 days after from
+      - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        description: 'Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request''s'
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /sandbox:
+    get:
+      operationId: getSandbox
+      summary: The training sandbox
+      description: Off unless the national environment switches `training_sandbox` on (409 `sandbox.not_enabled`). A workspace of its own holding
+        invented example data, labelled as such; it never publishes, connects accounts, runs AI or collects, and is left out of usage, measurements
+        and billing.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SandboxStateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createSandbox
+      summary: Open the training sandbox with example data
+      description: Off unless the national environment switches `training_sandbox` on (409 `sandbox.not_enabled`). A workspace of its own holding
+        invented example data, labelled as such; it never publishes, connects accounts, runs AI or collects, and is left out of usage, measurements
+        and billing.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SandboxCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SandboxStateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /sandbox/reset:
+    post:
+      operationId: resetSandbox
+      summary: Reset the training sandbox
+      description: The old sandbox workspace is archived (never deleted) and a fresh one opened with new example data.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SandboxReset'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SandboxStateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /sandbox/simulations:
+    post:
+      operationId: simulateSandboxPublication
+      summary: Simulate publishing sandbox content
+      description: 'Nothing reaches a platform: the simulator answers with an invented post identifier.'
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - publishing_operator
+      - editorial_manager
+      - content_creator
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SandboxSimulationCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SandboxSimulationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /academy/courses:
+    get:
+      operationId: listAcademyCourses
+      summary: Academy courses and my progress
+      description: Off unless the national environment switches `training_academy` on. Published course versions of the customer track only.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademyCatalogueEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /academy/courses/{versionId}:
+    get:
+      operationId: getAcademyCourse
+      summary: A course's lessons and quiz
+      description: Off unless the national environment switches `training_academy` on. Published course versions of the customer track only.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademyCourseDetailEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /academy/courses/{versionId}/progress:
+    put:
+      operationId: setAcademyProgress
+      summary: Record the lessons I completed
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcademyProgressSet'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademyProgressEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /academy/courses/{versionId}/quiz:
+    post:
+      operationId: submitAcademyQuiz
+      summary: Answer the course quiz
+      description: Graded against a key no customer role can read. A pass after every lesson issues a certificate with a verification code.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcademyQuizAnswers'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademyQuizResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /academy/certificates:
+    get:
+      operationId: listAcademyCertificates
+      summary: My certificates
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademyCertificateListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /academy/certificates/{certificateId}/pdf:
+    get:
+      operationId: getAcademyCertificatePdf
+      summary: A certificate (PDF)
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /academy/certificate-verification/{token}:
+    get:
+      operationId: verifyCertificate
+      summary: Verify a certificate by its code
+      description: '`token` is the verification code printed on the certificate (THY-XXXX-XXXX-XXXX). The code is the credential: anyone holding
+        it learns the course, the holder''s name and the dates; an unknown code answers 404.'
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^THY-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}$
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateVerificationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-thyron-credential: certificate_code
+      security: []
+  /partner-portal/academy:
+    get:
+      operationId: getPartnerAcademy
+      summary: 'The partner track: courses, progress and certificates'
+      description: Off (404) unless the deployment sets ACADEMY_PARTNER_TRACK=true; the certified partner engineer signed in through the partner
+        identity provider.
+      tags:
+      - Partners
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerAcademyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-thyron-credential: partner_portal
+      security:
+      - partnerBearer: []
+  /partner-portal/academy/courses/{versionId}/lessons:
+    post:
+      operationId: completePartnerLesson
+      summary: Mark a lesson done
+      description: Off (404) unless the deployment sets ACADEMY_PARTNER_TRACK=true; the certified partner engineer signed in through the partner
+        identity provider.
+      tags:
+      - Partners
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerLessonDone'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerLessonsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-thyron-credential: partner_portal
+      security:
+      - partnerBearer: []
+  /partner-portal/academy/courses/{versionId}/quiz:
+    post:
+      operationId: submitPartnerQuiz
+      summary: Answer the course quiz
+      description: Off (404) unless the deployment sets ACADEMY_PARTNER_TRACK=true; the certified partner engineer signed in through the partner
+        identity provider.
+      tags:
+      - Partners
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcademyQuizAnswers'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademyQuizResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-thyron-credential: partner_portal
+      security:
+      - partnerBearer: []
+  /partner-portal/academy/certificates/{certificateId}/pdf:
+    get:
+      operationId: getPartnerCertificatePdf
+      summary: A partner certificate (PDF)
+      description: Off (404) unless the deployment sets ACADEMY_PARTNER_TRACK=true; the certified partner engineer signed in through the partner
+        identity provider.
+      tags:
+      - Partners
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M22 E (migrations 0069-0071; review items 231-237, 239-241)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: certificateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The PDF, as an attachment, on the THYRON brand
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-thyron-credential: partner_portal
+      security:
+      - partnerBearer: []
 components:
   securitySchemes:
     bearerAuth:
@@ -36279,6 +38053,10 @@ components:
         created_at:
           type: string
           format: date-time
+          readOnly: true
+        sandbox:
+          type: boolean
+          description: 'The training sandbox: example data only (listed by GET /workspaces)'
           readOnly: true
       required:
       - id
@@ -56860,6 +58638,56 @@ components:
           - string
           - 'null'
           format: date-time
+        metric:
+          type:
+          - string
+          - 'null'
+          enum:
+          - alerts_triaged
+          - alert_triage_hours_median
+          - approval_hours_median
+          - publications
+          - incidents_handled
+          - incident_resolution_hours_median
+          - active_people
+          - sources_registered
+          - connected_accounts
+          - null
+          description: A success metric measured from the customer's records (global.success_metrics)
+        target_value:
+          type:
+          - number
+          - 'null'
+        owner_party:
+          type:
+          - string
+          - 'null'
+          enum:
+          - customer
+          - thyron
+          - null
+        owner_name:
+          type:
+          - string
+          - 'null'
+        due_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        measured_value:
+          type:
+          - number
+          - 'null'
+        measured_from:
+          type:
+          - string
+          - 'null'
+          enum:
+          - product_data
+          - manual
+          - null
+          description: Measured from the records, or recorded by THYRON
       required:
       - id
       - criterion
@@ -56881,6 +58709,47 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        metric:
+          type:
+          - string
+          - 'null'
+          enum:
+          - alerts_triaged
+          - alert_triage_hours_median
+          - approval_hours_median
+          - publications
+          - incidents_handled
+          - incident_resolution_hours_median
+          - active_people
+          - sources_registered
+          - connected_accounts
+          - null
+        target_value:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          description: Required with a metric
+        owner_party:
+          type:
+          - string
+          - 'null'
+          enum:
+          - customer
+          - thyron
+          - null
+        owner_name:
+          type:
+          - string
+          - 'null'
+          minLength: 2
+          maxLength: 200
+          description: With owner_party
+        due_on:
+          type:
+          - string
+          - 'null'
+          format: date
       required:
       - criterion
       - measure
@@ -64694,6 +66563,1799 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PendingApproval'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PilotMeasured:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+          description: A pilot contract
+        use_cases:
+          type: array
+          items:
+            type: string
+        data_access_limits:
+          type: string
+        modules:
+          type: array
+          items:
+            type: string
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        evaluator:
+          type:
+          - string
+          - 'null'
+        independent_evaluation:
+          type: boolean
+        procurement_route:
+          type: string
+        no_commitment_statement:
+          type: string
+        status:
+          type: string
+          enum:
+          - planned
+          - running
+          - evaluating
+          - concluded
+        evaluation_summary:
+          type:
+          - string
+          - 'null'
+        result:
+          type:
+          - string
+          - 'null'
+          enum:
+          - met
+          - partially_met
+          - not_met
+          - null
+        decision:
+          type:
+          - string
+          - 'null'
+          enum:
+          - convert
+          - extend
+          - end
+          - null
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        successor_contract_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/PilotCriterion'
+        criteria_measured:
+          type: integer
+          description: Criteria with a metric measured now
+      required:
+      - id
+      - criteria
+      - criteria_measured
+      additionalProperties: false
+    PilotMeasuredEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PilotMeasured'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MyPilotCriterion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        criterion:
+          type: string
+        measure:
+          type: string
+        target:
+          type: string
+        measured_result:
+          type:
+          - string
+          - 'null'
+        met:
+          type:
+          - boolean
+          - 'null'
+        measured_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        metric:
+          type:
+          - string
+          - 'null'
+          enum:
+          - alerts_triaged
+          - alert_triage_hours_median
+          - approval_hours_median
+          - publications
+          - incidents_handled
+          - incident_resolution_hours_median
+          - active_people
+          - sources_registered
+          - connected_accounts
+          - null
+          description: A success metric measured from the customer's records (global.success_metrics)
+        target_value:
+          type:
+          - number
+          - 'null'
+        owner_party:
+          type:
+          - string
+          - 'null'
+          enum:
+          - customer
+          - thyron
+          - null
+        owner_name:
+          type:
+          - string
+          - 'null'
+        due_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        measured_value:
+          type:
+          - number
+          - 'null'
+        measured_from:
+          type:
+          - string
+          - 'null'
+          enum:
+          - product_data
+          - manual
+          - null
+          description: Measured from the records, or recorded by THYRON
+        pilot_id:
+          type: string
+          format: uuid
+      required:
+      - id
+      - criterion
+      - target
+      additionalProperties: false
+    MyPilot:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        use_cases:
+          type: array
+          items:
+            type: string
+        modules:
+          type: array
+          items:
+            type: string
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        evaluator:
+          type:
+          - string
+          - 'null'
+        independent_evaluation:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - planned
+          - running
+          - evaluating
+          - concluded
+        result:
+          type:
+          - string
+          - 'null'
+          enum:
+          - met
+          - partially_met
+          - not_met
+          - null
+        created_at:
+          type: string
+          format: date-time
+        criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyPilotCriterion'
+        summary:
+          type: object
+          properties:
+            total:
+              type: integer
+            measured:
+              type: integer
+            met:
+              type: integer
+          required:
+          - total
+          - measured
+          - met
+          additionalProperties: false
+      required:
+      - id
+      - period_start
+      - period_end
+      - status
+      - criteria
+      - summary
+      description: 'The customer''s view of its pilot: never THYRON''s decision notes or procurement route.'
+      additionalProperties: false
+    MyPilotListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyPilot'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    OnboardingStep:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - organisation
+          - people
+          - accounts
+          - sources
+          - alert_rule
+        operation:
+          type: string
+          description: The existing operation the step uses
+        href:
+          type: string
+        done:
+          type: boolean
+        skipped:
+          type: boolean
+        skipped_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        allowed:
+          type: boolean
+          description: Whether the caller's roles can do this step; others see it, but not act
+      required:
+      - code
+      - operation
+      - done
+      - skipped
+      - allowed
+      additionalProperties: false
+    Onboarding:
+      type: object
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnboardingStep'
+        next:
+          type:
+          - string
+          - 'null'
+          enum:
+          - organisation
+          - people
+          - accounts
+          - sources
+          - alert_rule
+          - null
+        complete:
+          type: boolean
+        can_skip:
+          type: boolean
+      required:
+      - steps
+      - next
+      - complete
+      - can_skip
+      additionalProperties: false
+    OnboardingEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Onboarding'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    BusinessReview:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        months:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+              from:
+                type: string
+                format: date
+              to:
+                type: string
+                format: date
+              alerts_triaged:
+                type:
+                - number
+                - 'null'
+              alert_triage_hours_median:
+                type:
+                - number
+                - 'null'
+              approval_hours_median:
+                type:
+                - number
+                - 'null'
+              publications:
+                type:
+                - number
+                - 'null'
+              incidents_handled:
+                type:
+                - number
+                - 'null'
+              incident_resolution_hours_median:
+                type:
+                - number
+                - 'null'
+              active_people:
+                type:
+                - number
+                - 'null'
+            required:
+            - month
+            - from
+            - to
+            additionalProperties: false
+        totals:
+          type: object
+          properties:
+            alerts_triaged:
+              type:
+              - number
+              - 'null'
+            alert_triage_hours_median:
+              type:
+              - number
+              - 'null'
+            approval_hours_median:
+              type:
+              - number
+              - 'null'
+            publications:
+              type:
+              - number
+              - 'null'
+            incidents_handled:
+              type:
+              - number
+              - 'null'
+            incident_resolution_hours_median:
+              type:
+              - number
+              - 'null'
+            active_people:
+              type:
+              - number
+              - 'null'
+          additionalProperties: false
+        previous_period:
+          type: object
+          properties:
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+            totals:
+              type: object
+              properties:
+                alerts_triaged:
+                  type:
+                  - number
+                  - 'null'
+                alert_triage_hours_median:
+                  type:
+                  - number
+                  - 'null'
+                approval_hours_median:
+                  type:
+                  - number
+                  - 'null'
+                publications:
+                  type:
+                  - number
+                  - 'null'
+                incidents_handled:
+                  type:
+                  - number
+                  - 'null'
+                incident_resolution_hours_median:
+                  type:
+                  - number
+                  - 'null'
+                active_people:
+                  type:
+                  - number
+                  - 'null'
+              additionalProperties: false
+          required:
+          - from
+          - to
+          - totals
+          additionalProperties: false
+        sources_registered:
+          type:
+          - number
+          - 'null'
+        connected_accounts:
+          type:
+          - number
+          - 'null'
+        benchmarks:
+          type: 'null'
+          description: 'Always null: THYRON compares a customer only with its own earlier period, never with invented benchmarks'
+      required:
+      - tenant_id
+      - from
+      - to
+      - months
+      - totals
+      - previous_period
+      - benchmarks
+      additionalProperties: false
+    BusinessReviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BusinessReview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    HealthComponent:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - adoption
+          - usage
+          - issues
+          - renewal
+        score:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 100
+        weight:
+          type: integer
+        rule:
+          type: string
+        inputs:
+          type: object
+          additionalProperties: true
+          description: What was counted
+        explanation:
+          type: string
+          description: The rule and the inputs in words
+      required:
+      - code
+      - score
+      - weight
+      - rule
+      - inputs
+      - explanation
+      additionalProperties: false
+    CustomerHealth:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        score:
+          type:
+          - number
+          - 'null'
+        band:
+          type: string
+          enum:
+          - healthy
+          - watch
+          - at_risk
+          - no_data
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthComponent'
+        weights_used:
+          type: integer
+        method:
+          type: string
+        explanation:
+          type: string
+      required:
+      - tenant_id
+      - score
+      - band
+      - components
+      - explanation
+      description: 'No black box: every component, its inputs, its rule and its weight.'
+      additionalProperties: false
+    RenewalInsight:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        legal_name:
+          type: string
+        edition:
+          type: string
+        nearest_term_end:
+          type:
+          - string
+          - 'null'
+          format: date
+        days_to_end:
+          type:
+          - integer
+          - 'null'
+        standing:
+          type:
+          - string
+          - 'null'
+        open_renewal_alerts:
+          type: integer
+        users_used:
+          type:
+          - number
+          - 'null'
+        users_limit:
+          type:
+          - number
+          - 'null'
+        accounts_used:
+          type:
+          - number
+          - 'null'
+        accounts_limit:
+          type:
+          - number
+          - 'null'
+        limits_at_alert:
+          type: integer
+        limits_reached:
+          type: integer
+        modules:
+          type: integer
+        health_score:
+          type:
+          - number
+          - 'null'
+        health_band:
+          type: string
+          enum:
+          - healthy
+          - watch
+          - at_risk
+          - no_data
+        expansion_signal:
+          type: boolean
+          description: A licence limit at its alert threshold or reached
+        renewal_due:
+          type: boolean
+          description: A term in force ends within 90 days
+      required:
+      - tenant_id
+      - legal_name
+      - health_band
+      - expansion_signal
+      - renewal_due
+      additionalProperties: false
+    RenewalInsightListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RenewalInsight'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CustomerHealthEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CustomerHealth'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InvoiceCountryConfig:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        country_code:
+          type: string
+          pattern: ^[A-Z]{2}$
+        national_environment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        version:
+          type: integer
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+          - retired
+        legal_entity:
+          type: object
+          additionalProperties: true
+        tax_identifiers:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        tax_rules:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                pattern: ^[a-z][a-z0-9_]{1,30}$
+              label:
+                type: string
+                maxLength: 100
+              rate_pct:
+                type: number
+                minimum: 0
+                maximum: 100
+              applies_to:
+                type: array
+                items:
+                  type: string
+                description: Invoice types
+            required:
+            - code
+            - label
+            - rate_pct
+            - applies_to
+            additionalProperties: false
+        invoice_language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        invoice_wording:
+          type: object
+          additionalProperties: true
+        contract_language:
+          type:
+          - string
+          - 'null'
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        contract_wording:
+          type: object
+          additionalProperties: true
+        currencies:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Z]{3}$
+        number_prefix:
+          type: string
+        number_padding:
+          type: integer
+        next_number:
+          type: integer
+        confirmation_note:
+          type:
+          - string
+          - 'null'
+        counsel_confirmed_by:
+          type:
+          - string
+          - 'null'
+        accountant_confirmed_by:
+          type:
+          - string
+          - 'null'
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - country_code
+      - version
+      - status
+      - legal_entity
+      - tax_rules
+      - invoice_language
+      - currencies
+      - number_prefix
+      additionalProperties: false
+    InvoiceCountryConfigCreate:
+      type: object
+      properties:
+        country_code:
+          type: string
+          pattern: ^[A-Z]{2}$
+        national_environment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Only this environment; default every one of the country
+        legal_entity:
+          type: object
+          properties:
+            name:
+              type: string
+              minLength: 2
+              maxLength: 300
+            address:
+              type: string
+              maxLength: 500
+            registration_number:
+              type: string
+              maxLength: 100
+          required:
+          - name
+          additionalProperties: false
+        tax_identifiers:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            properties:
+              scheme:
+                type: string
+              value:
+                type: string
+            required:
+            - scheme
+            - value
+            additionalProperties: false
+        tax_rules:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                pattern: ^[a-z][a-z0-9_]{1,30}$
+              label:
+                type: string
+                maxLength: 100
+              rate_pct:
+                type: number
+                minimum: 0
+                maximum: 100
+              applies_to:
+                type: array
+                items:
+                  type: string
+                description: Invoice types
+            required:
+            - code
+            - label
+            - rate_pct
+            - applies_to
+            additionalProperties: false
+        invoice_language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        invoice_wording:
+          type: object
+          properties:
+            title:
+              type: string
+              maxLength: 100
+            lines:
+              type: array
+              maxItems: 10
+              items:
+                type: string
+                maxLength: 500
+          additionalProperties: false
+        contract_language:
+          type:
+          - string
+          - 'null'
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        contract_wording:
+          type: object
+          properties:
+            clauses:
+              type: array
+              maxItems: 20
+              items:
+                type: string
+                maxLength: 2000
+          additionalProperties: false
+        currencies:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+            pattern: ^[A-Z]{3}$
+        number_prefix:
+          type: string
+          pattern: ^[A-Z][A-Z0-9-]{0,15}$
+        number_padding:
+          type: integer
+          minimum: 4
+          maximum: 10
+        confirmation_note:
+          type:
+          - string
+          - 'null'
+          minLength: 5
+          maxLength: 1000
+      required:
+      - country_code
+      - legal_entity
+      - invoice_language
+      - currencies
+      - number_prefix
+      additionalProperties: false
+    InvoiceCountryConfigApproval:
+      type: object
+      properties:
+        counsel_confirmed_by:
+          type: string
+          minLength: 2
+          maxLength: 200
+        accountant_confirmed_by:
+          type: string
+          minLength: 2
+          maxLength: 200
+      required:
+      - counsel_confirmed_by
+      - accountant_confirmed_by
+      additionalProperties: false
+    InvoiceCountryConfigListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceCountryConfig'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InvoiceCountryConfigEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/InvoiceCountryConfig'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    BillingInvoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+          format: uuid
+        invoice_number:
+          type:
+          - string
+          - 'null'
+        invoice_type:
+          type: string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        amount_minor:
+          type: integer
+        tax_minor:
+          type: integer
+        total_minor:
+          type: integer
+        credited_minor:
+          type: integer
+        collected_minor:
+          type: integer
+        balance_minor:
+          type: integer
+        issued_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        due_at:
+          type: string
+          format: date
+        status:
+          type: string
+        standing:
+          type: string
+        days_overdue:
+          type:
+          - integer
+          - 'null'
+        tax_lines:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        country_code:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{2}$
+      required:
+      - id
+      - currency
+      - total_minor
+      - balance_minor
+      - due_at
+      - status
+      - standing
+      description: Amounts in integer minor units of the invoice's currency; no catalogue prices.
+      additionalProperties: false
+    BillingPayments:
+      type: object
+      properties:
+        payments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              invoice_id:
+                type: string
+                format: uuid
+              invoice_number:
+                type:
+                - string
+                - 'null'
+              amount_minor:
+                type: integer
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+              received_at:
+                type: string
+                format: date-time
+              reference:
+                type:
+                - string
+                - 'null'
+            required:
+            - id
+            - invoice_id
+            - amount_minor
+            - currency
+            additionalProperties: false
+        credit_notes:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              invoice_id:
+                type: string
+                format: uuid
+              invoice_number:
+                type:
+                - string
+                - 'null'
+              credit_note_number:
+                type:
+                - string
+                - 'null'
+              amount_minor:
+                type: integer
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+              reason:
+                type:
+                - string
+                - 'null'
+              issued_at:
+                type: string
+                format: date-time
+            required:
+            - id
+            - invoice_id
+            - amount_minor
+            - currency
+            additionalProperties: false
+      required:
+      - payments
+      - credit_notes
+      additionalProperties: false
+    BillingStatement:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        invoices:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        totals_by_currency:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              invoiced_minor:
+                type: integer
+              collected_minor:
+                type: integer
+              credited_minor:
+                type: integer
+              balance_minor:
+                type: integer
+            additionalProperties: false
+      required:
+      - from
+      - to
+      - invoices
+      - totals_by_currency
+      description: 'Per currency: amounts are never converted.'
+      additionalProperties: false
+    BillingInvoiceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingInvoice'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    BillingPaymentsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BillingPayments'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    BillingStatementEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BillingStatement'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    Sandbox:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        generation:
+          type: integer
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        time_zone:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+        dataset_summary:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        loaded_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        simulated_publications:
+          type: integer
+        example_data:
+          type: boolean
+          const: true
+          description: Everything in it is invented example data
+      required:
+      - id
+      - workspace_id
+      - language
+      - time_zone
+      - example_data
+      additionalProperties: false
+    SandboxState:
+      type: object
+      properties:
+        sandbox:
+          oneOf:
+          - $ref: '#/components/schemas/Sandbox'
+          - type: 'null'
+        languages:
+          type: array
+          items:
+            type: string
+          description: Languages the example data is written in
+      required:
+      - sandbox
+      - languages
+      additionalProperties: false
+    SandboxCreate:
+      type: object
+      properties:
+        organisation_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+          description: 'Chosen by the trainer: none is assumed'
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        time_zone:
+          type: string
+          description: IANA time zone, chosen by the trainer
+        seed:
+          type: integer
+          minimum: 0
+          description: Same seed, same example data
+      required:
+      - organisation_id
+      - language
+      - time_zone
+      additionalProperties: false
+    SandboxReset:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        time_zone:
+          type: string
+        seed:
+          type: integer
+          minimum: 0
+      required:
+      - reason
+      additionalProperties: false
+    SandboxSimulationCreate:
+      type: object
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+          description: Content of the active sandbox
+      required:
+      - asset_id
+      additionalProperties: false
+    SandboxSimulation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+        simulator:
+          type: string
+        simulated_post:
+          type: string
+        simulated_at:
+          type: string
+          format: date-time
+        simulated:
+          type: boolean
+          const: true
+        published:
+          type: boolean
+          const: false
+      required:
+      - id
+      - asset_id
+      - simulated_post
+      - simulated
+      - published
+      additionalProperties: false
+    SandboxStateEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SandboxState'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SandboxSimulationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SandboxSimulation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AcademyCourse:
+      type: object
+      properties:
+        version_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        version:
+          type: integer
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        title:
+          type: string
+        summary:
+          type: string
+        estimated_minutes:
+          type: integer
+        pass_mark_pct:
+          type: integer
+        lessons:
+          type: integer
+        published_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        completed_lessons:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+        completed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        certificate_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        languages_in_review:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+            description: BCP 47 language tag
+            pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+      required:
+      - version_id
+      - code
+      - language
+      - title
+      additionalProperties: false
+    AcademyCatalogue:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: The national environment's `training_academy` switch
+        courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcademyCourse'
+      required:
+      - enabled
+      - courses
+      additionalProperties: false
+    AcademyCourseDetail:
+      type: object
+      properties:
+        version_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        version:
+          type: integer
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        title:
+          type: string
+        summary:
+          type: string
+        lessons:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+              body:
+                type: string
+            required:
+            - id
+            - title
+            - body
+            additionalProperties: false
+        quiz:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              question:
+                type: string
+              options:
+                type: array
+                items:
+                  type: string
+            required:
+            - id
+            - question
+            - options
+            description: Never the answer
+            additionalProperties: false
+        pass_mark_pct:
+          type: integer
+        estimated_minutes:
+          type: integer
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        progress:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        attempts:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - version_id
+      - lessons
+      - quiz
+      - pass_mark_pct
+      additionalProperties: false
+    AcademyProgressSet:
+      type: object
+      properties:
+        completed_lessons:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9_]{0,30}$
+      required:
+      - completed_lessons
+      additionalProperties: false
+    AcademyProgress:
+      type: object
+      properties:
+        completed_lessons:
+          type: array
+          items:
+            type: string
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - completed_lessons
+      additionalProperties: false
+    AcademyQuizAnswers:
+      type: object
+      properties:
+        answers:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: 'Question id: the index of the chosen option'
+      required:
+      - answers
+      additionalProperties: false
+    AcademyQuizResult:
+      type: object
+      properties:
+        score_pct:
+          type: integer
+        passed:
+          type: boolean
+        questions:
+          type: object
+          additionalProperties:
+            type: boolean
+          description: Right or not; never the answer
+        attempt_id:
+          type: string
+          format: uuid
+        lessons_complete:
+          type: boolean
+        certificate_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        verification_code:
+          type:
+          - string
+          - 'null'
+      required:
+      - score_pct
+      - passed
+      - questions
+      additionalProperties: false
+    AcademyCertificate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_version_id:
+          type: string
+          format: uuid
+        course_title:
+          type: string
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        verification_code:
+          type: string
+        holder_name:
+          type: string
+          description: 'Personal data: the name printed on the certificate'
+        issued_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - verification_code
+      - holder_name
+      - issued_at
+      additionalProperties: false
+    CertificateVerification:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        course_title:
+          type: string
+        course_language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        course_version:
+          type: integer
+        holder_name:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        track:
+          type: string
+          enum:
+          - customer
+          - partner
+      required:
+      - valid
+      - course_title
+      - holder_name
+      - issued_at
+      - track
+      additionalProperties: false
+    AcademyCatalogueEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AcademyCatalogue'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AcademyCourseDetailEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AcademyCourseDetail'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AcademyProgressEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AcademyProgress'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AcademyQuizResultEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AcademyQuizResult'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AcademyCertificateListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcademyCertificate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CertificateVerificationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CertificateVerification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerAcademy:
+      type: object
+      properties:
+        courses:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        certificates:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - courses
+      - certificates
+      additionalProperties: false
+    PartnerLessonDone:
+      type: object
+      properties:
+        lesson_id:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,30}$
+      required:
+      - lesson_id
+      additionalProperties: false
+    PartnerLessons:
+      type: object
+      properties:
+        completed_lessons:
+          type: array
+          items:
+            type: string
+      required:
+      - completed_lessons
+      additionalProperties: false
+    PartnerAcademyEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PartnerAcademy'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerLessonsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PartnerLessons'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

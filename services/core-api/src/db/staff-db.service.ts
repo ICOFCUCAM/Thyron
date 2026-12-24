@@ -76,6 +76,28 @@ export class StaffDbService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * One write for the partner portal (M22): the academy's partner track,
+   * through the same narrow role, whose only writes are its definer
+   * functions (global.partner_academy_complete_lesson, _submit_quiz).
+   */
+  async partnerPortalWrite<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    if (!this.pool) throw new Error('the global control plane is not configured');
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE thyron_partner_portal');
+      const out = await fn(client);
+      await client.query('COMMIT');
+      return out;
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
   async onModuleDestroy() {
     await this.pool?.end();
   }

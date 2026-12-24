@@ -24,6 +24,8 @@ export function navigationFor(role: StaffRole): NavEntry[] {
   const identityProviders: NavEntry = { href: '/identity-providers', labelKey: 'ga.nav.identityProviders', match: /^\/identity-providers/, icon: 'approvers', shortcut: 'i', group: 'customers' };
   const operations: NavEntry = { href: '/operations', labelKey: 'ga.nav.operations', match: /^\/operations/, icon: 'operations', shortcut: 'h', group: 'operations' };
   const controls: NavEntry = { href: '/controls', labelKey: 'ga.nav.controls', match: /^\/controls/, icon: 'controls', shortcut: 'k', group: 'operations' };
+  const success: NavEntry = { href: '/success', labelKey: 'ga.nav.success', match: /^\/success/, icon: 'analytics', shortcut: 's', group: 'commercial' };
+  const invoicing: NavEntry = { href: '/invoicing', labelKey: 'ga.nav.invoicing', match: /^\/invoicing/, icon: 'countries', shortcut: 'n', group: 'commercial' };
   const ai: NavEntry = { href: '/ai', labelKey: 'ga.nav.ai', match: /^\/ai(\/|$)/, icon: 'ai', shortcut: 'i', group: 'operations' };
   // M22: control evidence (ISO/IEC 27001, SOC 2) and vulnerability disclosure.
   const assurance: NavEntry = { href: '/assurance', labelKey: 'ga.nav.assurance', match: /^\/assurance/, icon: 'compliance', shortcut: 'v', group: 'operations' };
@@ -36,7 +38,7 @@ export function navigationFor(role: StaffRole): NavEntry[] {
     case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers, identityProviders, operations, controls, ai, assurance, security, reliability, support, statusPage];
     case 'platform_operator': return [overview, countries, registries, tenants, partners, identityProviders, operations, controls, ai, assurance, security, reliability, support, statusPage];
     case 'national_admin': return [overview, countries, partners];
-    case 'commercial_admin': return [overview, tenants, finance, catalogue, registrations, renewals, approvers, partners];
+    case 'commercial_admin': return [overview, tenants, finance, catalogue, registrations, renewals, success, invoicing, approvers, partners];
   }
 }
 

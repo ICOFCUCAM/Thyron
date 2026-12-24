@@ -10470,6 +10470,679 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/global/pilots/{pilotId}/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Measure a pilot's criteria from product data
+         * @description Every criterion that names a success metric is measured from the customer's own records over the pilot's period, up to its due date (training sandbox activity left out), and marked met or not met against its target. Criteria without data stay unmeasured; manual criteria are untouched.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["measurePilot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/pilots/{pilotId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pilot review report (PDF)
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getPilotReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/pilots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My organisation's pilots and their success criteria
+         * @description The criteria with their metric, target, owner, due date and measured result, as tracked in the staff console.
+         */
+        get: operations["listMyPilots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/pilots/{pilotId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The pilot review report (PDF) */
+        get: operations["getMyPilotReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Onboarding progress
+         * @description Five steps (organisation, people with roles, connected accounts, monitoring sources, the first alert rule), each done when the customer's records show it (training sandbox left out). The wizard resumes at the first open step the caller may do.
+         */
+        get: operations["getOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/skips/{stepCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Skip an onboarding step */
+        put: operations["skipOnboardingStep"];
+        post?: never;
+        /** Bring a skipped step back */
+        delete: operations["resumeOnboardingStep"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/business-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Business review from my organisation's records
+         * @description Month by month and against the previous period of the same length; training sandbox activity left out.
+         */
+        get: operations["getBusinessReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/business-review/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Business review (PDF) */
+        get: operations["getBusinessReviewPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/tenants/{tenantId}/business-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's business review
+         * @description The same figures the customer sees; audited.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getTenantBusinessReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/tenants/{tenantId}/business-review/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's business review (PDF)
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getTenantBusinessReviewPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/renewal-insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Renewal and expansion insights
+         * @description Every customer not offboarded: its nearest term end, open renewal alerts, use against limits and health; from the records only. Audited.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listRenewalInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/tenants/{tenantId}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's health score, explained
+         * @description Adoption, usage, issues and renewal proximity; visible to commercial administration only. Audited.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getCustomerHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/invoice-country-configs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invoicing configurations per country
+         * @description There is no default country or tax: an invoice is issued only under the approved configuration of the customer's country (422 refusals otherwise, `billing.country_config_required`).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listInvoiceCountryConfigs"];
+        put?: never;
+        /**
+         * Record a country's invoicing configuration
+         * @description Recorded as a draft, the next version for its country.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["recordInvoiceCountryConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/invoice-country-configs/{configId}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a country's invoicing configuration
+         * @description By someone other than who recorded it, naming the counsel and the accountant who confirmed it; the approved version is then fixed and the previous one retired (its counter carried forward). Emits `billing.country_config.approved`.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["approveInvoiceCountryConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/invoices/{invoiceId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An invoice (PDF)
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My organisation's invoices
+         * @description Tenant owners and contract managers: invoices with their balance and standing, as issued under the country's configuration.
+         */
+        get: operations["listBillingInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/invoices/{invoiceId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An invoice (PDF) */
+        get: operations["getBillingInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payments and credit notes */
+        get: operations["listBillingPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statement of account */
+        get: operations["getBillingStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/statement/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statement of account (PDF) */
+        get: operations["getBillingStatementPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The training sandbox
+         * @description Off unless the national environment switches `training_sandbox` on (409 `sandbox.not_enabled`). A workspace of its own holding invented example data, labelled as such; it never publishes, connects accounts, runs AI or collects, and is left out of usage, measurements and billing.
+         */
+        get: operations["getSandbox"];
+        put?: never;
+        /**
+         * Open the training sandbox with example data
+         * @description Off unless the national environment switches `training_sandbox` on (409 `sandbox.not_enabled`). A workspace of its own holding invented example data, labelled as such; it never publishes, connects accounts, runs AI or collects, and is left out of usage, measurements and billing.
+         */
+        post: operations["createSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sandbox/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset the training sandbox
+         * @description The old sandbox workspace is archived (never deleted) and a fresh one opened with new example data.
+         */
+        post: operations["resetSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sandbox/simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate publishing sandbox content
+         * @description Nothing reaches a platform: the simulator answers with an invented post identifier.
+         */
+        post: operations["simulateSandboxPublication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/academy/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Academy courses and my progress
+         * @description Off unless the national environment switches `training_academy` on. Published course versions of the customer track only.
+         */
+        get: operations["listAcademyCourses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/academy/courses/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A course's lessons and quiz
+         * @description Off unless the national environment switches `training_academy` on. Published course versions of the customer track only.
+         */
+        get: operations["getAcademyCourse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/academy/courses/{versionId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record the lessons I completed */
+        put: operations["setAcademyProgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/academy/courses/{versionId}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the course quiz
+         * @description Graded against a key no customer role can read. A pass after every lesson issues a certificate with a verification code.
+         */
+        post: operations["submitAcademyQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/academy/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My certificates */
+        get: operations["listAcademyCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/academy/certificates/{certificateId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A certificate (PDF) */
+        get: operations["getAcademyCertificatePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/academy/certificate-verification/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify a certificate by its code
+         * @description `token` is the verification code printed on the certificate (THY-XXXX-XXXX-XXXX). The code is the credential: anyone holding it learns the course, the holder's name and the dates; an unknown code answers 404.
+         */
+        get: operations["verifyCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-portal/academy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The partner track: courses, progress and certificates
+         * @description Off (404) unless the deployment sets ACADEMY_PARTNER_TRACK=true; the certified partner engineer signed in through the partner identity provider.
+         */
+        get: operations["getPartnerAcademy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-portal/academy/courses/{versionId}/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a lesson done
+         * @description Off (404) unless the deployment sets ACADEMY_PARTNER_TRACK=true; the certified partner engineer signed in through the partner identity provider.
+         */
+        post: operations["completePartnerLesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-portal/academy/courses/{versionId}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the course quiz
+         * @description Off (404) unless the deployment sets ACADEMY_PARTNER_TRACK=true; the certified partner engineer signed in through the partner identity provider.
+         */
+        post: operations["submitPartnerQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-portal/academy/certificates/{certificateId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A partner certificate (PDF)
+         * @description Off (404) unless the deployment sets ACADEMY_PARTNER_TRACK=true; the certified partner engineer signed in through the partner identity provider.
+         */
+        get: operations["getPartnerCertificatePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11066,6 +11739,8 @@ export interface components {
             readonly status: "active" | "suspended" | "archived";
             /** Format: date-time */
             readonly created_at?: string;
+            /** @description The training sandbox: example data only (listed by GET /workspaces) */
+            readonly sandbox?: boolean;
         };
         WorkspaceCreate: {
             /** Format: uuid */
@@ -18789,11 +19464,38 @@ export interface components {
             met?: boolean | null;
             /** Format: date-time */
             measured_at?: string | null;
+            /**
+             * @description A success metric measured from the customer's records (global.success_metrics)
+             * @enum {string|null}
+             */
+            metric?: "alerts_triaged" | "alert_triage_hours_median" | "approval_hours_median" | "publications" | "incidents_handled" | "incident_resolution_hours_median" | "active_people" | "sources_registered" | "connected_accounts" | null;
+            target_value?: number | null;
+            /** @enum {string|null} */
+            owner_party?: "customer" | "thyron" | null;
+            owner_name?: string | null;
+            /** Format: date */
+            due_on?: string | null;
+            measured_value?: number | null;
+            /**
+             * @description Measured from the records, or recorded by THYRON
+             * @enum {string|null}
+             */
+            measured_from?: "product_data" | "manual" | null;
         };
         PilotCriterionCreate: {
             criterion: string;
             measure: string;
             target: string;
+            /** @enum {string|null} */
+            metric?: "alerts_triaged" | "alert_triage_hours_median" | "approval_hours_median" | "publications" | "incidents_handled" | "incident_resolution_hours_median" | "active_people" | "sources_registered" | "connected_accounts" | null;
+            /** @description Required with a metric */
+            target_value?: number | null;
+            /** @enum {string|null} */
+            owner_party?: "customer" | "thyron" | null;
+            /** @description With owner_party */
+            owner_name?: string | null;
+            /** Format: date */
+            due_on?: string | null;
         };
         PilotCriterionMeasure: {
             measured_result: string;
@@ -21738,6 +22440,674 @@ export interface components {
         };
         PendingApprovalListEnvelope: {
             data: components["schemas"]["PendingApproval"][];
+            meta: components["schemas"]["Meta"];
+        };
+        PilotMeasured: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /**
+             * Format: uuid
+             * @description A pilot contract
+             */
+            contract_id?: string;
+            use_cases?: string[];
+            data_access_limits?: string;
+            modules?: string[];
+            /** Format: date */
+            period_start?: string;
+            /** Format: date */
+            period_end?: string;
+            evaluator?: string | null;
+            independent_evaluation?: boolean;
+            procurement_route?: string;
+            no_commitment_statement?: string;
+            /** @enum {string} */
+            status?: "planned" | "running" | "evaluating" | "concluded";
+            evaluation_summary?: string | null;
+            /** @enum {string|null} */
+            result?: "met" | "partially_met" | "not_met" | null;
+            /** @enum {string|null} */
+            decision?: "convert" | "extend" | "end" | null;
+            decision_reason?: string | null;
+            /** Format: uuid */
+            decided_by?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            /** Format: uuid */
+            successor_contract_id?: string | null;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            criteria: components["schemas"]["PilotCriterion"][];
+            /** @description Criteria with a metric measured now */
+            criteria_measured: number;
+        };
+        PilotMeasuredEnvelope: {
+            data: components["schemas"]["PilotMeasured"];
+            meta: components["schemas"]["Meta"];
+        };
+        MyPilotCriterion: {
+            /** Format: uuid */
+            readonly id: string;
+            criterion: string;
+            measure?: string;
+            target: string;
+            measured_result?: string | null;
+            met?: boolean | null;
+            /** Format: date-time */
+            measured_at?: string | null;
+            /**
+             * @description A success metric measured from the customer's records (global.success_metrics)
+             * @enum {string|null}
+             */
+            metric?: "alerts_triaged" | "alert_triage_hours_median" | "approval_hours_median" | "publications" | "incidents_handled" | "incident_resolution_hours_median" | "active_people" | "sources_registered" | "connected_accounts" | null;
+            target_value?: number | null;
+            /** @enum {string|null} */
+            owner_party?: "customer" | "thyron" | null;
+            owner_name?: string | null;
+            /** Format: date */
+            due_on?: string | null;
+            measured_value?: number | null;
+            /**
+             * @description Measured from the records, or recorded by THYRON
+             * @enum {string|null}
+             */
+            measured_from?: "product_data" | "manual" | null;
+            /** Format: uuid */
+            pilot_id?: string;
+        };
+        /** @description The customer's view of its pilot: never THYRON's decision notes or procurement route. */
+        MyPilot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id?: string;
+            use_cases?: string[];
+            modules?: string[];
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            evaluator?: string | null;
+            independent_evaluation?: boolean;
+            /** @enum {string} */
+            status: "planned" | "running" | "evaluating" | "concluded";
+            /** @enum {string|null} */
+            result?: "met" | "partially_met" | "not_met" | null;
+            /** Format: date-time */
+            created_at?: string;
+            criteria: components["schemas"]["MyPilotCriterion"][];
+            summary: {
+                total: number;
+                measured: number;
+                met: number;
+            };
+        };
+        MyPilotListEnvelope: {
+            data: components["schemas"]["MyPilot"][];
+            meta: components["schemas"]["Meta"];
+        };
+        OnboardingStep: {
+            /** @enum {string} */
+            code: "organisation" | "people" | "accounts" | "sources" | "alert_rule";
+            /** @description The existing operation the step uses */
+            operation: string;
+            href?: string;
+            done: boolean;
+            skipped: boolean;
+            /** Format: date-time */
+            skipped_at?: string | null;
+            /** @description Whether the caller's roles can do this step; others see it, but not act */
+            allowed: boolean;
+        };
+        Onboarding: {
+            steps: components["schemas"]["OnboardingStep"][];
+            /** @enum {string|null} */
+            next: "organisation" | "people" | "accounts" | "sources" | "alert_rule" | null;
+            complete: boolean;
+            can_skip: boolean;
+        };
+        OnboardingEnvelope: {
+            data: components["schemas"]["Onboarding"];
+            meta: components["schemas"]["Meta"];
+        };
+        BusinessReview: {
+            /** Format: uuid */
+            tenant_id: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            months: {
+                month: string;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                alerts_triaged?: number | null;
+                alert_triage_hours_median?: number | null;
+                approval_hours_median?: number | null;
+                publications?: number | null;
+                incidents_handled?: number | null;
+                incident_resolution_hours_median?: number | null;
+                active_people?: number | null;
+            }[];
+            totals: {
+                alerts_triaged?: number | null;
+                alert_triage_hours_median?: number | null;
+                approval_hours_median?: number | null;
+                publications?: number | null;
+                incidents_handled?: number | null;
+                incident_resolution_hours_median?: number | null;
+                active_people?: number | null;
+            };
+            previous_period: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                totals: {
+                    alerts_triaged?: number | null;
+                    alert_triage_hours_median?: number | null;
+                    approval_hours_median?: number | null;
+                    publications?: number | null;
+                    incidents_handled?: number | null;
+                    incident_resolution_hours_median?: number | null;
+                    active_people?: number | null;
+                };
+            };
+            sources_registered?: number | null;
+            connected_accounts?: number | null;
+            /** @description Always null: THYRON compares a customer only with its own earlier period, never with invented benchmarks */
+            benchmarks: null;
+        };
+        BusinessReviewEnvelope: {
+            data: components["schemas"]["BusinessReview"];
+            meta: components["schemas"]["Meta"];
+        };
+        HealthComponent: {
+            /** @enum {string} */
+            code: "adoption" | "usage" | "issues" | "renewal";
+            score: number | null;
+            weight: number;
+            rule: string;
+            /** @description What was counted */
+            inputs: {
+                [key: string]: unknown;
+            };
+            /** @description The rule and the inputs in words */
+            explanation: string;
+        };
+        /** @description No black box: every component, its inputs, its rule and its weight. */
+        CustomerHealth: {
+            /** Format: uuid */
+            tenant_id: string;
+            score: number | null;
+            /** @enum {string} */
+            band: "healthy" | "watch" | "at_risk" | "no_data";
+            components: components["schemas"]["HealthComponent"][];
+            weights_used?: number;
+            method?: string;
+            explanation: string;
+        };
+        RenewalInsight: {
+            /** Format: uuid */
+            tenant_id: string;
+            legal_name: string;
+            edition?: string;
+            /** Format: date */
+            nearest_term_end?: string | null;
+            days_to_end?: number | null;
+            standing?: string | null;
+            open_renewal_alerts?: number;
+            users_used?: number | null;
+            users_limit?: number | null;
+            accounts_used?: number | null;
+            accounts_limit?: number | null;
+            limits_at_alert?: number;
+            limits_reached?: number;
+            modules?: number;
+            health_score?: number | null;
+            /** @enum {string} */
+            health_band: "healthy" | "watch" | "at_risk" | "no_data";
+            /** @description A licence limit at its alert threshold or reached */
+            expansion_signal: boolean;
+            /** @description A term in force ends within 90 days */
+            renewal_due: boolean;
+        };
+        RenewalInsightListEnvelope: {
+            data: components["schemas"]["RenewalInsight"][];
+            meta: components["schemas"]["Meta"];
+        };
+        CustomerHealthEnvelope: {
+            data: components["schemas"]["CustomerHealth"];
+            meta: components["schemas"]["Meta"];
+        };
+        InvoiceCountryConfig: {
+            /** Format: uuid */
+            readonly id: string;
+            country_code: string;
+            /** Format: uuid */
+            national_environment_id?: string | null;
+            version: number;
+            /** @enum {string} */
+            status: "draft" | "approved" | "retired";
+            legal_entity: {
+                [key: string]: unknown;
+            };
+            tax_identifiers?: {
+                [key: string]: unknown;
+            }[];
+            tax_rules: {
+                code: string;
+                label: string;
+                rate_pct: number;
+                /** @description Invoice types */
+                applies_to: string[];
+            }[];
+            /** @description BCP 47 language tag */
+            invoice_language: string;
+            invoice_wording?: {
+                [key: string]: unknown;
+            };
+            /** @description BCP 47 language tag */
+            contract_language?: string | null;
+            contract_wording?: {
+                [key: string]: unknown;
+            };
+            currencies: string[];
+            number_prefix: string;
+            number_padding?: number;
+            next_number?: number;
+            confirmation_note?: string | null;
+            counsel_confirmed_by?: string | null;
+            accountant_confirmed_by?: string | null;
+            /** Format: uuid */
+            recorded_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uuid */
+            approved_by?: string | null;
+            /** Format: date-time */
+            approved_at?: string | null;
+            /** Format: date-time */
+            retired_at?: string | null;
+        };
+        InvoiceCountryConfigCreate: {
+            country_code: string;
+            /**
+             * Format: uuid
+             * @description Only this environment; default every one of the country
+             */
+            national_environment_id?: string | null;
+            legal_entity: {
+                name: string;
+                address?: string;
+                registration_number?: string;
+            };
+            tax_identifiers?: {
+                scheme: string;
+                value: string;
+            }[];
+            tax_rules?: {
+                code: string;
+                label: string;
+                rate_pct: number;
+                /** @description Invoice types */
+                applies_to: string[];
+            }[];
+            /** @description BCP 47 language tag */
+            invoice_language: string;
+            invoice_wording?: {
+                title?: string;
+                lines?: string[];
+            };
+            /** @description BCP 47 language tag */
+            contract_language?: string | null;
+            contract_wording?: {
+                clauses?: string[];
+            };
+            currencies: string[];
+            number_prefix: string;
+            number_padding?: number;
+            confirmation_note?: string | null;
+        };
+        InvoiceCountryConfigApproval: {
+            counsel_confirmed_by: string;
+            accountant_confirmed_by: string;
+        };
+        InvoiceCountryConfigListEnvelope: {
+            data: components["schemas"]["InvoiceCountryConfig"][];
+            meta: components["schemas"]["Meta"];
+        };
+        InvoiceCountryConfigEnvelope: {
+            data: components["schemas"]["InvoiceCountryConfig"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description Amounts in integer minor units of the invoice's currency; no catalogue prices. */
+        BillingInvoice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id?: string;
+            invoice_number?: string | null;
+            invoice_type?: string;
+            currency: string;
+            amount_minor?: number;
+            tax_minor?: number;
+            total_minor: number;
+            credited_minor?: number;
+            collected_minor?: number;
+            balance_minor: number;
+            /** Format: date-time */
+            issued_at?: string | null;
+            /** Format: date */
+            due_at: string;
+            status: string;
+            standing: string;
+            days_overdue?: number | null;
+            tax_lines?: {
+                [key: string]: unknown;
+            }[];
+            country_code?: string | null;
+        };
+        BillingPayments: {
+            payments: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                invoice_id: string;
+                invoice_number?: string | null;
+                amount_minor: number;
+                currency: string;
+                /** Format: date-time */
+                received_at?: string;
+                reference?: string | null;
+            }[];
+            credit_notes: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                invoice_id: string;
+                invoice_number?: string | null;
+                credit_note_number?: string | null;
+                amount_minor: number;
+                currency: string;
+                reason?: string | null;
+                /** Format: date-time */
+                issued_at?: string;
+            }[];
+        };
+        /** @description Per currency: amounts are never converted. */
+        BillingStatement: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            invoices: {
+                [key: string]: unknown;
+            }[];
+            totals_by_currency: {
+                [key: string]: {
+                    invoiced_minor?: number;
+                    collected_minor?: number;
+                    credited_minor?: number;
+                    balance_minor?: number;
+                };
+            };
+        };
+        BillingInvoiceListEnvelope: {
+            data: components["schemas"]["BillingInvoice"][];
+            meta: components["schemas"]["Meta"];
+        };
+        BillingPaymentsEnvelope: {
+            data: components["schemas"]["BillingPayments"];
+            meta: components["schemas"]["Meta"];
+        };
+        BillingStatementEnvelope: {
+            data: components["schemas"]["BillingStatement"];
+            meta: components["schemas"]["Meta"];
+        };
+        Sandbox: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            generation?: number;
+            /** @description BCP 47 language tag */
+            language: string;
+            time_zone: string;
+            /** @enum {string} */
+            status?: "active";
+            dataset_summary?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            loaded_at?: string | null;
+            simulated_publications?: number;
+            /**
+             * @description Everything in it is invented example data
+             * @constant
+             */
+            example_data: true;
+        };
+        SandboxState: {
+            sandbox: components["schemas"]["Sandbox"] | null;
+            /** @description Languages the example data is written in */
+            languages: string[];
+        };
+        SandboxCreate: {
+            /** Format: uuid */
+            organisation_id: string;
+            /** @description Chosen by the trainer: none is assumed */
+            language: string;
+            /** @description IANA time zone, chosen by the trainer */
+            time_zone: string;
+            /** @description Same seed, same example data */
+            seed?: number;
+        };
+        SandboxReset: {
+            reason: string;
+            /** @description BCP 47 language tag */
+            language?: string;
+            time_zone?: string;
+            seed?: number;
+        };
+        SandboxSimulationCreate: {
+            /**
+             * Format: uuid
+             * @description Content of the active sandbox
+             */
+            asset_id: string;
+        };
+        SandboxSimulation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id?: string;
+            /** Format: uuid */
+            asset_id: string;
+            simulator?: string;
+            simulated_post: string;
+            /** Format: date-time */
+            simulated_at?: string;
+            /** @constant */
+            simulated: true;
+            /** @constant */
+            published: false;
+        };
+        SandboxStateEnvelope: {
+            data: components["schemas"]["SandboxState"];
+            meta: components["schemas"]["Meta"];
+        };
+        SandboxSimulationEnvelope: {
+            data: components["schemas"]["SandboxSimulation"];
+            meta: components["schemas"]["Meta"];
+        };
+        AcademyCourse: {
+            /** Format: uuid */
+            version_id: string;
+            code: string;
+            version?: number;
+            /** @description BCP 47 language tag */
+            language: string;
+            title: string;
+            summary?: string;
+            estimated_minutes?: number;
+            pass_mark_pct?: number;
+            lessons?: number;
+            /** Format: date-time */
+            published_at?: string | null;
+            completed_lessons?: string[] | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /** Format: uuid */
+            certificate_id?: string | null;
+            languages_in_review?: string[] | null;
+        };
+        AcademyCatalogue: {
+            /** @description The national environment's `training_academy` switch */
+            enabled: boolean;
+            courses: components["schemas"]["AcademyCourse"][];
+        };
+        AcademyCourseDetail: {
+            /** Format: uuid */
+            version_id: string;
+            code?: string;
+            version?: number;
+            /** @description BCP 47 language tag */
+            language?: string;
+            title?: string;
+            summary?: string;
+            lessons: {
+                id: string;
+                title: string;
+                body: string;
+            }[];
+            quiz: {
+                id: string;
+                question: string;
+                options: string[];
+            }[];
+            pass_mark_pct: number;
+            estimated_minutes?: number;
+            content_sha256?: string;
+            progress?: {
+                [key: string]: unknown;
+            } | null;
+            attempts?: {
+                [key: string]: unknown;
+            }[];
+        };
+        AcademyProgressSet: {
+            completed_lessons: string[];
+        };
+        AcademyProgress: {
+            completed_lessons: string[];
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            completed_at?: string | null;
+        };
+        AcademyQuizAnswers: {
+            /** @description Question id: the index of the chosen option */
+            answers: {
+                [key: string]: number;
+            };
+        };
+        AcademyQuizResult: {
+            score_pct: number;
+            passed: boolean;
+            /** @description Right or not; never the answer */
+            questions: {
+                [key: string]: boolean;
+            };
+            /** Format: uuid */
+            attempt_id?: string;
+            lessons_complete?: boolean;
+            /** Format: uuid */
+            certificate_id?: string | null;
+            verification_code?: string | null;
+        };
+        AcademyCertificate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_version_id?: string;
+            course_title?: string;
+            /** @description BCP 47 language tag */
+            language?: string;
+            verification_code: string;
+            /** @description Personal data: the name printed on the certificate */
+            holder_name: string;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            revoked_at?: string | null;
+        };
+        CertificateVerification: {
+            valid: boolean;
+            course_title: string;
+            /** @description BCP 47 language tag */
+            course_language?: string;
+            course_version?: number;
+            holder_name: string;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** @enum {string} */
+            track: "customer" | "partner";
+        };
+        AcademyCatalogueEnvelope: {
+            data: components["schemas"]["AcademyCatalogue"];
+            meta: components["schemas"]["Meta"];
+        };
+        AcademyCourseDetailEnvelope: {
+            data: components["schemas"]["AcademyCourseDetail"];
+            meta: components["schemas"]["Meta"];
+        };
+        AcademyProgressEnvelope: {
+            data: components["schemas"]["AcademyProgress"];
+            meta: components["schemas"]["Meta"];
+        };
+        AcademyQuizResultEnvelope: {
+            data: components["schemas"]["AcademyQuizResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        AcademyCertificateListEnvelope: {
+            data: components["schemas"]["AcademyCertificate"][];
+            meta: components["schemas"]["Meta"];
+        };
+        CertificateVerificationEnvelope: {
+            data: components["schemas"]["CertificateVerification"];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerAcademy: {
+            courses: {
+                [key: string]: unknown;
+            }[];
+            certificates: {
+                [key: string]: unknown;
+            }[];
+        };
+        PartnerLessonDone: {
+            lesson_id: string;
+        };
+        PartnerLessons: {
+            completed_lessons: string[];
+        };
+        PartnerAcademyEnvelope: {
+            data: components["schemas"]["PartnerAcademy"];
+            meta: components["schemas"]["Meta"];
+        };
+        PartnerLessonsEnvelope: {
+            data: components["schemas"]["PartnerLessons"];
             meta: components["schemas"]["Meta"];
         };
     };
@@ -46870,6 +48240,1304 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PendingApprovalListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    measurePilot: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                pilotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PilotMeasuredEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPilotReport: {
+        parameters: {
+            query?: {
+                /** @description Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request's */
+                language?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                pilotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMyPilots: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPilotListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getMyPilotReport: {
+        parameters: {
+            query?: {
+                /** @description Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request's */
+                language?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                pilotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getOnboarding: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    skipOnboardingStep: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                stepCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resumeOnboardingStep: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                stepCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getBusinessReview: {
+        parameters: {
+            query: {
+                /** @description First day of the period */
+                from: string;
+                /** @description Day after the last day (exclusive); at most 400 days after from */
+                to: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessReviewEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getBusinessReviewPdf: {
+        parameters: {
+            query: {
+                /** @description First day of the period */
+                from: string;
+                /** @description Day after the last day (exclusive); at most 400 days after from */
+                to: string;
+                /** @description Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request's */
+                language?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getTenantBusinessReview: {
+        parameters: {
+            query: {
+                /** @description First day of the period */
+                from: string;
+                /** @description Day after the last day (exclusive); at most 400 days after from */
+                to: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessReviewEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getTenantBusinessReviewPdf: {
+        parameters: {
+            query: {
+                /** @description First day of the period */
+                from: string;
+                /** @description Day after the last day (exclusive); at most 400 days after from */
+                to: string;
+                /** @description Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request's */
+                language?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listRenewalInsights: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalInsightListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getCustomerHealth: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHealthEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listInvoiceCountryConfigs: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCountryConfigListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    recordInvoiceCountryConfig: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceCountryConfigCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCountryConfigEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    approveInvoiceCountryConfig: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                configId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceCountryConfigApproval"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCountryConfigEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getInvoicePdf: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listBillingInvoices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoiceListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getBillingInvoicePdf: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listBillingPayments: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPaymentsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getBillingStatement: {
+        parameters: {
+            query: {
+                /** @description First day of the period */
+                from: string;
+                /** @description Day after the last day (exclusive); at most 400 days after from */
+                to: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingStatementEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getBillingStatementPdf: {
+        parameters: {
+            query: {
+                /** @description First day of the period */
+                from: string;
+                /** @description Day after the last day (exclusive); at most 400 days after from */
+                to: string;
+                /** @description Language of the document: English or French (the standard PDF fonts cover Latin scripts only). Default: the request's */
+                language?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSandbox: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStateEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createSandbox: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStateEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resetSandbox: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxReset"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStateEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    simulateSandboxPublication: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSimulationCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSimulationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAcademyCourses: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademyCatalogueEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAcademyCourse: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademyCourseDetailEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setAcademyProgress: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademyProgressSet"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademyProgressEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    submitAcademyQuiz: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademyQuizAnswers"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademyQuizResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAcademyCertificates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademyCertificateListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAcademyCertificatePdf: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    verifyCertificate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateVerificationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPartnerAcademy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerAcademyEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    completePartnerLesson: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerLessonDone"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerLessonsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    submitPartnerQuiz: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademyQuizAnswers"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademyQuizResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPartnerCertificatePdf: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                certificateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment, on the THYRON brand */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             400: components["responses"]["BadRequest"];

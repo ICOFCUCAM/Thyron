@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { AcceptInvitation } from '../screens/AcceptInvitation.js';
 import { NotFoundScreen } from '../screens/NotFound.js';
-import { AccountConnectCallback, AccountsScreen, AiControlsScreen, AlertsScreen, AnalyticsScreen, ApprovalsScreen, AuthorisationsScreen, CampaignDetailScreen, CampaignsScreen, CaseDetailScreen, CasesScreen, CollectionTasksScreen, ComplianceScreen, ContentCreateScreen, ContentDetailScreen, ContentListScreen, DashboardScreen, FeaturesScreen, GuestCaseScreen, GuestCasesScreen, InboxScreen, IncidentDetailScreen, IncidentsScreen, IndicatorDetailScreen, IntegrationsScreen, IntelligenceHomeScreen, InvitationScreen, MediaLibraryScreen, NarrativeDetailScreen, NarrativesScreen, ObservationsScreen, OnCallScreen, OversightScreen, PersonalAlertsScreen, PublishingScreen, SearchScreen, SettingsScreen, SharedBriefingPage, SourcesScreen, SupportScreen, SupportTicketScreen, TemplatesScreen, ThreatBoardScreen, TrustCentreScreen, WallboardScreen, WatchlistsScreen, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
+import { AcademyScreen, AccountConnectCallback, AccountsScreen, AiControlsScreen, AlertsScreen, AnalyticsScreen, ApprovalsScreen, AuthorisationsScreen, CampaignDetailScreen, CampaignsScreen, CaseDetailScreen, CasesScreen, CollectionTasksScreen, CommercialScreen, ComplianceScreen, ContentCreateScreen, ContentDetailScreen, ContentListScreen, CourseScreen, DashboardScreen, FeaturesScreen, GuestCaseScreen, GuestCasesScreen, InboxScreen, IncidentDetailScreen, IncidentsScreen, IndicatorDetailScreen, IntegrationsScreen, IntelligenceHomeScreen, InvitationScreen, MediaLibraryScreen, NarrativeDetailScreen, NarrativesScreen, ObservationsScreen, OnCallScreen, OnboardingScreen, OversightScreen, PersonalAlertsScreen, PublishingScreen, SandboxScreen, SearchScreen, SettingsScreen, SharedBriefingPage, SourcesScreen, SupportScreen, SupportTicketScreen, TemplatesScreen, ThreatBoardScreen, TrustCentreScreen, VerifyCertificatePage, WallboardScreen, WatchlistsScreen, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
 import { Loading, ProblemNotice } from './components.js';
 import { RuntimeContext, useRuntime, useStore } from './context.js';
 import { LocaleRoot } from './LocaleRoot.js';
@@ -117,6 +117,11 @@ function SignedInRoutes() {
       <Route path="/guest" element={<GuestCasesScreen />} />
       <Route path="/guest/cases/:caseId" element={<GuestCaseScreen />} />
       <Route path="/invitation" element={<InvitationScreen />} />
+      <Route path="/onboarding" element={<OnboardingScreen />} />
+      <Route path="/academy" element={<AcademyScreen />} />
+      <Route path="/academy/:versionId" element={<CourseScreen />} />
+      <Route path="/sandbox" element={<SandboxScreen />} />
+      <Route path="/commercial" element={<CommercialScreen />} />
       <Route path="*" element={<NotFoundScreen />} />
     </Routes>
   );
@@ -125,6 +130,10 @@ function SignedInRoutes() {
 function Root() {
   // A briefing shared by link (M21) is read without signing in: the secret in its address is the credential.
   if (useLocation().pathname.startsWith('/shared/')) return <Routes><Route path="/shared/:token" element={<SharedBriefingPage />} /></Routes>;
+  // A certificate is verified by its code (M22) without signing in: the code is the credential.
+  if (useLocation().pathname.startsWith('/verify-certificate')) {
+    return <Routes><Route path="/verify-certificate" element={<VerifyCertificatePage />} /><Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} /></Routes>;
+  }
   return <SignedInRoot />;
 }
 

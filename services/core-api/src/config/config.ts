@@ -98,6 +98,8 @@ const schema = z.object({
   // partner identity provider (never the customers' or THYRON staff's); the
   // portal reads through PLATFORM_DATABASE_URL's login as thyron_partner_portal.
   // All three together, or the portal answers 404.
+  /** M22 (D-45 open): the academy's partner track in the partner portal. Off unless set; course content is an owner decision. */
+  ACADEMY_PARTNER_TRACK: bool.default(false),
   PARTNER_OIDC_ISSUER: z.string().url().optional(),
   PARTNER_OIDC_AUDIENCE: z.string().min(1).optional(),
   PARTNER_OIDC_JWKS_URI: z.string().url().optional(),

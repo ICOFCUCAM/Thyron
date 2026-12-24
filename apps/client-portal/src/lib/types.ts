@@ -123,3 +123,20 @@ export type TransparencyReport = S['TransparencyReport'];
 export type TransparencyReports = S['TransparencyReports'];
 export type PolicyInForce = S['PolicyInForce'];
 export type AuditChainExport = S['AuditChainExport'];
+
+// M22 customer success and commercial (workstream E).
+export type Onboarding = S['Onboarding'];
+export type OnboardingStep = S['OnboardingStep'];
+export type AcademyCourse = S['AcademyCourse'];
+export type AcademyCourseDetail = S['AcademyCourseDetail'];
+export type AcademyQuizResult = S['AcademyQuizResult'];
+export type AcademyCertificate = S['AcademyCertificate'];
+export type CertificateVerification = S['CertificateVerification'];
+export type SandboxState = S['SandboxState'];
+export type Sandbox = S['Sandbox'];
+export type MyPilot = S['MyPilot'];
+export type MyPilotCriterion = S['MyPilotCriterion'];
+export type BusinessReview = S['BusinessReview'];
+export type BillingInvoice = S['BillingInvoice'];
+export type BillingPayments = S['BillingPayments'];
+export type BillingStatement = S['BillingStatement'];

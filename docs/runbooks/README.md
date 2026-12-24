@@ -97,3 +97,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Outbox events reach the message broker late](broker-publish-lag.md) | `ThyronBrokerPublishLag` | THY-MON-65 | SEV3 | platform-on-call |
 | [Synthetic journey failing or not running](synthetic-journey-failing.md) | `ThyronSyntheticJourneyFailing` | THY-MON-66 | SEV2 | platform-on-call |
 | [Failover test failing or overdue](failover-test-failing.md) | `ThyronFailoverTestFailing` | THY-MON-67 | SEV3 | platform-on-call |
+| [Invoices could not be generated](invoice-generation-failing.md) | `ThyronInvoiceGenerationFailing` | THY-MON-68 | SEV3 | commercial |
+| [Training sandbox resets failing](sandbox-reset-failing.md) | `ThyronSandboxResetFailing` | THY-MON-69 | SEV3 | platform-on-call |

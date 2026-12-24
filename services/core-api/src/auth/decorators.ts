@@ -32,7 +32,7 @@ export const ApiKey = (...scopes: string[]) => SetMetadata(API_KEY_SCOPES, scope
  * address, a SCIM bearer token, a partner engineer's portal sign-in. No
  * THYRON customer token; the contract declares them `credential`.
  */
-export type CredentialKind = 'calendar_feed' | 'share_link' | 'scim_token' | 'partner_portal';
+export type CredentialKind = 'calendar_feed' | 'share_link' | 'scim_token' | 'partner_portal' | 'certificate_code';
 export const Credential = (kind: CredentialKind) => applyDecorators(SetMetadata(IS_PUBLIC, true), SetMetadata(CREDENTIAL, kind));
 
 /**

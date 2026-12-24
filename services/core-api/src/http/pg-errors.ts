@@ -20,7 +20,11 @@ const UNPROCESSABLE = new Set(['intelligence.outside_authorisation', 'intelligen
   'commercial.currency_mismatch', 'commercial.justification_required', 'commercial.service_period_required', 'commercial.licence_invalid',
   'commercial.base_line_invalid', 'commercial.project_invalid', 'commercial.managed_service_invalid', 'commercial.amendment_invalid', 'commercial.band_invalid',
   'commercial.pilot_contract_required', 'commercial.pilot_invalid', 'billing.invoice_invalid', 'billing.exceeds_value_line', 'billing.exceeds_balance',
-  'commercial.acceptance_evidence_required', 'commercial.decision_reference_required', 'commercial.approver_invalid']);
+  'commercial.acceptance_evidence_required', 'commercial.decision_reference_required', 'commercial.approver_invalid',
+  // M22 E
+  'sandbox.language_required', 'sandbox.time_zone_required', 'sandbox.organisation_invalid', 'sandbox.dataset_invalid', 'sandbox.label_required',
+  'sandbox.reason_required', 'billing.currency_not_configured', 'billing.country_config_invalid', 'billing.country_config_approval', 'academy.lesson_unknown',
+  'academy.answers_invalid', 'academy.quiz_incomplete', 'success.metric_unknown', 'success.period_invalid']);
 
 /**
  * Maps database refusals to problems. The database is the last line of

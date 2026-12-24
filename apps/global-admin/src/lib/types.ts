@@ -83,3 +83,10 @@ export type SupportTicketStaff = S['SupportTicketStaff'];
 export type SupportAssignee = S['SupportAssignee'];
 export type StatusComponent = S['StatusComponent'];
 export type StatusIncident = S['StatusIncident'];
+
+// M22 customer success and commercial (workstream E).
+export type CustomerHealth = S['CustomerHealth'];
+export type RenewalInsight = S['RenewalInsight'];
+export type BusinessReview = S['BusinessReview'];
+export type PilotCriterion = S['PilotCriterion'];
+export type InvoiceCountryConfig = S['InvoiceCountryConfig'];

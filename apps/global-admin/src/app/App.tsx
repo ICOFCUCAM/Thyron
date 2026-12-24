@@ -5,7 +5,7 @@ import { BrowserRouter, Route, Routes, useNavigate } from 'react-router';
 import { appCatalogues, staffLocale } from '../i18n/locale.js';
 import { all } from '../lib/load.js';
 import { NotFound } from '../pages/NotFound.js';
-import { AiControls, Approvers, Assurance, ContractPage, Controls, Countries, EnvironmentPage, Finance, IdentityProviders, Operations, Overview, PartnerPage, Partners, PriceCatalogue, PriceCatalogueVersionPage, RegistrationPage, Registrations, Registries, Reliability, Renewals, Security, StatusIncidentPage, StatusPageAdmin, Support, SupportArrangementPage, SupportArrangements, SupportTicketPage, TenantPage, Tenants, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
+import { AiControls, Approvers, Assurance, ContractPage, Controls, Countries, EnvironmentPage, Finance, IdentityProviders, Insights, Invoicing, Operations, Overview, PartnerPage, Partners, PriceCatalogue, PriceCatalogueVersionPage, RegistrationPage, Registrations, Registries, Reliability, Renewals, Security, StatusIncidentPage, StatusPageAdmin, Support, SupportArrangementPage, SupportArrangements, SupportTicketPage, TenantPage, TenantSuccessPage, Tenants, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
 import { detectAccess, type Access } from './access.js';
 import { SessionProvider } from './session.js';
 import { Shell } from './Shell.js';
@@ -142,6 +142,7 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/tenants" element={<Tenants />} />
               <Route path="/tenants/:tenantId" element={<TenantPage />} />
               <Route path="/tenants/:tenantId/contracts/:contractId" element={<ContractPage />} />
+              <Route path="/tenants/:tenantId/success" element={<TenantSuccessPage />} />
               <Route path="/renewals" element={<Renewals />} />
               <Route path="/approvers" element={<Approvers />} />
               <Route path="/identity-providers" element={<IdentityProviders />} />
@@ -164,6 +165,8 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/support/:ticketId" element={<SupportTicketPage />} />
               <Route path="/status-page" element={<StatusPageAdmin />} />
               <Route path="/status-page/:incidentId" element={<StatusIncidentPage />} />
+              <Route path="/success" element={<Insights />} />
+              <Route path="/invoicing" element={<Invoicing />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </ErrorBoundary>

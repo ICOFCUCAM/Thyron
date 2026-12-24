@@ -1,4 +1,5 @@
 import { FirstRunChecklist, useI18n, type ChecklistStep } from '@thyron/ui';
+import { useQuery } from '../lib/async.js';
 import { useSession } from './session.js';
 
 /**
@@ -8,9 +9,12 @@ import { useSession } from './session.js';
  */
 export function FirstRun() {
   const { t } = useI18n();
-  const { can } = useSession();
+  const { api, can } = useSession();
+  // The onboarding wizard (M22) is the first step where the member may see it; it is done when the customer's records show every step.
+  const onboarding = useQuery((signal) => api.get('/onboarding', { signal }), [], can('getOnboarding'));
   const reviewer = can('decideApproval');
   const steps = ([
+    can('getOnboarding') && { id: 'onboard', label: t('app.start.onboarding'), description: t('app.start.onboardingHint'), href: '/onboarding', done: onboarding.data?.complete === true },
     can('createContent') && { id: 'draft', label: t('app.start.draft'), description: t('app.start.draftHint'), href: '/content/new' },
     reviewer && { id: 'review', label: t('app.start.review'), description: t('app.start.reviewHint'), href: '/content' },
     can('connectAccount') && { id: 'account', label: t('app.start.account'), description: t('app.start.accountHint'), href: '/accounts' },

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Optional, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -10,6 +10,8 @@ import { envelope } from '../http/envelope';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { ApiProblem, Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
+import { METRICS as METRICS_REGISTRY, type MetricsRegistry } from '../metrics/registry';
+import { invoiceFailureReason } from '../success/invoice-failures';
 import { auditStaff } from './staff-actions';
 
 const reason = z.string().trim().min(5).max(500);
@@ -88,7 +90,16 @@ const PilotCreate = z.strictObject({ contract_id: z.guid(), use_cases: z.array(t
 const PilotUpdate = z.strictObject({ status: z.enum(['planned', 'running', 'evaluating', 'concluded']).optional(), evaluation_summary: z.string().trim().min(5).max(4000).optional(),
   result: z.enum(['met', 'partially_met', 'not_met']).optional(), decision: z.enum(['convert', 'extend', 'end']).optional(),
   decision_reason: z.string().trim().min(5).max(1000).optional(), successor_contract_id: z.guid().nullable().optional(), period_end: date.optional(), reason });
-const CriterionCreate = z.strictObject({ criterion: text(300), measure: text(500), target: z.string().trim().min(1).max(200) });
+// M22 (review item 231): a criterion may name a success metric with a numeric target, measured from the customer's records; its owner and due date.
+const CriterionCreate = z.strictObject({ criterion: text(300), measure: text(500), target: z.string().trim().min(1).max(200),
+  metric: z.string().regex(/^[a-z][a-z0-9_]{2,60}$/).nullable().optional(), target_value: z.number().min(0).max(1e12).nullable().optional(),
+  owner_party: z.enum(['customer', 'thyron']).nullable().optional(), owner_name: text(200).nullable().optional(), due_on: date.nullable().optional() })
+  .refine((b) => !b.metric || (b.target_value !== null && b.target_value !== undefined), { message: 'is required with a metric', path: ['target_value'] })
+  .refine((b) => (b.owner_party ?? null) === null ? (b.owner_name ?? null) === null : (b.owner_name ?? null) !== null, { message: 'goes with owner_party', path: ['owner_name'] });
+const CRITERION = `id, criterion, measure, target, metric, target_value, owner_party, owner_name, to_char(due_on, 'YYYY-MM-DD') AS due_on, measured_result, measured_value,
+  measured_from, met, measured_at`;
+const critNums = (r: Record<string, any>): Record<string, any> => ({ ...r, target_value: r.target_value === null || r.target_value === undefined ? null : Number(r.target_value),
+  measured_value: r.measured_value === null || r.measured_value === undefined ? null : Number(r.measured_value) });
 const CriterionUpdate = z.strictObject({ measured_result: z.string().trim().min(1).max(500), met: z.boolean() });
 const LimitPut = z.strictObject({ period: z.enum(['instant', 'day', 'month', 'year']), contracted_limit: z.number().nonnegative(), alert_threshold_pct: z.number().int().min(1).max(100).default(80),
   hard_limit: z.boolean().default(true), reason });
@@ -161,7 +172,7 @@ function asOf(q: Record<string, unknown>) {
  */
 @Controller('api/v1/global')
 export class FinanceController {
-  constructor(private readonly db: StaffDbService) {}
+  constructor(private readonly db: StaffDbService, @Optional() @Inject(METRICS_REGISTRY) private readonly registry: MetricsRegistry | null = null) {}
 
   // ------------------------------------------------------------ price catalogue
   @Get('price-catalogue')
@@ -543,6 +554,7 @@ export class FinanceController {
   @Staff('commercial_admin')
   async issue(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentStaff() s: StaffPrincipal, @Body() body: unknown) {
     const b = parseBody(InvoiceCreate, body);
+    // M22 (THY-MON-68): an invoice that cannot be generated is counted by reason; the refusal still reaches the caller.
     const row = await this.db.tx(s, async (c) => {
       const k = await this.contract(c, b.contract_id);
       let type = b.invoice_type;
@@ -559,6 +571,10 @@ export class FinanceController {
           milestone_id: b.milestone_id ?? null },
         event: { type: 'billing.invoice.issued', aggregateId: id, payload: { tenant_id: k.tenant_id, contract_id: b.contract_id, invoice_number: r.invoice_number } } });
       return r;
+    }).catch((e: unknown) => {
+      const reason = invoiceFailureReason(e);
+      if (reason) this.registry?.counter('thyron_invoice_generation_failures_total', 'Invoices that could not be generated, by reason (THY-MON-68)', { reason }).inc();
+      throw e;
     });
     res.status(201).setHeader('Location', `/api/v1/global/invoices/${row.id}`);
     return envelope(req, row);
@@ -761,7 +777,7 @@ export class FinanceController {
   private async pilotOf(c: PoolClient, id: string) {
     const p = (await c.query(`SELECT ${PILOT} FROM commercial.pilots WHERE id = $1`, [id])).rows[0];
     if (!p) throw Problems.notFound();
-    const criteria = (await c.query('SELECT id, criterion, measure, target, measured_result, met, measured_at FROM commercial.pilot_criteria WHERE pilot_id = $1 ORDER BY criterion', [id])).rows;
+    const criteria = (await c.query(`SELECT ${CRITERION} FROM commercial.pilot_criteria WHERE pilot_id = $1 ORDER BY created_at, criterion`, [id])).rows.map(critNums);
     return { ...p, criteria };
   }
 
@@ -805,8 +821,9 @@ export class FinanceController {
     const row = await this.db.tx(s, async (c) => {
       const p = (await c.query('SELECT tenant_id FROM commercial.pilots WHERE id = $1', [id])).rows[0];
       if (!p) throw Problems.notFound();
-      const r = (await c.query(`INSERT INTO commercial.pilot_criteria (tenant_id, pilot_id, criterion, measure, target) VALUES ($1, $2, $3, $4, $5)
-        RETURNING id, criterion, measure, target, measured_result, met, measured_at`, [p.tenant_id, id, b.criterion, b.measure, b.target])).rows[0];
+      const r = critNums((await c.query(`INSERT INTO commercial.pilot_criteria (tenant_id, pilot_id, criterion, measure, target, metric, target_value, owner_party, owner_name, due_on)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${CRITERION}`, [p.tenant_id, id, b.criterion, b.measure, b.target, b.metric ?? null, b.target_value ?? null,
+        b.owner_party ?? null, b.owner_name ?? null, b.due_on ?? null])).rows[0]);
       await auditStaff(c, req, s, { action: 'commercial.pilot.criterion_added', objectType: 'pilot', objectId: id, details: { criterion_id: r.id, criterion: b.criterion } });
       return r;
     });
@@ -821,10 +838,28 @@ export class FinanceController {
     const b = parseBody(CriterionUpdate, body);
     return envelope(req, await this.db.tx(s, async (c) => {
       const r = (await c.query(`UPDATE commercial.pilot_criteria SET measured_result = $2, met = $3, measured_at = now() WHERE id = $1
-        RETURNING id, pilot_id, criterion, measure, target, measured_result, met, measured_at`, [id, b.measured_result, b.met])).rows[0];
+        RETURNING pilot_id, ${CRITERION}`, [id, b.measured_result, b.met])).rows[0];
       if (!r) throw Problems.notFound();
       await auditStaff(c, req, s, { action: 'commercial.pilot.criterion_measured', objectType: 'pilot', objectId: r.pilot_id, details: { criterion_id: id, ...b } });
       return r;
+    }));
+  }
+
+  /**
+   * Measures every criterion of the pilot that names a success metric, from
+   * the customer's own records over the pilot's period up to the criterion's
+   * due date (M22, review item 231). Aggregates only; audited.
+   */
+  @Post('pilots/:pilotId/measure')
+  @Staff('commercial_admin')
+  async measurePilot(@Req() req: Request, @CurrentStaff() s: StaffPrincipal, @Param('pilotId') id: string) {
+    uuidParam('pilotId', id);
+    return envelope(req, await this.db.tx(s, async (c) => {
+      await this.pilotOf(c, id);
+      const n = (await c.query('SELECT commercial.measure_pilot($1) AS n', [id])).rows[0].n as number;
+      const p = await this.pilotOf(c, id);
+      await auditStaff(c, req, s, { action: 'commercial.pilot.measured', objectType: 'pilot', objectId: id, details: { criteria_measured: n } });
+      return { ...p, criteria_measured: n };
     }));
   }
 

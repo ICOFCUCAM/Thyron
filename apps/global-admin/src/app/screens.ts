@@ -33,6 +33,9 @@ export const StatusIncidentPage = lazyScreen(() => import('../pages/StatusPage.j
 export const StatusPageAdmin = lazyScreen(() => import('../pages/StatusPage.js'), 'StatusPageAdmin');
 export const Support = lazyScreen(() => import('../pages/Support.js'), 'Support');
 export const SupportTicketPage = lazyScreen(() => import('../pages/Support.js'), 'SupportTicketPage');
+export const Insights = lazyScreen(() => import('../pages/success/Insights.js'), 'Insights');
+export const Invoicing = lazyScreen(() => import('../pages/success/Invoicing.js'), 'Invoicing');
+export const TenantSuccessPage = lazyScreen(() => import('../pages/success/TenantSuccess.js'), 'TenantSuccessPage');
 
 /** The screen of each route, for prefetching (the same paths as the routes of App.tsx). */
 export const SCREEN_PREFETCH: PrefetchTable = [

@@ -50,6 +50,12 @@ export const SharedBriefingPage = lazyScreen(() => import('../screens/integratio
 export const TrustCentreScreen = lazyScreen(() => import('../screens/trust/TrustCentre.js'), 'TrustCentreScreen');
 export const SupportScreen = lazyScreen(() => import('../screens/Support.js'), 'SupportScreen');
 export const SupportTicketScreen = lazyScreen(() => import('../screens/Support.js'), 'SupportTicketScreen');
+export const AcademyScreen = lazyScreen(() => import('../screens/success/Academy.js'), 'AcademyScreen');
+export const CourseScreen = lazyScreen(() => import('../screens/success/Academy.js'), 'CourseScreen');
+export const VerifyCertificatePage = lazyScreen(() => import('../screens/success/Academy.js'), 'VerifyCertificatePage');
+export const CommercialScreen = lazyScreen(() => import('../screens/success/Commercial.js'), 'CommercialScreen');
+export const OnboardingScreen = lazyScreen(() => import('../screens/success/Onboarding.js'), 'OnboardingScreen');
+export const SandboxScreen = lazyScreen(() => import('../screens/success/Sandbox.js'), 'SandboxScreen');
 
 /** The screen of each route, for prefetching (the same paths as the routes of App.tsx). */
 export const SCREEN_PREFETCH: PrefetchTable = [
