@@ -142,7 +142,7 @@ export class IntegrationsController {
     const b = parseBody(EndpointCreate, body);
     shape(b.url);
     const secret = newWebhookSecret();
-    const ref = await this.vault.put(`tenants/${p.tenantId}/webhooks/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, { secret });
+    const ref = await this.vault.put(`tenants/${p.tenantId}/webhooks/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, { secret }, { tenantId: p.tenantId });
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
       const id = (await c.query(`INSERT INTO events.webhook_endpoints (tenant_id, workspace_id, url, description, event_types, secret_ref)
         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [p.tenantId, b.workspace_id, b.url, b.description ?? null, [...new Set(b.event_types)], ref])).rows[0].id;
@@ -177,7 +177,7 @@ export class IntegrationsController {
     uuidParam('endpointId', id);
     const b = parseBody(SecretRotate, body ?? {});
     const secret = newWebhookSecret();
-    const ref = await this.vault.put(`tenants/${p.tenantId}/webhooks/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, { secret });
+    const ref = await this.vault.put(`tenants/${p.tenantId}/webhooks/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, { secret }, { tenantId: p.tenantId });
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
       const e = await one<{ workspace_id: string | null }>(c, `UPDATE events.webhook_endpoints SET
           previous_secret_ref = CASE WHEN $3 > 0 THEN secret_ref END, previous_secret_expires_at = CASE WHEN $3 > 0 THEN now() + make_interval(hours => $3) END,

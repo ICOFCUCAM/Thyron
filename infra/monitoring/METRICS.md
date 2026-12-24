@@ -157,6 +157,13 @@ install; the name is that exporter's).
 | `thyron_sign_in_risk_total` | counter | `risk` (`new_device`, `unusual_country`), `deployment_id`, `region` | emitted | core-api (M22, `services/core-api/src/trust/sign-in.ts`, `identity.record_sign_in`): sign-ins that needed a step-up because risk-based sign-in is on for the country (THY-MON-60) |
 | `thyron_session_revocations_total` | counter | `by` (`self`, `overseer`), `what` (`session`, `device`), `deployment_id`, `region` | emitted | core-api (M22, `services/core-api/src/trust/security-centre.controller.ts`): sessions and devices revoked in the security centre (THY-MON-60) |
 | `thyron_audit_chain_exports_total` | counter | `result` (`intact`, `broken`, `error`), `deployment_id`, `region` | emitted | core-api (M22, `services/core-api/src/trust/trust.controller.ts`): customer audit-chain exports by the server's own check of the export (THY-MON-61) |
+| `thyron_identity_federation_failures_total` | counter | `kind` (`sso`, `scim`, `scim_unauthorised`), `deployment_id`, `region` | emitted | core-api (M21, `services/core-api/src/integrations/federation.controller.ts`): single sign-on or SCIM changes the identity broker did not apply, and SCIM calls with a revoked or unknown token (THY-MON-59) |
+| `thyron_key_service_up` | gauge | `key_service` (`vault_transit`, `simulator`), `deployment_id`, `region` | emitted | core-api (M22, `services/core-api/src/keys/key-health.ts`), every `KEY_SERVICE_HEALTH_INTERVAL_MS` where a key service is configured: 1 when the key service of customer-managed keys answers its health check, 0 when not (THY-MON-62) |
+| `thyron_key_service_last_check_timestamp_seconds` | gauge | `key_service`, `deployment_id`, `region` | emitted | As above: when the key service was last checked |
+| `thyron_control_evidence_age_seconds` | gauge | `mechanism`, `deployment_id`, `region` | emitted | Control evidence runner (M22, `services/core-api/src/assurance/control-evidence.runner.ts`), control plane only: age of each mechanism's latest evidence in `global.control_evidence` (THY-MON-63) |
+| `thyron_control_evidence_max_age_seconds` | gauge | `mechanism`, `deployment_id`, `region` | emitted | As above: `global.control_mechanisms.max_age_hours` in seconds (THY-MON-63) |
+| `thyron_control_evidence_never_collected` | gauge | `mechanism`, `deployment_id`, `region` | emitted | As above: 1 for a mechanism with no evidence at all (THY-MON-63) |
+| `thyron_control_evidence_status` | gauge | `mechanism`, `status` (`collected`, `attention`, `missing`), `deployment_id`, `region` | emitted | As above: 1 for the status of each mechanism's latest evidence |
 | `thyron_deployment_heartbeat_timestamp_seconds` | gauge | `deployment_status`, `deployment_id`, `region` | to be emitted | Global control plane exporter over `global.deployment_health` (`reported_at`) |
 | `thyron_licence_standing` | gauge | `standing` (`in_term`, `in_grace`, `ended`, `not_started`), `licence_model`, `licence_id`, `deployment_id`, `national_environment` | emitted | Global control plane (M18), the contract-lifecycle check's every round, from `commercial.lifecycle_snapshot()` (migration 0035): `commercial.licence_standing(term_start, term_end)` per active licence, value 1 for its standing; `national_environment` is the customer's country code |
 | `thyron_licence_term_end_timestamp_seconds` | gauge | `licence_id`, `deployment_id`, `national_environment` | emitted | As above: `term_end`, the start of the UTC day (subscriptions only; perpetual licences have none) |
@@ -177,7 +184,6 @@ collector adds `deployment_id`, `region` and `deployment_mode`. The global
 control plane runs in several regions under one `deployment_id` (its code),
 each region's collector setting its own `region`.
 
-| Metric | Type | Labels | Status | Source and notes |
 |---|---|---|---|---|
 | `thyron_plane_info` | gauge | `plane` (`data`, `control`), `home_region`, `deployment_id`, `region` | emitted | Every core-api process with `THYRON_PLANE` set, value 1 |
 | `thyron_control_plane_regions` | gauge | `deployment_id`, `region` | emitted | Control-plane processes: how many regions `CONTROL_PLANE_REGIONS` lists |
@@ -208,7 +214,6 @@ file; `probe_success` above is the series. The provider's own health-check
 status (on AWS, Route 53 `HealthCheckStatus`) may be relabelled to the same
 series instead.
 
-| Metric | Type | Labels | Status | Source and notes |
 |---|---|---|---|---|
 | `pg_replication_is_replica` | gauge | `instance`, `deployment_id`, `region` | third-party | postgres_exporter (1 when `pg_is_in_recovery()`), one exporter per control-plane region's database, writer and replicas alike (THY-MON-30) |
 | `aggregator_unavailable_apiservice` | gauge | `name`, `deployment_id`, `region` | third-party | kube-apiserver: 1 while an aggregated API (here `v1beta1.external.metrics.k8s.io`, the Prometheus adapter) is unavailable (THY-MON-31) |
@@ -217,7 +222,6 @@ series instead.
 
 Emitted by core-api's collector worker (`src/intelligence/collectors/collector.service.ts`, migration 0034) after every run. `collector_type` is `feed`, `web_page` or `platform_api`; `national_environment` is the tenant's environment. No series names a tenant, source or URL.
 
-| Metric | Type | Labels | Status | Source and notes |
 |---|---|---|---|---|
 | `thyron_collector_runs_total` | counter | `collector_type`, `outcome` (`collected`, `not_modified`, `refused`, `failed`), `deployment_id`, `region`, `national_environment` | emitted | One per run of a source (THY-MON-34) |
 | `thyron_collector_refusals_total` | counter | `collector_type`, `reason` (`host_not_allowed`, `scheme_not_allowed`, `port_not_allowed`, `private_address`, `redirect_not_allowed`, `too_many_redirects`, `robots_disallowed`, `robots_unreachable`, `access_denied`, `rate_limited`, `oversize`, `content_type`, `no_platform_adapter`), `deployment_id`, `region`, `national_environment` | emitted | Refused runs by reason (THY-MON-35) |
@@ -239,7 +243,6 @@ gateway's own series get `deployment_id` and `region` of Plane A from the
 collector's external labels. No label carries customer content: values are
 deployment codes, operation names and enumerations.
 
-| Metric | Type | Labels | Status | Source and notes |
 |---|---|---|---|---|
 | `thyron_link_requests_total` | counter | `deployment_id` (Plane B, or `unidentified`), `operation` (`heartbeat`, `metrics`, `cancellation_list`, `release_index`, `release_file`, `unknown`), `outcome` (`ok`, `refused_operation`, `refused_schema`, `refused_deployment_mismatch`, `refused_not_allowed`, `refused_revoked`, `refused_expired`, `refused_identity_mismatch`, `refused_certificate`, `rate_limited`, `not_available`, `control_plane_unavailable`, `error`) | emitted | Gateway, per request |
 | `thyron_link_handshake_failures_total` | counter | `reason` (`no_certificate`, `untrusted`, `revoked`, `expired`, `wrong_purpose`, `crl_invalid`, `protocol`, `other`), `deployment_id`, `region` | emitted | Gateway, per refused TLS connection (Plane A labels from the collector) |

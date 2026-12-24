@@ -12,7 +12,7 @@ const PAGES = ['', 'platform/', 'capabilities/', 'editions/', 'deployment/', 'tr
   'procurement/', 'about/', 'contact/', 'legal/privacy/', 'legal/terms/', 'legal/accessibility/', 'legal/cookies/',
   'trust-centre/', 'sectors/', 'sectors/government/', 'sectors/regulators/', 'sectors/enterprise/', 'sectors/agencies/',
   'use-cases/', 'use-cases/disinformation-response/', 'use-cases/crisis-communications/', 'use-cases/threats-to-staff/',
-  'use-cases/public-safety-information/', 'use-cases/evidence-for-proceedings/', 'glossary/'];
+  'use-cases/public-safety-information/', 'use-cases/evidence-for-proceedings/', 'glossary/', 'trust-centre/vulnerability-disclosure/'];
 const SHOTS = process.env.THYRON_E2E_WEB_SHOTS;
 
 /** Collects console errors and failed or refused requests while a page loads. */

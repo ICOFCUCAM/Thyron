@@ -6,6 +6,7 @@ import { appCatalogues, staffLocale } from '../i18n/locale.js';
 import { all } from '../lib/load.js';
 import { AiControls } from '../pages/AiControls.js';
 import { Approvers } from '../pages/Approvers.js';
+import { Assurance } from '../pages/Assurance.js';
 import { Controls } from '../pages/Controls.js';
 import { Countries } from '../pages/Countries.js';
 import { EnvironmentPage } from '../pages/Environment.js';
@@ -18,6 +19,7 @@ import { PriceCatalogue, PriceCatalogueVersionPage } from '../pages/PriceCatalog
 import { PartnerPage, Partners } from '../pages/Partners.js';
 import { RegistrationPage, Registrations } from '../pages/Registrations.js';
 import { Renewals } from '../pages/Renewals.js';
+import { Security } from '../pages/Security.js';
 import { SupportArrangementPage, SupportArrangements } from '../pages/SupportArrangements.js';
 import { Registries } from '../pages/Registries.js';
 import { ContractPage } from '../pages/tenant/ContractLifecycle.js';
@@ -170,6 +172,8 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/operations" element={<Operations />} />
               <Route path="/controls" element={<Controls />} />
               <Route path="/ai" element={<AiControls />} />
+              <Route path="/assurance" element={<Assurance />} />
+              <Route path="/security" element={<Security />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </ErrorBoundary>

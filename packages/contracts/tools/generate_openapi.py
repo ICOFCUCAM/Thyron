@@ -3173,6 +3173,8 @@ import os as _os
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m21_integrations.py')).read(), 'openapi_m21_integrations.py', 'exec'))
 # M22 workstream A: the customer trust centre (a file of its own)
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m22_trust.py')).read(), 'openapi_m22_trust.py', 'exec'))
+# M22 B: customer-managed keys, control evidence and vulnerability disclosure (a file of its own)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m22_keys_evidence.py')).read(), 'openapi_m22_keys_evidence.py', 'exec'))
 
 # ---------------------------------------------------------------- document
 

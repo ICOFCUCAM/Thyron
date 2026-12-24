@@ -91,3 +91,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Single sign-on or SCIM changes failing](identity-federation-failing.md) | `ThyronIdentityFederationFailing` | THY-MON-59 | SEV3 | platform-on-call |
 | [Many sessions revoked or sign-ins stepped up](sign-in-risk-spike.md) | `ThyronSignInRiskSpike` | THY-MON-60 | SEV3 | security-on-call |
 | [Customer audit-chain exports failing their check](audit-chain-export-failing.md) | `ThyronAuditChainExportFailing` | THY-MON-61 | SEV3 | security-on-call |
+| [Key service of customer-managed keys not answering](key-service-unreachable.md) | `ThyronKeyServiceUnreachable` | THY-MON-62 | SEV2 | platform-on-call |
+| [Control evidence stale](control-evidence-stale.md) | `ThyronControlEvidenceStale` | THY-MON-63 | SEV3 | compliance |

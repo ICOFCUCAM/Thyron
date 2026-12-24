@@ -238,7 +238,7 @@ export class AccountsController {
     }
 
     // 3. Keep the tokens in the vault, then record the authorisation and connect.
-    const ref = await this.storeTokens(id, tokens);
+    const ref = await this.storeTokens(p.tenantId, id, tokens);
     let replaced: string[] = [];
     try {
       const out = await this.db.withContext(ctxOf(p), async (c) => {
@@ -397,10 +397,10 @@ export class AccountsController {
     return this.account(c, r.id);
   }
 
-  private async storeTokens(accountId: string, t: TokenSet): Promise<string> {
+  private async storeTokens(tenantId: string, accountId: string, t: TokenSet): Promise<string> {
     return this.vault.put(`accounts/${accountId}/${randomBytes(8).toString('hex')}`, {
       access_token: t.accessToken, ...(t.refreshToken ? { refresh_token: t.refreshToken } : {}),
-    });
+    }, { tenantId });
   }
 
   /** Revokes the active authorisation(s) of the account in this transaction; returns their vault references. */
@@ -421,7 +421,7 @@ export class AccountsController {
 
   /** A refreshed token is a new authorisation: the old one expires and the account reconnects with the new one, in one transaction. */
   private async replaceAuthorisation(req: Request, p: Principal, acc: Record<string, any>, oldRef: string, fresh: TokenSet) {
-    const ref = await this.storeTokens(acc.id, fresh);
+    const ref = await this.storeTokens(p.tenantId, acc.id, fresh);
     try {
       await this.db.withContext(ctxOf(p), async (c) => {
         await c.query(`UPDATE accounts.authorisations SET status = 'expired' WHERE account_id = $1 AND status = 'active'`, [acc.id]);

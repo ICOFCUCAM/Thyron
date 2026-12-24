@@ -1,0 +1,39 @@
+# THYRON keys and compliance evidence (M22 B, migrations 0060-0062): the key
+# service of customer-managed keys not answering, and automatic control
+# evidence for ISO/IEC 27001 Annex A and SOC 2 going stale.
+# services/core-api/src/keys/key-health.ts and
+# services/core-api/src/assurance/control-evidence.runner.ts.
+groups:
+  - name: thyron-assurance-alerts
+    rules:
+      - alert: ThyronKeyServiceUnreachable
+        expr: |
+          max by (deployment_id, key_service) (thyron_key_service_up) == 0
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          notify: security
+          alert_id: THY-MON-62
+          scope: deployment
+        annotations:
+          summary: "Key service ({{ $labels.key_service }}) not answering in {{ $labels.deployment_id }}"
+          description: "The key service that holds customers' own keys has not answered for five minutes. Customers that use their own key cannot open or store protected files (evidence, media, collected content, exports, connection secrets) until it answers again; they get 503 keys.service_unavailable. Nothing is lost or revoked, and customers without their own key are not affected."
+          runbook_url: docs/runbooks/key-service-unreachable.md
+
+      - alert: ThyronControlEvidenceStale
+        expr: |
+          (max by (deployment_id, mechanism) (thyron_control_evidence_age_seconds) > max by (deployment_id, mechanism) (thyron_control_evidence_max_age_seconds)) or (max by (deployment_id, mechanism) (thyron_control_evidence_never_collected) > 0)
+        for: 1h
+        labels:
+          severity: sev3
+          page: "false"
+          team: compliance
+          notify: security
+          alert_id: THY-MON-63
+          scope: deployment
+        annotations:
+          summary: "Control evidence for {{ $labels.mechanism }} is stale in {{ $labels.deployment_id }}"
+          description: "The latest control evidence for this mechanism is older than it may be, or none was ever collected. The staff console's Control evidence page shows it as needing attention, and an auditor export would show the gap. No control has failed because of this alert alone: the collector has not recorded fresh evidence."
+          runbook_url: docs/runbooks/control-evidence-stale.md

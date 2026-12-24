@@ -31638,6 +31638,1258 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /key-protection:
+    get:
+      operationId: getKeyProtection
+      summary: Customer-managed key protection of this tenant
+      description: Off by default; switched on per national environment (`customer_managed_keys`) and enabled per tenant by a two-person operation.
+        Lists exactly what a revoked key makes unreadable and what stays readable.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyProtectionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /key-protection/operations:
+    get:
+      operationId: listKeyOperations
+      summary: Key operations of this tenant
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyOperationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: requestKeyOperation
+      summary: Ask for a key operation
+      description: One open operation at a time (`409`). Enable needs the national switch (`403 keys.not_switched_on`) and a configured key service
+        (`503 keys.service_not_configured`). The request waits at most 24 hours for its second person.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeyOperationRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyOperationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /key-protection/operations/{operationId}/decision:
+    post:
+      operationId: decideKeyOperation
+      summary: Approve or refuse a key operation
+      description: Never by the requester (`403 keys.same_person`). Revoke and restore need the key's name typed (`422 keys.confirmation_mismatch`).
+        Both refused attempts are audited. An approval runs the operation at once; with the key service unreachable (`503 keys.service_unavailable`)
+        it stays approved to retry.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: operationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeyOperationDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyOperationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /key-protection/operations/{operationId}/retry:
+    post:
+      operationId: retryKeyOperation
+      summary: Run an approved key operation again
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: operationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyOperationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /key-protection/operations/{operationId}/cancel:
+    post:
+      operationId: cancelKeyOperation
+      summary: Cancel a key operation that waits for approval
+      description: By its requester only.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: operationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyOperationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/assurance/controls:
+    get:
+      operationId: getControlOverview
+      summary: Control evidence status (ISO/IEC 27001 Annex A, SOC 2)
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        Evidence for controls, from THYRON's own records and CI artefacts; not a certification.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControlOverviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/assurance/evidence:
+    get:
+      operationId: listControlEvidence
+      summary: Control evidence items
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: mechanism
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - rls_tests
+          - audit_chain
+          - backups
+          - restore_tests
+          - access_reviews
+          - change_approvals
+          - vulnerability_scans
+          - policy_checks
+          - training_records
+          - key_management
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControlEvidenceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/assurance/collect:
+    post:
+      operationId: collectControlEvidence
+      summary: Collect control evidence now
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        As the schedule does; audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControlEvidenceCollect'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControlEvidenceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/assurance/export:
+    get:
+      operationId: exportControlEvidence
+      summary: Auditor export of control evidence (zip)
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        A zip with INDEX.md, index.json (`thyron.control-evidence-export/1`), one file per item, the catalogue, VERIFY.txt and SHA256SUMS. Audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 730
+        description: The period, in days (default 90)
+      responses:
+        '200':
+          description: The export
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/assurance/access-reviews:
+    get:
+      operationId: listAccessReviews
+      summary: Staff access reviews
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessReviewListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordAccessReview
+      summary: Record a staff access review
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessReviewCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessReviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/assurance/training-records:
+    get:
+      operationId: listTrainingRecords
+      summary: Staff security training records
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingRecordListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordTraining
+      summary: Record a staff member's security training
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        Never by the person trained.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrainingRecordCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingRecordEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/security/vulnerability-reports:
+    get:
+      operationId: listVulnerabilityReports
+      summary: Vulnerability reports received
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - received
+          - triaging
+          - confirmed
+          - not_applicable
+          - duplicate
+          - fixed
+          - disclosed
+          - closed
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VulnerabilityReportListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordVulnerabilityReport
+      summary: Record a vulnerability report
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        The reporter's contact is never written to the audit log and is erased when the report closes.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VulnerabilityReportCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VulnerabilityReportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/security/vulnerability-reports/{reportId}:
+    get:
+      operationId: getVulnerabilityReport
+      summary: A vulnerability report and its history
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VulnerabilityReportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: triageVulnerabilityReport
+      summary: Triage a vulnerability report
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        Allowed status changes only (`422`); a duplicate names its original. Every change is logged with its note and audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VulnerabilityReportUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VulnerabilityReportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/security/engagements:
+    get:
+      operationId: listSecurityEngagements
+      summary: Penetration tests and bug bounties
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEngagementListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: recordSecurityEngagement
+      summary: Record a security engagement
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecurityEngagementCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEngagementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/security/engagements/{engagementId}:
+    patch:
+      operationId: updateSecurityEngagement
+      summary: Update a security engagement
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecurityEngagementUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEngagementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/security/engagements/{engagementId}/summary:
+    post:
+      operationId: draftSecurityEngagementSummary
+      summary: Draft the public summary
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        A redraft is unpublished until approved again.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecurityEngagementSummary'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEngagementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/security/engagements/{engagementId}/summary/approve:
+    post:
+      operationId: approveSecurityEngagementSummary
+      summary: Approve the public summary
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        By a super administrator other than its drafter, for a completed engagement only.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEngagementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/security/engagements/{engagementId}/summary/withdraw:
+    post:
+      operationId: withdrawSecurityEngagementSummary
+      summary: Withdraw the public summary
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEngagementEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/security/public-summaries:
+    get:
+      operationId: getPublicSecuritySummaries
+      summary: Summaries the website may show
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 B (migrations 0060-0062; review items 204, 206-209; spec 08 §5.4, §12)
+      security:
+      - staffBearer: []
+      description: |-
+        The website's build reads this (THYRON_WEB_ASSURANCE_SUMMARIES).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSecuritySummariesEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /content/{contentId}/draft:
     get:
       operationId: getContentDraft
@@ -62230,6 +63482,1020 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/PolicyDocument'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    KeyOperation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        operation:
+          type: string
+          enum:
+          - enable
+          - rotate
+          - revoke
+          - restore
+        status:
+          type: string
+          enum:
+          - requested
+          - approved
+          - refused
+          - cancelled
+          - expired
+          - completed
+          - failed
+        key_service:
+          type:
+          - string
+          - 'null'
+        key_name:
+          type:
+          - string
+          - 'null'
+        reason:
+          type: string
+        requested_by:
+          type: string
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+          readOnly: true
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        completed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        failure_code:
+          type:
+          - string
+          - 'null'
+        kek_version_after:
+          type:
+          - integer
+          - 'null'
+      required:
+      - id
+      - operation
+      - status
+      - requested_by
+      - requested_at
+      description: 'A change to the tenant''s key protection: asked by a tenant owner, approved by another tenant owner or the compliance officer,
+        then carried out by the key service. Every step is in the tenant''s audit chain.'
+      additionalProperties: false
+    KeyOperationRequest:
+      type: object
+      properties:
+        operation:
+          type: string
+          enum:
+          - enable
+          - rotate
+          - revoke
+          - restore
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
+        key_name:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{2,127}$
+          description: 'For enable: the name of the key in the key service (the customer''s key). Typed again to confirm a revocation or restore.'
+      required:
+      - operation
+      - reason
+      additionalProperties: false
+    KeyOperationDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - refuse
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+        confirmation:
+          type: string
+          maxLength: 200
+          description: 'For revoke and restore: the key''s name, typed exactly.'
+      required:
+      - decision
+      - reason
+      additionalProperties: false
+    KeyProtection:
+      type: object
+      properties:
+        switched_on:
+          type: boolean
+          description: Whether the national environment allows customer-managed keys (feature switch `customer_managed_keys`)
+        key_service_configured:
+          type: boolean
+        key_service:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - 'off'
+          - active
+          - revoked
+        key:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+          description: Key name, key version, when it was enabled, rotated, revoked or restored, and how many data keys it wraps
+        open_operation:
+          oneOf:
+          - $ref: '#/components/schemas/KeyOperation'
+          - type: 'null'
+        protects:
+          type: array
+          items:
+            type: string
+          description: What becomes unreadable while the key is revoked
+        stays_readable:
+          type: array
+          items:
+            type: string
+          description: What stays readable while the key is revoked (it is not protected by the key)
+      required:
+      - switched_on
+      - key_service_configured
+      - status
+      - protects
+      - stays_readable
+      additionalProperties: false
+    KeyProtectionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/KeyProtection'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    KeyOperationListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyOperation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    KeyOperationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/KeyOperation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ControlMechanismStatus:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - rls_tests
+          - audit_chain
+          - backups
+          - restore_tests
+          - access_reviews
+          - change_approvals
+          - vulnerability_scans
+          - policy_checks
+          - training_records
+          - key_management
+        name:
+          type: string
+        description:
+          type: string
+        source_kind:
+          type: string
+        max_age_hours:
+          type: integer
+        collected_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - collected
+          - attention
+          - missing
+          - null
+        stale:
+          type: boolean
+        sha256:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - code
+      - name
+      - source_kind
+      - max_age_hours
+      - stale
+      additionalProperties: false
+    ControlStatus:
+      type: object
+      properties:
+        framework:
+          type: string
+          enum:
+          - iso27001_2022
+          - soc2_tsc
+        control_id:
+          type: string
+        title:
+          type: string
+        mechanisms:
+          type: array
+          items:
+            type: string
+            enum:
+            - rls_tests
+            - audit_chain
+            - backups
+            - restore_tests
+            - access_reviews
+            - change_approvals
+            - vulnerability_scans
+            - policy_checks
+            - training_records
+            - key_management
+        evidence_status:
+          type: string
+          enum:
+          - collected
+          - attention
+          - missing
+      required:
+      - framework
+      - control_id
+      - title
+      - mechanisms
+      - evidence_status
+      additionalProperties: false
+    ControlOverview:
+      type: object
+      properties:
+        statement:
+          type: string
+          description: Evidence for controls, not a certification
+        chain_intact:
+          type: boolean
+        mechanisms:
+          type: array
+          items:
+            $ref: '#/components/schemas/ControlMechanismStatus'
+        controls:
+          type: array
+          items:
+            $ref: '#/components/schemas/ControlStatus'
+      required:
+      - statement
+      - chain_intact
+      - mechanisms
+      - controls
+      additionalProperties: false
+    ControlEvidence:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        seq:
+          type: integer
+        mechanism:
+          type: string
+          enum:
+          - rls_tests
+          - audit_chain
+          - backups
+          - restore_tests
+          - access_reviews
+          - change_approvals
+          - vulnerability_scans
+          - policy_checks
+          - training_records
+          - key_management
+        collected_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - collected
+          - attention
+          - missing
+        source:
+          type: string
+        summary:
+          type: object
+          additionalProperties: true
+        collected_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        prev_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - id
+      - seq
+      - mechanism
+      - collected_at
+      - status
+      - sha256
+      description: 'One evidence item: timestamped, hashed and chained to the previous one.'
+      additionalProperties: false
+    ControlEvidenceCollect:
+      type: object
+      properties:
+        mechanisms:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum:
+            - rls_tests
+            - audit_chain
+            - backups
+            - restore_tests
+            - access_reviews
+            - change_approvals
+            - vulnerability_scans
+            - policy_checks
+            - training_records
+            - key_management
+      additionalProperties: false
+    AccessReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        scope:
+          type: string
+          enum:
+          - platform_operators
+          - national_admins
+          - commercial_admins
+          - service_accounts
+          - infrastructure
+        reviewed_on:
+          type: string
+          format: date
+        reviewer:
+          type: string
+          format: uuid
+          readOnly: true
+        accounts_reviewed:
+          type: integer
+          minimum: 0
+        changes_made:
+          type: integer
+          minimum: 0
+        notes:
+          type: string
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - scope
+      - reviewed_on
+      - accounts_reviewed
+      - changes_made
+      - notes
+      additionalProperties: false
+    AccessReviewCreate:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum:
+          - platform_operators
+          - national_admins
+          - commercial_admins
+          - service_accounts
+          - infrastructure
+        reviewed_on:
+          type: string
+          format: date
+        accounts_reviewed:
+          type: integer
+          minimum: 0
+        changes_made:
+          type: integer
+          minimum: 0
+        notes:
+          type: string
+          minLength: 10
+          maxLength: 2000
+      required:
+      - scope
+      - reviewed_on
+      - accounts_reviewed
+      - changes_made
+      - notes
+      additionalProperties: false
+    TrainingRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        operator_id:
+          type: string
+          format: uuid
+        course:
+          type: string
+        completed_on:
+          type: string
+          format: date
+        evidence_note:
+          type: string
+        recorded_by:
+          type: string
+          format: uuid
+          readOnly: true
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - operator_id
+      - course
+      - completed_on
+      - evidence_note
+      additionalProperties: false
+    TrainingRecordCreate:
+      type: object
+      properties:
+        operator_id:
+          type: string
+          format: uuid
+        course:
+          type: string
+          minLength: 3
+          maxLength: 200
+        completed_on:
+          type: string
+          format: date
+        evidence_note:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - operator_id
+      - course
+      - completed_on
+      - evidence_note
+      additionalProperties: false
+    ControlOverviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ControlOverview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ControlEvidenceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ControlEvidence'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AccessReviewListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessReview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AccessReviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AccessReview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TrainingRecordListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrainingRecord'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TrainingRecordEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TrainingRecord'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    VulnerabilityReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          pattern: ^VR-[0-9]{4}-[0-9]{4,}$
+          readOnly: true
+        received_at:
+          type: string
+          format: date-time
+        channel:
+          type: string
+          enum:
+          - security_contact
+          - support
+          - partner
+          - researcher_platform
+          - other
+        title:
+          type: string
+        summary:
+          type: string
+        affected_component:
+          type:
+          - string
+          - 'null'
+        severity:
+          type: string
+          enum:
+          - unrated
+          - informational
+          - low
+          - medium
+          - high
+          - critical
+        status:
+          type: string
+          enum:
+          - received
+          - triaging
+          - confirmed
+          - not_applicable
+          - duplicate
+          - fixed
+          - disclosed
+          - closed
+        reporter_contact:
+          type:
+          - string
+          - 'null'
+          description: 'Personal data: erased when the report is closed'
+        contains_personal_data:
+          type: boolean
+        reporter_credit:
+          type:
+          - string
+          - 'null'
+        duplicate_of:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: Every change, with its note (one report only)
+      required:
+      - id
+      - reference
+      - received_at
+      - channel
+      - title
+      - severity
+      - status
+      additionalProperties: false
+    VulnerabilityReportCreate:
+      type: object
+      properties:
+        received_at:
+          type: string
+          format: date-time
+        channel:
+          type: string
+          enum:
+          - security_contact
+          - support
+          - partner
+          - researcher_platform
+          - other
+        title:
+          type: string
+          minLength: 5
+          maxLength: 200
+        summary:
+          type: string
+          minLength: 10
+          maxLength: 5000
+        affected_component:
+          type: string
+          minLength: 2
+          maxLength: 200
+        severity:
+          type: string
+          enum:
+          - unrated
+          - informational
+          - low
+          - medium
+          - high
+          - critical
+        reporter_contact:
+          type: string
+          minLength: 3
+          maxLength: 320
+        reporter_credit:
+          type: string
+          minLength: 2
+          maxLength: 120
+      required:
+      - received_at
+      - channel
+      - title
+      - summary
+      additionalProperties: false
+    VulnerabilityReportUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - received
+          - triaging
+          - confirmed
+          - not_applicable
+          - duplicate
+          - fixed
+          - disclosed
+          - closed
+        severity:
+          type: string
+          enum:
+          - unrated
+          - informational
+          - low
+          - medium
+          - high
+          - critical
+        duplicate_of:
+          type: string
+          format: uuid
+        affected_component:
+          type: string
+          minLength: 2
+          maxLength: 200
+        reporter_credit:
+          type: string
+          minLength: 2
+          maxLength: 120
+        note:
+          type: string
+          minLength: 5
+          maxLength: 2000
+      required:
+      - note
+      additionalProperties: false
+    SecurityEngagement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          type: string
+          enum:
+          - penetration_test
+          - bug_bounty
+          - other_assessment
+        provider_name:
+          type: string
+        scope:
+          type: string
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        status:
+          type: string
+          enum:
+          - planned
+          - in_progress
+          - completed
+          - cancelled
+        findings_register:
+          type:
+          - string
+          - 'null'
+        public_summary:
+          type:
+          - string
+          - 'null'
+        summary_language:
+          type:
+          - string
+          - 'null'
+        summary_status:
+          type: string
+          enum:
+          - none
+          - draft
+          - approved
+          - withdrawn
+        summary_drafted_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        summary_approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        summary_approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        recorded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - kind
+      - provider_name
+      - scope
+      - starts_on
+      - status
+      - summary_status
+      description: An independent security engagement. Its public summary is shown on the website only once completed and approved by a second
+        super administrator.
+      additionalProperties: false
+    SecurityEngagementCreate:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - penetration_test
+          - bug_bounty
+          - other_assessment
+        provider_name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        scope:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        findings_register:
+          type: string
+          pattern: ^release-evidence/[0-9A-Za-z.+-]+/security/[a-z0-9-]+\.json$
+      required:
+      - kind
+      - provider_name
+      - scope
+      - starts_on
+      additionalProperties: false
+    SecurityEngagementUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - in_progress
+          - completed
+          - cancelled
+        ends_on:
+          type: string
+          format: date
+        scope:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        findings_register:
+          type: string
+          pattern: ^release-evidence/[0-9A-Za-z.+-]+/security/[a-z0-9-]+\.json$
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    SecurityEngagementSummary:
+      type: object
+      properties:
+        public_summary:
+          type: string
+          minLength: 50
+          maxLength: 4000
+        summary_language:
+          type: string
+          pattern: ^[a-z]{2,3}$
+      required:
+      - public_summary
+      - summary_language
+      additionalProperties: false
+    PublicSecuritySummaries:
+      type: object
+      properties:
+        format:
+          type: string
+          enum:
+          - thyron.assurance-summaries/1
+        summaries:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - format
+      - summaries
+      description: 'What the website may show: approved summaries of completed engagements; empty until there are any.'
+      additionalProperties: false
+    VulnerabilityReportListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VulnerabilityReport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    VulnerabilityReportEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/VulnerabilityReport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SecurityEngagementListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SecurityEngagement'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SecurityEngagementEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SecurityEngagement'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PublicSecuritySummariesEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PublicSecuritySummaries'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

@@ -10,9 +10,9 @@ Two modes:
   THYRON_WEB_IMAGE=thyron/web:test python3 -I apps/web/test/test_nginx.py
       runs the container image read-only, as user 101, and tests it the same way
 
-Build the site first with a site URL (for sitemap.xml) and a security contact
-(for security.txt), for example:
-  THYRON_WEB_SITE_URL=http://127.0.0.1:18080 THYRON_WEB_SECURITY_CONTACT=mailto:security@thyron.example npm run build -w @thyron/web
+Build the site first as a production build with a site URL (for sitemap.xml)
+and a security contact (for security.txt), for example:
+  THYRON_WEB_SITE_URL=http://127.0.0.1:18080 THYRON_WEB_DEPLOYMENT=production THYRON_WEB_SECURITY_CONTACT=mailto:security@thyron.example npm run build -w @thyron/web
 Skips when nginx (local mode) or docker (image mode) is missing.
 """
 import os

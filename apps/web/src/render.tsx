@@ -136,7 +136,10 @@ export function securityTxt(settings: SiteSettings): string | undefined {
   const [y, m, d] = settings.buildDate.split('-').map(Number);
   const expires = new Date(Date.UTC(y! + 1, m! - 1, d!)).toISOString();
   const lines = [`Contact: ${settings.securityContact}`, `Expires: ${expires}`, `Preferred-Languages: ${LOCALES.map((l) => l.code).join(', ')}`];
-  if (settings.siteUrl) lines.push(`Canonical: ${settings.siteUrl}/.well-known/security.txt`);
+  if (settings.siteUrl) {
+    lines.push(`Policy: ${settings.siteUrl}${pageHref(REFERENCE_LOCALE, 'vulnerability-disclosure')}`);
+    lines.push(`Canonical: ${settings.siteUrl}/.well-known/security.txt`);
+  }
   return `${lines.join('\n')}\n`;
 }
 

@@ -3,14 +3,19 @@ name: assurance
 # M15 supply chain and independent assurance: the supply-chain helpers with
 # the real thyron-release CLI (image attestation signed and verified end to
 # end), the release-gate runner and the penetration test findings register,
-# and the certification readiness mappings with the evidence pack.
+# and the certification readiness mappings with the evidence pack; the
+# security and privacy pack (M22), which must match a fresh build.
 on:
   push:
     paths: ['tools/supply-chain/**', 'tools/release-gates/**', 'tools/assurance/**', 'docs/certification/**',
-            'docs/legal-review/04-controls-evidence-index.md', 'packages/release-tools/**', '.github/workflows/assurance.yml']
+            'docs/legal-review/04-controls-evidence-index.md', 'packages/release-tools/**', '.github/workflows/assurance.yml',
+            'docs/security-pack/**', 'infra/README.md', 'infra/monitoring/rules/**', 'database/migrations/0061_control_evidence.sql',
+            'services/core-api/src/keys/keys.controller.ts', 'apps/client-portal/src/messages/en.json', 'docs/spec/20-non-functional-requirements.md']
   pull_request:
     paths: ['tools/supply-chain/**', 'tools/release-gates/**', 'tools/assurance/**', 'docs/certification/**',
-            'docs/legal-review/04-controls-evidence-index.md', 'packages/release-tools/**', '.github/workflows/assurance.yml']
+            'docs/legal-review/04-controls-evidence-index.md', 'packages/release-tools/**', '.github/workflows/assurance.yml',
+            'docs/security-pack/**', 'infra/README.md', 'infra/monitoring/rules/**', 'database/migrations/0061_control_evidence.sql',
+            'services/core-api/src/keys/keys.controller.ts', 'apps/client-portal/src/messages/en.json', 'docs/spec/20-non-functional-requirements.md']
 
 permissions:
   contents: read
@@ -36,3 +41,7 @@ jobs:
         run: python3 -I tools/assurance/check_mappings.py
       - name: Mapping checker and evidence pack tests
         run: python3 -I tools/assurance/test_assurance.py
+      - name: Security and privacy pack is current (M22)
+        run: python3 -I tools/assurance/security_pack.py check
+      - name: Security and privacy pack tests
+        run: python3 -I tools/assurance/test_security_pack.py

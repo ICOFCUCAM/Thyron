@@ -186,6 +186,16 @@ Likelihood (L) and impact (I) are rated 1–5; risk = L × I before controls. Re
 
 ---
 
+### 5.8 Keys, control evidence and disclosure (M22 B)
+
+| ID | STRIDE | Threat | L | I | Controls | Residual |
+|---|---|---|---|---|---|---|
+| THR-090 | I | THYRON staff or a compromised THYRON service reads a tenant's files after the customer revoked its key | 2 | 5 | Envelope encryption: files and connection secrets sealed with the tenant's data key, wrapped by the customer's key in its own key service; revocation deletes that key; the API answers 423 and writes nothing unprotected; cached data keys expire within `KEY_CACHE_TTL_SECONDS` (NFR-SE-13; migration 0060) | Low; database text is encrypted by THYRON's keys, not the customer's (08 §8.2) |
+| THR-091 | E | One person revokes, rotates or restores a tenant's key, by mistake or maliciously | 2 | 5 | Two-person approval within 24 hours; the requester cannot approve; revoke and restore need the key name typed; every step in the tenant's audit chain (migration 0060, test 49) | Low |
+| THR-092 | T | Control evidence altered or back-filled to hide a gap | 2 | 4 | Append-only, hash-chained evidence (`verify_control_evidence`); the auditor export carries the exact hashed text and a verification guide; stale evidence alerts (THY-MON-63) | Low |
+| THR-093 | I | A vulnerability reporter's contact or an unfixed issue leaks | 2 | 3 | Reports are staff-only (platform roles, RLS); the reporter's contact never enters the audit; public summaries only after a second super administrator approves, and only of completed engagements | Low |
+| THR-094 | S | security.txt names an invented or wrong contact | 2 | 3 | Generated from deployment configuration: a production build refuses to build without a contact; development builds publish none (`apps/web`) | Low |
+
 ## 6. AI-specific threats
 
 | ID | Threat | Example | Controls | Residual |

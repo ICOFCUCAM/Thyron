@@ -39,7 +39,8 @@
       "use-case-staff-threats": "Menaces contre le personnel",
       "use-case-public-safety": "Information de sécurité publique",
       "use-case-evidence": "Preuves pour les procédures",
-      "glossary": "Glossaire"
+      "glossary": "Glossaire",
+      "vulnerability-disclosure": "Divulgation des vulnérabilités"
     },
     "footerGroups": {
       "platform": "Plateforme",
@@ -57,6 +58,17 @@
     "translationNote": "La version anglaise de ce site fait référence. Les versions française et arabe sont des traductions en attente de relecture professionnelle.",
     "draftBanner": "Projet en attente de relecture juridique. Ce texte n’est pas encore en vigueur et peut évoluer.",
     "draftDated": "Projet daté du {date}.",
+    "engagements": {
+      "heading": "Évaluations de sécurité indépendantes",
+      "intro": "Résumés d’évaluations indépendantes terminées, publiés une fois approuvés. Chacun est présenté dans la langue où il a été rédigé.",
+      "byline": "{provider}, du {from} au {to}",
+      "bylineOngoing": "{provider}, depuis le {from}",
+      "kinds": {
+        "penetration_test": "Test d’intrusion",
+        "bug_bounty": "Programme de primes aux bogues",
+        "other_assessment": "Évaluation indépendante"
+      }
+    },
     "copyright": "© {year} THYRON.",
     "proprietaryNote": "THYRON est un logiciel propriétaire. Ce site ne dépose aucun cookie et ne charge rien depuis des tiers.",
     "notFound": {
@@ -1109,6 +1121,10 @@
           },
           "links": [
             {
+              "page": "vulnerability-disclosure",
+              "label": "Politique de divulgation des vulnérabilités"
+            },
+            {
               "page": "contact",
               "label": "Contact"
             }
@@ -1935,6 +1951,10 @@
           ],
           "links": [
             {
+              "page": "vulnerability-disclosure",
+              "label": "Politique de divulgation des vulnérabilités"
+            },
+            {
               "page": "trust",
               "hash": "disclosure",
               "label": "Comment signaler une vulnérabilité"
@@ -2746,6 +2766,119 @@
               "term": "Stockage non réinscriptible",
               "definition": "Un stockage d’objets qu’on écrit une seule fois et qu’on lit autant que nécessaire, utilisé pour les preuves."
             }
+          ]
+        }
+      ]
+    },
+    "vulnerability-disclosure": {
+      "meta": {
+        "title": "Politique de divulgation des vulnérabilités",
+        "description": "Comment signaler une vulnérabilité de sécurité présumée dans THYRON, ce que nous demandons aux chercheurs et ce qu’ils peuvent attendre de nous."
+      },
+      "hero": {
+        "eyebrow": "Centre de confiance",
+        "heading": "Politique de divulgation des vulnérabilités",
+        "lead": "Comment signaler une vulnérabilité de sécurité présumée dans THYRON, ce que nous vous demandons pendant vos recherches et ce que vous pouvez attendre de nous."
+      },
+      "sections": [
+        {
+          "id": "report",
+          "heading": "Comment signaler",
+          "dynamic": {
+            "setting": "securityContact",
+            "set": [
+              "Signalez les vulnérabilités présumées à {value}. La même adresse est publiée dans /.well-known/security.txt (RFC 9116)."
+            ],
+            "unset": [
+              "Cette version du site ne publie aucun contact de sécurité. Le site public en indique toujours un ici et dans /.well-known/security.txt. En attendant, utilisez la page de contact et indiquez « Sécurité » dans votre message."
+            ]
+          },
+          "links": [
+            {
+              "page": "contact",
+              "label": "Contact"
+            }
+          ]
+        },
+        {
+          "id": "include",
+          "heading": "Ce qu’il faut indiquer",
+          "lists": [
+            {
+              "heading": "Un signalement utile précise",
+              "items": [
+                "la nature du problème et ce qu’un attaquant pourrait en faire",
+                "la partie de THYRON concernée : une adresse, un écran, une opération de l’API ou une version",
+                "les étapes pour le reproduire, avec toute preuve de concept",
+                "comment vous joindre, si vous souhaitez être tenu informé (facultatif)",
+                "si vous souhaitez être cité, et sous quel nom"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "scope",
+          "heading": "Périmètre",
+          "lists": [
+            {
+              "heading": "Dans le périmètre",
+              "items": [
+                "Les logiciels et services de THYRON : ce site, l’API, le portail client, la console du personnel, l’application mobile et les kits de développement publiés"
+              ]
+            },
+            {
+              "heading": "Hors périmètre",
+              "items": [
+                "les systèmes et comptes appartenant aux clients de THYRON (signalez-les au client)",
+                "les plateformes tierces auxquelles THYRON se connecte (signalez-les à leurs propriétaires)",
+                "l’ingénierie sociale visant le personnel ou les clients de THYRON, et les attaques physiques",
+                "les tests de déni de service et les analyses automatisées qui dégradent le service"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "good-faith",
+          "heading": "Ce que nous vous demandons",
+          "paragraphs": [
+            "THYRON est utilisé par des institutions qui traitent des informations sensibles. Menez vos recherches de façon à ne nuire ni à elles ni aux personnes que leurs données concernent."
+          ],
+          "lists": [
+            {
+              "heading": "Pendant vos recherches",
+              "items": [
+                "testez uniquement avec votre propre compte, ou un environnement de test que nous vous fournissons",
+                "n’accédez jamais aux données d’autrui, ne les modifiez, ne les copiez ni ne les conservez ; si vous y accédez, arrêtez et prévenez-nous",
+                "ne dégradez ni n’interrompez le service",
+                "laissez-nous un délai raisonnable pour corriger avant toute publication, et convenez de la date avec nous",
+                "ne demandez pas de paiement en échange d’un signalement"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "commitments",
+          "heading": "Ce que vous pouvez attendre de nous",
+          "lists": [
+            {
+              "heading": "Pour chaque signalement",
+              "items": [
+                "nous en accusons réception, l’enregistrons et le trions avec une gravité indiquée",
+                "nous vous tenons informé de l’avancement et vous prévenons quand le problème est corrigé",
+                "nous vous citons lors de la publication du correctif, si vous le souhaitez",
+                "vos coordonnées ne sont conservées que tant que le signalement est ouvert, et effacées à sa clôture"
+              ]
+            }
+          ],
+          "paragraphs": [
+            "THYRON n’engagera pas de poursuites contre des recherches menées de bonne foi dans le cadre de cette politique."
+          ]
+        },
+        {
+          "id": "rewards",
+          "heading": "Récompenses",
+          "paragraphs": [
+            "THYRON ne mène aujourd’hui aucun programme de primes aux bogues et ne verse aucune récompense pour les signalements. Si cela change, cette page le dira."
           ]
         }
       ]

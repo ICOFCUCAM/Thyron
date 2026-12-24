@@ -10,17 +10,19 @@ import { listOf } from '../lib/list.js';
 import type { AuditEvent, ComplianceCase, LegalHold, RetentionPolicy, RetentionReview, RetentionRun, TenantStaffAccessGrant } from '../lib/types.js';
 import { todayIn, zonedToInstant } from '../lib/time.js';
 import { DATA_CLASSES, RETENTION_ACTIONS } from '../lib/vocabulary.js';
+import { KeyProtection } from './compliance/KeyProtection.js';
 import { DataSubjectRequests } from './compliance/Requests.js';
 import { When } from './shared.js';
 
-const TAB_IDS = ['cases', 'requests', 'holds', 'retention', 'audit', 'staff-access'] as const;
+const TAB_IDS = ['cases', 'requests', 'holds', 'retention', 'audit', 'staff-access', 'keys'] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 /**
  * Compliance (M18): the tenant's compliance cases, data subject requests
  * (subject search, export and erasure, specification 22 §5), legal holds,
  * retention (policies, what the nightly rounds did, reviews), the audit log
- * with chain verification, and THYRON staff access to the tenant. Each part
+ * with chain verification, THYRON staff access to the tenant, and (M22)
+ * customer-managed key protection. Each part
  * is shown to the roles that may use it; the API decides on each call.
  */
 export function ComplianceScreen() {
@@ -34,6 +36,7 @@ export function ComplianceScreen() {
     { id: 'retention', label: t('app.retention.title'), content: <Retention />, show: can('listRetentionPolicies') },
     { id: 'audit', label: t('app.audit.title'), content: <AuditLog />, show: can('queryAuditEvents') },
     { id: 'staff-access', label: t('app.staffAccess.title'), content: <StaffAccess />, show: can('listTenantStaffAccess') },
+    { id: 'keys', label: t('app.cmk.title'), content: <KeyProtection />, show: can('getKeyProtection') },
   ];
   const tabs = all.filter((x) => x.show);
   if (tabs.length === 0) return <Page title={t('app.compliance.title')}><AccessNotice access={access('listComplianceCases')} /></Page>;

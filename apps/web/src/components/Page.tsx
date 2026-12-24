@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { format, formatDate, type CapabilityRef, type Card, type Dynamic, type Link, type Section, type Status, type Table } from '../i18n';
-import { DRAFT_PAGES, LEGAL_DRAFT_DATE, RELATED, STATUS_LINE_PAGES, pageHref, trail, type PageId } from '../site';
+import { DRAFT_DATES, DRAFT_PAGES, LEGAL_DRAFT_DATE, RELATED, STATUS_LINE_PAGES, pageHref, trail, type PageId } from '../site';
 import { HomeVisual } from './HomeVisual';
 import { DecisionFlow, PlatformDiagram } from './Diagrams';
 import { CAPABILITY_ICON, CARD_ICONS, Icon, PAGE_ICON, SECTION_ICON, type IconName } from './icons';
@@ -216,6 +216,40 @@ function SectionView({ ctx, page, section }: { ctx: PageContext; page: PageId; s
   );
 }
 
+/**
+ * Independent security engagements (M22): only the summaries a second super
+ * administrator approved (THYRON_WEB_ASSURANCE_SUMMARIES). With none, nothing
+ * is shown: no heading, no placeholder.
+ */
+function Engagements({ ctx }: { ctx: PageContext }) {
+  const list = ctx.settings.assuranceSummaries;
+  if (list.length === 0) return null;
+  const e = ctx.messages.common.engagements;
+  return (
+    <section id="independent-assessments" aria-labelledby="independent-assessments-heading" className="section section-simple">
+      <div className="container">
+        <div className="section-head"><h2 id="independent-assessments-heading"><span className="section-title">{e.heading}</span></h2></div>
+        <div className="section-body">
+          <div className="prose"><p>{e.intro}</p></div>
+          <ul className="cards cards-2">
+            {list.map((x) => (
+              <li key={`${x.kind}-${x.starts_on}-${x.provider_name}`} className="card">
+                <h3 className="card-title">{e.kinds[x.kind]}</h3>
+                <p className="note">
+                  {x.ends_on
+                    ? format(e.byline, { provider: x.provider_name, from: formatDate(x.starts_on, ctx.locale.intl), to: formatDate(x.ends_on, ctx.locale.intl) })
+                    : format(e.bylineOngoing, { provider: x.provider_name, from: formatDate(x.starts_on, ctx.locale.intl) })}
+                </p>
+                <p lang={x.summary_language} dir="auto">{x.public_summary}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Breadcrumbs({ ctx, page }: { ctx: PageContext; page: PageId }) {
   const c = ctx.messages.common;
   return (
@@ -289,7 +323,7 @@ function PageHero({ ctx, page }: { ctx: PageContext; page: PageId }) {
         {DRAFT_PAGES.has(page) && (
           <div className="draft-banner" role="note">
             <p><strong>{c.draftBanner}</strong></p>
-            <p>{format(c.draftDated, { date: formatDate(LEGAL_DRAFT_DATE, ctx.locale.intl) })}</p>
+            <p>{format(c.draftDated, { date: formatDate(DRAFT_DATES[page] ?? LEGAL_DRAFT_DATE, ctx.locale.intl) })}</p>
           </div>
         )}
         {STATUS_LINE_PAGES.has(page) && <StatusLine ctx={ctx} tone="dark" />}
@@ -318,6 +352,7 @@ export function PageBody({ ctx, page }: { ctx: PageContext; page: PageId }) {
           </nav>
         )}
         {m.sections.map((s) => <SectionView key={s.id} ctx={ctx} page={page} section={s} />)}
+        {page === 'vulnerability-disclosure' && <Engagements ctx={ctx} />}
         <Related ctx={ctx} page={page} />
       </main>
       <SiteFooter ctx={ctx} />

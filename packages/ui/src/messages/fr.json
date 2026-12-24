@@ -388,5 +388,12 @@
   "ui.status.answered": "Répondu",
   "ui.status.assigned": "Attribué",
   "ui.status.new": "Nouveau",
-  "ui.status.processing": "En traitement"
+  "ui.status.processing": "En traitement",
+  "ui.status.attention": "À examiner",
+  "ui.status.disclosed": "Divulgué",
+  "ui.status.duplicate": "Doublon",
+  "ui.status.fixed": "Corrigé",
+  "ui.status.missing": "Manquant",
+  "ui.status.off": "Désactivé",
+  "ui.status.triaging": "En cours de tri"
 }

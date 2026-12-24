@@ -186,7 +186,7 @@ export class CaseIntegrationsController {
     }
     const id = randomUUID();
     const secret = newWebhookSecret();
-    const ref = await this.vault.put(`case-webhooks/${p.tenantId}/${id}`, { secret });
+    const ref = await this.vault.put(`case-webhooks/${p.tenantId}/${id}`, { secret }, { tenantId: p.tenantId });
     try {
       return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
         await c.query(`INSERT INTO intelligence.case_webhook_endpoints (id, tenant_id, workspace_id, name, system_kind, url, secret_ref, event_types, created_by)

@@ -12,6 +12,8 @@ describe('settings', () => {
     expect(s.enquiryEmail).toBeUndefined();
     expect(s.securityContact).toBeUndefined();
     expect(s.indexing).toBe(false);
+    expect(s.deployment).toBe('development');
+    expect(s.assuranceSummaries).toEqual([]);
     expect(s.buildDate).toBe('2026-12-23');
   });
 
@@ -90,8 +92,24 @@ describe('robots, sitemap and security.txt', () => {
     const plain = renderSite(settings(), ASSETS);
     expect(file(plain, 'sitemap.xml')).toBeUndefined();
     expect(file(plain, '.well-known/security.txt')).toBeUndefined();
-    const s = settings({ THYRON_WEB_SECURITY_CONTACT: 'mailto:security@thyron.example', THYRON_WEB_SITE_URL: 'https://site.test' });
-    expect(securityTxt(s)).toBe('Contact: mailto:security@thyron.example\nExpires: 2027-12-23T00:00:00.000Z\nPreferred-Languages: en, fr, ar\nCanonical: https://site.test/.well-known/security.txt\n');
+    const s = settings({ THYRON_WEB_SECURITY_CONTACT: 'mailto:security@thyron.example', THYRON_WEB_SITE_URL: 'https://site.test', THYRON_WEB_DEPLOYMENT: 'production' });
+    expect(securityTxt(s)).toBe('Contact: mailto:security@thyron.example\nExpires: 2027-12-23T00:00:00.000Z\nPreferred-Languages: en, fr, ar\n'
+      + 'Policy: https://site.test/en/trust-centre/vulnerability-disclosure/\nCanonical: https://site.test/.well-known/security.txt\n');
+    expect(file(renderSite(s, ASSETS), '.well-known/security.txt')).toBe(securityTxt(s));
     expect(renderPage(s, ASSETS, 'en', 'trust')).toContain('href="mailto:security@thyron.example"');
+    expect(renderPage(s, ASSETS, 'ar', 'vulnerability-disclosure')).toContain('href="mailto:security@thyron.example"');
+  });
+
+  it('security.txt comes from the deployment: required in production, absent in development, never invented (M22)', () => {
+    expect(() => settings({ THYRON_WEB_DEPLOYMENT: 'production' })).toThrow(/THYRON_WEB_SECURITY_CONTACT/);
+    expect(() => settings({ THYRON_WEB_DEPLOYMENT: 'staging' })).toThrow(SettingsError);
+    for (const env of [{ THYRON_WEB_DEPLOYMENT: 'development' }, {}] as Record<string, string>[]) {
+      const dev = settings({ ...env, THYRON_WEB_SECURITY_CONTACT: 'mailto:security@thyron.example', THYRON_WEB_SITE_URL: 'https://site.test' });
+      expect(dev.securityContact).toBeUndefined();
+      expect(securityTxt(dev)).toBeUndefined();
+      const files = renderSite(dev, ASSETS);
+      expect(file(files, '.well-known/security.txt')).toBeUndefined();
+      expect(files.some((f) => f.body.includes('security@thyron.example'))).toBe(false);
+    }
   });
 });

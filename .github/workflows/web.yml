@@ -71,6 +71,7 @@ jobs:
           THYRON_WEB_SITE_URL: http://127.0.0.1:18080
           THYRON_WEB_INDEXING: allow
           THYRON_WEB_SECURITY_CONTACT: mailto:security@thyron.example
+          THYRON_WEB_DEPLOYMENT: production
         run: |
           npm run build -w @thyron/web
           python3 -I apps/web/test/test_nginx.py

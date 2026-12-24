@@ -1,5 +1,7 @@
 import { createLogger, startTracing } from '@thyron/observability';
 import { Pool } from 'pg';
+import { ControlEvidenceRunner } from './assurance/control-evidence.runner';
+import { KeyServiceHealth } from './keys/key-health';
 import { AiRunner } from './ai/runner';
 import { PublishingRunner } from './publishing/runner';
 import { StudioRunner } from './studio/studio.runner';
@@ -46,6 +48,10 @@ async function main() {
   const commercialLifecyclePool = config.COMMERCIAL_LIFECYCLE_DATABASE_URL && config.THYRON_PLANE !== 'data'
     ? new Pool({ connectionString: config.COMMERCIAL_LIFECYCLE_DATABASE_URL, max: 1, application_name: 'thyron-commercial-lifecycle' }) : null;
   commercialLifecyclePool?.on('error', (err) => logger.error({ err }, 'idle contract-lifecycle database client error'));
+  // The control-evidence collectors (M22) likewise: their own login (a member of thyron_platform_admin), on the control plane only.
+  const controlEvidencePool = config.CONTROL_EVIDENCE_DATABASE_URL && config.THYRON_PLANE !== 'data'
+    ? new Pool({ connectionString: config.CONTROL_EVIDENCE_DATABASE_URL, max: 1, application_name: 'thyron-control-evidence' }) : null;
+  controlEvidencePool?.on('error', (err) => logger.error({ err }, 'idle control-evidence database client error'));
   // The outbox relay (M18) has its own login (thyron_relay): it reads the outbox and records deliveries, nothing else.
   const relayPool = config.RELAY_DATABASE_URL
     ? new Pool({ connectionString: config.RELAY_DATABASE_URL, max: 2, application_name: 'thyron-outbox-relay' }) : null;
@@ -62,7 +68,7 @@ async function main() {
   if (control) metrics.gauge('thyron_control_plane_regions', 'How many regions the global control plane runs in (CONTROL_PLANE_REGIONS)').set(config.CONTROL_PLANE_REGIONS.length);
   const app = await createApp({
     config, logger, pool, verifier: new TokenVerifier(config),
-    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, partnerExpiryPool, commercialLifecyclePool, metrics, relayPool,
+    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, partnerExpiryPool, commercialLifecyclePool, metrics, relayPool, controlEvidencePool,
   });
   await app.listen(config.PORT, '0.0.0.0');
   const sampler = workerPool
@@ -95,6 +101,9 @@ async function main() {
   partnerExpiry.start(config.PARTNER_EXPIRY_INTERVAL_MS);
   const lifecycle = app.get(CommercialLifecycleRunner);
   lifecycle.start(config.COMMERCIAL_LIFECYCLE_INTERVAL_MS);
+  // M22: the key service's reachability (customer-managed keys) and the scheduled control evidence.
+  app.get(KeyServiceHealth).start(config.KEY_SERVICE_HEALTH_INTERVAL_MS);
+  app.get(ControlEvidenceRunner).start(config.CONTROL_EVIDENCE_INTERVAL_MS);
   logger.info({ port: config.PORT, plane: config.THYRON_PLANE ?? null, region: config.THYRON_REGION ?? null, global_control_plane: staff,
     ai_worker: runner.enabled, workers: workerPool !== null, partner_expiry: partnerExpiry.enabled, commercial_lifecycle: lifecycle.enabled, outbox_relay: relay.enabled,
     scheduled_operations: operations.enabled, notification_email: operations.emailEnabled, integrations: integrations.enabled, web_push: integrations.pushEnabled, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');

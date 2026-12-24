@@ -8,7 +8,9 @@ Criteria): every control or criterion of the scheme appears exactly once,
 nothing else is listed, each row has a valid status and provider, and every
 control id C-nn it cites exists in docs/legal-review/04-controls-evidence-index.md.
 For every Markdown file under docs/certification: each relative link points to
-a file that exists, and each #anchor to a heading in it.
+a file that exists, and each #anchor to a heading in it. The control evidence
+catalogue (global.control_catalogue, M22 migration 0061) names only controls
+that the scheme's mapping lists, with the mapping's title.
 
 Exit status: 0 all checks passed; 1 a check failed; 2 usage error.
 Python 3 standard library only.
@@ -173,6 +175,49 @@ def check_links(repo):
     return problems, files
 
 
+CATALOGUE_MIGRATION = "database/migrations/0061_control_evidence.sql"
+CATALOGUE_SCHEME = {"iso27001_2022": "iso-iec-27001-2022", "soc2_tsc": "aicpa-soc-2"}
+CATALOGUE_ROW = re.compile(r"\(\s*'(iso27001_2022|soc2_tsc)',\s*'([^']+)',\s*'((?:[^']|'')+)',\s*'([a-z_]+)'\s*\)")
+
+
+def mapped_titles(repo, spec):
+    """The requirements section's id -> title of one scheme mapping."""
+    out, section = {}, None
+    path = os.path.join(repo, spec["file"])
+    if not os.path.isfile(path):
+        return out
+    for line in read(path).splitlines():
+        if line.startswith("## "):
+            section = line
+        if line.startswith("| ") and (section or "").startswith("## 3. Requirements"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) > 1 and spec["id"].match(cells[0]):
+                out.setdefault(cells[0], cells[1])
+    return out
+
+
+def check_catalogue(repo):
+    """Each row of the control evidence catalogue names a mapped control with its mapped title."""
+    path = os.path.join(repo, CATALOGUE_MIGRATION)
+    if not os.path.isfile(path):
+        return [], 0
+    text = read(path)
+    block = text[text.find("INSERT INTO global.control_catalogue"):]
+    block = block[:block.find(";")]
+    rows = CATALOGUE_ROW.findall(block)
+    if not rows:
+        return [f"{CATALOGUE_MIGRATION}: no control catalogue rows found"], 0
+    titles = {fw: mapped_titles(repo, SCHEMES[sid]) for fw, sid in CATALOGUE_SCHEME.items()}
+    problems = []
+    for fw, cid, title, _ in rows:
+        spec = SCHEMES[CATALOGUE_SCHEME[fw]]
+        if cid not in titles[fw]:
+            problems.append(f"{CATALOGUE_MIGRATION}: {fw} {cid} is not mapped in {spec['file']}")
+        elif title.replace("''", "'") != titles[fw][cid]:
+            problems.append(f"{CATALOGUE_MIGRATION}: {fw} {cid} title {title!r} differs from the mapping's {titles[fw][cid]!r}")
+    return problems, len(rows)
+
+
 def run(repo):
     controls = known_controls(repo)
     problems, schemes = [], {}
@@ -182,7 +227,9 @@ def run(repo):
         schemes[sid] = summary
     p, files = check_links(repo)
     problems += p
-    return {"problems": problems, "schemes": schemes, "markdown_files": files, "controls_known": len(controls)}
+    p, catalogue = check_catalogue(repo)
+    problems += p
+    return {"problems": problems, "schemes": schemes, "markdown_files": files, "controls_known": len(controls), "catalogue_rows": catalogue}
 
 
 def main(argv=None):
@@ -205,7 +252,8 @@ def main(argv=None):
     if r["problems"]:
         return 1
     if not a.json:
-        print(f"mapping checks passed: {len(r['schemes'])} schemes, {r['markdown_files']} certification documents, links resolved")
+        print(f"mapping checks passed: {len(r['schemes'])} schemes, {r['markdown_files']} certification documents, links resolved, "
+              f"{r['catalogue_rows']} control evidence catalogue rows mapped")
     return 0
 
 

@@ -116,6 +116,8 @@ export interface Common {
   translationNote: string;
   draftBanner: string;
   draftDated: string;
+  /** Approved summaries of independent security engagements (vulnerability disclosure page; shown only when there are any). */
+  engagements: { heading: string; intro: string; byline: string; bylineOngoing: string; kinds: Record<'penetration_test' | 'bug_bounty' | 'other_assessment', string> };
   copyright: string;
   proprietaryNote: string;
   notFound: { title: string; heading: string; body: string; homeLink: string; suggestions: string };
