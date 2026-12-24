@@ -241,6 +241,8 @@ describe('languages and direction', () => {
     const user = userEvent.setup();
     renderApp('/', ownerWorld());
     await ready();
+    // The language choice is in the user menu of the top bar (M20 shell).
+    await user.click(screen.getByRole('button', { name: /Account menu/ }));
     await user.selectOptions(screen.getByLabelText('Language'), 'ar');
     await waitFor(() => expect(document.documentElement.getAttribute('dir')).toBe('rtl'));
     expect(document.documentElement.getAttribute('lang')).toBe('ar');
@@ -257,6 +259,7 @@ describe('languages and direction', () => {
   it('offers only the languages the platform publishes packs for', async () => {
     renderApp('/', ownerWorld([on('GET', '/global/language-packs', { data: [W.packs[0], W.packs[2]] })]));
     await ready();
+    await userEvent.click(screen.getByRole('button', { name: /Account menu/ }));
     const options = [...(screen.getByLabelText('Language') as HTMLSelectElement).options].map((o) => o.value);
     expect(options.sort()).toEqual(['ar', 'en']);
   });

@@ -1,15 +1,11 @@
-import { Breadcrumbs, Skeleton, type Crumb } from '@thyron/ui';
+import { PageHeader as ShellPageHeader, Skeleton, type Crumb } from '@thyron/ui';
 import type { ReactNode } from 'react';
 
-/** The page's one h1; the shell moves focus to it after each route change. */
-export function PageHeader({ title, intro, crumbs, actions }: { title: ReactNode; intro?: ReactNode; crumbs?: readonly Crumb[]; actions?: ReactNode }) {
+/** The page's one h1, in the design system's page header; the shell moves focus to it after each route change. */
+export function PageHeader({ title, intro, crumbs, actions, primaryAction }: { title: ReactNode; intro?: ReactNode; crumbs?: readonly Crumb[]; actions?: ReactNode; primaryAction?: ReactNode }) {
   return (
-    <div className="ga-page-header">
-      {crumbs && crumbs.length > 0 && <Breadcrumbs items={crumbs} />}
-      <h1 className="ga-page-title" tabIndex={-1} data-page-title="">{title}</h1>
-      {intro && <p className="ga-page-intro">{intro}</p>}
-      {actions && <div className="ga-actions">{actions}</div>}
-    </div>
+    <ShellPageHeader className="ga-page-header" title={title} description={intro} crumbs={crumbs} actions={actions} primaryAction={primaryAction}
+      titleProps={{ className: 'ga-page-title', 'data-page-title': '' }} />
   );
 }
 

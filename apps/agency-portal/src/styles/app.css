@@ -11,15 +11,13 @@
 .app-signin__title { margin: 0; font-size: var(--thy-font-size-4); line-height: var(--thy-line-height-tight); }
 
 .app-root { display: contents; }
-.app-context, .app-language { display: flex; align-items: center; gap: var(--thy-space-2); }
-.app-context__label, .app-language__label { font-size: var(--thy-font-size-0); color: var(--thy-color-text-muted); }
-.app-context__select, .app-language__select { inline-size: auto; max-inline-size: 16rem; }
-.app-user { display: inline-flex; align-items: center; gap: var(--thy-space-2); }
-.app-user__name { font-weight: var(--thy-font-weight-strong); }
+.app-language { display: flex; align-items: center; gap: var(--thy-space-2); }
+.app-language__label { font-size: var(--thy-font-size-0); color: var(--thy-color-text-muted); }
+.app-language__select { inline-size: auto; max-inline-size: 16rem; }
 .app-footer { margin: 0; color: var(--thy-color-text-muted); font-size: var(--thy-font-size-0); }
 
 .app-page { display: grid; gap: var(--thy-space-5); }
-.app-page__header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--thy-space-4); }
+.app-page__header { margin-block-end: 0; }
 .app-page__title { margin: 0; font-size: var(--thy-font-size-5); line-height: var(--thy-line-height-tight); }
 .app-page__title:focus { outline: none; }
 .app-page__title:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); outline-offset: var(--thy-focus-offset); }
@@ -80,7 +78,7 @@
 @media (max-width: 47.99rem) {
   .app-signin__panel { padding: var(--thy-space-5); }
   /* In the folded menu, the workspace and language pickers and the user stack in one column. */
-  .app-context, .app-language { flex-direction: column; align-items: stretch; gap: var(--thy-space-1); }
-  .app-context__select, .app-language__select { inline-size: 100%; max-inline-size: none; }
+  .app-language { flex-direction: column; align-items: stretch; gap: var(--thy-space-1); }
+  .app-language__select { inline-size: 100%; max-inline-size: none; }
   .app-toolbar > * { flex: 1 1 12rem; min-inline-size: 0; }
 }

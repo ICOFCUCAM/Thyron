@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { across, type AcrossResult } from '../app/across.js';
 import { AcrossNotes, Loading, Notice, SectionProblem } from '../app/components.js';
 import { useSession } from '../app/Session.js';
+import { FirstRun } from '../app/FirstRun.js';
 import { Page } from '../app/Shell.js';
 import type { ClientEngagement, JobStatus, PublishingJob, SocialAccount, Workspace } from '../app/types.js';
 import { collect } from '../lib/collect.js';
@@ -64,6 +65,7 @@ export function DashboardPage() {
 
   return (
     <Page title={t('app.dashboard.title')} description={t('app.dashboard.description')} synthetic={ready ? 'dashboard-ready' : undefined}>
+      <FirstRun />
       <ul className="app-stats" aria-label={t('app.dashboard.summary')}>
         <li className="app-stat"><span className="app-stat__value">{fmt.number(workspaces.filter((w) => w.status === 'active').length)}</span> <span className="app-stat__label">{t('app.dashboard.statWorkspaces')}</span></li>
         <li className="app-stat"><span className="app-stat__value">{engagements.data ? fmt.number(engagements.data.filter((e) => e.status === 'active').length) : '—'}</span> <span className="app-stat__label">{t('app.dashboard.statClients')}</span></li>

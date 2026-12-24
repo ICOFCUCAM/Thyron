@@ -68,18 +68,19 @@ export function FirstRunChecklist({ id, title, intro, steps, headingLevel = 2 }:
           const d = isDone(s);
           return (
             <li key={s.id} className={cx('thy-checklist__step', d && 'thy-checklist__step--done')}>
-              <span className="thy-checklist__mark" aria-hidden="true">{d && <Check size={14} focusable="false" />}</span>
+              {s.done === undefined
+                ? (
+                  <button type="button" className="thy-checklist__mark thy-checklist__mark--button" aria-pressed={ticked.has(s.id)} onClick={() => toggle(s)}>
+                    {d && <Check aria-hidden="true" size={14} focusable="false" />}
+                    <span className="thy-visually-hidden">{t('ui.checklist.markDone')}{': '}{typeof s.label === 'string' ? s.label : ''}</span>
+                  </button>
+                )
+                : <span className="thy-checklist__mark" aria-hidden="true">{d && <Check size={14} focusable="false" />}</span>}
               <span className="thy-checklist__text">
                 {s.href ? <a className="thy-link thy-checklist__label" href={s.href}>{s.label}</a> : <span className="thy-checklist__label">{s.label}</span>}
                 {d && <span className="thy-visually-hidden"> {t('ui.checklist.doneSuffix')}</span>}
                 {s.description && <span className="thy-checklist__description">{s.description}</span>}
               </span>
-              {s.done === undefined && (
-                <button type="button" className="thy-button thy-button--ghost thy-button--small" aria-pressed={ticked.has(s.id)} onClick={() => toggle(s)}>
-                  {t('ui.checklist.markDone')}
-                  <span className="thy-visually-hidden">{': '}{typeof s.label === 'string' ? s.label : ''}</span>
-                </button>
-              )}
             </li>
           );
         })}

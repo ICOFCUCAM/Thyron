@@ -1,4 +1,5 @@
 import { StatusTag, Table, useI18n, VisuallyHidden } from '@thyron/ui';
+import { FirstRun } from '../app/FirstRun.js';
 import { AppLink, DataCard, Facts, Page } from '../app/components.js';
 import { useSession } from '../app/session.js';
 import { withCurrentVersions } from '../lib/content.js';
@@ -53,6 +54,7 @@ export function DashboardScreen() {
   return (
     <div data-synthetic={ready ? 'dashboard-ready' : undefined} aria-busy={!ready || undefined}>
       <Page title={t('app.dashboard.title')} intro={t('app.dashboard.welcome', { name: me.user.display_name })}>
+        <FirstRun />
         <div className="cp-grid">
           {canContent && (
             <DataCard title={t(reviewer ? 'app.dashboard.awaitingYourReview' : 'app.dashboard.inReview')} query={review} empty={(p) => p.items.length === 0}>

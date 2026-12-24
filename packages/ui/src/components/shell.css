@@ -327,21 +327,25 @@
 
 /* ---------------------------------------------------------------- first-run checklist */
 .thy-checklist {
-  display: grid; gap: var(--thy-space-3); margin-block-end: var(--thy-space-5);
-  padding: var(--thy-space-5); background: var(--thy-color-surface-raised);
+  display: grid; gap: var(--thy-space-3); margin: 0;
+  padding: var(--thy-space-4) var(--thy-space-5); background: var(--thy-color-surface-raised);
   border: 1px solid var(--thy-color-border-subtle); border-inline-start: 3px solid var(--thy-color-accent); border-radius: var(--thy-radius-2);
 }
 .thy-checklist__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--thy-space-3); }
-.thy-checklist__title { margin: 0; font-size: var(--thy-font-size-4); line-height: var(--thy-line-height-tight); }
+.thy-checklist__title { margin: 0; font-size: var(--thy-font-size-3); line-height: var(--thy-line-height-tight); }
 .thy-checklist__intro { margin: var(--thy-space-1) 0 0; color: var(--thy-color-text-muted); max-inline-size: var(--thy-measure); }
 .thy-checklist__progress { display: flex; align-items: center; gap: var(--thy-space-3); margin: 0; font-size: var(--thy-font-size-1); color: var(--thy-color-text-muted); }
 .thy-checklist__bar { flex: 1; max-inline-size: 16rem; block-size: 0.5rem; accent-color: var(--thy-color-accent); }
-.thy-checklist__steps { display: grid; gap: var(--thy-space-2); margin: 0; padding: 0; list-style: none; }
-.thy-checklist__step { display: flex; align-items: center; gap: var(--thy-space-3); min-block-size: 2.75rem; padding-block: var(--thy-space-1); }
+.thy-checklist__steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--thy-space-3) var(--thy-space-5); margin: 0; padding: 0; list-style: none; }
+.thy-checklist__step { display: flex; align-items: flex-start; gap: var(--thy-space-3); padding-block: var(--thy-space-1); }
 .thy-checklist__mark {
   display: inline-grid; place-items: center; flex: none; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%;
-  border: 2px solid var(--thy-color-border);
+  border: 2px solid var(--thy-color-border); background: none; color: inherit; padding: 0;
 }
+/* The mark is the toggle: a 24px circle inside a 2.75rem target. */
+.thy-checklist__mark--button { cursor: pointer; position: relative; margin-block-start: 0.1rem; }
+.thy-checklist__mark--button::after { content: ""; position: absolute; inset: -0.6rem; }
+.thy-checklist__mark--button:hover { border-color: var(--thy-color-accent); }
 .thy-checklist__step--done .thy-checklist__mark { border-color: var(--thy-color-accent); background: var(--thy-color-accent); color: var(--thy-color-on-accent); }
 .thy-checklist__text { display: grid; flex: 1; min-inline-size: 0; }
 .thy-checklist__step--done .thy-checklist__label { color: var(--thy-color-text-muted); }

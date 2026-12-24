@@ -1,26 +1,28 @@
-import { AppShell, Badge, NotificationCenter, Select, SignOutButton, Wordmark, useAuth, useI18n, type NavItem, type Notice } from '@thyron/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppShell, NotificationCenter, useAuth, useI18n, type NavItem, type NavSection, type Notice, type ShellIconName } from '@thyron/ui';
+import { createPreferenceStore } from '@thyron/web-core';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { autonym } from '../i18n/locale.js';
 import type { StaffRole } from './access.js';
 import { useSession } from './session.js';
 
-export interface NavEntry { href: string; labelKey: string; match: RegExp }
+export type NavGroup = 'platform' | 'customers' | 'commercial' | 'operations';
+export interface NavEntry { href: string; labelKey: string; match: RegExp; icon: ShellIconName; shortcut: string; group: NavGroup }
 
 /** Navigation by staff role: each role sees the screens its operations allow (x-thyron-roles of the contract). */
 export function navigationFor(role: StaffRole): NavEntry[] {
-  const overview = { href: '/', labelKey: 'ga.nav.overview', match: /^\/$/ };
-  const countries = { href: '/countries', labelKey: 'ga.nav.countries', match: /^\/(countries|environments)/ };
-  const registries = { href: '/registries', labelKey: 'ga.nav.registries', match: /^\/registries/ };
-  const tenants = { href: '/tenants', labelKey: 'ga.nav.tenants', match: /^\/tenants/ };
-  const registrations = { href: '/registrations', labelKey: 'ga.nav.registrations', match: /^\/registrations/ };
-  const partners = { href: '/partners', labelKey: 'ga.nav.partners', match: /^\/(partners|support-arrangements)/ };
-  const finance = { href: '/finance', labelKey: 'ga.nav.finance', match: /^\/finance/ };
-  const catalogue = { href: '/price-catalogue', labelKey: 'ga.nav.priceCatalogue', match: /^\/price-catalogue/ };
-  const renewals = { href: '/renewals', labelKey: 'ga.nav.renewals', match: /^\/renewals/ };
-  const approvers = { href: '/approvers', labelKey: 'ga.nav.approvers', match: /^\/approvers/ };
-  const operations = { href: '/operations', labelKey: 'ga.nav.operations', match: /^\/operations/ };
-  const controls = { href: '/controls', labelKey: 'ga.nav.controls', match: /^\/controls/ };
+  const overview: NavEntry = { href: '/', labelKey: 'ga.nav.overview', match: /^\/$/, icon: 'dashboard', shortcut: 'o', group: 'platform' };
+  const countries: NavEntry = { href: '/countries', labelKey: 'ga.nav.countries', match: /^\/(countries|environments)/, icon: 'countries', shortcut: 'c', group: 'platform' };
+  const registries: NavEntry = { href: '/registries', labelKey: 'ga.nav.registries', match: /^\/registries/, icon: 'registries', shortcut: 'r', group: 'platform' };
+  const tenants: NavEntry = { href: '/tenants', labelKey: 'ga.nav.tenants', match: /^\/tenants/, icon: 'tenants', shortcut: 't', group: 'customers' };
+  const registrations: NavEntry = { href: '/registrations', labelKey: 'ga.nav.registrations', match: /^\/registrations/, icon: 'registrations', shortcut: 'e', group: 'commercial' };
+  const partners: NavEntry = { href: '/partners', labelKey: 'ga.nav.partners', match: /^\/(partners|support-arrangements)/, icon: 'partners', shortcut: 'p', group: 'customers' };
+  const finance: NavEntry = { href: '/finance', labelKey: 'ga.nav.finance', match: /^\/finance/, icon: 'finance', shortcut: 'f', group: 'commercial' };
+  const catalogue: NavEntry = { href: '/price-catalogue', labelKey: 'ga.nav.priceCatalogue', match: /^\/price-catalogue/, icon: 'priceCatalogue', shortcut: 'l', group: 'commercial' };
+  const renewals: NavEntry = { href: '/renewals', labelKey: 'ga.nav.renewals', match: /^\/renewals/, icon: 'renewals', shortcut: 'w', group: 'commercial' };
+  const approvers: NavEntry = { href: '/approvers', labelKey: 'ga.nav.approvers', match: /^\/approvers/, icon: 'approvers', shortcut: 'a', group: 'customers' };
+  const operations: NavEntry = { href: '/operations', labelKey: 'ga.nav.operations', match: /^\/operations/, icon: 'operations', shortcut: 'h', group: 'operations' };
+  const controls: NavEntry = { href: '/controls', labelKey: 'ga.nav.controls', match: /^\/controls/, icon: 'controls', shortcut: 'k', group: 'operations' };
   switch (role) {
     case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers, operations, controls];
     case 'platform_operator': return [overview, countries, registries, tenants, partners, operations, controls];
@@ -76,32 +78,43 @@ export interface ShellProps {
   children: ReactNode;
 }
 
+const GROUPS: readonly NavGroup[] = ['platform', 'customers', 'commercial', 'operations'];
+
+/** The role's navigation in the side navigation's groups (platform, customers, commercial, operations). */
+export function sectionsFor(role: StaffRole, t: (key: string) => string, pathname: string): NavSection[] {
+  const entries = navigationFor(role);
+  return GROUPS.map((g) => ({
+    id: g, label: t(`ga.nav.group.${g}`),
+    items: entries.filter((n) => n.group === g).map((n): NavItem => ({ href: n.href, label: t(n.labelKey), current: n.match.test(pathname), icon: n.icon, shortcut: n.shortcut })),
+  })).filter((g) => g.items.length > 0);
+}
+
 export function Shell({ role, language, onLanguage, children }: ShellProps) {
   const { t, locale } = useI18n();
   const { state } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [announcement, setAnnouncement] = useState('');
   useRouteFocus(setAnnouncement);
+  const subject = state.user?.subject ?? null;
+  const preferences = useMemo(() => createPreferenceStore({ app: 'global-admin', subject }), [subject]);
 
-  const nav: NavItem[] = navigationFor(role).map((n) => ({ href: n.href, label: t(n.labelKey), current: n.match.test(location.pathname) }));
-  const languageOptions = locale.languages.map((l) => ({ value: l.code, label: l.beta ? t('ga.language.beta', { name: autonym(l.code, l.name) }) : autonym(l.code, l.name) }));
+  const sections = sectionsFor(role, t, location.pathname);
+  const languages = locale.languages.length < 2 ? undefined : {
+    value: language, label: t('ga.language.label'), onChange: onLanguage,
+    options: locale.languages.map((l) => ({ value: l.code, lang: l.code, dir: l.direction, label: l.beta ? t('ga.language.beta', { name: autonym(l.code, l.name) }) : autonym(l.code, l.name) })),
+  };
 
   return (
     <AppShell
-      brand={<span className="ga-brand"><Wordmark /> <span className="ga-brand__product">{t('ga.brand.console')}</span></span>}
-      navigation={nav}
+      product={t('ga.brand.console')}
+      sections={sections}
       navigationLabel={t('ga.nav.label')}
-      actions={
-        <div className="ga-header-actions">
-          <StaffNotifications />
-          <Select id="ga-language" label={t('ga.language.label')} value={language} options={languageOptions} onChange={(e) => onLanguage(e.target.value)} />
-          <span className="ga-user">
-            <span className="ga-user__name">{state.user?.name ?? state.user?.subject}</span>
-            <Badge tone="info">{t(`ga.role.${role}`)}</Badge>
-          </span>
-          <SignOutButton />
-        </div>
-      }
+      notifications={<StaffNotifications />}
+      user={{ name: state.user?.name ?? state.user?.subject ?? '', role: t(`ga.role.${role}`) }}
+      languages={languages}
+      preferences={preferences}
+      onNavigate={(href) => { void navigate(href); }}
       footer={<p className="ga-footer">{t('ga.footer.timeZone', { zone: locale.timeZone })} · {t('ga.footer.internal')}</p>}
     >
       <div className="ga-staff-banner" role="note" aria-label={t('ga.banner.label')}>
