@@ -12,6 +12,8 @@ import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { ApiProblem, Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
 import { auditCustomer } from '../organisation/customer-actions';
+import { personWatermark } from '../integrations/common';
+import { recordWatermark, watermarkLine } from '../integrations/watermark';
 
 export const INDICATOR_TYPES = ['disinformation_narrative', 'impersonation', 'coordinated_inauthentic_behaviour', 'phishing_domain', 'malicious_url',
   'threat_to_staff', 'threat_to_facility', 'public_safety', 'cyber', 'other'] as const;
@@ -44,9 +46,9 @@ const INDICATOR = `i.id, i.workspace_id, i.indicator_type, i.value, i.confidence
   (SELECT count(*)::int FROM intelligence.alerts a WHERE a.indicator_id = i.id AND a.status IN ('open', 'acknowledged')) AS open_alerts`;
 
 /** Who reads the threat board: the monitoring and incident roles, the administrators who keep the rules, and oversight. */
-const READERS = ['analyst', 'incident_coordinator', 'case_investigator', 'client_admin', 'tenant_owner', 'compliance_officer', 'auditor'];
+export const READERS = ['analyst', 'incident_coordinator', 'case_investigator', 'client_admin', 'tenant_owner', 'compliance_officer', 'auditor'];
 const RULE_WRITERS = ['analyst', 'client_admin', 'tenant_owner'];
-const INDICATOR_WRITERS = ['analyst', 'incident_coordinator'];
+export const INDICATOR_WRITERS = ['analyst', 'incident_coordinator'];
 
 /** TLP 1.0 marking definitions of STIX 2.1 (OASIS, section 7.2.1.4). */
 export const TLP = {
@@ -247,9 +249,13 @@ export class ThreatController {
           confidence: r.confidence, labels: [r.indicator_type], object_marking_refs: [marking],
         });
       }
-      const bundle = { type: 'bundle', id: `bundle--${randomUUID()}`, objects: [identity, ...indicators] };
+      // Watermarked with who exported it and when (M21; a custom x_ property, allowed by STIX 2.1), and the watermark recorded.
+      const w = personWatermark(p);
+      const bundle = { type: 'bundle', id: `bundle--${randomUUID()}`, objects: [identity, ...indicators], x_thyron_watermark: watermarkLine(w) };
+      const sha256 = await recordWatermark(c, { tenantId: p.tenantId, workspaceId: ws.id, w, objectType: 'threat_indicators', objectId: null, format: 'stix',
+        content: JSON.stringify(bundle) });
       await auditCustomer(c, req, p, { action: 'intelligence.threat_indicators.exported', objectType: 'threat_indicator', objectId: null, workspaceId: ws.id,
-        details: { format: 'stix-2.1', tlp, exported: indicators.length, not_observable: skipped } });
+        details: { format: 'stix-2.1', tlp, exported: indicators.length, not_observable: skipped, sha256 } });
       return { format: 'stix-2.1', tlp, exported: indicators.length, not_observable: skipped, bundle };
     }));
   }

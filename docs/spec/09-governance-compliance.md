@@ -105,3 +105,10 @@ Political advertising, election activity and public communications may have diff
 The full text of source E's section 15 is in [11, section 15](11-commercial-architecture.md#15-compliance-trust-and-responsible-operations). It requires the platform to be designed for lawful public-source monitoring, documented source provenance, defensible evidence preservation, role-based case access, human review of consequential findings, data minimisation, defined retention periods, independent auditability, lawful access authorisation, transparent incident reporting and customer-controlled data governance, and it prohibits covert political influence operations, fabricated identities, artificial public engagement and unlawful mass surveillance.
 
 Editor's note (GAP): source E's intelligence modules need governance rules of their own that the six systems above do not yet cover — legal basis and authorisation records per investigation, chain of custody for evidence, and oversight of consequential findings.
+
+**Responsible use of the M21 integrations.** Every way M21 lets information leave THYRON is off by default and governed:
+Web Push carries only an identifier; guest access and briefing share links are time-boxed, approved, watermarked,
+revocable and audited; the public API is read-only and scoped; outbound webhooks refuse private destinations; governed
+automation cannot publish, approve or delete, and every run is audited. None of them widens what the responsible-use
+limits in this specification allow: a guest or an API key sees no more than a person in that role could. The switches and limits are
+in [docs/integrations](../integrations/README.md).

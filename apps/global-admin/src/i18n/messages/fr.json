@@ -1502,5 +1502,21 @@
   "ga.ai.inputPrice": "Entrée, par million de jetons",
   "ga.ai.outputPrice": "Sortie, par million de jetons",
   "ga.ai.amount": "Donnez un montant, par exemple 3.5.",
-  "ga.ai.from": "À partir du"
+  "ga.ai.from": "À partir du",
+  "ga.nav.identityProviders": "Authentification unique",
+  "ga.idp.title": "Demandes d’authentification unique",
+  "ga.idp.intro": "Les clients demandent à se connecter via leur propre fournisseur d’identité. Un super administrateur décide ; un fournisseur approuvé est aussitôt appliqué au courtier d’identité.",
+  "ga.idp.list": "Fournisseurs d’identité",
+  "ga.idp.none": "Aucune demande.",
+  "ga.idp.tenant": "Client",
+  "ga.idp.provider": "Fournisseur",
+  "ga.idp.domains": "Domaines de messagerie",
+  "ga.idp.requested": "Demandé",
+  "ga.idp.approve": "Approuver",
+  "ga.idp.approveTitle": "Approuver {name}",
+  "ga.idp.approveHint": "Vérifiez que l’émetteur et les domaines appartiennent au client. Le fournisseur est aussitôt appliqué au courtier.",
+  "ga.idp.refuse": "Refuser",
+  "ga.idp.refuseTitle": "Refuser {name}",
+  "ga.idp.apply": "Appliquer à nouveau",
+  "ga.idp.applyTitle": "Appliquer {name} au courtier d’identité"
 }

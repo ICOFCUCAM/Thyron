@@ -23,6 +23,8 @@ export interface Op {
   staff: boolean;
   params: string[];
   roles: string[];
+  /** Called with a secret URL, a SCIM or partner token, or a workspace API key, not a person's sign-in (M21 `credential` and `api_key`). */
+  credential: boolean;
   body: Schema | null;
 }
 
@@ -34,6 +36,7 @@ export const ops: Op[] = Object.entries(contract.paths as Record<string, Record<
     staff: JSON.stringify(o.security ?? null) === JSON.stringify([{ staffBearer: [] }]),
     params: [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!),
     roles: (o['x-thyron-roles'] as string[] | undefined) ?? [],
+    credential: ((o['x-thyron-roles'] as string[] | undefined) ?? []).some((r) => r === 'credential' || r === 'api_key'),
     body: ((o.requestBody as Schema | undefined)?.content as Record<string, { schema: Schema }> | undefined)?.['application/json']?.schema ?? null,
   })));
 

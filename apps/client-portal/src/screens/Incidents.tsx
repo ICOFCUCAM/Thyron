@@ -11,6 +11,7 @@ import type { Incident } from '../lib/types.js';
 import { INCIDENT_ACTION_TYPES, INCIDENT_CATEGORIES, INCIDENT_STATUSES, SEVERITIES } from '../lib/vocabulary.js';
 import { NotFoundScreenBody } from './NotFound.js';
 import { When } from './shared.js';
+import { Meetings, TeamChannel } from './integrations/Collaboration.js';
 
 type Severity = (typeof SEVERITIES)[number];
 type Category = (typeof INCIDENT_CATEGORIES)[number];
@@ -191,6 +192,8 @@ export function IncidentDetailScreen() {
           <Button type="submit">{t('app.incidents.update')}</Button>
         </Form>
       )}
+      {can('listIncidentChannelMessages') && <TeamChannel subject="incident" id={i.id} closed={i.status === 'closed'} />}
+      {can('listIncidentMeetings') && <Meetings incidentId={i.id} closed={i.status === 'closed'} />}
     </Page>
   );
 }

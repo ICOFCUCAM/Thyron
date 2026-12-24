@@ -1,0 +1,16 @@
+/* Partner portal layout. Tokens and components come from @thyron/ui; logical properties only. */
+.pp-app { min-block-size: 100vh; background: var(--thy-color-bg); color: var(--thy-color-text); }
+.pp-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-3); padding: var(--thy-space-3) var(--thy-space-5);
+  background: var(--thy-color-surface); border-block-end: 1px solid var(--thy-color-border-subtle); }
+.pp-header__product { color: var(--thy-color-text-muted); margin-inline-end: auto; }
+.pp-language { display: flex; align-items: center; gap: var(--thy-space-2); }
+.pp-language select { inline-size: auto; }
+.pp-main { padding: var(--thy-space-5); max-inline-size: 80rem; margin-inline: auto; }
+.pp-main:focus { outline: none; }
+.pp-page { display: grid; gap: var(--thy-space-5); }
+.pp-panel { display: grid; gap: var(--thy-space-3); padding: var(--thy-space-4); background: var(--thy-color-surface);
+  border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-2); }
+.pp-panel h1, .pp-panel h2 { margin: 0; }
+.pp-list { margin: 0; padding-inline-start: var(--thy-space-4); display: grid; gap: var(--thy-space-1); }
+.pp-muted { margin: 0; color: var(--thy-color-text-muted); }
+@media (max-width: 40rem) { .pp-header, .pp-main { padding: var(--thy-space-3); } }

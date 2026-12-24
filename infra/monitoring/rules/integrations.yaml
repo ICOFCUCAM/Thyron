@@ -1,0 +1,35 @@
+# THYRON integrations (M21, migrations 0055-0056): signed outbound webhooks
+# falling behind, and single sign-on or SCIM changes that the identity broker
+# or a customer's directory could not apply. services/core-api/src/integrations.
+groups:
+  - name: thyron-integrations-alerts
+    rules:
+      - alert: ThyronWebhookBacklog
+        expr: |
+          max by (deployment_id) (thyron_webhook_oldest_due_seconds) > 900 and max by (deployment_id) (thyron_webhook_deliveries_due) > 100
+        for: 15m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-58
+          scope: deployment
+        annotations:
+          summary: "Webhook deliveries falling behind in {{ $labels.deployment_id }}"
+          description: "More than 100 webhook deliveries are due and the oldest has waited over 15 minutes. Customers' systems get events late. Deliveries are retried with back-off from the outbox and none is lost; an endpoint that keeps failing is paused by itself after its attempts run out."
+          runbook_url: docs/runbooks/webhook-backlog.md
+
+      - alert: ThyronIdentityFederationFailing
+        expr: |
+          sum by (deployment_id, kind) (increase(thyron_identity_federation_failures_total[15m])) > 5
+        for: 10m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-59
+          scope: deployment
+        annotations:
+          summary: "Single sign-on or SCIM failing ({{ $labels.kind }}) in {{ $labels.deployment_id }}"
+          description: "More than five single sign-on or SCIM changes failed in 15 minutes: the identity broker refused or did not answer (sso, scim), or a directory kept calling SCIM with a revoked or unknown token (scim_unauthorised). People may not be able to sign in through their organisation, or deactivations may be late at the broker; THYRON's own memberships are already ended."
+          runbook_url: docs/runbooks/identity-federation-failing.md

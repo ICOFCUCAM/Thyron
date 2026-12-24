@@ -34,6 +34,14 @@ export interface Runtime {
   openStream: (path: string, signal: AbortSignal) => Promise<Response | null>;
   /** The live feed of intelligence changes (M21): one stream for the tab, opened by the screens that listen. */
   live: LiveFeed;
+  /** The fetch the API client uses: unauthenticated calls (a shared briefing's secret link, M21). */
+  fetch: typeof fetch;
+  /**
+   * A GET of the API with the member's token and workspace, for the answers the
+   * API client does not read: a team channel's event stream and watermarked
+   * file exports (M21). The token never leaves this module.
+   */
+  authorisedGet: (path: string, init?: { accept?: string; signal?: AbortSignal }) => Promise<Response>;
 }
 
 export function createRuntime(config: RuntimeConfig, deps: { fetch?: typeof fetch; auth?: Auth } = {}): Runtime {
@@ -65,5 +73,13 @@ export function createRuntime(config: RuntimeConfig, deps: { fetch?: typeof fetc
   });
   // Another workspace, another stream: the server checks every event against the workspace sent.
   workspace.subscribe(() => live.restart());
-  return { config, auth, api, workspace, stepUp, openStream, live };
+  const authorisedGet = async (path: string, init: { accept?: string; signal?: AbortSignal } = {}) => {
+    const token = await auth.getAccessToken();
+    const ws = workspace.get();
+    return fetchFn(`${config.apiBaseUrl}${path}`, {
+      ...(init.signal ? { signal: init.signal } : {}),
+      headers: { ...(init.accept ? { accept: init.accept } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(ws ? { 'x-workspace-id': ws } : {}) },
+    });
+  };
+  return { config, auth, api, workspace, stepUp, openStream, live, fetch: fetchFn, authorisedGet };
 }

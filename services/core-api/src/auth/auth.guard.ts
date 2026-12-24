@@ -9,8 +9,9 @@ import { StaffDbService } from '../db/staff-db.service';
 import { ApiProblem, Problems } from '../http/problem';
 import { LOGGER } from '../logger.provider';
 import { ResidencyGuard, ResidencyProblems } from '../region/residency';
-import { ALLOW_STAFF, IS_PUBLIC, SIGNED_IN, STAFF_ROLES } from './decorators';
+import { ALLOW_STAFF, API_KEY_SCOPES, IS_PUBLIC, SIGNED_IN, STAFF_ROLES } from './decorators';
 import { selectContext, type PrincipalRow } from './principal';
+import { secretHash, secretKind } from '../integrations/secrets';
 import type { StaffRow } from './staff';
 import { bearerToken, claimedIssuer, TokenVerifier } from './token-verifier';
 
@@ -60,6 +61,8 @@ export class AuthGuard implements CanActivate {
       this.residency.refused('control_plane');
       throw ResidencyProblems.controlPlane();
     }
+    const apiScopes = this.reflector.getAllAndOverride<string[] | undefined>(API_KEY_SCOPES, targets);
+    if (apiScopes) return this.authenticateApiKey(req, token, apiScopes);
     if (this.reflector.getAllAndOverride<boolean>(SIGNED_IN, targets)) {
       const v = await this.verifier.verify(token);
       if (this.cfg.REQUIRE_MFA) this.verifier.assertSignInStrength(v);
@@ -86,6 +89,26 @@ export class AuthGuard implements CanActivate {
     if (op.role_code === 'national_admin' && !op.environment_id) throw Problems.staffNotProvisioned();
     req.staff = { operatorId: op.operator_id, displayName: op.display_name, kind: op.kind, role: op.role_code,
       environmentId: op.role_code === 'national_admin' ? op.environment_id : null, subject: verified.subject };
+    return true;
+  }
+
+  /**
+   * A workspace API key (M21, migration 0056): only on @ApiKey routes, and
+   * never a person's token there. The key acts in its one workspace with
+   * workspace scope and no person; the database checks the key, its expiry,
+   * the tenant and the country's public_api switch.
+   */
+  private async authenticateApiKey(req: Request, token: string, scopes: string[]): Promise<boolean> {
+    if (secretKind(token) !== 'api_key') throw Problems.tokenInvalid();
+    const { rows } = await this.db.query<{ key_id: string; tenant_id: string; workspace_id: string; tenant_type: string; scopes: string[]; rate_limit_per_minute: number | null }>(
+      'SELECT * FROM organisation.resolve_api_key($1)', [secretHash(token)]);
+    const k = rows[0];
+    if (!k) throw Problems.tokenInvalid();
+    if (!k.scopes.some((s) => scopes.includes(s))) throw Problems.roleRequired();
+    await this.residency.assertHome(k.tenant_id, k.key_id, req.requestId);
+    req.apiKey = { keyId: k.key_id, scopes: k.scopes, ratePerMinute: k.rate_limit_per_minute };
+    req.principal = { userId: k.key_id, displayName: 'API key', subject: `api-key:${k.key_id}`, tenantId: k.tenant_id, tenantType: k.tenant_type,
+      workspaceId: k.workspace_id, scope: 'workspace', roles: [], permissions: [], membershipIds: [], workspaceNeedsCheck: false };
     return true;
   }
 

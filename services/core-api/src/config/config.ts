@@ -94,6 +94,13 @@ const schema = z.object({
   PLATFORM_OIDC_MFA_AMR_VALUES: amrList.optional(),
   PLATFORM_OIDC_MFA_ACR_VALUES: acrList.optional(),
   PLATFORM_OIDC_MAX_AUTH_AGE_SECONDS: z.coerce.number().int().min(60).max(604800).optional(),
+  // Partner portal (M21). Certified partners' engineers sign in through the
+  // partner identity provider (never the customers' or THYRON staff's); the
+  // portal reads through PLATFORM_DATABASE_URL's login as thyron_partner_portal.
+  // All three together, or the portal answers 404.
+  PARTNER_OIDC_ISSUER: z.string().url().optional(),
+  PARTNER_OIDC_AUDIENCE: z.string().min(1).optional(),
+  PARTNER_OIDC_JWKS_URI: z.string().url().optional(),
   // Account control plane (M5, ADR-0028). Platform tokens live in the
   // credential vault only; 'memory' is for tests and development.
   CREDENTIAL_VAULT: z.enum(['memory', 'kv']).default('memory'),
@@ -421,6 +428,9 @@ const schema = z.object({
     .pipe(z.array(z.string().regex(/^[a-z][a-z_]*(\.[a-z_]+)+=[0-9a-fA-F-]{36}$/, 'must be kind=template id pairs')).max(100))
     .transform((pairs) => Object.fromEntries(pairs.map((p) => p.split('=') as [string, string]))),
   FLYTTMAIL_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  // M21 integrations worker: how often it sends Web Push and webhook deliveries, and how many per round.
+  INTEGRATIONS_INTERVAL_MS: z.coerce.number().int().min(1000).max(600000).default(5000),
+  INTEGRATIONS_BATCH: z.coerce.number().int().min(1).max(500).default(50),
   // How far a webhook's timestamp may be from this clock; FlyttMail's proposed tolerance is 5 minutes.
   FLYTTMAIL_WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
   // At shutdown (scale-down, rollout), workers stop taking new work and give work in hand this long to finish.
@@ -443,6 +453,17 @@ const schema = z.object({
   }
   if (c.PLATFORM_OIDC_ISSUER !== undefined && c.PLATFORM_OIDC_ISSUER === c.OIDC_ISSUER) {
     ctx.addIssue({ code: 'custom', path: ['PLATFORM_OIDC_ISSUER'], message: 'staff must sign in through a different identity provider from customers' });
+  }
+  const partner = ['PARTNER_OIDC_ISSUER', 'PARTNER_OIDC_AUDIENCE', 'PARTNER_OIDC_JWKS_URI'] as const;
+  const partnerSet = partner.filter((k) => c[k] !== undefined);
+  if (partnerSet.length > 0 && partnerSet.length < partner.length) {
+    for (const k of partner.filter((p) => c[p] === undefined)) ctx.addIssue({ code: 'custom', path: [k], message: 'the partner portal needs all three PARTNER_OIDC_* settings' });
+  }
+  if (partnerSet.length > 0 && c.PLATFORM_DATABASE_URL === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['PARTNER_OIDC_ISSUER'], message: 'the partner portal reads the global control plane: set the PLATFORM_* settings' });
+  }
+  if (c.PARTNER_OIDC_ISSUER !== undefined && (c.PARTNER_OIDC_ISSUER === c.OIDC_ISSUER || c.PARTNER_OIDC_ISSUER === c.PLATFORM_OIDC_ISSUER)) {
+    ctx.addIssue({ code: 'custom', path: ['PARTNER_OIDC_ISSUER'], message: 'partners sign in through their own identity provider, not the customers\' or staff\'s' });
   }
   if (c.THYRON_PLANE !== undefined && c.THYRON_REGION === undefined) {
     ctx.addIssue({ code: 'custom', path: ['THYRON_REGION'], message: 'required when THYRON_PLANE is set: the region this process runs in' });

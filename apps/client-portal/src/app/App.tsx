@@ -1,7 +1,7 @@
 import { AuthProvider, Button, ErrorBoundary, SignInButton, ToastProvider, useAuth, useI18n, Wordmark } from '@thyron/ui';
 import { isApiError } from '@thyron/web-core';
 import type { ReactNode } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { AcceptInvitation } from '../screens/AcceptInvitation.js';
 import { AiControlsScreen } from '../screens/AiControls.js';
 import { AccountConnectCallback, AccountsScreen } from '../screens/Accounts.js';
@@ -35,6 +35,10 @@ import { InboxScreen } from '../screens/Inbox.js';
 import { MediaLibraryScreen } from '../screens/MediaLibrary.js';
 import { TemplatesScreen } from '../screens/Templates.js';
 import { SettingsScreen } from '../screens/Settings.js';
+import { GuestCaseScreen, GuestCasesScreen } from '../screens/integrations/Guest.js';
+import { IntegrationsScreen } from '../screens/integrations/Integrations.js';
+import { PersonalAlertsScreen } from '../screens/integrations/Personal.js';
+import { SharedBriefingPage } from '../screens/integrations/SharedBriefing.js';
 import { Loading, ProblemNotice } from './components.js';
 import { RuntimeContext, useRuntime, useStore } from './context.js';
 import { LocaleRoot } from './LocaleRoot.js';
@@ -138,6 +142,10 @@ function SignedInRoutes() {
       <Route path="/search" element={<SearchScreen />} />
       <Route path="/compliance" element={<ComplianceScreen />} />
       <Route path="/settings" element={<SettingsScreen />} />
+      <Route path="/settings/alerts" element={<PersonalAlertsScreen />} />
+      <Route path="/settings/integrations" element={<IntegrationsScreen />} />
+      <Route path="/guest" element={<GuestCasesScreen />} />
+      <Route path="/guest/cases/:caseId" element={<GuestCaseScreen />} />
       <Route path="/invitation" element={<InvitationScreen />} />
       <Route path="*" element={<NotFoundScreen />} />
     </Routes>
@@ -145,6 +153,12 @@ function SignedInRoutes() {
 }
 
 function Root() {
+  // A briefing shared by link (M21) is read without signing in: the secret in its address is the credential.
+  if (useLocation().pathname.startsWith('/shared/')) return <Routes><Route path="/shared/:token" element={<SharedBriefingPage />} /></Routes>;
+  return <SignedInRoot />;
+}
+
+function SignedInRoot() {
   const { stepUp, workspace } = useRuntime();
   const { state } = useAuth();
   const needsStepUp = useStore(stepUp);

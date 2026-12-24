@@ -109,6 +109,20 @@ export class TenantRateLimitGuard implements CanActivate, OnModuleInit, OnModule
         `The licence allows ${limit} API requests a minute; try again in ${t.resetSeconds} s`, undefined, { ...headers, 'Retry-After': String(t.resetSeconds) });
     }
     const res = ctx.switchToHttp().getResponse<Response>();
+    // A workspace API key (M21) may carry a lower limit of its own, counted per key within the licence's.
+    if (req.apiKey?.ratePerMinute && req.apiKey.ratePerMinute < limit) {
+      const own = req.apiKey.ratePerMinute;
+      // Counted under the key's own id (a uuid, like the tenants' ids the counter keys on).
+      const k = await this.counter.take(req.apiKey.keyId, own);
+      const keyHeaders = rateHeaders(own, k);
+      if (!k.allowed) {
+        this.metrics.counter('thyron_api_rate_limited_total', 'Customer API requests refused for the licence\'s request rate').inc();
+        throw new ApiProblem(429, 'request.rate_limited', 'Too many requests', `This API key allows ${own} requests a minute; try again in ${k.resetSeconds} s`,
+          undefined, { ...keyHeaders, 'Retry-After': String(k.resetSeconds) });
+      }
+      for (const [h, v] of Object.entries(keyHeaders)) res.setHeader(h, v);
+      return true;
+    }
     for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
     return true;
   }

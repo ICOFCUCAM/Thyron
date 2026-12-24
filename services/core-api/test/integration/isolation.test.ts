@@ -78,6 +78,9 @@ function tableFor(path: string, param: string): string | null {
     case 'invitationId': return 'identity.invitations';
     case 'membershipId': return 'identity.memberships';
     case 'collection_task_id': return 'intelligence.collection_tasks';
+    case 'meetingId': return 'intelligence.incident_meetings';
+    case 'endpointId': return 'events.webhook_endpoints';
+    case 'ruleId': return 'organisation.automation_rules';
     case 'unit_id': case 'parent_id': return 'organisation.units';
     case 'level_id': return 'organisation.unit_levels';
     case 'observationId': case 'observation_id': return 'intelligence.observations';
@@ -270,7 +273,7 @@ function leaks(res: request.Response, pathIds: string[] = []): string[] {
   return forbidden().filter((v) => !pathIds.includes(v) && text.includes(v));
 }
 
-const tally = { pathRoutes: 0, refused403or404: 0, refusedBeforeRecord: 0, lists: 0, writes: 0, writesNamingA: 0, staff: 0, skipped: 0, unresolvedParams: 0, requests: 0 };
+const tally = { pathRoutes: 0, refused403or404: 0, refusedBeforeRecord: 0, lists: 0, writes: 0, writesNamingA: 0, staff: 0, credential: 0, skipped: 0, unresolvedParams: 0, requests: 0 };
 const failures: string[] = [];
 let before: Record<string, string> = {};
 
@@ -343,6 +346,10 @@ describe('S-001: cross-tenant access through every route of the contract', () =>
       if (op.staff) {
         tally.staff++;
         if (![401, 403, 404].includes(res.status)) failures.push(`staff route accepted a customer token: ${label}`);
+      } else if (op.credential) {
+        // A person's token is not the credential these routes need (SCIM token, secret URL, partner sign-in, API key).
+        tally.credential++;
+        if (![401, 403, 404].includes(res.status)) failures.push(`credential route accepted a person's token: ${label}`);
       } else {
         tally.pathRoutes++;
         if ([403, 404].includes(res.status)) tally.refused403or404++;
@@ -392,8 +399,9 @@ describe('S-001: cross-tenant access through every route of the contract', () =>
   });
 
   it('refuses a forged X-Workspace-Id of another tenant, and a token naming another tenant', async () => {
+    // Credential routes (M21) take no person's token or workspace header: a SCIM or partner token, a secret URL or an API key names the tenant.
     // `signed_in` routes read no tenant context at all (a former owner's deletion certificates, matched by their sign-in subject; tenant-deletion.test.ts).
-    const gets = ops.filter((o) => o.method === 'get' && o.params.length === 0 && !o.staff && isImplemented(o) && !o.roles.includes('signed_in')).map((o) => o.path);
+    const gets = ops.filter((o) => o.method === 'get' && o.params.length === 0 && !o.staff && !o.credential && isImplemented(o) && !o.roles.includes('signed_in')).map((o) => o.path);
     const cases: [string, Record<string, string>][] = [
       ['attacker naming a tenant A workspace', { Authorization: `Bearer ${await attacker()}`, 'X-Workspace-Id': W_A1 }],
       ['attacker naming a tenant B workspace', { Authorization: `Bearer ${await attacker()}`, 'X-Workspace-Id': W_B1 }],

@@ -25,6 +25,7 @@ function loadWorker(fileNames = BUILD, network: (r: FakeRequest) => Promise<unkn
     const m = stores.get(name)!;
     return {
       addAll: async (urls: string[]) => { for (const u of urls) m.set(u, { from: 'cache', url: u }); },
+      put: async (u: string, r: unknown) => { m.set(u, r); },
       match: async (r: FakeRequest | string) => m.get(typeof r === 'string' ? r : new URL(r.url).pathname),
     };
   };
@@ -34,7 +35,10 @@ function loadWorker(fileNames = BUILD, network: (r: FakeRequest) => Promise<unkn
     skipWaiting: vi.fn(async () => undefined), clients: { claim: vi.fn(async () => undefined) },
   } as Record<string, unknown>;
   const fetch = vi.fn(network);
-  new Function('self', 'caches', 'fetch', 'Response', serviceWorkerSource(fileNames))(self, caches, fetch, { error: () => ({ from: 'error' }) });
+  // A minimal Response: the push-text entry is stored and read back as JSON.
+  const FakeResponse = Object.assign(function FakeResponse(this: { body: string }, body: string) { this.body = body; }, { error: () => ({ from: 'error' }) });
+  (FakeResponse.prototype as { json(): unknown }).json = function json(this: { body: string }) { return Promise.resolve(JSON.parse(this.body)); };
+  new Function('self', 'caches', 'fetch', 'Response', serviceWorkerSource(fileNames))(self, caches, fetch, FakeResponse);
   const route = self.THYRON_SHELL_ROUTE as (r: FakeRequest) => string | null;
   const dispatch = async (type: string, request?: FakeRequest) => {
     let waited: Promise<unknown> | undefined, responded: Promise<unknown> | undefined;
@@ -42,7 +46,7 @@ function loadWorker(fileNames = BUILD, network: (r: FakeRequest) => Promise<unkn
     await waited;
     return responded;
   };
-  return { route, dispatch, stores, fetch, self };
+  return { route, dispatch, stores, fetch, self, listeners };
 }
 
 describe('the web app manifest', () => {
@@ -139,5 +143,65 @@ describe('registerShellWorker', () => {
     expect(await registerShellWorker({ container: null })).toBe(false);
     expect(await registerShellWorker({ container: { register: async () => { throw new Error('insecure'); } } })).toBe(false);
     expect(await registerShellWorker()).toBe(false); // node: no navigator.serviceWorker
+  });
+});
+
+// Web Push (M21): the worker shows only "something needs your attention", in the page's words, and opens the notice.
+describe('the shell service worker and Web Push', () => {
+  function withPush() {
+    const w = loadWorker();
+    const shown: { title: string; options: Record<string, unknown> }[] = [];
+    const opened: string[] = [];
+    w.self.registration = { showNotification: async (title: string, options: Record<string, unknown>) => { shown.push({ title, options }); } };
+    w.self.clients = { matchAll: async () => [], openWindow: async (u: string) => { opened.push(u); } };
+    const fire = async (type: string, event: Record<string, unknown>) => {
+      let waited: Promise<unknown> | undefined;
+      const e = { ...event, waitUntil: (p: Promise<unknown>) => { waited = p; } };
+      w.listeners[type]!(e);
+      await waited;
+    };
+    return { ...w, shown, opened, fire };
+  }
+
+  it('shows the product name and the page\'s words, with the notice id only; nothing from the payload but the id', async () => {
+    const w = withPush();
+    await w.fire('push', { data: { json: () => ({ type: 'thyron.attention', id: '00000000-0000-4000-8000-000000000001', title: 'leaked?' }) } });
+    expect(w.shown).toEqual([{ title: 'THYRON', options: { body: '', tag: 'thyron-00000000-0000-4000-8000-000000000001', data: { id: '00000000-0000-4000-8000-000000000001' }, requireInteraction: true } }]);
+    await w.fire('message', { data: { type: 'thyron.push-text', title: 'Something needs your attention', body: 'Open THYRON to see it.' } });
+    await w.fire('push', { data: { json: () => ({ type: 'thyron.attention', id: '00000000-0000-4000-8000-000000000002' }) } });
+    expect(w.shown[1]).toMatchObject({ title: 'Something needs your attention', options: { body: 'Open THYRON to see it.' } });
+    expect(JSON.stringify(w.shown)).not.toContain('leaked');
+  });
+
+  it('ignores anything that is not an attention push with an id', async () => {
+    const w = withPush();
+    await w.fire('push', { data: { json: () => ({ type: 'other', id: 'x' }) } });
+    await w.fire('push', { data: { json: () => { throw new Error('not json'); } } });
+    await w.fire('push', { data: null });
+    expect(w.shown).toEqual([]);
+  });
+
+  it('opening the notification opens the application at the notice', async () => {
+    const w = withPush();
+    await w.fire('notificationclick', { notification: { close: () => undefined, data: { id: '00000000-0000-4000-8000-000000000003' } } });
+    expect(w.opened).toEqual(['/?notice=00000000-0000-4000-8000-000000000003']);
+  });
+});
+
+describe('subscribing this device', () => {
+  it('subscribes with the deployment\'s key and returns the endpoint and keys in base64url; gives the worker its words', async () => {
+    const { subscribePush, givePushText, pushSupported } = await import('../src/index.js');
+    const key = new Uint8Array(65).fill(4);
+    let asked: unknown;
+    const sub = { endpoint: 'https://push.example/abc', getKey: (n: string) => new Uint8Array(n === 'auth' ? 16 : 65).fill(n === 'auth' ? 251 : 7).buffer };
+    const posted: unknown[] = [];
+    const reg = { pushManager: { getSubscription: async () => null, subscribe: async (o: unknown) => { asked = o; return sub; } }, active: { postMessage: (m: unknown) => posted.push(m) } };
+    const r = await subscribePush(reg as never, Buffer.from(key).toString('base64url'));
+    expect((asked as { userVisibleOnly: boolean; applicationServerKey: Uint8Array }).userVisibleOnly).toBe(true);
+    expect([...(asked as { applicationServerKey: Uint8Array }).applicationServerKey]).toEqual([...key]);
+    expect(r).toEqual({ endpoint: 'https://push.example/abc', keys: { p256dh: Buffer.alloc(65, 7).toString('base64url'), auth: Buffer.alloc(16, 251).toString('base64url') } });
+    givePushText(reg as never, { title: 'T', body: 'B' });
+    expect(posted).toEqual([{ type: 'thyron.push-text', title: 'T', body: 'B' }]);
+    expect(pushSupported({})).toBe(false);
   });
 });

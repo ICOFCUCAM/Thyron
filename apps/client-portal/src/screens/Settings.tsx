@@ -1,6 +1,6 @@
 import { Button, Checkbox, ConfirmAction, Form, NotificationPreferences, Select, StatusTag, Table, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
 import { useState } from 'react';
-import { DataCard, Facts, Id, Page, ProblemNotice, useLabel } from '../app/components.js';
+import { AppLink, DataCard, Facts, Id, Page, ProblemNotice, useLabel } from '../app/components.js';
 import { listOf } from '../lib/list.js';
 import { useLocaleControl } from '../app/LocaleRoot.js';
 import { useSession } from '../app/session.js';
@@ -21,6 +21,7 @@ export function SettingsScreen() {
       <div className="cp-stack">
         <Profile />
         <Notices />
+        <MoreSettings />
         {(can('setPublishingSuspension') || can('setAiSuspension')) && <EmergencyControls />}
         <Memberships />
         {can('getCapacity') && <LicenceAndUsage />}
@@ -54,6 +55,23 @@ function Profile() {
       {locale.beta && <p className="cp-notice">{t('app.settings.betaLanguage')}</p>}
       <p className="cp-muted">{t('app.settings.savedOnDevice')}</p>
     </section>
+  );
+}
+
+/** Links to the member's alerts on this device and calendar feeds, and to the organisation's integrations (M21). */
+function MoreSettings() {
+  const { t } = useI18n();
+  const { can } = useSession();
+  return (
+    <nav className="cp-panel" aria-labelledby="cp-more-settings">
+      <h2 id="cp-more-settings">{t('app.settings.more')}</h2>
+      <ul className="cp-list">
+        <li><AppLink to="/settings/alerts">{t('app.personal.title')}</AppLink> <span className="cp-muted">{t('app.settings.alertsHint')}</span></li>
+        {(can('listApiKeys') || can('getFederation') || can('listAutomationRules') || can('getExternalAccessSettings')) && (
+          <li><AppLink to="/settings/integrations">{t('app.integrations.title')}</AppLink> <span className="cp-muted">{t('app.settings.integrationsHint')}</span></li>
+        )}
+      </ul>
+    </nav>
   );
 }
 

@@ -60,6 +60,10 @@ tags:
   description: Audit, compliance cases, data subject rights, legal holds and data export
 - name: Notifications
   description: The caller's notifications and their preferences
+- name: Public API
+  description: 'The public API, v1 preview: read-only, for workspace API keys (docs/api/PUBLIC-API.md)'
+- name: Partners
+  description: The partner portal for certified partners
 paths:
   /global/countries:
     get:
@@ -26320,6 +26324,3895 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /intelligence/incidents/{incidentId}/channel:
+    get:
+      operationId: listIncidentChannelMessages
+      summary: The incident's team channel
+      description: Oldest first. Only people who can see the incident (need to know); guests never see channels.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - analyst
+      - auditor
+      - case_investigator
+      - compliance_officer
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: since
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Only messages after this time
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelMessageListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: postIncidentChannelMessage
+      summary: Post to the incident's team channel
+      description: Recorded and audited; mentioned people are notified. Live listeners get the message id.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - analyst
+      - case_investigator
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelMessageCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelMessageEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/incidents/{incidentId}/channel/stream:
+    get:
+      operationId: streamIncidentChannel
+      summary: Live updates of the incident's channel
+      description: 'Server-sent events: `ready`, `message` (data: `{id, at}`, the new message''s id only; fetch it with the list) and `heartbeat`
+        every 25 s.'
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - analyst
+      - auditor
+      - case_investigator
+      - compliance_officer
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: An event stream
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/incidents/{incidentId}/channel/export:
+    get:
+      operationId: exportIncidentChannel
+      summary: Export the incident's channel
+      description: Watermarked with the person and the time; the watermark and the file's hash are recorded (`compliance.export_watermarks`).
+        Audited.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - analyst
+      - auditor
+      - case_investigator
+      - compliance_officer
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - csv
+          - json
+        description: csv or json (required)
+      responses:
+        '200':
+          description: CSV (or JSON with `format=json`), with a watermark
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/channel:
+    get:
+      operationId: listCaseChannelMessages
+      summary: The case's team channel
+      description: Oldest first. Only people who can see the case (need to know); guests never see channels.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - auditor
+      - compliance_officer
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: since
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Only messages after this time
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelMessageListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: postCaseChannelMessage
+      summary: Post to the case's team channel
+      description: Recorded and audited; mentioned people are notified. Live listeners get the message id.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelMessageCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelMessageEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/channel/stream:
+    get:
+      operationId: streamCaseChannel
+      summary: Live updates of the case's channel
+      description: 'Server-sent events: `ready`, `message` (data: `{id, at}`, the new message''s id only; fetch it with the list) and `heartbeat`
+        every 25 s.'
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - auditor
+      - compliance_officer
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: An event stream
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/channel/export:
+    get:
+      operationId: exportCaseChannel
+      summary: Export the case's channel
+      description: Watermarked with the person and the time; the watermark and the file's hash are recorded (`compliance.export_watermarks`).
+        Audited.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - auditor
+      - compliance_officer
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - csv
+          - json
+        description: csv or json (required)
+      responses:
+        '200':
+          description: CSV (or JSON with `format=json`), with a watermark
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/incidents/{incidentId}/meetings:
+    get:
+      operationId: listIncidentMeetings
+      summary: Meeting links of an incident
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - analyst
+      - auditor
+      - case_investigator
+      - compliance_officer
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: addIncidentMeeting
+      summary: Add a meeting link to an incident
+      description: An https link only (`422` otherwise).
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - case_investigator
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/meetings/{meetingId}:
+    patch:
+      operationId: updateIncidentMeeting
+      summary: Mark a meeting held or cancelled
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - case_investigator
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/meetings/{meetingId}/minutes:
+    get:
+      operationId: listMeetingMinutes
+      summary: Every version of a meeting's minutes
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - analyst
+      - auditor
+      - case_investigator
+      - compliance_officer
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingMinutesListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: writeMeetingMinutes
+      summary: Write a new version of the minutes
+      description: A new version; the earlier ones are kept.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - incident_coordinator
+      - case_investigator
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingMinutesCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingMinutesEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/push:
+    get:
+      operationId: getPushStatus
+      summary: My push devices and quiet hours
+      description: A push carries only "something needs your attention" and the notice's id; the app fetches the rest after sign-in.
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushStatusEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/push/devices:
+    post:
+      operationId: addPushDevice
+      summary: Register this device for push
+      description: Refused while push is switched off for the country (`403 notifications.push_off`), or on a private address (`422`). At most
+        10 devices.
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushDeviceCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushDeviceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/push/devices/{deviceId}:
+    delete:
+      operationId: removePushDevice
+      summary: Remove a push device
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /notifications/push/settings:
+    put:
+      operationId: setPushSettings
+      summary: Set my quiet hours
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSettings'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushSettingsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /calendar-feeds:
+    get:
+      operationId: listCalendarFeeds
+      summary: My calendar feeds
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarFeedListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createCalendarFeed
+      summary: Create a calendar feed
+      description: The address (with its secret) is shown once; only its hash is stored. The feed lists only what the person's roles see, titles
+        only.
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarFeedCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarFeedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /calendar-feeds/{feedId}/rotate:
+    post:
+      operationId: rotateCalendarFeed
+      summary: Give a feed a new secret address
+      description: The old address stops working at once.
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: feedId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarFeedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /calendar-feeds/{feedId}:
+    delete:
+      operationId: revokeCalendarFeed
+      summary: Revoke a calendar feed
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: feedId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /calendar-feeds/ics/{token}:
+    get:
+      operationId: getCalendarFeed
+      summary: The iCalendar feed
+      description: 'For calendar applications: the secret in the address is the credential. `404` once revoked, rotated or when the person is
+        no longer a member.'
+      tags:
+      - Notifications
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^thycal_[A-Za-z0-9_-]{43}(\.ics)?$
+      responses:
+        '200':
+          description: iCalendar (RFC 5545)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-thyron-credential: calendar_feed
+      security: []
+  /organisation/external-access:
+    get:
+      operationId: getExternalAccessSettings
+      summary: Limits for guests and share links
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalAccessSettingsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: setExternalAccessSettings
+      summary: Set the limits for guests and share links
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExternalAccessSettingsUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalAccessSettingsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/share-links:
+    post:
+      operationId: createShareLink
+      summary: Share a briefing read-only
+      description: The latest approved version only (`409`), within the tenant's limit (`422`). The address is shown once; only its hash is stored.
+      tags:
+      - Content
+      x-thyron-roles:
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareLinkCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLinkEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listShareLinks
+      summary: Share links
+      tags:
+      - Content
+      x-thyron-roles:
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      - compliance_officer
+      - auditor
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: asset_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLinkListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/share-links/{linkId}/revoke:
+    post:
+      operationId: revokeShareLink
+      summary: Revoke a share link
+      tags:
+      - Content
+      x-thyron-roles:
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: linkId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLinkEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /shared/briefings/{token}:
+    get:
+      operationId: viewSharedBriefing
+      summary: Open a shared briefing
+      description: Read-only, watermarked with the recipient and the time; each view is counted and its watermark recorded. `404` once revoked
+        or expired.
+      tags:
+      - Content
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^thyshr_[A-Za-z0-9_-]{43}$
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SharedBriefingEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-thyron-credential: share_link
+      security: []
+  /intelligence/cases/{caseId}/guests:
+    post:
+      operationId: requestGuestAccess
+      summary: Ask for external counsel's access to this case
+      description: Off unless the country and the tenant switch guests on (`403 intelligence.guest_access_off`); within the tenant's longest period
+        (`422`). Another person decides.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestGrantEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listCaseGuests
+      summary: Guests of this case
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - compliance_officer
+      - tenant_owner
+      - auditor
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestGrantListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/guest-requests:
+    get:
+      operationId: listGuestRequests
+      summary: Guest access requests and grants
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - requested
+          - approved
+          - refused
+          - active
+          - expired
+          - revoked
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestGrantListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/guest-grants/{grantId}/decision:
+    post:
+      operationId: decideGuestAccess
+      summary: Approve or refuse guest access
+      description: Never by the requester (`403 intelligence.two_person_rule`). The access starts when the guest accepts the invitation and ends
+        at its expiry, automatically.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: grantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestGrantEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/guest-grants/{grantId}/revoke:
+    post:
+      operationId: revokeGuestAccess
+      summary: End a guest's access now
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: grantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestGrantEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /guest/cases:
+    get:
+      operationId: listGuestCases
+      summary: The cases I may read as a guest
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - external_counsel
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestCaseListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /guest/cases/{caseId}:
+    get:
+      operationId: getGuestCase
+      summary: A case I may read as a guest
+      description: The case's heading and released findings only; never evidence, channels or meetings.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - external_counsel
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestCaseEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /guest/cases/{caseId}/download:
+    get:
+      operationId: downloadGuestCase
+      summary: Download a watermarked copy
+      description: Watermarked with the guest and the time (also in `X-Thyron-Watermark`); recorded and audited.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - external_counsel
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The watermarked document
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/api-keys:
+    get:
+      operationId: listApiKeys
+      summary: Workspace API keys
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createApiKey
+      summary: Create a workspace API key
+      description: Shown once; stored as its SHA-256 hash. Scopes are read-only (v1 preview). Refused while the country's `public_api` switch
+        is off.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/api-keys/{keyId}/rotate:
+    post:
+      operationId: rotateApiKey
+      summary: Rotate an API key
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: keyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyRotate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/api-keys/{keyId}/revoke:
+    post:
+      operationId: revokeApiKey
+      summary: Revoke an API key
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: keyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/webhooks:
+    get:
+      operationId: listWebhookEndpoints
+      summary: Webhook endpoints
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpointListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createWebhookEndpoint
+      summary: Add a webhook endpoint
+      description: 'Signed with Standard Webhooks (as FlyttMail signs to THYRON, M19): `webhook-id` (the delivery id, the same on every retry),
+        `webhook-timestamp` and `webhook-signature: v1,<base64 HMAC-SHA256 of "<id>.<timestamp>.<body>">` (two signatures during a secret rotation).
+        Retried with back-off (30 s doubling, honouring `Retry-After` up to an hour) at most 10 times; redirects are not followed. The signing
+        secret is shown once; the database holds only its vault reference. At most 25 endpoints.'
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEndpointCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpointEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/webhooks/{endpointId}:
+    patch:
+      operationId: updateWebhookEndpoint
+      summary: Change, pause or disable an endpoint
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: endpointId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEndpointUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpointEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/webhooks/{endpointId}/rotate-secret:
+    post:
+      operationId: rotateWebhookSecret
+      summary: Rotate an endpoint's signing secret
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: endpointId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookSecretRotate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpointEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/webhooks/{endpointId}/test:
+    post:
+      operationId: testWebhookEndpoint
+      summary: Send a signed test delivery
+      description: An `integrations.webhook.test` event to this endpoint only.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: endpointId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/webhooks/{endpointId}/deliveries:
+    get:
+      operationId: listWebhookDeliveries
+      summary: The delivery log of an endpoint
+      description: The latest 100 deliveries with every attempt.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: endpointId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveryListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/automation-rules:
+    get:
+      operationId: listAutomationRules
+      summary: Automation rules
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      - compliance_officer
+      - auditor
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRuleListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: draftAutomationRule
+      summary: Draft an automation rule
+      description: A draft until another administrator activates it.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRuleCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRuleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/automation-rules/{ruleId}/activate:
+    post:
+      operationId: activateAutomationRule
+      summary: Activate an automation rule
+      description: Never by its drafter (`403 organisation.two_person_rule`). An active rule cannot be changed, only retired.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRuleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/automation-rules/{ruleId}/retire:
+    post:
+      operationId: retireAutomationRule
+      summary: Retire an automation rule
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRuleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/automation-rules/{ruleId}/runs:
+    get:
+      operationId: listAutomationRuns
+      summary: What a rule did
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      - compliance_officer
+      - auditor
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRunListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integrations/workplace-connectors:
+    get:
+      operationId: listWorkplaceConnectors
+      summary: Workplace suite connectors
+      description: 'Registry entries only: off until the deployment configures one.'
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkplaceConnectorListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organisation/identity-providers:
+    get:
+      operationId: getFederation
+      summary: Single sign-on and SCIM
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FederationOverviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: requestIdentityProvider
+      summary: Ask for single sign-on with our identity provider
+      description: THYRON approves and brokers it through THYRON's identity service (a provider of its own, mapped to this tenant). One per tenant.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityProviderRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityProviderEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organisation/identity-providers/{providerId}/disable:
+    post:
+      operationId: disableIdentityProvider
+      summary: Disable single sign-on
+      description: Its SCIM tokens are revoked.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: providerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityProviderEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organisation/identity-providers/{providerId}/scim-tokens:
+    post:
+      operationId: issueScimToken
+      summary: Issue a SCIM token
+      description: For an active provider; shown once. At most two live (for rotation).
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: providerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimTokenEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organisation/scim-tokens/{tokenId}/revoke:
+    post:
+      operationId: revokeScimToken
+      summary: Revoke a SCIM token
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: tokenId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonOnly'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimTokenEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organisation/scim-groups/{groupId}/mapping:
+    put:
+      operationId: mapScimGroup
+      summary: Choose the role a provisioned group grants
+      description: Members gain (or lose) the role in the workspace at once. The provider never chooses roles.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScimGroupMapping'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroupEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/identity-providers:
+    get:
+      operationId: listIdentityProviderRequests
+      summary: Customers' single sign-on requests
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - requested
+          - approved
+          - refused
+          - active
+          - failed
+          - disabled
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityProviderListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: requestIdentityProviderForTenant
+      summary: Set up single sign-on for a customer
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      security:
+      - staffBearer: []
+      description: |-
+        A second super administrator decides.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffIdentityProviderRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityProviderEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/identity-providers/{providerId}/decision:
+    post:
+      operationId: decideIdentityProvider
+      summary: Approve or refuse single sign-on
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      security:
+      - staffBearer: []
+      description: |-
+        An approval is applied to the identity broker at once; a failure is recorded (`failed`) and counted for THY-MON-59.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: providerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityProviderDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityProviderEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/identity-providers/{providerId}/apply:
+    post:
+      operationId: applyIdentityProvider
+      summary: Apply an approved provider again
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: providerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityProviderEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /scim/v2/ServiceProviderConfig:
+    get:
+      operationId: scimServiceProviderConfig
+      summary: SCIM service provider configuration
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+  /scim/v2/Users:
+    get:
+      operationId: scimListUsers
+      summary: 'SCIM: list users (filter userName eq)'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+    post:
+      operationId: scimCreateUser
+      summary: 'SCIM: create a user'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '201':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              type: object
+              additionalProperties: true
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+  /scim/v2/Users/{id}:
+    get:
+      operationId: scimGetUser
+      summary: 'SCIM: a user'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+    put:
+      operationId: scimReplaceUser
+      summary: 'SCIM: replace a user'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              type: object
+              additionalProperties: true
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+    patch:
+      operationId: scimPatchUser
+      summary: 'SCIM: update a user (active, names, e-mail)'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              type: object
+              additionalProperties: true
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+    delete:
+      operationId: scimDeleteUser
+      summary: 'SCIM: deactivate a user (history is kept)'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+  /scim/v2/Groups:
+    get:
+      operationId: scimListGroups
+      summary: 'SCIM: list groups (filter displayName eq)'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+    post:
+      operationId: scimCreateGroup
+      summary: 'SCIM: create a group'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '201':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              type: object
+              additionalProperties: true
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+  /scim/v2/Groups/{id}:
+    get:
+      operationId: scimGetGroup
+      summary: 'SCIM: a group'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+    put:
+      operationId: scimReplaceGroup
+      summary: 'SCIM: replace a group'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              type: object
+              additionalProperties: true
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+    patch:
+      operationId: scimPatchGroup
+      summary: 'SCIM: add or remove members, rename'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: A SCIM resource or list
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              type: object
+              additionalProperties: true
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+    delete:
+      operationId: scimDeleteGroup
+      summary: 'SCIM: delete a group (its memberships end)'
+      description: SCIM 2.0 (RFC 7643, RFC 7644), `application/scim+json`, authenticated by the tenant's SCIM token (`scimBearer`). Errors are
+        SCIM error messages. Roles come only from the owner's group mappings.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-thyron-credential: scim_token
+      security:
+      - scimBearer: []
+  /public/alerts:
+    get:
+      operationId: publicListAlerts
+      summary: Alerts
+      description: 'Public API v1 preview (docs/api/PUBLIC-API.md): a workspace API key (`apiKey`) with the scope `alerts:read`. Off unless the
+        country switches `public_api` on. The licence''s rate limit applies, and the key''s own if lower. `Thyron-Api-Version` names the version.'
+      tags:
+      - Public API
+      x-thyron-roles:
+      - api_key
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - escalated
+          - dismissed
+          - closed
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicAlertListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+      - apiKey: []
+      x-thyron-api-scopes:
+      - alerts:read
+      x-thyron-stability: preview
+  /public/incidents:
+    get:
+      operationId: publicListIncidents
+      summary: Incidents
+      description: 'Public API v1 preview (docs/api/PUBLIC-API.md): a workspace API key (`apiKey`) with the scope `incidents:read`. Off unless
+        the country switches `public_api` on. The licence''s rate limit applies, and the key''s own if lower. `Thyron-Api-Version` names the version.'
+      tags:
+      - Public API
+      x-thyron-roles:
+      - api_key
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - declared
+          - responding
+          - stabilised
+          - resolved
+          - closed
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicIncidentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+      - apiKey: []
+      x-thyron-api-scopes:
+      - incidents:read
+      x-thyron-stability: preview
+  /public/cases:
+    get:
+      operationId: publicListCases
+      summary: Cases' metadata
+      description: 'Public API v1 preview (docs/api/PUBLIC-API.md): a workspace API key (`apiKey`) with the scope `cases:read`. Off unless the
+        country switches `public_api` on. The licence''s rate limit applies, and the key''s own if lower. `Thyron-Api-Version` names the version.'
+      tags:
+      - Public API
+      x-thyron-roles:
+      - api_key
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicCaseListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+      - apiKey: []
+      x-thyron-api-scopes:
+      - cases:read
+      x-thyron-stability: preview
+  /public/publications:
+    get:
+      operationId: publicListPublications
+      summary: Publications' status
+      description: 'Public API v1 preview (docs/api/PUBLIC-API.md): a workspace API key (`apiKey`) with the scope `publications:read`. Off unless
+        the country switches `public_api` on. The licence''s rate limit applies, and the key''s own if lower. `Thyron-Api-Version` names the version.'
+      tags:
+      - Public API
+      x-thyron-roles:
+      - api_key
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - queued
+          - started
+          - completed
+          - failed
+          - ambiguous
+          - cancelled
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicPublicationListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+      - apiKey: []
+      x-thyron-api-scopes:
+      - publications:read
+      x-thyron-stability: preview
+  /exports/{list}:
+    get:
+      operationId: exportList
+      summary: Export a list as CSV or JSON
+      description: alerts, incidents, threat_indicators or cases (each needs a reader role of that list). Only what the caller may see; watermarked
+        with the person and the time, recorded and audited. CSV cells that would start a formula are escaped.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - analyst
+      - incident_coordinator
+      - case_investigator
+      - compliance_officer
+      - auditor
+      - tenant_owner
+      - client_admin
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: list
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - alerts
+          - incidents
+          - threat_indicators
+          - cases
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - csv
+          - json
+        description: csv or json (required)
+      responses:
+        '200':
+          description: CSV (or JSON with `format=json`), with a watermark
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/threat-indicators/import:
+    post:
+      operationId: importThreatIndicators
+      summary: Import threat indicators
+      description: At most 2000 at a time; known indicators are counted as duplicates, never changed. Audited.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - incident_coordinator
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndicatorImport'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndicatorImportResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /partner-portal/overview:
+    get:
+      operationId: getPartnerPortalOverview
+      summary: My partner's certifications and deployments
+      description: For a certified partner's named engineer, signed in through the partner identity provider (`partnerBearer`). `404` where the
+        portal is not configured.
+      tags:
+      - Partners
+      x-thyron-roles:
+      - credential
+      x-thyron-source: M21 (migrations 0054-0056; review items 186-200)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerPortalOverviewEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-thyron-credential: partner_portal
+      security:
+      - partnerBearer: []
   /content/{contentId}/draft:
     get:
       operationId: getContentDraft
@@ -28992,6 +32885,21 @@ components:
     oidc:
       type: openIdConnect
       openIdConnectUrl: https://id.{region}.thyron.example/.well-known/openid-configuration
+    apiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: thyk_…
+      description: A workspace API key (`thyk_…`), created by the workspace's administrator; stored as its hash, shown once.
+    scimBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: thyscim_…
+      description: The tenant's SCIM token, issued once by its owner.
+    partnerBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: An access token from the partner identity provider.
   parameters:
     RequestId:
       name: X-Request-Id
@@ -53274,6 +57182,2279 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TenantStaffAccessGrant'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ChannelMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        incident_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        case_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        author_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        author_name:
+          type:
+          - string
+          - 'null'
+        author_kind:
+          type: string
+          enum:
+          - person
+          - automation
+          - system
+        body:
+          type: string
+          maxLength: 4000
+        mentions:
+          type: array
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - author_kind
+      - body
+      - created_at
+      description: 'A message in an incident''s or a case''s recorded team channel: never edited or deleted, kept as long as its subject.'
+      additionalProperties: false
+    ChannelMessageCreate:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        mentions:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+          description: People mentioned; each must be able to see the subject (else `422 collaboration.mention_invalid`) and is notified.
+      required:
+      - body
+      additionalProperties: false
+    Meeting:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        incident_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        join_url:
+          type: string
+          format: uri
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        status:
+          type: string
+          enum:
+          - scheduled
+          - held
+          - cancelled
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        latest_minutes:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+      required:
+      - id
+      - incident_id
+      - title
+      - join_url
+      - starts_at
+      - status
+      description: A meeting link on an incident. THYRON stores the link only; it hosts no meeting.
+      additionalProperties: false
+    MeetingCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        join_url:
+          type: string
+          format: uri
+          pattern: ^https://
+          maxLength: 2000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+      required:
+      - title
+      - join_url
+      - starts_at
+      additionalProperties: false
+    MeetingUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - held
+          - cancelled
+      required:
+      - status
+      additionalProperties: false
+    MeetingMinutes:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        meeting_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        body:
+          type: string
+        recorded_by:
+          type: string
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - meeting_id
+      - version
+      - body
+      description: A version of a meeting's minutes; every version is kept.
+      additionalProperties: false
+    MeetingMinutesCreate:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+      required:
+      - body
+      additionalProperties: false
+    ChannelMessageListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelMessage'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ChannelMessageEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ChannelMessage'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MeetingListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Meeting'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MeetingEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Meeting'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MeetingMinutesListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingMinutes'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MeetingMinutesEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/MeetingMinutes'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PushDevice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        device_label:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_push_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - created_at
+      additionalProperties: false
+    PushSettings:
+      type: object
+      properties:
+        quiet_start:
+          type:
+          - string
+          - 'null'
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+        quiet_end:
+          type:
+          - string
+          - 'null'
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+        time_zone:
+          type:
+          - string
+          - 'null'
+          description: IANA time zone of the quiet hours; required with them, never assumed
+        mandatory_breaks_quiet:
+          type: boolean
+          description: Critical (mandatory) notices are still pushed in quiet hours
+      required:
+      - quiet_start
+      - quiet_end
+      - time_zone
+      - mandatory_breaks_quiet
+      additionalProperties: false
+    PushStatus:
+      type: object
+      properties:
+        available:
+          type: boolean
+          description: Switched on for this country and configured on this deployment
+        switched_on:
+          type: boolean
+          description: The country's `web_push` switch (off by default, D-43)
+        vapid_public_key:
+          type:
+          - string
+          - 'null'
+          description: The deployment's public VAPID key (applicationServerKey); null when push is not available
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PushDevice'
+        settings:
+          $ref: '#/components/schemas/PushSettings'
+      required:
+      - available
+      - switched_on
+      - devices
+      - settings
+      additionalProperties: false
+    PushDeviceCreate:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: The browser push service's https endpoint
+        keys:
+          type: object
+          properties:
+            p256dh:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{80,100}$
+            auth:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{16,32}$
+          required:
+          - p256dh
+          - auth
+          additionalProperties: false
+        device_label:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - endpoint
+      - keys
+      additionalProperties: false
+    PushStatusEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushStatus'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PushDeviceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushDevice'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PushSettingsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushSettings'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CalendarFeed:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        name:
+          type: string
+        kinds:
+          type: array
+          items:
+            type: string
+            enum:
+            - publications
+            - authorisation_expiries
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        rotated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_used_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        url:
+          type: string
+          format: uri
+          description: 'The secret address: only in the answer that creates or rotates it, never again'
+      required:
+      - id
+      - name
+      - kinds
+      - created_at
+      additionalProperties: false
+    CalendarFeedCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kinds:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            type: string
+            enum:
+            - publications
+            - authorisation_expiries
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - name
+      - kinds
+      additionalProperties: false
+    CalendarFeedListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarFeed'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CalendarFeedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CalendarFeed'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ExternalAccessSettings:
+      type: object
+      properties:
+        guest_access_enabled:
+          type: boolean
+        guest_max_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 90
+        share_links_enabled:
+          type: boolean
+        share_link_max_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 90
+        updated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        updated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        country_allows_guests:
+          type: boolean
+          readOnly: true
+        country_allows_share_links:
+          type: boolean
+          readOnly: true
+      required:
+      - guest_access_enabled
+      - share_links_enabled
+      description: Off by default; the country's switches (`guest_access`, `briefing_links`) must also be on (D-43).
+      additionalProperties: false
+    ExternalAccessSettingsUpdate:
+      type: object
+      properties:
+        guest_access_enabled:
+          type: boolean
+        guest_max_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 90
+        share_links_enabled:
+          type: boolean
+        share_link_max_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 90
+      required:
+      - guest_access_enabled
+      - guest_max_days
+      - share_links_enabled
+      - share_link_max_days
+      additionalProperties: false
+    ExternalAccessSettingsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ExternalAccessSettings'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ShareLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+        version_id:
+          type: string
+          format: uuid
+        recipient_label:
+          type: string
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        view_count:
+          type: integer
+        last_viewed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        live:
+          type: boolean
+        url:
+          type: string
+          format: uri
+          description: Only in the answer that creates it
+      required:
+      - id
+      - asset_id
+      - version_id
+      - recipient_label
+      - expires_at
+      - live
+      additionalProperties: false
+    ShareLinkCreate:
+      type: object
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        recipient_label:
+          type: string
+          minLength: 2
+          maxLength: 200
+          description: Who it is for; part of the watermark
+        days:
+          type: integer
+          minimum: 1
+          maximum: 90
+      required:
+      - asset_id
+      - recipient_label
+      - days
+      additionalProperties: false
+    SharedBriefing:
+      type: object
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+        language:
+          type: string
+        disclosure_label:
+          type:
+          - string
+          - 'null'
+        shared_by:
+          type:
+          - string
+          - 'null'
+        expires_at:
+          type: string
+          format: date-time
+        watermark:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - title
+      - body
+      - watermark
+      additionalProperties: false
+    ShareLinkEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ShareLink'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ShareLinkListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShareLink'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SharedBriefingEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SharedBriefing'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    GuestGrant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        case_number:
+          type: string
+        guest_email:
+          type: string
+        guest_name:
+          type: string
+        purpose:
+          type: string
+        days:
+          type: integer
+        status:
+          type: string
+          enum:
+          - requested
+          - approved
+          - refused
+          - active
+          - expired
+          - revoked
+        requested_by:
+          type: string
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decision_note:
+          type:
+          - string
+          - 'null'
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        user_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        activated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        invitation_token:
+          type:
+          - string
+          - 'null'
+          description: 'Only in the answer that approves: the guest''s one-time invitation'
+        invitation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - id
+      - case_id
+      - guest_email
+      - status
+      additionalProperties: false
+    GuestRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        purpose:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        days:
+          type: integer
+          minimum: 1
+          maximum: 90
+      required:
+      - email
+      - name
+      - purpose
+      - days
+      additionalProperties: false
+    GuestDecision:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        note:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - approve
+      - note
+      additionalProperties: false
+    GuestGrantEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/GuestGrant'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    GuestGrantListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuestGrant'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    GuestCase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        case_number:
+          type: string
+        title:
+          type: string
+        case_type:
+          type: string
+        status:
+          type: string
+        opened_at:
+          type: string
+          format: date-time
+        access_until:
+          type: string
+          format: date-time
+        purpose:
+          type: string
+        findings:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - id
+      - case_number
+      - title
+      - access_until
+      additionalProperties: false
+    GuestCaseListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuestCase'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    GuestCaseEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/GuestCase'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ApiKey:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        key_prefix:
+          type: string
+          pattern: ^thyk_[A-Za-z0-9_-]{6}$
+        scopes:
+          type: array
+          items:
+            type: string
+            enum:
+            - alerts:read
+            - incidents:read
+            - cases:read
+            - publications:read
+        rate_limit_per_minute:
+          type:
+          - integer
+          - 'null'
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_used_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rotated_from:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        live:
+          type: boolean
+        key:
+          type: string
+          description: 'The key itself: only in the answer that creates or rotates it, never again'
+      required:
+      - id
+      - workspace_id
+      - name
+      - key_prefix
+      - scopes
+      - live
+      additionalProperties: false
+    ApiKeyList:
+      type: object
+      properties:
+        public_api_switched_on:
+          type: boolean
+          description: The country's `public_api` switch (off by default, D-43)
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiKey'
+      required:
+      - public_api_switched_on
+      - keys
+      additionalProperties: false
+    ApiKeyCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: string
+            enum:
+            - alerts:read
+            - incidents:read
+            - cases:read
+            - publications:read
+        rate_limit_per_minute:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Lower than the licence's limit to restrict this key; never higher
+        expires_in_days:
+          type: integer
+          minimum: 1
+          maximum: 366
+      required:
+      - workspace_id
+      - name
+      - scopes
+      additionalProperties: false
+    ApiKeyRotate:
+      type: object
+      properties:
+        grace_hours:
+          type: integer
+          minimum: 0
+          maximum: 168
+          default: 24
+          description: How long the old key keeps working
+      additionalProperties: false
+    ApiKeyListEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ApiKeyList'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ApiKeyEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ApiKey'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WebhookEndpoint:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        url:
+          type: string
+          format: uri
+        description:
+          type:
+          - string
+          - 'null'
+        event_types:
+          type: array
+          items:
+            type: string
+        secret_version:
+          type: integer
+        previous_secret_expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+          - disabled
+        status_reason:
+          type:
+          - string
+          - 'null'
+        failure_streak:
+          type: integer
+        pending:
+          type: integer
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        signing_secret:
+          type: string
+          description: '`whsec_…`: only in the answer that creates the endpoint or rotates its secret'
+      required:
+      - id
+      - url
+      - event_types
+      - status
+      additionalProperties: false
+    WebhookEndpointCreate:
+      type: object
+      properties:
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Null: events of every workspace'
+        url:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: https only, port 443 or 1024-65535, no credentials; never a private, loopback or link-local address
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        event_types:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            pattern: ^[a-z]+(\.[a-z_]+)+$
+            description: An event type of the catalogue (never global., national. or partner.)
+      required:
+      - workspace_id
+      - url
+      - event_types
+      additionalProperties: false
+    WebhookEndpointUpdate:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2000
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        event_types:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+          - disabled
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      additionalProperties: false
+    WebhookSecretRotate:
+      type: object
+      properties:
+        overlap_hours:
+          type: integer
+          minimum: 0
+          maximum: 168
+          default: 24
+          description: The previous secret also signs for this long
+      additionalProperties: false
+    WebhookDelivery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        event_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+        origin:
+          type: string
+          enum:
+          - subscription
+          - automation
+          - test
+        status:
+          type: string
+          enum:
+          - pending
+          - delivered
+          - failed
+          - cancelled
+        attempts:
+          type: integer
+        next_attempt_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_status_code:
+          type:
+          - integer
+          - 'null'
+        last_error:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        delivered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        attempts_log:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - id
+      - event_id
+      - event_type
+      - status
+      - attempts
+      additionalProperties: false
+    WebhookEndpointListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookEndpoint'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WebhookEndpointEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WebhookEndpoint'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WebhookDeliveryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WebhookDelivery'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WebhookDeliveryListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookDelivery'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AutomationRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        trigger_event:
+          type: string
+          enum:
+          - intelligence.alert.raised
+          - incident.declared
+          - incident.severity.changed
+          - intelligence.threat_indicator.detected
+          - publishing.job.failed
+          - content.approved
+          - intelligence.authorisation.expiring
+        conditions:
+          type: object
+          additionalProperties: true
+        action:
+          type: string
+          enum:
+          - notify_role
+          - post_to_channel
+          - deliver_webhook
+        action_params:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum:
+          - draft
+          - active
+          - retired
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        activated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        activated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retired_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        retired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retire_reason:
+          type:
+          - string
+          - 'null'
+        run_count:
+          type: integer
+        last_run_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - name
+      - trigger_event
+      - action
+      - status
+      description: '"When X then Y" inside the governance rules: no action publishes, approves, deletes or changes a record''s status; every run
+        is recorded and audited.'
+      additionalProperties: false
+    AutomationRuleCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 3
+          maxLength: 120
+        trigger_event:
+          type: string
+          enum:
+          - intelligence.alert.raised
+          - incident.declared
+          - incident.severity.changed
+          - intelligence.threat_indicator.detected
+          - publishing.job.failed
+          - content.approved
+          - intelligence.authorisation.expiring
+        conditions:
+          type: object
+          additionalProperties:
+            type:
+            - string
+            - number
+            - boolean
+          description: Equality on severity, category, outcome, indicator_type, module_code, days_remaining or error_code
+        action:
+          type: string
+          enum:
+          - notify_role
+          - post_to_channel
+          - deliver_webhook
+        action_params:
+          type: object
+          additionalProperties: true
+          description: 'notify_role: {role}; post_to_channel: {message}; deliver_webhook: {endpoint_id}'
+      required:
+      - workspace_id
+      - name
+      - trigger_event
+      - action
+      additionalProperties: false
+    AutomationRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        rule_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - done
+          - skipped
+          - refused
+        detail:
+          type: object
+          additionalProperties: true
+        ran_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - rule_id
+      - event_id
+      - outcome
+      - ran_at
+      additionalProperties: false
+    AutomationRuleListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationRule'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AutomationRuleEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AutomationRule'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AutomationRunListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationRun'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WorkplaceConnector:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - microsoft_365
+          - google_workspace
+        name:
+          type: string
+        capabilities:
+          type: array
+          items:
+            type: string
+            enum:
+            - directory
+            - calendar
+        configured:
+          type: boolean
+        simulated:
+          type: boolean
+      required:
+      - code
+      - name
+      - capabilities
+      - configured
+      - simulated
+      additionalProperties: false
+    WorkplaceConnectorListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkplaceConnector'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    IdentityProvider:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        tenant_name:
+          type: string
+        alias:
+          type: string
+        protocol:
+          type: string
+          enum:
+          - oidc
+          - saml
+        display_name:
+          type: string
+        settings:
+          type: object
+          additionalProperties: true
+        has_client_secret:
+          type: boolean
+        email_domains:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+          - requested
+          - approved
+          - refused
+          - active
+          - failed
+          - disabled
+        requested_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        requested_by_operator:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+        decided_by_operator:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decision_note:
+          type:
+          - string
+          - 'null'
+        applied_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_error:
+          type:
+          - string
+          - 'null'
+        last_error_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        disabled_reason:
+          type:
+          - string
+          - 'null'
+        updated_at:
+          type: string
+          format: date-time
+        error:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - alias
+      - protocol
+      - display_name
+      - status
+      additionalProperties: false
+    IdentityProviderRequest:
+      type: object
+      properties:
+        protocol:
+          type: string
+          enum:
+          - oidc
+          - saml
+        display_name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        settings:
+          type: object
+          additionalProperties: true
+          description: 'OIDC: issuer, client_id (https); SAML: entity_id, sso_url, signing_certificate'
+        client_secret:
+          type: string
+          minLength: 8
+          maxLength: 500
+          description: 'OIDC client secret: kept in the credential vault, never returned'
+        email_domains:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+      required:
+      - protocol
+      - display_name
+      - settings
+      additionalProperties: false
+    StaffIdentityProviderRequest:
+      type: object
+      properties:
+        protocol:
+          type: string
+          enum:
+          - oidc
+          - saml
+        display_name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        settings:
+          type: object
+          additionalProperties: true
+          description: 'OIDC: issuer, client_id (https); SAML: entity_id, sso_url, signing_certificate'
+        client_secret:
+          type: string
+          minLength: 8
+          maxLength: 500
+          description: 'OIDC client secret: kept in the credential vault, never returned'
+        email_domains:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+        tenant_id:
+          type: string
+          format: uuid
+          description: The customer tenant the provider is for
+      required:
+      - tenant_id
+      - protocol
+      - display_name
+      - settings
+      additionalProperties: false
+    IdentityProviderDecision:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        note:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - approve
+      - note
+      additionalProperties: false
+    ScimToken:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        identity_provider_id:
+          type: string
+          format: uuid
+        token_prefix:
+          type: string
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        token:
+          type: string
+          description: Only in the answer that issues it; stored as its hash
+      required:
+      - id
+      - identity_provider_id
+      - token_prefix
+      additionalProperties: false
+    ScimGroupMapping:
+      type: object
+      properties:
+        role_code:
+          type:
+          - string
+          - 'null'
+          description: Never tenant_owner or external_counsel
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - role_code
+      - workspace_id
+      additionalProperties: false
+    ScimGroup:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        external_id:
+          type:
+          - string
+          - 'null'
+        role_code:
+          type:
+          - string
+          - 'null'
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        mapped_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        mapped_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        members:
+          type: integer
+      required:
+      - id
+      - display_name
+      additionalProperties: false
+    FederationOverview:
+      type: object
+      properties:
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdentityProvider'
+        scim_tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScimToken'
+        scim_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScimGroup'
+        scim_base_url:
+          type: string
+          format: uri
+        broker:
+          type:
+          - string
+          - 'null'
+          enum:
+          - keycloak
+          - simulated
+          - null
+      required:
+      - providers
+      - scim_tokens
+      - scim_groups
+      - scim_base_url
+      additionalProperties: false
+    FederationOverviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FederationOverview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    IdentityProviderEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/IdentityProvider'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ScimTokenEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ScimToken'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ScimGroupEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ScimGroup'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    IdentityProviderListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdentityProvider'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PublicAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        module_code:
+          type: string
+        severity:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - escalated
+          - dismissed
+          - closed
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - severity
+      - status
+      - created_at
+      additionalProperties: false
+    PublicIncident:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        incident_number:
+          type: string
+        title:
+          type: string
+        severity:
+          type: string
+        category:
+          type: string
+        status:
+          type: string
+          enum:
+          - declared
+          - responding
+          - stabilised
+          - resolved
+          - closed
+        declared_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - incident_number
+      - severity
+      - status
+      additionalProperties: false
+    PublicCase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_number:
+          type: string
+        case_type:
+          type: string
+        classification:
+          type: string
+          enum:
+          - internal
+          - restricted
+        status:
+          type: string
+        opened_at:
+          type: string
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - case_number
+      - status
+      description: 'Metadata only: never a title, party or evidence; never confidential or secret cases.'
+      additionalProperties: false
+    PublicPublication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaign_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - queued
+          - started
+          - completed
+          - failed
+          - ambiguous
+          - cancelled
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        attempts_made:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - status
+      additionalProperties: false
+    PublicAlertListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicAlert'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PublicIncidentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicIncident'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PublicCaseListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicCase'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PublicPublicationListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicPublication'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    IndicatorImport:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        format:
+          type: string
+          enum:
+          - csv
+          - json
+          - stix
+        content:
+          type: string
+          maxLength: 2000000
+          description: CSV with a header (indicator_type, value, confidence, description), a JSON array of indicators, or a STIX 2.1 bundle (simple
+            equality patterns)
+        dry_run:
+          type: boolean
+          default: false
+      required:
+      - workspace_id
+      - format
+      - content
+      additionalProperties: false
+    IndicatorImportResult:
+      type: object
+      properties:
+        dry_run:
+          type: boolean
+        imported:
+          type: integer
+        duplicates:
+          type: integer
+        rejected:
+          type: array
+          items:
+            type: object
+            properties:
+              row:
+                type: integer
+              reason:
+                type: string
+            required:
+            - row
+            - reason
+            additionalProperties: false
+      required:
+      - dry_run
+      - imported
+      - duplicates
+      - rejected
+      additionalProperties: false
+    IndicatorImportResultEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/IndicatorImportResult'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PartnerPortalOverview:
+      type: object
+      properties:
+        engineer:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            display_name:
+              type: string
+          required:
+          - id
+          - display_name
+          additionalProperties: false
+        partner:
+          type: object
+          additionalProperties: true
+        countries:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        certifications:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        support:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - engineer
+      - partner
+      - certifications
+      - support
+      description: A certified partner's certifications, countries and support arrangements (deployments). Never commercial terms.
+      additionalProperties: false
+    PartnerPortalOverviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PartnerPortalOverview'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

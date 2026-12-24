@@ -8,7 +8,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { parse } from 'yaml';
 import { AppModule } from '../../src/app.module';
 import { AuthGuard } from '../../src/auth/auth.guard';
-import { ALLOW_STAFF, IS_PUBLIC, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
+import { ALLOW_STAFF, API_KEY_SCOPES, CREDENTIAL, IS_PUBLIC, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
 import { RolesGuard } from '../../src/auth/roles.guard';
 import type { AppConfig } from '../../src/config/config';
 import { ConnectorRegistry } from '../../src/accounts/connectors';
@@ -46,6 +46,14 @@ const ANY_MEMBER: Record<string, string> = {
   'GET /notifications/preferences': 'the caller\'s own notification preferences',
   'PUT /notifications/preferences/{kind}': 'the caller\'s own notification preference (mandatory kinds are refused by the database)',
   'GET /publishing/suspension': 'whether the customer\'s publishing is suspended: every member is affected by it',
+  'GET /notifications/push': 'the caller\'s own push devices and quiet hours (RLS: own rows only, M21)',
+  'POST /notifications/push/devices': 'registers a push device for the caller (RLS: own rows only)',
+  'DELETE /notifications/push/devices/{deviceId}': 'removes one of the caller\'s own push devices',
+  'PUT /notifications/push/settings': 'the caller\'s own quiet hours',
+  'GET /calendar-feeds': 'the caller\'s own calendar feeds (RLS: own rows only, M21)',
+  'POST /calendar-feeds': 'a calendar feed for the caller, listing only what their roles see',
+  'POST /calendar-feeds/{feedId}/rotate': 'rotates one of the caller\'s own feed addresses',
+  'DELETE /calendar-feeds/{feedId}': 'revokes one of the caller\'s own feeds',
 };
 /**
  * Routes for a person signed in to the customer identity provider with no
@@ -64,6 +72,16 @@ const PUBLIC_CONTROLLERS = new Set(['HealthController']);
 const PROVIDER_SIGNED: Record<string, string> = {
   'POST /notifications/email-events': 'EmailEventsController',
 };
+/**
+ * Routes authenticated by a secret of their own (M21, @Credential), checked
+ * against its stored hash in the handler: the controller each belongs to.
+ * The contract declares them `credential`.
+ */
+const CREDENTIAL_CONTROLLERS: Record<string, string> = {
+  calendar_feed: 'PersonalController', share_link: 'ExternalAccessController', scim_token: 'ScimController', partner_portal: 'PartnerPortalController',
+};
+/** The public API (M21, @ApiKey): a workspace API key, never a person's token; the contract declares them `api_key`. */
+const API_KEY_CONTROLLERS = new Set(['PublicApiController']);
 
 /**
  * Routes outside /api/v1 that a platform calls without any THYRON token to
@@ -87,7 +105,7 @@ const appModule = AppModule.register({
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 const controllers = (appModule.controllers ?? []) as Function[];
 
-interface Route { controller: string; method: string; path: string; marker: string | null; roles: string[] }
+interface Route { controller: string; method: string; path: string; marker: string | null; roles: string[]; credential?: string }
 function routes(): Route[] {
   const out: Route[] = [];
   for (const ctl of controllers) {
@@ -102,8 +120,9 @@ function routes(): Route[] {
       const meta = (k: string) => Reflect.getMetadata(k, fn) ?? Reflect.getMetadata(k, ctl);
       const roles = (meta(ROLES) as string[] | undefined) ?? [];
       const staff = (meta(STAFF_ROLES) as string[] | undefined) ?? [];
-      const marker = meta(IS_PUBLIC) ? 'public' : staff.length > 0 ? 'staff' : roles.length > 0 ? 'roles' : meta(SIGNED_IN) ? 'signed_in' : null;
-      out.push({ controller: ctl.name, method, path: full, marker, roles: [...roles, ...staff] });
+      const marker = meta(CREDENTIAL) ? 'credential' : meta(API_KEY_SCOPES) ? 'api_key' : meta(IS_PUBLIC) ? 'public' : staff.length > 0 ? 'staff'
+        : roles.length > 0 ? 'roles' : meta(SIGNED_IN) ? 'signed_in' : null;
+      out.push({ controller: ctl.name, method, path: full, marker, roles: [...roles, ...staff], credential: meta(CREDENTIAL) });
     }
   }
   return out;
@@ -138,6 +157,17 @@ describe('route guards (S-001, S-007)', () => {
   });
 
   it.each(all.map((r) => [`${r.method} ${r.path}`, r] as const))('%s has an explicit access marker', (key, r) => {
+    if (r.marker === 'credential') {
+      expect(r.controller).toBe(CREDENTIAL_CONTROLLERS[r.credential!]);
+      expect(contractRoles.get(shape(key))).toEqual(['credential']);
+      return;
+    }
+    if (r.marker === 'api_key') {
+      expect(API_KEY_CONTROLLERS.has(r.controller)).toBe(true);
+      expect(r.path.startsWith('/public/')).toBe(true);
+      expect(contractRoles.get(shape(key))).toEqual(['api_key']);
+      return;
+    }
     if (r.marker === 'public' && PROVIDER_SIGNED[key] !== undefined) {
       expect(r.controller).toBe(PROVIDER_SIGNED[key]);
       expect(contractRoles.get(shape(key))).toEqual(['provider_signed']);
@@ -175,6 +205,8 @@ describe('route guards (S-001, S-007)', () => {
     expect(new Set(open.map((r) => r.controller))).toEqual(PUBLIC_CONTROLLERS);
     expect(all.filter((r) => r.marker === 'public' && PROVIDER_SIGNED[`${r.method} ${r.path}`] !== undefined).map((r) => `${r.method} ${r.path}`).sort())
       .toEqual(Object.keys(PROVIDER_SIGNED).sort());
+    // Credential routes are public to the guards but each checks its own secret, in the listed controllers only.
+    expect(new Set(all.filter((r) => r.marker === 'credential').map((r) => r.controller))).toEqual(new Set(Object.values(CREDENTIAL_CONTROLLERS)));
     const allowStaff = controllers.filter((c) => Reflect.getMetadata(ALLOW_STAFF, c)).map((c) => c.name);
     expect(allowStaff).toEqual(['CatalogueController']);
     expect(all.filter((r) => r.controller === 'CatalogueController').every((r) => r.method === 'GET')).toBe(true);
@@ -183,7 +215,7 @@ describe('route guards (S-001, S-007)', () => {
   it('no role list is empty and every role named is a known role', () => {
     const known = new Set(['tenant_owner', 'tenant_operator', 'client_admin', 'editorial_manager', 'content_creator', 'publishing_operator', 'analyst',
       'compliance_officer', 'auditor', 'case_investigator', 'evidence_custodian', 'incident_coordinator', 'authorisation_officer', 'contract_manager',
-      'licence_admin', 'platform_super_admin', 'platform_operator', 'national_admin', 'commercial_admin', 'deployment_reporter']);
+      'licence_admin', 'platform_super_admin', 'platform_operator', 'national_admin', 'commercial_admin', 'deployment_reporter', 'external_counsel']);
     for (const r of all.filter((x) => x.marker === 'roles' || x.marker === 'staff')) {
       expect(r.roles.length).toBeGreaterThan(0);
       expect(r.roles.filter((x) => !known.has(x))).toEqual([]);

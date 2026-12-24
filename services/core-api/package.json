@@ -11,7 +11,8 @@
     "start": "node dist/main.js",
     "capture-worker": "node dist/capture-worker.js",
     "test": "jest --selectProjects unit",
-    "test:integration": "jest --selectProjects integration --runInBand"
+    "test:integration": "jest --selectProjects integration --runInBand",
+    "vapid-keys": "node scripts/vapid-keys.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

@@ -1,0 +1,10 @@
+[project]
+name = "thyron-public-api"
+version = "1.0.0rc0"
+description = "Python client of the THYRON Public API (v1 preview), generated from its OpenAPI document"
+requires-python = ">=3.9"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

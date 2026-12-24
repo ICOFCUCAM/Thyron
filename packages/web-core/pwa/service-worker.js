@@ -15,8 +15,16 @@
  * Navigations go to the network first; the stored index.html is used only
  * when the network cannot be reached, so the application can say it is
  * offline in the user's language instead of the browser's error page.
+ *
+ * Web Push (M21, D-43): a push carries only {type: 'thyron.attention', id}, never
+ * customer content. The worker shows that something needs the person's
+ * attention, in the words the page last gave it (a postMessage of type
+ * 'thyron.push-text' with the interface's own title and body in the person's
+ * language; no words of its own beyond the product name), and opening it
+ * focuses or opens the application at the notice, which the page then loads
+ * with the person's own session.
  */
-/* global self, caches, fetch, URL */
+/* global self, caches, fetch, URL, Response */
 const SHELL = self.THYRON_SHELL;
 const PREFIX = 'thyron-shell-';
 const CACHE = PREFIX + SHELL.version;
@@ -56,4 +64,45 @@ self.addEventListener('fetch', (event) => {
   } else if (kind === 'shell') {
     event.respondWith(fetch(event.request).catch(() => caches.open(CACHE).then((c) => c.match(INDEX)).then((hit) => hit || Response.error())));
   }
+});
+
+// Outside the shell's prefix: a new build keeps the words (the page gives them again at each start anyway).
+const PUSH_TEXT = 'thyron-push-text';
+const PUSH_TEXT_KEY = '/__thyron/push-text';
+
+/** Only the interface's two words: no customer content ever reaches this worker. */
+self.addEventListener('message', (event) => {
+  const d = event.data;
+  if (!d || d.type !== 'thyron.push-text' || typeof d.title !== 'string' || typeof d.body !== 'string') return;
+  const text = { title: d.title.slice(0, 80), body: d.body.slice(0, 160) };
+  event.waitUntil(caches.open(PUSH_TEXT).then((c) => c.put(PUSH_TEXT_KEY, new Response(JSON.stringify(text), { headers: { 'content-type': 'application/json' } }))));
+});
+
+function pushPayload(event) {
+  try {
+    const p = event.data ? event.data.json() : null;
+    return p && p.type === 'thyron.attention' && typeof p.id === 'string' && /^[0-9a-f-]{36}$/i.test(p.id) ? p.id : null;
+  } catch {
+    return null;
+  }
+}
+
+self.addEventListener('push', (event) => {
+  const id = pushPayload(event);
+  if (!id) return;
+  event.waitUntil(caches.open(PUSH_TEXT).then((c) => c.match(PUSH_TEXT_KEY)).then((hit) => (hit ? hit.json() : null)).catch(() => null)
+    .then((text) => self.registration.showNotification(text && text.title ? text.title : 'THYRON', {
+      body: text && text.body ? text.body : '', tag: 'thyron-' + id, data: { id }, requireInteraction: true,
+    })));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const id = event.notification.data && event.notification.data.id;
+  const target = '/?notice=' + encodeURIComponent(id || '');
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+    if (open) return open.focus().then((c) => (c && c.navigate ? c.navigate(target) : c));
+    return self.clients.openWindow(target);
+  }));
 });

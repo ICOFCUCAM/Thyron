@@ -17,6 +17,7 @@
     "services/core-api",
     "services/hybrid-link",
     "apps/global-admin",
+    "apps/partner-portal",
     "apps/web"
   ],
   "scripts": {

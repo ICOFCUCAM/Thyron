@@ -1,0 +1,13 @@
+{
+  "name": "@thyron/public-api",
+  "version": "1.0.0-preview.0",
+  "description": "TypeScript client of the THYRON Public API (v1 preview), generated from its OpenAPI document",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  }
+}

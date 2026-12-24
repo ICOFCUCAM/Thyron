@@ -230,6 +230,18 @@ Implemented in M9 part 3 ([ADR-0034](../../../docs/spec/adr/0034-incidents-and-c
 
 The notifications service turns these and earlier events into notices by `notifications.rules` (migration 0038): `publishing.job.failed` (outcome `failed` and not retried, or `ambiguous`) for the job's requester; `content.review.requested` for the workspace's deciders; `content.approved` and `content.rejected` for the review's requester; `incident.declared` and `incident.severity.changed` at SEV1 or SEV2 for the incident's responders (always in the application); `intelligence.authorisation.expiring`; `organisation.tenant.publishing_suspended`; `compliance.staff_access.granted`; and, where a commercial producer emits it, `commercial.renewal_alert.raised` (`licence.renewal_due`, for the tenant owner, contract manager and licence administrator). Staff notices (dead letters, access requests and decisions) are written by the database functions themselves (`global.staff_notifications`), not through the outbox.
 
+## Collaboration and integrations (M21)
+
+| Event | Status | Producer | Consumers | Payload fields |
+|---|---|---|---|---|
+| `collaboration.channel.message_posted` | Implemented (M21) | intelligence (database trigger on a channel message) | notifications (`channel.mentioned` for the people mentioned), webhooks | `message_id`, `incident_id` or `case_id`, `mentions`. Never the message text |
+| `organisation.automation.notice` | Rule only (M21) | — | notifications | No outbox event is published: a governed automation's `notify_role` action writes `automation.notice` notices itself (params `rule_id`, `event_type`); the rule is catalogued so the kind has a severity and preferences |
+| `integrations.webhook.test` | Implemented (M21) | core-api (a workspace administrator's test delivery) | webhooks (that endpoint only) | `endpoint_id`. Delivered with `origin = test` |
+
+Outbound webhooks (migration 0056) are a general consumer of the outbox: an endpoint subscribes to event types, and each
+matching event becomes a signed delivery (Standard Webhooks) with the envelope's `event_id`, `event_type`,
+`occurred_at` and payload. See [docs/integrations](../../../docs/integrations/README.md).
+
 ## Versioning rules
 
 - Adding an optional payload field keeps `event_version`.

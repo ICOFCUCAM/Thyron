@@ -156,3 +156,12 @@
 @media (max-width: 60rem) {
   .cp-editor { grid-template-columns: minmax(0, 1fr); }
 }
+/* M21: secrets shown once, team channel messages, shared briefings. */
+.cp-shown-once { display: grid; gap: var(--thy-space-2); }
+.cp-secret {
+  display: block; overflow-wrap: anywhere; padding: var(--thy-space-2) var(--thy-space-3); border-radius: var(--thy-radius-1);
+  background: var(--thy-color-surface-sunken); color: var(--thy-color-text); font-family: var(--thy-font-family-mono); user-select: all;
+}
+.cp-secret:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); outline-offset: var(--thy-focus-offset); }
+.cp-prewrap { margin: var(--thy-space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cp-watermark { font-size: var(--thy-font-size-1); }
