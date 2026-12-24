@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { FirstRun } from '../app/FirstRun.js';
 import { AppLink, DataCard, Page, useLabel } from '../app/components.js';
+import { LiveControl, useLive } from '../app/live.js';
 import { useSession } from '../app/session.js';
 import { withCurrentVersions } from '../lib/content.js';
 import { useQuery } from '../lib/async.js';
@@ -78,6 +79,10 @@ export function DashboardScreen({ wallboard = false }: { wallboard?: boolean }) 
     return () => clearInterval(id);
   }, [wallboard]);
   const deps = [tick];
+  // The intelligence tiles and the open incident's timeline follow live changes (M21); the rest refreshes on the wallboard's minute.
+  const [liveTick, setLiveTick] = useState(0);
+  const live = useLive(['alert', 'incident', 'case', 'observation'], () => setLiveTick((n) => n + 1), undefined, canAlerts || canIncidents || canCases || canObservations);
+  const intelDeps = [tick, liveTick];
 
   const review = useQuery(async (signal) => withCurrentVersions(api, await api.page('/content', { query: { status: 'in_review', limit: 50 }, signal }), signal), deps, canContent);
   const published = useQuery((signal) => api.page('/publishing/jobs', { query: { status: 'completed', limit: DASHBOARD_PAGE }, signal }), deps, canJobs);
@@ -89,15 +94,15 @@ export function DashboardScreen({ wallboard = false }: { wallboard?: boolean }) 
     ]);
     return [...failed.items, ...ambiguous.items].sort((a, b) => b.created_at.localeCompare(a.created_at));
   }, deps, canJobs);
-  const allIncidents = useQuery((signal) => api.page('/intelligence/incidents', { query: { limit: 50 }, signal }), deps, canIncidents);
+  const allIncidents = useQuery((signal) => api.page('/intelligence/incidents', { query: { limit: 50 }, signal }), intelDeps, canIncidents);
   const incidents = allIncidents.data ? { ...allIncidents, data: allIncidents.data.items.filter((i) => i.status !== 'resolved' && i.status !== 'closed') } : { ...allIncidents, data: undefined };
   const latest = incidents.data ? [...incidents.data].sort((a, b) => b.declared_at.localeCompare(a.declared_at))[0] ?? null : undefined;
-  const actions = useQuery((signal) => api.page('/intelligence/incidents/{incidentId}/actions', { path: { incidentId: latest!.id }, query: { limit: 100 }, signal }), [latest?.id, tick], canActions && !!latest);
+  const actions = useQuery((signal) => api.page('/intelligence/incidents/{incidentId}/actions', { path: { incidentId: latest!.id }, query: { limit: 100 }, signal }), [latest?.id, tick, liveTick], canActions && !!latest);
   const overview = useQuery((signal) => api.get('/analytics/overview', { query: { period: 'last_30_days' }, signal }), deps, canAnalytics);
-  const alerts = useQuery((signal) => api.page('/intelligence/alerts', { query: { limit: DASHBOARD_PAGE }, signal }), deps, canAlerts);
-  const openAlerts = useQuery((signal) => api.page('/intelligence/alerts', { query: { status: 'open', limit: DASHBOARD_PAGE }, signal }), deps, canAlerts);
-  const cases = useQuery((signal) => api.page('/intelligence/cases', { query: { status: 'open', limit: DASHBOARD_PAGE }, signal }), deps, canCases);
-  const observations = useQuery((signal) => api.get('/intelligence/observations/summary', { signal }), deps, canObservations);
+  const alerts = useQuery((signal) => api.page('/intelligence/alerts', { query: { limit: DASHBOARD_PAGE }, signal }), intelDeps, canAlerts);
+  const openAlerts = useQuery((signal) => api.page('/intelligence/alerts', { query: { status: 'open', limit: DASHBOARD_PAGE }, signal }), intelDeps, canAlerts);
+  const cases = useQuery((signal) => api.page('/intelligence/cases', { query: { status: 'open', limit: DASHBOARD_PAGE }, signal }), intelDeps, canCases);
+  const observations = useQuery((signal) => api.get('/intelligence/observations/summary', { signal }), intelDeps, canObservations);
   const capacity = useQuery((signal) => api.get('/commercial/capacity', { signal }), deps, canCapacity);
 
   const settled = (enabled: boolean, q: { data: unknown; error: unknown }) => !enabled || q.data !== undefined || !!q.error;
@@ -221,9 +226,10 @@ export function DashboardScreen({ wallboard = false }: { wallboard?: boolean }) 
     <>
       <span className="cp-muted" role="status">{t('app.dashboard.wallboard.updated', { time: fmt.time(refreshedAt, 'medium') })}</span>
       {typeof document !== 'undefined' && document.fullscreenEnabled && <Button size="small" variant="secondary" onClick={toggleFull} aria-pressed={full}>{t(full ? 'app.dashboard.wallboard.exitFull' : 'app.dashboard.wallboard.full')}</Button>}
+      <LiveControl live={live} />
       <AppLink to="/">{t('app.dashboard.wallboard.leave')}</AppLink>
     </>
-  ) : <AppLink to="/wallboard">{t('app.dashboard.wallboard.open')}</AppLink>;
+  ) : <><LiveControl live={live} /><AppLink to="/wallboard">{t('app.dashboard.wallboard.open')}</AppLink></>;
 
   return (
     <div ref={root} className={wallboard ? 'cp-wallboard' : undefined} data-synthetic={ready ? 'dashboard-ready' : undefined} aria-busy={!ready || undefined}>

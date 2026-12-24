@@ -3,6 +3,7 @@ import { isApiError } from '@thyron/web-core';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AccessNotice, AppLink, DataCard, Facts, Id, Loading, Page, ProblemNotice, useLabel } from '../app/components.js';
+import { LiveControl, useLive } from '../app/live.js';
 import { useSession } from '../app/session.js';
 import { collect, useQuery } from '../lib/async.js';
 import { filterFrom } from '../lib/list.js';
@@ -117,6 +118,8 @@ export function IncidentDetailScreen() {
   const [nonce, setNonce] = useState(0);
   const incident = useQuery((signal) => api.get('/intelligence/incidents/{incidentId}', { path: { incidentId }, signal }), [incidentId, nonce]);
   const actions = useQuery((signal) => collect(api.paginate('/intelligence/incidents/{incidentId}/actions', { path: { incidentId }, signal })), [incidentId, nonce]);
+  // The timeline follows this incident's live changes (M21): new log entries and status changes.
+  const live = useLive(['incident'], () => setNonce((n) => n + 1), (c) => c.id === incidentId);
   const [type, setType] = useState<(typeof INCIDENT_ACTION_TYPES)[number]>('note');
   const [description, setDescription] = useState('');
   const [newStatus, setNewStatus] = useState<IncidentStatus | ''>('');
@@ -148,7 +151,7 @@ export function IncidentDetailScreen() {
   }
 
   return (
-    <Page title={`${i.incident_number} · ${i.title}`}>
+    <Page title={`${i.incident_number} · ${i.title}`} actions={<LiveControl live={live} />}>
       <p className="cp-breadcrumb"><AppLink to="/incidents">{t('app.incidents.back')}</AppLink></p>
       <Facts items={[
         [t('app.common.status'), <><StatusTag status={i.status} /> <Overdue incident={i} /></>],

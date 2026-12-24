@@ -171,6 +171,20 @@ const schema = z.object({
   MONITORING_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
   MONITORING_RUN_ON_REQUEST: bool.default(true),
   MONITORING_MAINTENANCE_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
+  /**
+   * Enrichment worker (M21): how often it takes observations from its queue and how many, whether entities go through the AI
+   * provider chain where one is configured and permitted (otherwise, and always for personal data, by rules), and how often
+   * sources are re-scored and the escalation policies run.
+   */
+  ENRICHMENT_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(5000),
+  ENRICHMENT_BATCH: z.coerce.number().int().min(1).max(200).default(25),
+  ENRICHMENT_AI_EXTRACTION: bool.default(true),
+  CREDIBILITY_INTERVAL_MS: z.coerce.number().int().min(60000).max(86400000).default(3600000),
+  ESCALATION_INTERVAL_MS: z.coerce.number().int().min(10000).max(3600000).default(60000),
+  /** Live updates (M21): how often an open stream polls when nothing wakes it, its heartbeat, and how long one stream lasts before the client reconnects. */
+  LIVE_POLL_MS: z.coerce.number().int().min(250).max(60000).default(5000),
+  LIVE_HEARTBEAT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
+  LIVE_MAX_SECONDS: z.coerce.number().int().min(5).max(3600).default(600),
   /** Tenant data exports (M10): how often the export worker looks for requests, whether a request starts it at once, and rows read per page. */
   DATA_EXPORT_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
   DATA_EXPORT_RUN_ON_REQUEST: bool.default(true),

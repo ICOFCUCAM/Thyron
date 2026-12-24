@@ -187,6 +187,12 @@ Implemented in M8 ([ADR-0031](../../../docs/spec/adr/0031-publishing-engine.md))
 | `intelligence.threat_rule.activated` | Editor (M18) | intelligence | compliance | `rule_id`, `rule_code`, `indicator_type`, `severity` |
 | `intelligence.threat_rule.retired` | Editor (M18) | intelligence | compliance | `rule_id`, `rule_code`, `reason` |
 | `intelligence.threat_indicator.detected` | Editor (M18) | intelligence (monitoring worker) | notifications | `indicator_id`, `rule_code`, `observation_id` |
+| `intelligence.live.changed` | Editor (M21) | database (triggers on alerts, observations, incidents, incident actions, cases) | live stream (core-api, every replica) | `kind` (`alert`, `observation`, `incident`, `case`), `change` (`created`, `updated`, `action_logged`), `object_id`; ids and a change type only, the client reads the record through the ordinary endpoints |
+| `intelligence.alert.escalation_due` | Editor (M21) | intelligence (escalation worker, `intelligence.run_escalations`) | notifications (rule `alert.on_call`, to the person on call) | `alert_id`, `step_no`, `severity`, `schedule_id`, `policy_id`, `on_call` |
+| `intelligence.narrative.proposed` | Editor (M21) | intelligence (clustering worker) | none built in | `cluster_id`, `observations` |
+| `intelligence.narrative.reviewed` | Editor (M21) | intelligence | compliance | `cluster_id`, `action` (`confirm`, `rename`, `reject`, `merge`, `split`), `new_cluster_id` (split) |
+| `intelligence.coordination.signalled` | Editor (M21) | intelligence (enrichment worker; only where the feature is on and the country permits it) | none built in | `signal_id`, `signal_type`, `sources` (a count) |
+| `intelligence.feature.changed` | Editor (M21) | intelligence | compliance | `feature` (`coordinated_activity`, `machine_translation`), `enabled`, `in_effect` |
 | `intelligence.threat_indicator.added` | Editor (M18) | intelligence | notifications | `indicator_id`, `indicator_type`, `origin` |
 | `intelligence.threat_indicator.status_changed` | Editor (M18) | intelligence | compliance | `indicator_id`, `from`, `to` |
 | `intelligence.collector.refused` | Editor (M17) | intelligence (collector worker) | compliance, operations | `source_id`, `public_source_id`, `run_id`, `collector_type`, `reason_code`, `http_status` |

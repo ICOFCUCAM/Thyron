@@ -1,11 +1,12 @@
 import {
-  AppShell, NotificationCenter, Select, TableReflowProvider, useAuth, useI18n, WorkspaceSwitcher, type NavItem, type NavSection, type Notice, type PaletteCommand, type ShellIconName,
+  AppShell, NotificationCenter, type PaletteRecords, Select, TableReflowProvider, useAuth, useI18n, WorkspaceSwitcher, type NavItem, type NavSection, type Notice, type PaletteCommand, type ShellIconName,
 } from '@thyron/ui';
 import { createPreferenceStore } from '@thyron/web-core';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { OperationId } from '../generated/operation-rules.js';
 import { NavigationCount } from './components.js';
+import { hitHref } from '../screens/Search.js';
 import { useLocaleControl } from './LocaleRoot.js';
 import { INTEL_OPS, INTEL_PARTS, oversightRole } from '../screens/intelligence/common.js';
 import { useSession } from './session.js';
@@ -15,6 +16,7 @@ interface Section { href: string; key: string; op: OperationId | readonly Operat
 /** The main sections, each shown when the member may read what it shows (the API still decides on each call). */
 export const SECTIONS: readonly Section[] = [
   { href: '/', key: 'app.nav.dashboard', op: 'getMe', match: (p) => p === '/', icon: 'dashboard', shortcut: 'd', group: 'home' },
+  { href: '/search', key: 'app.nav.search', op: 'search', match: (p) => p.startsWith('/search'), icon: 'search', shortcut: 'f', group: 'home' },
   { href: '/content', key: 'app.nav.editorial', op: 'listContent', match: (p) => p.startsWith('/content'), icon: 'content', shortcut: 'e', group: 'communications' },
   { href: '/publishing', key: 'app.nav.publishing', op: 'listPublishingJobs', match: (p) => p.startsWith('/publishing'), icon: 'publishing', shortcut: 'p', group: 'communications' },
   { href: '/accounts', key: 'app.nav.accounts', op: 'listAccounts', match: (p) => p.startsWith('/accounts'), icon: 'accounts', shortcut: 'a', group: 'communications' },
@@ -130,6 +132,12 @@ export function Shell({ children }: { children: ReactNode }) {
       .map((p): PaletteCommand => ({ id: p.href, group: 'page', label: t(p.key), href: p.href, hint: intelligence, icon: 'intelligence' })),
     ...(can('createContent') ? [{ id: 'new-draft', group: 'action' as const, label: t('app.editorial.createDraft'), href: '/content/new', icon: 'content' as const }] : []),
   ];
+  // Records in the palette (M21): the API's search, only for members who may search, only what they may read.
+  const { api } = useSession();
+  const records = useMemo<PaletteRecords | undefined>(() => (can('search') ? async (query, signal) => {
+    const hits = await api.get('/search', { query: { q: query, limit: 8 }, signal });
+    return hits.map((h) => ({ id: `record:${h.kind}:${h.id}`, group: 'record' as const, label: h.title, href: hitHref(h), hint: t(`app.search.kinds.${h.kind}`) }));
+  } : undefined), [api, can, t]);
   const role = me.roles.map((r) => (translator.has(`app.role.${r}`) ? t(`app.role.${r}`) : r))[0];
   const languages = locale.languages.length < 2 ? undefined : {
     value: locale.language, label: t('app.shell.language'), onChange: setLanguage,
@@ -147,6 +155,7 @@ export function Shell({ children }: { children: ReactNode }) {
         languages={languages}
         preferences={preferences}
         commands={commands}
+        {...(records ? { records } : {})}
         onNavigate={(href) => { void navigate(href); }}
       >
         {/* On a phone, tables become cards (mobile access). */}

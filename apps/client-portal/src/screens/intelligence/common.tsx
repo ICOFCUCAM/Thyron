@@ -14,11 +14,15 @@ export const INTEL_PARTS: readonly { href: string; key: string; op: OperationId 
   { href: '/intelligence/alerts', key: 'app.intel.nav.alerts', op: 'listAlerts' },
   { href: '/intelligence/threats', key: 'app.intel.nav.threats', op: 'listThreatIndicators' },
   { href: '/intelligence/observations', key: 'app.intel.nav.observations', op: 'getObservationSummary' },
+  { href: '/intelligence/narratives', key: 'app.intel.nav.narratives', op: 'listNarratives' },
+  { href: '/intelligence/watchlists', key: 'app.intel.nav.watchlists', op: 'listWatchlists' },
+  { href: '/intelligence/on-call', key: 'app.intel.nav.onCall', op: 'listOnCallSchedules' },
   { href: '/intelligence/cases', key: 'app.intel.nav.cases', op: 'listCases' },
   { href: '/intelligence/tasks', key: 'app.intel.nav.tasks', op: 'listCollectionTasks' },
   { href: '/intelligence/sources', key: 'app.intel.nav.sources', op: 'listSources' },
   { href: '/intelligence/authorisations', key: 'app.intel.nav.authorisations', op: 'listLegalAuthorisations' },
   { href: '/intelligence/oversight', key: 'app.intel.nav.oversight', op: 'getObservationSummary' },
+  { href: '/intelligence/settings', key: 'app.intel.nav.settings', op: 'listIntelligenceFeatures' },
 ];
 
 /** The operations that open the intelligence section of the main navigation. */

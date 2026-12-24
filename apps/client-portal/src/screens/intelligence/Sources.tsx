@@ -80,6 +80,7 @@ function SourceDetail({ source, onChanged }: { source: IntelSource; onChanged: (
         [t('app.intel.sources.collection'), t(!source.public_source_id ? 'app.intel.sources.notLinked' : source.collection_enabled ? 'app.intel.sources.collecting' : 'app.intel.sources.off')],
         !!source.collection_enabled_at && [t('app.intel.sources.changedAt'), <When value={source.collection_enabled_at} />],
       ]} />
+      {can('getSourceCredibility') && <Credibility sourceId={source.id} />}
       {can('setSourceCollector') && source.status === 'active' && (
         <Form onSubmit={() => void save()} errors={errors} aria-labelledby="cp-src-collector">
           <h3 id="cp-src-collector">{t('app.intel.sources.collector')}</h3>
@@ -133,5 +134,62 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
         <Button onClick={onDone} disabled={act.busy}>{t('app.common.cancel')}</Button>
       </div>
     </Form>
+  );
+}
+
+/**
+ * A source's credibility over time (M21): the score from 0 to 100 with the
+ * reasons that make it, and an analyst's override with its reason. The
+ * computed score is kept beside an override, and every change is recorded.
+ */
+function Credibility({ sourceId }: { sourceId: string }) {
+  const { t, fmt } = useI18n();
+  const { api, can } = useSession();
+  const toast = useToast();
+  const [nonce, setNonce] = useState(0);
+  const q = useQuery((signal) => api.get('/intelligence/sources/{sourceId}/credibility', { path: { sourceId }, signal }), [sourceId, nonce]);
+  const [score, setScore] = useState('');
+  const [reason, setReason] = useState('');
+  const act = useAction();
+  const errors = useFormErrors(act.error, { score: 'cp-cred-score', reason: 'cp-cred-reason' });
+  async function override(clear: boolean) {
+    if (await act.run(async () => {
+      await api.post('/intelligence/sources/{sourceId}/credibility-override', { path: { sourceId }, body: { score: clear ? null : Number(score), reason: reason.trim() } });
+    })) { toast.show({ message: t(clear ? 'app.intel.credibility.cleared' : 'app.intel.credibility.overridden'), tone: 'success' }); setScore(''); setReason(''); setNonce((n) => n + 1); }
+  }
+  return (
+    <DataCard title={t('app.intel.credibility.title')} headingLevel={3} query={q}>
+      {(c) => (
+        <div className="cp-stack">
+          <Facts items={[
+            [t('app.intel.credibility.score'), c.score === null || c.score === undefined ? t('app.intel.credibility.notScored')
+              : t('app.intel.credibility.scoreValue', { score: fmt.number(c.score) })],
+            [t('app.intel.credibility.method'), c.method ? t(`app.intel.credibility.method.${c.method}`) : '—'],
+            c.method === 'override' && [t('app.intel.credibility.computed'), c.computed_score === null || c.computed_score === undefined ? '—' : fmt.number(c.computed_score)],
+            !!c.reason && [t('app.common.reason'), c.reason],
+            !!c.scored_at && [t('app.intel.credibility.scoredAt'), <When value={c.scored_at} />],
+          ]} />
+          {(c.reasons ?? []).length > 0 && (
+            <ul className="cp-list" aria-label={t('app.intel.credibility.reasons')}>
+              {(c.reasons as { code: string; value: string | number | null; effect: number }[]).map((r) => (
+                <li key={r.code}>{t(`app.intel.credibility.reason.${r.code}`, { value: r.value ?? '—', effect: r.effect })}</li>
+              ))}
+            </ul>
+          )}
+          {can('overrideSourceCredibility') && (
+            <Form onSubmit={() => void override(false)} errors={errors} aria-labelledby="cp-cred-override">
+              <h4 id="cp-cred-override">{t('app.intel.credibility.override')}</h4>
+              <TextField id="cp-cred-score" label={t('app.intel.credibility.score')} type="number" min={0} max={100} required value={score}
+                error={errors.fieldError('score')} onChange={(e) => setScore(e.target.value)} />
+              <TextArea id="cp-cred-reason" label={t('app.common.reason')} required rows={2} value={reason} error={errors.fieldError('reason')} onChange={(e) => setReason(e.target.value)} />
+              <div className="cp-row">
+                <Button type="submit" loading={act.busy}>{t('app.intel.credibility.override')}</Button>
+                {c.method === 'override' && <Button variant="secondary" loading={act.busy} onClick={() => void override(true)}>{t('app.intel.credibility.clear')}</Button>}
+              </div>
+            </Form>
+          )}
+        </div>
+      )}
+    </DataCard>
   );
 }

@@ -80,6 +80,15 @@ function tableFor(path: string, param: string): string | null {
     case 'collection_task_id': return 'intelligence.collection_tasks';
     case 'unit_id': case 'parent_id': return 'organisation.units';
     case 'level_id': return 'organisation.unit_levels';
+    case 'observationId': case 'observation_id': return 'intelligence.observations';
+    case 'clusterId': case 'cluster_id': case 'into_cluster_id': return 'intelligence.narrative_clusters';
+    case 'signalId': return 'intelligence.coordination_signals';
+    case 'watchlistId': return 'intelligence.watchlists';
+    case 'entryId': return 'intelligence.watchlist_entries';
+    case 'scheduleId': case 'schedule_id': return 'intelligence.on_call_schedules';
+    case 'shiftId': return 'intelligence.on_call_shifts';
+    case 'policyId': return 'intelligence.escalation_policies';
+    case 'savedSearchId': return 'intelligence.saved_searches';
     default: return null;
   }
 }
@@ -352,6 +361,7 @@ describe('S-001: cross-tenant access through every route of the contract', () =>
     for (const op of ops.filter((o) => o.params.length === 0)) {
       if (!isImplemented(op)) { tally.skipped++; continue; }
       if (op.path === '/invitations/accept') continue;   // @SignedIn: covered by S-007 in security-acceptance
+      if (op.path === '/intelligence/stream') continue;  // an event stream never ends: its isolation is tested in live.test.ts
       const body = op.body ? await sample(op.body, '', op.path) : undefined;
       let req = (http() as unknown as Record<string, (u: string) => request.Test>)[op.method]!(`/api/v1${op.path}${op.method === 'get' ? '?limit=200' : ''}`)
         .set('Authorization', `Bearer ${token}`).set('X-Workspace-Id', W_X).set('Idempotency-Key', `iso-${randomUUID()}`);

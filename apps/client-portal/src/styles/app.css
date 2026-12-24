@@ -106,3 +106,6 @@
 .cp-wallboard { background: var(--thy-color-bg); }
 .cp-wallboard:fullscreen { overflow: auto; padding: var(--thy-space-5); }
 .cp-wallboard .thy-kpi__value { font-size: calc(var(--thy-font-size-5) * 1.4); }
+
+/* M21: the live-update status and its pause control in a page's actions. */
+.cp-live { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-2); }

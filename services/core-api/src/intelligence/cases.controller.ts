@@ -8,6 +8,7 @@ import type { Principal } from '../auth/principal';
 import { DbService, type DbContext } from '../db/db.service';
 import { checkCapacity } from '../commercial/capacity';
 import { envelope } from '../http/envelope';
+import { parseDateRange } from '../http/date-range';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { ApiProblem, Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
@@ -120,9 +121,11 @@ export class CasesController {
     const { limit, after } = parsePage(q);
     const status = q.status === undefined ? null : String(q.status);
     if (status !== null && !['open', 'suspended', 'closed', 'archived'].includes(status)) throw Problems.validation([{ field: '/status', message: 'is not a status' }]);
+    const { from, to } = parseDateRange(q);
     const rows = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
-      `SELECT ${CASE} FROM intelligence.cases c WHERE ($1::uuid IS NULL OR c.id > $1::uuid) AND ($2::text IS NULL OR c.status = $2) ORDER BY c.id LIMIT $3`,
-      [after, status, limit + 1])).rows);
+      `SELECT ${CASE} FROM intelligence.cases c WHERE ($1::uuid IS NULL OR c.id > $1::uuid) AND ($2::text IS NULL OR c.status = $2)
+         AND ($4::timestamptz IS NULL OR c.opened_at >= $4) AND ($5::timestamptz IS NULL OR c.opened_at < $5) ORDER BY c.id LIMIT $3`,
+      [after, status, limit + 1, from, to])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
     return envelope(req, page, { nextCursor });
   }
