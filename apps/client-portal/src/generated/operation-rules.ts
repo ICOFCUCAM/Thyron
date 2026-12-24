@@ -263,6 +263,7 @@ export const OPERATION_RULES = {
   publishPriceCatalogue: { roles: ["commercial_admin"], module: null },
   queryAuditEvents: { roles: ["compliance_officer","auditor"], module: null },
   receiveDataSubjectRequest: { roles: ["compliance_officer"], module: null },
+  receiveEmailDeliveryReport: { roles: ["provider_signed"], module: null },
   recogniseDueRevenue: { roles: ["commercial_admin"], module: null },
   recogniseRevenue: { roles: ["commercial_admin"], module: null },
   recordContractAmendment: { roles: ["commercial_admin"], module: null },
