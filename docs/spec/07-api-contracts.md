@@ -367,3 +367,8 @@ Where source C's bodies differ from the database model, the contract follows the
 - **Approvals.** An approval carries `version_id` and the `version_sha256` the reviewer read, instead of C's `version` number. The server refuses the approval if the text has changed.
 - **Publishing.** `POST /publishing/jobs` accepts several `account_ids` and creates one job per account, each with the idempotency key `<Idempotency-Key>:<account_id>`. It returns `job_ids`, not C's single `job_id`.
 - **National environments.** C's `deployment_mode` and `enabled_modules` are not columns of `national.environments`. The deployment is linked by `deployment_id`. Modules are listed in `module_availability`, which is stored in `national.service_availability`. Activation is a separate operation, refused without an approved jurisdiction profile.
+
+**Public API (M21).** A read-only v1 preview for workspace API keys is generated into
+`packages/contracts/openapi/thyron-public-api-v1.yaml`, with TypeScript and Python SDKs generated reproducibly from it;
+keys, scopes, rate limits and the versioning policy are in [docs/api/PUBLIC-API.md](../api/PUBLIC-API.md). It is off
+(`public_api` switch) until the owner decides; see [docs/integrations](../integrations/README.md).

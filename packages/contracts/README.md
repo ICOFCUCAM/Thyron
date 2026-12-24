@@ -22,6 +22,8 @@ Machine-readable contracts of the THYRON platform. They are the source of truth 
 - **Authorisation markers.**
   - `x-thyron-roles` lists the roles that may call an operation. The values are the role codes in `identity.roles`.
     `provider_signed` marks the one operation an outside service calls without a THYRON token, authenticated by its signature instead: the e-mail provider's delivery reports (`receiveEmailDeliveryReport`, M19; `security: []`).
+  - `credential` (M21) marks operations called with a secret URL or token instead of a person's sign-in; `x-thyron-credential` names which: `calendar_feed`, `share_link`, `scim_token` or `partner_portal`.
+  - `api_key` (M21) marks the public API's operations, called with a workspace API key; `x-thyron-api-scopes` lists the scopes the key needs.
   - `x-thyron-module` names the licensed module the tenant needs. The values are the codes in `global.service_modules`.
   - `x-thyron-source` records where an operation comes from: source F's catalogue, source C's bodies, or an editor addition that closes a gap.
 - **Tenant.** The tenant always comes from the token, never from the path, query or body.
@@ -38,6 +40,18 @@ python3 -c "import json, jsonschema; s = json.load(open('packages/contracts/even
 ```
 
 Regenerating must leave the YAML unchanged (`git diff --exit-code`). If the YAML changes, the generator and the YAML were out of step.
+
+## Public API and SDKs (M21)
+
+`generate_openapi.py` also writes `openapi/thyron-public-api-v1.yaml`, the public API v1 preview (the `api_key`
+operations only). `tools/generate_sdks.py` generates the TypeScript SDK (`sdk/typescript`), the Python SDK
+(`sdk/python`) and `docs/api/PUBLIC-API-REFERENCE.md` from it; `--check` fails if any generated file would change, and
+`tools/test_sdks.py` tests both SDKs against a local stub. Policy: [docs/api/PUBLIC-API.md](../../docs/api/PUBLIC-API.md).
+
+```bash
+python3 packages/contracts/tools/generate_sdks.py --check
+python3 packages/contracts/tools/test_sdks.py
+```
 
 ## Changing a contract
 

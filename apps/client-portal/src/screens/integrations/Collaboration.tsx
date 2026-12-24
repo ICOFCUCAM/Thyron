@@ -101,7 +101,7 @@ function Message({ m }: { m: ChannelMessage }) {
   const who = m.author_kind === 'person' ? (m.author_name ?? t('app.channel.someone')) : t(`app.channel.author.${m.author_kind}`);
   return (
     <li>
-      <When value={m.created_at} /> <strong>{who}</strong>{m.author_kind !== 'person' && <> <Badge>{t(`app.channel.author.${m.author_kind}`)}</Badge></>}
+      <When value={m.created_at} /> {m.author_kind === 'person' ? <strong>{who}</strong> : <Badge>{who}</Badge>}
       {(m.mentions ?? []).length > 0 && <> <Badge>{t('app.channel.mentions', { count: (m.mentions ?? []).length })}</Badge></>}
       <p className="cp-prewrap">{m.body}</p>
     </li>
