@@ -10,7 +10,7 @@ import {
 } from '../src/index.js';
 import { renderIn } from './support/render.js';
 
-const CSS = readFileSync(join(__dirname, '..', 'src', 'components', 'components.css'), 'utf8');
+const CSS = ['components.css', 'shell.css'].map((f) => readFileSync(join(__dirname, '..', 'src', 'components', f), 'utf8')).join('\n');
 const noop = () => undefined;
 
 // Each component, with the class its layout hangs on.

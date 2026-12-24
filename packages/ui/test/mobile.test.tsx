@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,27 +10,34 @@ import { axeViolations, renderIn } from './support/render.js';
 // Mobile access (M15): the shell's menu, tables as cards, and the style rules
 // that make them work on phones. jsdom has no layout, so the narrow-screen
 // layout itself is checked in the browser (tests/e2e, specs/*/mobile.spec.ts).
-const CSS = readFileSync(join(__dirname, '..', 'src', 'components', 'components.css'), 'utf8');
+const CSS = ['components.css', 'shell.css'].map((f) => readFileSync(join(__dirname, '..', 'src', 'components', f), 'utf8')).join('\n');
+const SHELL = readFileSync(join(__dirname, '..', 'src', 'components', 'shell.css'), 'utf8');
 const TOKENS = readFileSync(join(__dirname, '..', 'src', 'tokens', 'tokens.css'), 'utf8');
 const NAV = [{ href: '/a', label: 'Content', current: true }, { href: '/b', label: 'Calendar' }];
 
 describe('AppShell on a narrow screen', () => {
-  it('a Menu button discloses the navigation and the actions', async () => {
-    renderIn('en', <AppShell navigation={NAV} actions={<button type="button">Sign out</button>}><p>Body</p></AppShell>);
+  // Phones (and 400 % zoom): the side navigation is an off-canvas drawer behind the top bar's Menu button.
+  it('the Menu button opens the navigation as a modal drawer: focus moves in and is trapped, the rest is inert', async () => {
+    renderIn('en', <AppShell navigation={NAV} actions={<button type="button">Help</button>}><p>Body</p></AppShell>);
     const toggle = screen.getByRole('button', { name: 'Menu' });
-    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    const drawer = document.getElementById(toggle.getAttribute('aria-controls')!)!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(within(panel).getByRole('navigation', { name: 'Main navigation' })).toBeTruthy();
-    expect(within(panel).getByRole('button', { name: 'Sign out' })).toBeTruthy();
-    expect(panel.classList.contains('thy-shell__panel--open')).toBe(false);
+    expect(within(drawer).getByRole('navigation', { name: 'Main navigation' })).toBeTruthy();
+    expect(drawer.classList.contains('thy-sidenav--open')).toBe(false);
+    expect(drawer.getAttribute('role')).toBeNull();
     await userEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(panel.classList.contains('thy-shell__panel--open')).toBe(true);
-    await userEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(drawer.classList.contains('thy-sidenav--open')).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Main navigation' })).toBe(drawer);
+    expect(drawer.contains(document.activeElement)).toBe(true);
+    expect(document.querySelector('.thy-shell__column')!.hasAttribute('inert')).toBe(true);
+    // Tab wraps inside the drawer.
+    for (let i = 0; i < 8; i++) { await userEvent.tab(); expect(drawer.contains(document.activeElement)).toBe(true); }
+    await userEvent.tab({ shift: true });
+    expect(drawer.contains(document.activeElement)).toBe(true);
   });
 
-  it('Escape closes the open menu and returns focus to the button; a link closes it', async () => {
+  it('Escape or the close button closes the drawer and returns focus to the Menu button; a link closes it', async () => {
     renderIn('en', <AppShell navigation={NAV}><p>Body</p></AppShell>);
     const toggle = screen.getByRole('button', { name: 'Menu' });
     await userEvent.click(toggle);
@@ -38,10 +45,11 @@ describe('AppShell on a narrow screen', () => {
     await userEvent.keyboard('{Escape}');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(toggle);
-    // Also with focus still on the button itself.
+    expect(document.querySelector('.thy-shell__column')!.hasAttribute('inert')).toBe(false);
     await userEvent.click(toggle);
-    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Close the navigation' }));
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
     await userEvent.click(toggle);
     const link = screen.getByRole('link', { name: 'Calendar' });
     link.addEventListener('click', (e) => e.preventDefault());
@@ -49,16 +57,18 @@ describe('AppShell on a narrow screen', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('a new current page closes the menu', async () => {
+  it('a new current page closes the drawer', async () => {
+    let go: () => void = () => undefined;
     function Routed() {
       const [at, setAt] = useState('/a');
-      return <AppShell navigation={NAV.map((n) => ({ ...n, current: n.href === at }))} actions={<button type="button" onClick={() => setAt('/b')}>Go</button>}><p>Body</p></AppShell>;
+      go = () => setAt('/b');
+      return <AppShell navigation={NAV.map((n) => ({ ...n, current: n.href === at }))}><p>Body</p></AppShell>;
     }
     renderIn('en', <Routed />);
     const toggle = screen.getByRole('button', { name: 'Menu' });
     await userEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+    await act(async () => { go(); });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -122,20 +132,21 @@ describe('Table as cards', () => {
 });
 
 describe('style rules for phones and tablets', () => {
-  it('the shell folds its navigation below 48rem and keeps it in line above', () => {
-    expect(CSS).toMatch(/\.thy-shell__panel \{ display: contents; \}/);
-    expect(CSS).toMatch(/\.thy-shell__menu-toggle \{ display: none; \}/);
-    const narrow = CSS.slice(CSS.indexOf('@media (max-width: 47.99rem)'));
-    expect(narrow).toMatch(/\.thy-shell__panel \{ display: none; \}/);
-    expect(narrow).toMatch(/\.thy-shell__panel--open \{/);
+  it('the shell turns its side navigation into a drawer below 48rem and keeps it in line above', () => {
+    expect(SHELL).toMatch(/\.thy-shell__menu-toggle \{ display: none; \}/);
+    const narrow = SHELL.slice(SHELL.indexOf('@media (max-width: 47.99rem)'));
+    expect(narrow).toMatch(/\.thy-sidenav \{ display: none; \}/);
+    expect(narrow).toMatch(/\.thy-sidenav--open \{\s*display: flex; position: fixed;/);
+    expect(narrow).toMatch(/\.thy-shell__menu-toggle \{ display: inline-flex; \}/);
   });
 
   it('safe-area insets pad the shell, dialogs and toasts, the same on both sides (both text directions)', () => {
     expect(TOKENS).toMatch(/--thy-safe-inline: max\(env\(safe-area-inset-left, 0px\), env\(safe-area-inset-right, 0px\)\)/);
-    for (const cls of ['thy-shell__bar', 'thy-shell__main', 'thy-dialog-layer', 'thy-toast-layer']) {
+    for (const cls of ['thy-topbar', 'thy-shell__main', 'thy-dialog-layer', 'thy-toast-layer', 'thy-palette-layer']) {
       expect(CSS.match(new RegExp(`\\.${cls} \\{[^}]*var\\(--thy-safe-inline\\)`)), cls).not.toBeNull();
     }
-    expect(CSS).toMatch(/\.thy-shell__header \{[^}]*var\(--thy-safe-block-start\)/);
+    expect(CSS).toMatch(/\.thy-topbar \{[^}]*var\(--thy-safe-block-start\)/);
+    expect(CSS).toMatch(/\.thy-sidenav \{[^}]*var\(--thy-safe-block-start\)[^}]*var\(--thy-safe-block-end\)/);
   });
 
   it('touch screens get larger targets; small buttons too', () => {

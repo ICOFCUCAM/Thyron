@@ -4,13 +4,13 @@
 
 export { ThyronProvider, useI18n } from './i18n/ThyronProvider.js';
 export type { I18n, ThyronProviderProps } from './i18n/ThyronProvider.js';
-export { AuthProvider, useAuth } from './i18n/auth.js';
+export { AuthProvider, useAuth, useOptionalAuth } from './i18n/auth.js';
 export { uiCatalogues, uiCatalogueStatus } from './messages/index.js';
 export { CONTRAST_PAIRS } from './themes/contrast-pairs.js';
 export type { ContrastPair } from './themes/contrast-pairs.js';
 
-export { AppShell, Wordmark } from './components/AppShell.js';
-export type { AppShellProps, NavItem } from './components/AppShell.js';
+export { AppShell, useShell, Wordmark } from './components/AppShell.js';
+export type { AppShellProps, NavItem, NavSection } from './components/AppShell.js';
 export { Badge, StatusTag, statusTone } from './components/Badge.js';
 export type { Tone } from './components/Badge.js';
 export { Breadcrumbs } from './components/Breadcrumbs.js';
@@ -45,3 +45,25 @@ export { VisuallyHidden } from './components/util.js';
 export { SignInButton, SignOutButton } from './components/SignIn.js';
 export { NotificationCenter, NotificationPreferences, useNoticeTitle } from './components/Notifications.js';
 export type { Notice, NoticePreference, NoticeSource, NoticeSummary, NotificationCenterProps } from './components/Notifications.js';
+
+// Application shell (M20): side navigation, top bar, command palette, shortcuts, page header, codes, checklists
+export { ShellBrand } from './components/ShellBrand.js';
+export { WorkspaceSwitcher } from './components/SideNav.js';
+export type { WorkspaceOption } from './components/SideNav.js';
+export { initials, UserMenu } from './components/UserMenu.js';
+export type { LanguageOption, ShellLanguages, ShellUser } from './components/UserMenu.js';
+export { CommandPalette, fold, matchCommands } from './components/CommandPalette.js';
+export type { CommandPaletteProps, PaletteCommand } from './components/CommandPalette.js';
+export { CHORD_MS, isTyping, ShortcutsSheet, useShellShortcuts } from './components/Shortcuts.js';
+export { DENSITY_CHOICES, THEME_CHOICES, useShellPreferences } from './components/shellPreferences.js';
+export type { DensityChoice, ShellPreferences, ThemeChoice } from './components/shellPreferences.js';
+export { SHELL_ICONS, ShellIcon } from './components/shellIcons.js';
+export type { ShellIconName } from './components/shellIcons.js';
+export { PageHeader } from './components/PageHeader.js';
+export type { PageHeaderProps } from './components/PageHeader.js';
+export { CodeLabel } from './components/CodeLabel.js';
+export { readableCode } from './components/codes.js';
+export type { ReadableCode } from './components/codes.js';
+export { FirstRunChecklist } from './components/FirstRunChecklist.js';
+export type { ChecklistStep } from './components/FirstRunChecklist.js';
+export { useFocusTrap } from './components/useFocusTrap.js';

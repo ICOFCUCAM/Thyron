@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { useI18n } from '../i18n/ThyronProvider.js';
 import { Badge, type Tone } from './Badge.js';
@@ -48,9 +49,9 @@ export function useNoticeTitle(): (kind: string) => string {
 }
 
 /**
- * The notification centre (M18): a button in the shell with the number of
- * unread notices (critical ones marked), opening a dialog with the latest
- * notices. Opening a notice marks it read and follows its link. The count is
+ * The notification centre (M18): the bell of the shell's top bar, with a
+ * badge of the number of unread notices (critical ones marked), opening a
+ * dialog with the latest notices. Opening a notice marks it read and follows its link. The count is
  * announced politely to screen readers when it changes.
  */
 export function NotificationCenter({ source, hrefFor, onNavigate, pollMs = 60_000 }: NotificationCenterProps) {
@@ -95,10 +96,11 @@ export function NotificationCenter({ source, hrefFor, onNavigate, pollMs = 60_00
   const label = unread === 0 ? t('ui.notifications.openNone') : t('ui.notifications.open', { count: unread });
   return (
     <>
-      <Button size="small" variant={critical > 0 ? 'primary' : 'secondary'} className="thy-notices__trigger" aria-label={label} aria-haspopup="dialog" onClick={() => { setItems(null); setOpen(true); }}>
-        <span aria-hidden="true">{t('ui.notifications.title')}</span>
-        {unread > 0 && <span aria-hidden="true" className="thy-notices__count">{fmt.number(unread)}</span>}
-      </Button>
+      <button type="button" className={critical > 0 ? 'thy-icon-button thy-notices__trigger thy-notices__trigger--critical' : 'thy-icon-button thy-notices__trigger'}
+        aria-label={label} aria-haspopup="dialog" onClick={() => { setItems(null); setOpen(true); }}>
+        <Bell aria-hidden="true" focusable="false" size={20} />
+        {unread > 0 && <span aria-hidden="true" className="thy-notices__count">{unread > 99 ? t('ui.notifications.many', { max: fmt.number(99) }) : fmt.number(unread)}</span>}
+      </button>
       <span className="thy-visually-hidden" aria-live="polite">{summary && critical > 0 ? t('ui.notifications.critical', { count: critical }) : ''}</span>
       <Dialog open={open} onClose={() => setOpen(false)} title={t('ui.notifications.title')}
         footer={<>

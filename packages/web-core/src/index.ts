@@ -28,3 +28,7 @@ export type { Catalogue, CatalogueReport, Catalogues, MessageValues, Translator,
 
 // Installable application (mobile access): the shell service worker
 export { registerShellWorker } from './pwa/register.js';
+
+// Display preferences of the application shell (side navigation, theme, density); never tokens
+export { createPreferenceStore, memoryPreferenceStore, PREFERENCE_KEY, PREFERENCE_KEYS_MAX, PREFERENCE_VALUE_MAX } from './preferences/store.js';
+export type { PreferenceStore, PreferenceStoreOptions } from './preferences/store.js';
