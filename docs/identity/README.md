@@ -37,3 +37,41 @@ the person's memberships.
 
 Certified partners sign in to the partner portal through a separate issuer (`PARTNER_OIDC_ISSUER`,
 `PARTNER_OIDC_AUDIENCE`, `PARTNER_OIDC_JWKS_URI`); see `apps/partner-portal/README.md`.
+
+## Sign-in history, devices, passkeys and risk-based sign-in (M22)
+
+**Recording.** The API records each sign-in session once, the first time it sees its token (`identity.record_sign_in`,
+migration 0057): the identity provider's `sid` (or the subject and `auth_time`), the device, the methods (`amr`), whether
+a second factor was used and, when the deployment's edge supplies it, the country. No network address is stored. The
+device is a random identifier the browser keeps (`X-Thyron-Device`, made by `deviceId()` in `@thyron/web-core`; never a
+fingerprint) with a coarse label such as "Firefox on Linux". Configuration on the API:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SIGN_IN_RECORDING` | `true` | Record sign-ins and enforce revocation. |
+| `SIGN_IN_RECHECK_SECONDS` | `60` | How often a known session is checked again; a revocation takes effect within this time on other instances, at once on the instance that revoked. |
+| `SIGN_IN_COUNTRY_HEADER` | unset | The header the edge sets with an ISO country code (for example `CF-IPCountry`). Unset: no country is recorded. THYRON never looks a country up from an address and uses no third-party geolocation. |
+
+**Revocation.** In the trust centre a person ends any of their sessions or revokes a device; a client administrator or
+tenant owner can do the same for the people they oversee. THYRON refuses the session at once (`auth.session_revoked`,
+401) and, when the identity broker is configured, ends it at Keycloak too (`DELETE /sessions/{id}`, only after checking
+that the session belongs to the person). Live broker sessions can be listed and ended directly. Counted in
+`thyron_session_revocations_total`.
+
+**Risk-based sign-in** (open owner decision; off by default). Switched on per national environment with the feature
+switch `risk_based_sign_in`. When on, a sign-in from a device the person has not used before, or from a country they have
+not signed in from, must be confirmed with a fresh second factor through the existing step-up (`auth.mfa_required` with
+`max_age` = `APPROVAL_STEP_UP_MAX_AGE_SECONDS`), and the person is told (`security.sign_in_risk` notification, outbox event
+`identity.sign_in.risk_detected`). An unknown country is never treated as unusual. Counted in `thyron_sign_in_risk_total`;
+a spike raises THY-MON-60.
+
+**Passkeys (WebAuthn) as a second factor** (open owner decision; off by default). Two switches, both needed:
+
+1. The realm: `make_production_realms.py --customer-passkeys option` adds a WebAuthn policy (user verification required)
+   so customers may register a passkey besides TOTP; `--customer-passkeys default` makes passkey registration the default
+   first action instead of TOTP. Without the flag the realm is unchanged (`off`).
+2. The national environment: feature switch `passkeys`. When on and the broker is configured, the trust centre's
+   Passkeys tab lists the person's passkeys, removes one (with a reason, audited), and starts registration at Keycloak
+   (`kc_action=webauthn-register`).
+
+Staff realms are unchanged; phishing-resistant factors remain required for staff (IDP-12).

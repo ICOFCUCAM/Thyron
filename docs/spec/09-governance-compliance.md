@@ -112,3 +112,22 @@ revocable and audited; the public API is read-only and scoped; outbound webhooks
 automation cannot publish, approve or delete, and every run is audited. None of them widens what the responsible-use
 limits in this specification allow: a guest or an API key sees no more than a person in that role could. The switches and limits are
 in [docs/integrations](../integrations/README.md).
+
+**Trust centre (M22).** Customers see and act on how THYRON treats them, in the client portal's trust centre:
+
+- *Explainability.* Each alert explains why it fired: the rule (through the indicator's rule, never by guessing from the
+  code), the matched terms and the source. A rule from another tenant is never shown; watchlist values of individuals
+  are hidden from people who are not investigators. Each refusal explains itself from a catalogue by problem code
+  (what happened, the rule, who can change it, what to do), in English, French and Arabic.
+- *Ethics review before sensitive uses.* Coordinated-activity detection, forensic web capture, watchlists of individuals
+  and guest access need an approved ethics review by named reviewers (a decision and conditions, optionally an end date)
+  before they can be switched on or used. It is an extra gate and never replaces the country's own gate. The reviewer
+  roles and the minimum number are configurable per national environment (open owner decision; by default compliance
+  officer and tenant owner, at least two, and never the requester). Withdrawing or expiring a review blocks new
+  switch-ons and new uses; it does not switch off what is already on, which the tenant must do itself.
+- *Transparency reports.* THYRON staff record government requests about customers and how they were answered. Only
+  requests approved for publication by a super administrator are counted, figures are computed from the records and
+  nothing is invented. Publishing is off until a super administrator switches it on with a cadence and a reason (open
+  owner decision).
+- *Plain-language policy summaries.* Privacy, acceptable use and AI use are summarised beside the legal text, versioned
+  with it, written and approved by two different super administrators; the legal text prevails.

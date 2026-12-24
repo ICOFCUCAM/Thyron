@@ -126,6 +126,22 @@ Assistance by THYRON as processor: response to a customer's request for assistan
 
 Hybrid deployment does not by itself establish legal data residency or sovereign control; these must be verified against the actual architecture and contract (source E §3.3).
 
+
+**Stored in, per record (M22).** Cases, evidence, content versions and observations show where they are stored
+(`GET /api/v1/residency?record_type=&record_id=`). The answer is read from the tenant's national environment
+(`national.environments.data_region`, its deployment and mode) and, for files, from the configured evidence store and
+its region; when the environment records no region the record says "not stated" rather than assume one. Nothing defaults
+to a country or region.
+
+**Compliance reports (M22).** Data subject requests, retention policies and legal holds can be downloaded by a tenant
+owner, compliance officer or auditor as CSV or as a self-contained printable page (M20 style, in the language the
+reader chooses). Each file names the person and the time; its SHA-256 is audited.
+
+**Customer-verifiable audit chain (M22).** A compliance officer or auditor can export a segment of the tenant's audit
+chain with each record's hashed fields and hash (`thyron.audit-chain/1`, `tools/audit-chain-verifier/FORMAT.md`) and check
+it offline with the published TypeScript or Python verifier. A broken segment is counted (`thyron_audit_chain_exports_total{result="broken"}`),
+raises THY-MON-61 and emits `compliance.audit_chain.broken`.
+
 ---
 
 ## 7. Encryption and key ownership

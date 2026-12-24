@@ -133,6 +133,8 @@ BEGIN
   END IF;
   v_country := CASE WHEN p_country ~ '^[A-Z]{2}$' AND p_country NOT IN ('XX', 'ZZ', 'T1') THEN p_country END;  -- unknown or Tor markers count as none
 
+  -- A page opens with several requests at once: the first records the session, the others wait for it and find it.
+  PERFORM pg_advisory_xact_lock(hashtextextended('identity.sign_in|' || tn::text || '|' || actor::text || '|' || p_session, 0));
   SELECT * INTO ev FROM identity.sign_in_events x WHERE x.tenant_id = tn AND x.user_id = actor AND x.session_sha256 = p_session FOR UPDATE;
   IF ev.id IS NOT NULL THEN
     IF ev.step_up_required AND ev.step_up_satisfied_at IS NULL AND p_step_up_fresh AND ev.revoked_at IS NULL THEN

@@ -1,4 +1,4 @@
-import { Badge, Button, Checkbox, ConfirmAction, Form, Select, StatusTag, Table, Tabs, TextArea, TextField, useAuth, useFormErrors, useI18n, useToast, type Column, type TabItem } from '@thyron/ui';
+import { Badge, Button, Checkbox, ConfirmAction, Form, Select, StatusTag, Table, Tabs, TextArea, TextField, useAuth, useFormErrors, useI18n, useToast, VisuallyHidden, type Column, type TabItem } from '@thyron/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AccessNotice, DataCard, Facts, Id, Page, ProblemNotice } from '../../app/components.js';
@@ -110,10 +110,10 @@ function Security() {
         )}
       </DataCard>
       <DataCard title={t('app.trust.signIns.title')} query={signIns} empty={(d) => d.length === 0}>
-        {(d) => <Table caption={t('app.trust.signIns.title')} columns={signInColumns} rows={d} rowKey={(s) => s.id} />}
+        {(d) => <Table caption={<VisuallyHidden>{t('app.trust.signIns.title')}</VisuallyHidden>} columns={signInColumns} rows={d} rowKey={(s) => s.id} />}
       </DataCard>
       <DataCard title={t('app.trust.devices.title')} query={devices} empty={(d) => d.length === 0}>
-        {(d) => <Table caption={t('app.trust.devices.title')} columns={deviceColumns} rows={d} rowKey={(x) => x.id} />}
+        {(d) => <Table caption={<VisuallyHidden>{t('app.trust.devices.title')}</VisuallyHidden>} columns={deviceColumns} rows={d} rowKey={(x) => x.id} />}
       </DataCard>
       <LiveSessions nonce={nonce} onChanged={() => done('app.trust.sessions.ended')} />
     </div>
@@ -273,7 +273,7 @@ function Ethics() {
           <>
             <p>{t('app.trust.ethics.intro')}</p>
             <p className="cp-muted">{t('app.trust.ethics.extraGate')}</p>
-            {d.reviews.length === 0 ? <p>{t('app.trust.ethics.none')}</p> : <Table caption={t('app.trust.ethics.title')} columns={columns} rows={d.reviews} rowKey={(r) => r.id} />}
+            {d.reviews.length === 0 ? <p>{t('app.trust.ethics.none')}</p> : <Table caption={<VisuallyHidden>{t('app.trust.ethics.title')}</VisuallyHidden>} columns={columns} rows={d.reviews} rowKey={(r) => r.id} />}
             {d.reviews.filter((r) => r.status === 'in_review' && (r.reviewers ?? []).includes(me.user.id)).map((r) => (
               <Decide key={r.id} review={r} onDone={() => setNonce((n) => n + 1)} />
             ))}

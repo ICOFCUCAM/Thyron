@@ -78,6 +78,15 @@ describe('security centre: sign-in history, devices and revocation', () => {
     expect(JSON.stringify(stored)).not.toContain('dev-analyst-laptop');
   });
 
+  it('a page that opens with several requests at once records its session once', async () => {
+    const t = await h.token('idp|tc-analyst', { sid: 'kc-analyst-burst' });
+    const head = as(t, { 'x-thyron-device': 'dev-analyst-burst-0001' });
+    const answers = await Promise.all(Array.from({ length: 6 }, () => http().get('/api/v1/security/overview').set(head)));
+    expect(answers.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    const n = (await h.admin.query(`SELECT count(*)::int AS n FROM identity.sign_in_events WHERE user_id = $1 AND broker_session_id = 'kc-analyst-burst'`, [U.analyst])).rows[0].n;
+    expect(n).toBe(1);
+  });
+
   it('a client admin sees the people of their workspace, not others; a person sees only their own', async () => {
     await http().get('/api/v1/security/overview').set(as(await h.token('idp|tc-other')));
     const admin = await h.token('idp|tc-admin');
