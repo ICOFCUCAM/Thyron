@@ -79,5 +79,7 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Dead letters left unresolved for a day](dead-letters-unresolved.md) | `ThyronDeadLettersUnresolved` | THY-MON-47 | SEV3 | platform-on-call |
 | [AI provider failing, tasks moving to a fallback](ai-provider-failing.md) | `ThyronAiProviderFailing` | THY-MON-48 | Notice | platform-on-call |
 | [AI tasks failing: no permitted provider could serve them](ai-providers-unavailable.md) | `ThyronAiProvidersUnavailable` | THY-MON-49 | SEV3 | platform-on-call |
+| [Live intelligence updates falling behind](live-stream-behind.md) | `ThyronLiveStreamBehind` | THY-MON-50 | Notice | platform-on-call |
+| [Intelligence enrichment failing](intelligence-enrichment-failing.md) | `ThyronIntelligenceEnrichmentFailing` | THY-MON-51 | SEV3 | platform-on-call |
 | [A workspace's AI budget is used up for the month](ai-budget-exhausted.md) | `ThyronAiBudgetExhausted` | THY-MON-56 | Notice | customer-notice |
 | [An AI prompt version failed its evaluation: release blocked](ai-evaluation-release-blocked.md) | `ThyronAiEvaluationReleaseBlocked` | THY-MON-57 | SEV3 | platform-team |

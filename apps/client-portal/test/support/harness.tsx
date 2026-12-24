@@ -21,8 +21,8 @@ export const VERSION = '00000000-0000-4000-8000-0000000000f1';
 export const SHA = 'a'.repeat(64);
 
 export interface Recorded { method: string; path: string; query: URLSearchParams; headers: Headers; body: unknown }
-/** `raw` and `contentType` answer with a body as is (server-sent events, M21). */
-export type Handler = (r: Recorded) => { status?: number; body?: unknown; raw?: string; contentType?: string } | undefined;
+/** `raw` answers with a body as is, or with a response of the test's own (server-sent events, M21). */
+export type Handler = (r: Recorded) => { status?: number; body?: unknown; raw?: string | Response; contentType?: string } | undefined;
 
 const meta = { request_id: 'req-test-1' };
 export const one = (data: unknown) => ({ body: { data, meta } });
@@ -69,6 +69,7 @@ export function fakeFetch(routes: Record<string, Handler>) {
       return m === req.method && new RegExp(`^${p!.replace(/\{[^}]+\}/g, '[^/]+')}$`).test(path);
     });
     const answer = key ? routes[key]!(rec) : undefined;
+    if (answer?.raw instanceof Response) return answer.raw;
     // Anything not in the table is an empty page (lists) or a 404 problem (items).
     const fallback: { status?: number; body?: unknown } = req.method === 'GET' ? list([]) : problem(404, 'common.not_found');
     const { status = 200, body, raw, contentType } = (answer ?? fallback) as { status?: number; body?: unknown; raw?: string; contentType?: string };

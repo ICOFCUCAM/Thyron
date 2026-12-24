@@ -10,8 +10,8 @@ import { cx } from './util.js';
 export interface PaletteCommand {
   id: string;
   label: string;
-  /** `page` entries navigate; `action` entries run. */
-  group: 'page' | 'action';
+  /** `page` entries navigate; `action` entries run; `record` entries (from a records provider) open a record. */
+  group: 'page' | 'action' | 'record';
   href?: string;
   run?: () => void;
   /** A second line (the section, or what the action does). */
@@ -52,12 +52,26 @@ export function matchCommands(commands: readonly PaletteCommand[], query: string
   return scored.sort((a, b) => b[1] - a[1]).map(([c]) => c);
 }
 
+/**
+ * Finds records (alerts, cases, content…) for a query on the server, for the
+ * palette's "Records" group. Called once the query has two characters,
+ * after a pause in typing; an earlier call is aborted. It returns entries
+ * the person may open (the server checks their rights); a failure shows
+ * no records and never blocks the pages and actions.
+ */
+export type PaletteRecords = (query: string, signal: AbortSignal) => Promise<readonly PaletteCommand[]>;
+
+/** How long typing must pause before records are looked up. */
+export const RECORDS_DELAY_MS = 250;
+
 export interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   commands: readonly PaletteCommand[];
   /** Follows a page entry (the application's router). */
   onNavigate: (href: string) => void;
+  /** Looks up records on the server (optional). */
+  records?: PaletteRecords;
 }
 
 /**
@@ -68,12 +82,31 @@ export interface CommandPaletteProps {
  * closes; focus is trapped while it is open and returns where it was. The
  * number of results is announced.
  */
-export function CommandPalette({ open, onClose, commands, onNavigate }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, commands, onNavigate, records }: CommandPaletteProps) {
   if (!open || typeof document === 'undefined') return null;
-  return createPortal(<PalettePanel onClose={onClose} commands={commands} onNavigate={onNavigate} />, document.body);
+  return createPortal(<PalettePanel onClose={onClose} commands={commands} onNavigate={onNavigate} {...(records ? { records } : {})} />, document.body);
 }
 
-function PalettePanel({ onClose, commands, onNavigate }: Omit<CommandPaletteProps, 'open'>) {
+/** The records for the query, looked up after a pause; `searching` while a lookup runs. */
+function useRecords(records: PaletteRecords | undefined, query: string): { found: readonly PaletteCommand[]; searching: boolean } {
+  const [found, setFound] = useState<readonly PaletteCommand[]>([]);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const q = query.trim();
+    if (!records || q.length < 2) { setFound([]); setSearching(false); return; }
+    const ctl = new AbortController();
+    setSearching(true);
+    const timer = setTimeout(() => {
+      records(q, ctl.signal)
+        .then((r) => { if (!ctl.signal.aborted) { setFound(r.map((c) => ({ ...c, group: 'record' as const }))); setSearching(false); } })
+        .catch(() => { if (!ctl.signal.aborted) { setFound([]); setSearching(false); } });
+    }, RECORDS_DELAY_MS);
+    return () => { clearTimeout(timer); ctl.abort(); };
+  }, [records, query]);
+  return { found, searching };
+}
+
+function PalettePanel({ onClose, commands, onNavigate, records }: Omit<CommandPaletteProps, 'open'>) {
   const { t, locale } = useI18n();
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -84,12 +117,16 @@ function PalettePanel({ onClose, commands, onNavigate }: Omit<CommandPaletteProp
   useFocusTrap(panel, true, { onEscape: onClose, initial: () => input.current });
 
   const results = useMemo(() => matchCommands(commands, query, locale.language), [commands, query, locale.language]);
-  const groups = (['page', 'action'] as const).map((g) => ({ g, items: results.filter((r) => r.group === g) })).filter((x) => x.items.length > 0);
+  const { found, searching } = useRecords(records, query);
+  const groups = (['page', 'action', 'record'] as const).map((g) => ({ g, items: g === 'record' ? [...found] : results.filter((r) => r.group === g) }))
+    .filter((x) => x.items.length > 0);
   const ordered = groups.flatMap((x) => x.items);
   const current = ordered[Math.min(active, ordered.length - 1)];
   const optionId = (c: PaletteCommand) => `${id}-opt-${c.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
   useEffect(() => { setActive(0); }, [query]);
+  // Records arriving later never move the person's choice among the pages and actions.
+  useEffect(() => { setActive((a) => Math.min(a, Math.max(0, ordered.length - 1))); }, [found]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!current) return;
     const el = document.getElementById(optionId(current));
@@ -114,7 +151,7 @@ function PalettePanel({ onClose, commands, onNavigate }: Omit<CommandPaletteProp
     else if (e.key === 'Enter') { e.preventDefault(); choose(current); }
   }
 
-  const heading = (g: 'page' | 'action') => t(g === 'page' ? 'ui.palette.pages' : 'ui.palette.actions');
+  const heading = (g: PaletteCommand['group']) => t(g === 'page' ? 'ui.palette.pages' : g === 'action' ? 'ui.palette.actions' : 'ui.palette.records');
   return (
     <div className="thy-layer thy-palette-layer">
       <div className="thy-palette-backdrop" aria-hidden="true" onClick={onClose} />
@@ -156,12 +193,15 @@ function PalettePanel({ onClose, commands, onNavigate }: Omit<CommandPaletteProp
             </li>
           ))}
         </ul>
-        {ordered.length === 0 && <p className="thy-palette__empty">{t('ui.palette.none', { query })}</p>}
+        {ordered.length === 0 && !searching && <p className="thy-palette__empty">{t('ui.palette.none', { query })}</p>}
+        {searching && <p className="thy-palette__empty" aria-hidden="true">{t('ui.palette.searching')}</p>}
         <div className="thy-palette__foot" aria-hidden="true">
           <span><kbd className="thy-kbd">↑</kbd><kbd className="thy-kbd">↓</kbd> {t('ui.palette.move')}</span>
           <span><kbd className="thy-kbd"><CornerDownLeft size={12} focusable="false" /></kbd> {t('ui.palette.choose')}</span>
         </div>
-        <p className="thy-visually-hidden" role="status" aria-live="polite" aria-atomic="true">{t('ui.palette.count', { count: ordered.length })}</p>
+        <p className="thy-visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+          {searching ? t('ui.palette.searching') : t('ui.palette.count', { count: ordered.length })}
+        </p>
       </div>
     </div>
   );

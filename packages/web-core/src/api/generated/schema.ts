@@ -4856,6 +4856,567 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/intelligence/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live changes (server-sent events)
+         * @description `text/event-stream`. Each event is `id: <sequence>`, `event: change`, `data: {"kind", "change", "id"}`: identifiers and a change type only, so the client re-reads what changed through the ordinary endpoints. Every event is checked against the reader's tenant, workspace and roles exactly as the list of its kind is, and the record is re-read under the reader's rights before it is sent. Changes are fanned out from the outbox relay to every API replica; a comment line keeps the connection alive, and the server ends a stream after a while (the client reconnects with `after`).
+         */
+        get: operations["streamIntelligenceChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search alerts, observations, incidents, cases, content and sources
+         * @description PostgreSQL full-text search: the language's configuration where one exists, and the language-neutral one beside it. A kind the caller may not list is left out.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's saved searches, and the workspace's alerting ones */
+        get: operations["listSavedSearches"];
+        put?: never;
+        /** Save a search */
+        post: operations["createSavedSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-searches/{savedSearchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change or retire a saved search */
+        patch: operations["updateSavedSearch"];
+        trace?: never;
+    };
+    "/intelligence/observations/{observationId}/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People, organisations and places named in an observation */
+        get: operations["listObservationEntities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/observation-places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Observations by place, for the map */
+        get: operations["listObservationPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/observations/{observationId}/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Near duplicates of an observation */
+        get: operations["getObservationDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/observations/{observationId}/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Machine translations of an observation */
+        get: operations["listObservationTranslations"];
+        put?: never;
+        /**
+         * Ask for a machine translation
+         * @description Off by default: 403 `intelligence.feature_off` unless machine translation is switched on for the tenant or the national environment. The worker translates through the AI provider chain in a permitted region.
+         */
+        post: operations["requestObservationTranslation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/narratives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Narrative clusters */
+        get: operations["listNarratives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/narratives/{clusterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A narrative cluster and why it was grouped */
+        get: operations["getNarrative"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/narratives/{clusterId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm, rename, reject, merge or split a cluster
+         * @description Recorded in the cluster's changes and audited. A merged cluster is final (409).
+         */
+        post: operations["reviewNarrative"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/coordination-signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coordinated-activity signals */
+        get: operations["listCoordinationSignals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/coordination-signals/{signalId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review or dismiss a signal */
+        post: operations["reviewCoordinationSignal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/sources/{sourceId}/credibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A source's credibility over time */
+        get: operations["getSourceCredibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/sources/{sourceId}/credibility-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Override (or clear the override of) a source's score */
+        post: operations["overrideSourceCredibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/watchlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Watchlists */
+        get: operations["listWatchlists"];
+        put?: never;
+        /** Create a watchlist */
+        post: operations["createWatchlist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/watchlists/{watchlistId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change or retire a watchlist */
+        patch: operations["updateWatchlist"];
+        trace?: never;
+    };
+    "/intelligence/watchlists/{watchlistId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A watchlist's entries */
+        get: operations["listWatchlistEntries"];
+        put?: never;
+        /** Add a topic, term, official account or (under authorisation) individual */
+        post: operations["addWatchlistEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/watchlist-entries/{entryId}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an entry
+         * @description Entries are removed, never edited; only a case investigator removes an individual.
+         */
+        post: operations["removeWatchlistEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/watchlists/{watchlistId}/hits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Observations a watchlist matched */
+        get: operations["listWatchlistHits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coordinated-activity detection and machine translation: on or off, and why */
+        get: operations["listIntelligenceFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/features/{featureCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a feature on or off for the tenant
+         * @description Both are off by default. Coordinated-activity detection is switched on only where the country's approved intelligence-law profile permits it (403 `intelligence.not_permitted_in_country`); machine translation is refused where the national environment prohibits it. Audited.
+         */
+        put: operations["setIntelligenceFeature"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/alerts/{alertId}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Snooze (or wake) an alert
+         * @description An open or acknowledged alert only. A snoozed alert is not escalated.
+         */
+        post: operations["snoozeAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/alerts/{alertId}/escalations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who was paged for an alert */
+        get: operations["listAlertEscalations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/on-call-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** On-call schedules */
+        get: operations["listOnCallSchedules"];
+        put?: never;
+        /** Create an on-call schedule */
+        post: operations["createOnCallSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/on-call-schedules/{scheduleId}/retirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire a schedule */
+        post: operations["retireOnCallSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/on-call-schedules/{scheduleId}/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A schedule's shifts */
+        get: operations["listOnCallShifts"];
+        put?: never;
+        /** Plan a shift */
+        post: operations["addOnCallShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/on-call-shifts/{shiftId}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a shift */
+        post: operations["cancelOnCallShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/escalation-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Escalation policies */
+        get: operations["listEscalationPolicies"];
+        put?: never;
+        /**
+         * Create the workspace's escalation policy
+         * @description The worker pages the person on call for each step through the notifications service (`intelligence.alert.escalation_due`).
+         */
+        post: operations["createEscalationPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/escalation-policies/{policyId}/retirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire a policy */
+        post: operations["retireEscalationPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intelligence/threat-rules/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a rule would have raised over the last 30 days
+         * @description Reads topic-level observations without personal data; writes nothing but the audit.
+         */
+        post: operations["dryRunThreatRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/compliance/audit-events": {
         parameters: {
             query?: never;
@@ -10228,6 +10789,18 @@ export interface components {
              * @description The case the alert was escalated to (set once, M18)
              */
             escalated_case_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The group of like alerts (same rule and subject within 24 hours, M21)
+             */
+            group_id?: string | null;
+            /** Format: date-time */
+            snoozed_until?: string | null;
+            /** Format: uuid */
+            snoozed_by?: string | null;
+            snooze_reason?: string | null;
+            /** @description Like alerts the group absorbed instead of raising them again */
+            duplicates_suppressed?: number | null;
         };
         /** @description An alert does not go back: open, then acknowledged or escalated, then dismissed or closed. */
         AlertUpdate: {
@@ -12647,6 +13220,611 @@ export interface components {
         };
         IncidentActionListEnvelope: {
             data: components["schemas"]["IncidentAction"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description Observations holding personal data, and anonymised ones, are never indexed; a hit is re-read under the caller's rights before it is returned. */
+        SearchHit: {
+            /** @enum {string} */
+            kind: "alert" | "observation" | "incident" | "case" | "content" | "source";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            language?: string | null;
+            /** Format: date-time */
+            occurred_at?: string | null;
+            /** Format: uuid */
+            workspace_id: string;
+            rank: number;
+        };
+        SearchHitListEnvelope: {
+            data: components["schemas"]["SearchHit"][];
+            meta: components["schemas"]["Meta"];
+        };
+        SavedSearch: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** Format: uuid */
+            owner_id: string;
+            name: string;
+            query: string;
+            /** @description BCP 47 language tag */
+            language?: string | null;
+            kinds: ("alert" | "observation" | "incident" | "case" | "content" | "source")[];
+            /** @enum {string|null} */
+            alert_severity?: "info" | "low" | "medium" | "high" | "critical" | null;
+            /** @enum {string} */
+            status: "active" | "retired";
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            last_alert_at?: string | null;
+        };
+        SavedSearchCreate: {
+            name: string;
+            query: string;
+            /** @description BCP 47 language tag */
+            language?: string;
+            kinds?: ("alert" | "observation" | "incident" | "case" | "content" | "source")[];
+            /**
+             * @description Raise an alert (SAV-01) of this severity for each new observation it matches: analysts and case investigators only
+             * @enum {string}
+             */
+            alert_severity?: "info" | "low" | "medium" | "high" | "critical";
+        };
+        /** @description Only its owner changes a saved search. */
+        SavedSearchUpdate: {
+            name?: string;
+            query?: string;
+            /** @description BCP 47 language tag */
+            language?: string | null;
+            kinds?: ("alert" | "observation" | "incident" | "case" | "content" | "source")[];
+            /** @enum {string|null} */
+            alert_severity?: "info" | "low" | "medium" | "high" | "critical" | null;
+            /** @enum {string} */
+            status?: "retired";
+        };
+        SavedSearchListEnvelope: {
+            data: components["schemas"]["SavedSearch"][];
+            meta: components["schemas"]["Meta"];
+        };
+        SavedSearchEnvelope: {
+            data: components["schemas"]["SavedSearch"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description People are personal data: shown only to analysts and case investigators (the database's rule), and the read is audited. */
+        ObservationEntity: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entity_type: "person" | "organisation" | "place";
+            value: string;
+            country_code?: string | null;
+            jurisdiction_code?: string | null;
+            personal_data: boolean;
+            /** @enum {string} */
+            method: "ai" | "rules";
+            /** Format: date-time */
+            created_at?: string;
+        };
+        ObservationEntityListEnvelope: {
+            data: components["schemas"]["ObservationEntity"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ObservationPlace: {
+            country_code: string;
+            jurisdiction_code?: string | null;
+            place: string;
+            observations: number;
+        };
+        ObservationPlaceListEnvelope: {
+            data: components["schemas"]["ObservationPlace"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description Near duplicates by a 64-bit SimHash of the words (at most 3 bits apart). */
+        ObservationDuplicates: {
+            /** Format: uuid */
+            observation_id: string;
+            fingerprinted: boolean;
+            /** Format: uuid */
+            duplicate_of?: string | null;
+            distance?: number | null;
+            terms?: string[];
+            duplicates: {
+                /** Format: uuid */
+                observation_id: string;
+                /** Format: uuid */
+                source_id: string;
+                source_name?: string;
+                /** Format: date-time */
+                observed_at?: string;
+                distance?: number | null;
+            }[];
+        };
+        ObservationDuplicatesEnvelope: {
+            data: components["schemas"]["ObservationDuplicates"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The original is never changed. */
+        ObservationTranslation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            observation_id: string;
+            /** @description BCP 47 language tag */
+            target_language: string;
+            /** @enum {string} */
+            status: "requested" | "done" | "failed";
+            text?: string | null;
+            /** @description Always true: every translation is machine-made and marked so */
+            machine: boolean;
+            provider?: string | null;
+            model?: string | null;
+            region?: string | null;
+            failure?: string | null;
+            /** Format: uuid */
+            requested_by?: string | null;
+            /** Format: date-time */
+            requested_at?: string;
+            /** Format: date-time */
+            completed_at?: string | null;
+        };
+        TranslationCreate: {
+            /** @description BCP 47 language tag */
+            target_language: string;
+        };
+        ObservationTranslationListEnvelope: {
+            data: components["schemas"]["ObservationTranslation"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ObservationTranslationEnvelope: {
+            data: components["schemas"]["ObservationTranslation"];
+            meta: components["schemas"]["Meta"];
+        };
+        NarrativeCluster: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            label: string;
+            /** @enum {string} */
+            status: "proposed" | "confirmed" | "rejected" | "merged";
+            shared_terms: string[];
+            observation_count: number;
+            source_count: number;
+            /** Format: date-time */
+            first_seen?: string | null;
+            /** Format: date-time */
+            last_seen?: string | null;
+            /** Format: uuid */
+            merged_into?: string | null;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: uuid */
+            reviewed_by?: string | null;
+            /** Format: date-time */
+            reviewed_at?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        NarrativeClusterDetail: components["schemas"]["NarrativeCluster"] & {
+            /** @description Shared terms, the sources and the grouping rule */
+            explanation?: {
+                [key: string]: unknown;
+            };
+            members?: {
+                [key: string]: unknown;
+            }[];
+            /** @description Every change, by the worker or an analyst */
+            changes?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @description rename and split need a label; reject, merge and split a reason; merge names the cluster to merge into; split the observations that move. */
+        NarrativeReview: {
+            /** @enum {string} */
+            action: "confirm" | "rename" | "reject" | "merge" | "split";
+            label?: string;
+            reason?: string;
+            /** Format: uuid */
+            into_cluster_id?: string;
+            observation_ids?: string[];
+        };
+        NarrativeClusterListEnvelope: {
+            data: components["schemas"]["NarrativeCluster"][];
+            meta: components["schemas"]["Meta"];
+        };
+        NarrativeClusterDetailEnvelope: {
+            data: components["schemas"]["NarrativeClusterDetail"];
+            meta: components["schemas"]["Meta"];
+        };
+        NarrativeClusterEnvelope: {
+            data: components["schemas"]["NarrativeCluster"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description Sources publishing the same text or narrative within an hour. Off by default; only where the country's approved intelligence-law profile permits it; never about private individuals. */
+        CoordinationSignal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** Format: uuid */
+            cluster_id?: string | null;
+            /** @enum {string} */
+            signal_type: "same_text" | "same_narrative";
+            source_ids: string[];
+            observation_count?: number;
+            /** Format: date-time */
+            window_start?: string;
+            /** Format: date-time */
+            window_end?: string;
+            explanation: string;
+            /** @enum {string} */
+            status: "open" | "reviewed" | "dismissed";
+            review_note?: string | null;
+            /** Format: uuid */
+            reviewed_by?: string | null;
+            /** Format: date-time */
+            reviewed_at?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        SignalReview: {
+            /** @enum {string} */
+            status: "reviewed" | "dismissed";
+            /** @description Required to dismiss */
+            note?: string;
+        };
+        CoordinationSignalListEnvelope: {
+            data: components["schemas"]["CoordinationSignal"][];
+            meta: components["schemas"]["Meta"];
+        };
+        CoordinationSignalEnvelope: {
+            data: components["schemas"]["CoordinationSignal"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The score from 0 to 100 with its reasons; an analyst's override wins until cleared, and the computed history is kept. */
+        SourceCredibility: {
+            /** Format: uuid */
+            source_id: string;
+            score?: number | null;
+            /** @enum {string|null} */
+            method?: "computed" | "override" | null;
+            reasons?: {
+                [key: string]: unknown;
+            }[];
+            reason?: string | null;
+            /** Format: uuid */
+            actor_id?: string | null;
+            /** Format: date-time */
+            scored_at?: string | null;
+            computed_score?: number | null;
+            history: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @description A null score clears the override. */
+        CredibilityOverride: {
+            score: number | null;
+            reason: string;
+        };
+        SourceCredibilityEnvelope: {
+            data: components["schemas"]["SourceCredibility"];
+            meta: components["schemas"]["Meta"];
+        };
+        Watchlist: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            name: string;
+            description?: string | null;
+            /** @enum {string|null} */
+            alert_severity?: "info" | "low" | "medium" | "high" | "critical" | null;
+            /** @enum {string} */
+            status: "active" | "retired";
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uuid */
+            retired_by?: string | null;
+            /** Format: date-time */
+            retired_at?: string | null;
+            retire_reason?: string | null;
+            entries?: number;
+            hits?: number;
+        };
+        WatchlistCreate: {
+            name: string;
+            description?: string;
+            /** @enum {string} */
+            alert_severity?: "info" | "low" | "medium" | "high" | "critical";
+        };
+        WatchlistUpdate: {
+            name?: string;
+            description?: string | null;
+            /** @enum {string|null} */
+            alert_severity?: "info" | "low" | "medium" | "high" | "critical" | null;
+            /** @enum {string} */
+            status?: "retired";
+            /** @description Required to retire */
+            reason?: string;
+        };
+        WatchlistEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id?: string;
+            /** Format: uuid */
+            watchlist_id: string;
+            /** @enum {string} */
+            entry_type: "topic" | "term" | "official_account" | "individual";
+            /** @description Null for an individual unless the caller is a case investigator or compliance officer */
+            value?: string | null;
+            /** Format: uuid */
+            source_id?: string | null;
+            /** Format: uuid */
+            authorisation_id?: string | null;
+            /** Format: uuid */
+            added_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uuid */
+            removed_by?: string | null;
+            /** Format: date-time */
+            removed_at?: string | null;
+        };
+        /** @description A private individual only by a case investigator under a legal authorisation (403 otherwise). */
+        WatchlistEntryCreate: {
+            /** @enum {string} */
+            entry_type: "topic" | "term" | "official_account" | "individual";
+            value: string;
+            /**
+             * Format: uuid
+             * @description An official account's source
+             */
+            source_id?: string;
+            /**
+             * Format: uuid
+             * @description Required for, and only for, an individual: an active legal authorisation of the workspace that permits individuals
+             */
+            authorisation_id?: string;
+        };
+        WatchlistHit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            watchlist_id: string;
+            /** Format: uuid */
+            entry_id: string;
+            entry_type?: string;
+            /** Format: uuid */
+            observation_id: string;
+            /** Format: uuid */
+            alert_id?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        WatchlistListEnvelope: {
+            data: components["schemas"]["Watchlist"][];
+            meta: components["schemas"]["Meta"];
+        };
+        WatchlistEnvelope: {
+            data: components["schemas"]["Watchlist"];
+            meta: components["schemas"]["Meta"];
+        };
+        WatchlistEntryListEnvelope: {
+            data: components["schemas"]["WatchlistEntry"][];
+            meta: components["schemas"]["Meta"];
+        };
+        WatchlistEntryEnvelope: {
+            data: components["schemas"]["WatchlistEntry"];
+            meta: components["schemas"]["Meta"];
+        };
+        WatchlistHitListEnvelope: {
+            data: components["schemas"]["WatchlistHit"][];
+            meta: components["schemas"]["Meta"];
+        };
+        IntelligenceFeature: {
+            /** @enum {string} */
+            feature: "coordinated_activity" | "machine_translation";
+            /** @description In effect now */
+            enabled: boolean;
+            tenant_enabled: boolean;
+            country_permits?: boolean | null;
+            environment?: string | null;
+            /** Format: uuid */
+            changed_by?: string | null;
+            /** Format: date-time */
+            changed_at?: string | null;
+            reason?: string | null;
+        };
+        FeatureSet: {
+            enabled: boolean;
+            reason: string;
+        };
+        IntelligenceFeatureListEnvelope: {
+            data: components["schemas"]["IntelligenceFeature"][];
+            meta: components["schemas"]["Meta"];
+        };
+        IntelligenceFeatureEnvelope: {
+            data: components["schemas"]["IntelligenceFeature"];
+            meta: components["schemas"]["Meta"];
+        };
+        AlertSnooze: {
+            /**
+             * Format: date-time
+             * @description Within 30 days; null wakes the alert
+             */
+            until: string | null;
+            reason?: string;
+        };
+        AlertEscalationStep: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            alert_id: string;
+            /** Format: uuid */
+            policy_id: string;
+            step_no: number;
+            /** Format: uuid */
+            schedule_id: string;
+            /** Format: uuid */
+            user_id?: string | null;
+            /** Format: date-time */
+            notified_at: string;
+        };
+        AlertEscalationStepListEnvelope: {
+            data: components["schemas"]["AlertEscalationStep"][];
+            meta: components["schemas"]["Meta"];
+        };
+        OnCallSchedule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            name: string;
+            /** @description An IANA time zone, always stated */
+            time_zone: string;
+            /** @enum {string} */
+            status: "active" | "retired";
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uuid */
+            on_call_now?: string | null;
+        };
+        OnCallScheduleCreate: {
+            name: string;
+            time_zone: string;
+        };
+        OnCallShift: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schedule_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uuid */
+            cancelled_by?: string | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
+        };
+        /** @description At most 31 days, ending in the future. */
+        OnCallShiftCreate: {
+            /**
+             * Format: uuid
+             * @description An active member of the workspace who triages alerts
+             */
+            user_id: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+        };
+        EscalationPolicy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            name: string;
+            /** @enum {string} */
+            min_severity: "info" | "low" | "medium" | "high" | "critical";
+            steps: {
+                after_minutes: number;
+                /** Format: uuid */
+                schedule_id: string;
+            }[];
+            /** @enum {string} */
+            status: "active" | "retired";
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uuid */
+            retired_by?: string | null;
+            /** Format: date-time */
+            retired_at?: string | null;
+        };
+        /** @description Each step waits longer than the one before. One active policy per workspace; a policy is never edited, only retired. */
+        EscalationPolicyCreate: {
+            name: string;
+            /** @enum {string} */
+            min_severity: "info" | "low" | "medium" | "high" | "critical";
+            steps: {
+                after_minutes: number;
+                /** Format: uuid */
+                schedule_id: string;
+            }[];
+        };
+        OnCallScheduleListEnvelope: {
+            data: components["schemas"]["OnCallSchedule"][];
+            meta: components["schemas"]["Meta"];
+        };
+        OnCallScheduleEnvelope: {
+            data: components["schemas"]["OnCallSchedule"];
+            meta: components["schemas"]["Meta"];
+        };
+        OnCallShiftListEnvelope: {
+            data: components["schemas"]["OnCallShift"][];
+            meta: components["schemas"]["Meta"];
+        };
+        OnCallShiftEnvelope: {
+            data: components["schemas"]["OnCallShift"];
+            meta: components["schemas"]["Meta"];
+        };
+        EscalationPolicyListEnvelope: {
+            data: components["schemas"]["EscalationPolicy"][];
+            meta: components["schemas"]["Meta"];
+        };
+        EscalationPolicyEnvelope: {
+            data: components["schemas"]["EscalationPolicy"];
+            meta: components["schemas"]["Meta"];
+        };
+        ThreatRuleDryRun: {
+            /** @enum {string} */
+            match_kind: "keywords" | "pattern";
+            keywords?: string[];
+            pattern?: string;
+            max_credibility?: number;
+            /** @default 1 */
+            min_sightings: number;
+            /** @default 1440 */
+            window_minutes: number;
+            /** @default 30 */
+            days: number;
+        };
+        ThreatRuleDryRunResult: {
+            days: number;
+            observations_scanned: number;
+            observations_matched: number;
+            alerts: number;
+            distinct_values?: number;
+            capped?: boolean;
+            alert_times?: string[];
+            alerts_by_day: {
+                /** Format: date */
+                day: string;
+                alerts: number;
+            }[];
+        };
+        ThreatRuleDryRunResultEnvelope: {
+            data: components["schemas"]["ThreatRuleDryRunResult"];
             meta: components["schemas"]["Meta"];
         };
         AuditEventListEnvelope: {
@@ -24604,6 +25782,10 @@ export interface operations {
                 severity?: "info" | "low" | "medium" | "high" | "critical";
                 /** @description Filter */
                 status?: "open" | "acknowledged" | "escalated" | "dismissed" | "closed";
+                /** @description From this time (inclusive): a date-time with its offset, or a date (YYYY-MM-DD, the start of that day in UTC) */
+                from?: string;
+                /** @description Until this time (exclusive), as from */
+                to?: string;
             };
             header?: {
                 /** @description Correlation id */
@@ -24729,6 +25911,10 @@ export interface operations {
                 collection_task_id?: string;
                 /** @description Filter */
                 source_id?: string;
+                /** @description From this time (inclusive): a date-time with its offset, or a date (YYYY-MM-DD, the start of that day in UTC) */
+                from?: string;
+                /** @description Until this time (exclusive), as from */
+                to?: string;
             };
             header?: {
                 /** @description Correlation id */
@@ -24766,6 +25952,10 @@ export interface operations {
             query?: {
                 /** @description Filter */
                 collection_task_id?: string;
+                /** @description From this time (inclusive): a date-time with its offset, or a date (YYYY-MM-DD, the start of that day in UTC) */
+                from?: string;
+                /** @description Until this time (exclusive), as from */
+                to?: string;
             };
             header?: {
                 /** @description Correlation id */
@@ -25199,6 +26389,10 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Filter */
                 status?: "open" | "suspended" | "closed" | "archived";
+                /** @description From this time (inclusive): a date-time with its offset, or a date (YYYY-MM-DD, the start of that day in UTC) */
+                from?: string;
+                /** @description Until this time (exclusive), as from */
+                to?: string;
             };
             header?: {
                 /** @description Correlation id */
@@ -26046,6 +27240,10 @@ export interface operations {
                 status?: "declared" | "responding" | "stabilised" | "resolved" | "closed";
                 /** @description Filter */
                 severity?: "SEV1" | "SEV2" | "SEV3" | "SEV4";
+                /** @description From this time (inclusive): a date-time with its offset, or a date (YYYY-MM-DD, the start of that day in UTC) */
+                from?: string;
+                /** @description Until this time (exclusive), as from */
+                to?: string;
             };
             header?: {
                 /** @description Correlation id */
@@ -26268,6 +27466,1494 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentActionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    streamIntelligenceChanges: {
+        parameters: {
+            query?: {
+                /** @description Resume after this event id (the last `id:` received; a reconnecting EventSource sends Last-Event-ID instead) */
+                after?: number;
+                /** @description A comma list of alert, observation, incident, case; default every kind the caller may read */
+                kinds?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An event stream */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                /** @description Words, "a phrase", or -excluded */
+                q: string;
+                /** @description A comma list of kinds; default every kind the caller may read */
+                kinds?: string;
+                /** @description The language of the words, for stemming; default the national environment's language (never an assumed one) */
+                lang?: string;
+                /** @description At most this many hits */
+                limit?: number;
+                /** @description From this time (inclusive): a date-time with its offset, or a date (YYYY-MM-DD, the start of that day in UTC) */
+                from?: string;
+                /** @description Until this time (exclusive), as from */
+                to?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchHitListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSavedSearches: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                savedSearchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listObservationEntities: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                observationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationEntityListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listObservationPlaces: {
+        parameters: {
+            query?: {
+                /** @description From this time (inclusive): a date-time with its offset, or a date (YYYY-MM-DD, the start of that day in UTC) */
+                from?: string;
+                /** @description Until this time (exclusive), as from */
+                to?: string;
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationPlaceListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getObservationDuplicates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                observationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationDuplicatesEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listObservationTranslations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                observationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationTranslationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    requestObservationTranslation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                observationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranslationCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationTranslationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listNarratives: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter */
+                status?: "proposed" | "confirmed" | "rejected" | "merged";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NarrativeClusterListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getNarrative: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NarrativeClusterDetailEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    reviewNarrative: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NarrativeReview"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NarrativeClusterEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listCoordinationSignals: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter */
+                status?: "open" | "reviewed" | "dismissed";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoordinationSignalListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    reviewCoordinationSignal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                signalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignalReview"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoordinationSignalEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSourceCredibility: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCredibilityEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    overrideSourceCredibility: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredibilityOverride"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCredibilityEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listWatchlists: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createWatchlist: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchlistCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateWatchlist: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                watchlistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchlistUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listWatchlistEntries: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                watchlistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistEntryListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    addWatchlistEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                watchlistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchlistEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistEntryEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    removeWatchlistEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistEntryEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listWatchlistHits: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                watchlistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistHitListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listIntelligenceFeatures: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntelligenceFeatureListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setIntelligenceFeature: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                featureCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureSet"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntelligenceFeatureEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    snoozeAlert: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSnooze"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAlertEscalations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertEscalationStepListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listOnCallSchedules: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnCallScheduleListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createOnCallSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnCallScheduleCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnCallScheduleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    retireOnCallSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnCallScheduleEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listOnCallShifts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnCallShiftListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    addOnCallShift: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnCallShiftCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnCallShiftEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    cancelOnCallShift: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                shiftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnCallShiftEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listEscalationPolicies: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationPolicyListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createEscalationPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EscalationPolicyCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationPolicyEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    retireEscalationPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path: {
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationPolicyEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    dryRunThreatRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreatRuleDryRun"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatRuleDryRunResultEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];

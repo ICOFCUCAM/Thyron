@@ -22,6 +22,11 @@ import { ObservationsScreen } from '../screens/intelligence/Observations.js';
 import { OversightScreen } from '../screens/intelligence/Oversight.js';
 import { SourcesScreen } from '../screens/intelligence/Sources.js';
 import { IndicatorDetailScreen, ThreatBoardScreen } from '../screens/intelligence/Threats.js';
+import { FeaturesScreen } from '../screens/intelligence/Features.js';
+import { NarrativeDetailScreen, NarrativesScreen } from '../screens/intelligence/Narratives.js';
+import { OnCallScreen } from '../screens/intelligence/OnCall.js';
+import { WatchlistsScreen } from '../screens/intelligence/Watchlists.js';
+import { SearchScreen } from '../screens/Search.js';
 import { NotFoundScreen } from '../screens/NotFound.js';
 import { PublishingScreen } from '../screens/Publishing.js';
 import { SettingsScreen } from '../screens/Settings.js';
@@ -114,6 +119,12 @@ function SignedInRoutes() {
       <Route path="/intelligence/sources" element={<SourcesScreen />} />
       <Route path="/intelligence/authorisations" element={<AuthorisationsScreen />} />
       <Route path="/intelligence/oversight" element={<OversightScreen />} />
+      <Route path="/intelligence/narratives" element={<NarrativesScreen />} />
+      <Route path="/intelligence/narratives/:clusterId" element={<NarrativeDetailScreen />} />
+      <Route path="/intelligence/watchlists" element={<WatchlistsScreen />} />
+      <Route path="/intelligence/on-call" element={<OnCallScreen />} />
+      <Route path="/intelligence/settings" element={<FeaturesScreen />} />
+      <Route path="/search" element={<SearchScreen />} />
       <Route path="/compliance" element={<ComplianceScreen />} />
       <Route path="/settings" element={<SettingsScreen />} />
       <Route path="/invitation" element={<InvitationScreen />} />

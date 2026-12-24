@@ -7,6 +7,7 @@ import type { Principal } from '../auth/principal';
 import { DbService, type DbContext } from '../db/db.service';
 import { emitEvent } from '../events/outbox';
 import { envelope } from '../http/envelope';
+import { parseDateRange } from '../http/date-range';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { problemFromDatabase } from '../http/pg-errors';
 import { ApiProblem, Problems } from '../http/problem';
@@ -73,7 +74,8 @@ const SOURCE = `s.id, s.workspace_id, s.source_type, s.name, s.access_terms, s.r
 const TASK = `t.id, t.workspace_id, t.module_code, t.purpose, t.query_definition, t.targets_individuals, t.authorisation_id, t.starts_at, t.ends_at, t.status,
   t.created_by, t.created_at, t.activated_by, t.activated_at, t.stopped_by, t.stopped_at, t.stop_reason, t.ended_at`;
 const ALERT = `l.id, l.workspace_id, l.module_code, l.severity, l.title, l.observation_id, l.indicator_id, l.generated_by, l.rule_code, l.collection_task_id,
-  l.status, l.assigned_to, l.note, l.triaged_by, l.triaged_at, l.created_at, l.escalated_incident_id, l.escalated_case_id`;
+  l.status, l.assigned_to, l.note, l.triaged_by, l.triaged_at, l.created_at, l.escalated_incident_id, l.escalated_case_id, l.group_id, l.snoozed_until,
+  l.snoozed_by, l.snooze_reason, (SELECT g.suppressed_count FROM intelligence.alert_groups g WHERE g.id = l.group_id) AS duplicates_suppressed`;
 /** Observation metadata. The summary of an item holding personal data is shown only in its audited drill-down (spec 19 §2 controls). */
 const OBSERVATION = `o.id, o.workspace_id, o.collection_task_id, o.source_id, s.name AS source_name, o.observed_at, o.language, o.credibility,
   o.contains_personal_data, o.retention_until, o.created_at, (o.anonymised_at IS NOT NULL) AS anonymised`;
@@ -331,9 +333,11 @@ export class IntelligenceController {
     if (severity !== null && !['info', 'low', 'medium', 'high', 'critical'].includes(severity)) errors.push({ field: '/severity', message: 'is not a severity' });
     if (status !== null && !['open', 'acknowledged', 'escalated', 'dismissed', 'closed'].includes(status)) errors.push({ field: '/status', message: 'is not a status' });
     if (errors.length) throw Problems.validation(errors);
+    const { from, to } = parseDateRange(q);
     const rows = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
       `SELECT ${ALERT} FROM intelligence.alerts l WHERE ($1::uuid IS NULL OR l.id > $1::uuid) AND ($2::text IS NULL OR l.severity = $2)
-          AND ($3::text IS NULL OR l.status = $3) ORDER BY l.id LIMIT $4`, [after, severity, status, limit + 1])).rows);
+          AND ($3::text IS NULL OR l.status = $3) AND ($5::timestamptz IS NULL OR l.created_at >= $5) AND ($6::timestamptz IS NULL OR l.created_at < $6)
+        ORDER BY l.id LIMIT $4`, [after, severity, status, limit + 1, from, to])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
     return envelope(req, page, { nextCursor });
   }
@@ -422,11 +426,13 @@ export class IntelligenceController {
     if (task !== null && !isUuid(task)) errors.push({ field: '/collection_task_id', message: 'must be a UUID' });
     if (src !== null && !isUuid(src)) errors.push({ field: '/source_id', message: 'must be a UUID' });
     if (errors.length) throw Problems.validation(errors);
+    const { from, to } = parseDateRange(q);
     const rows = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
       `SELECT ${OBSERVATION}, CASE WHEN o.contains_personal_data THEN NULL ELSE o.summary END AS summary
          FROM intelligence.observations o JOIN intelligence.sources s ON s.id = o.source_id
         WHERE ($1::uuid IS NULL OR o.id > $1::uuid) AND ($2::uuid IS NULL OR o.collection_task_id = $2) AND ($3::uuid IS NULL OR o.source_id = $3)
-        ORDER BY o.id LIMIT $4`, [after, task, src, limit + 1])).rows);
+          AND ($5::timestamptz IS NULL OR o.observed_at >= $5) AND ($6::timestamptz IS NULL OR o.observed_at < $6)
+        ORDER BY o.id LIMIT $4`, [after, task, src, limit + 1, from, to])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
     return envelope(req, page, { nextCursor });
   }
@@ -437,15 +443,17 @@ export class IntelligenceController {
   async observationSummary(@Req() req: Request, @CurrentPrincipal() p: Principal, @Query() q: Record<string, unknown>) {
     const task = q.collection_task_id === undefined ? null : String(q.collection_task_id);
     if (task !== null && !isUuid(task)) throw Problems.validation([{ field: '/collection_task_id', message: 'must be a UUID' }]);
+    const { from, to } = parseDateRange(q);
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(
-      `WITH o AS (SELECT * FROM intelligence.observations WHERE ($1::uuid IS NULL OR collection_task_id = $1))
+      `WITH o AS (SELECT * FROM intelligence.observations WHERE ($1::uuid IS NULL OR collection_task_id = $1)
+                    AND ($2::timestamptz IS NULL OR observed_at >= $2) AND ($3::timestamptz IS NULL OR observed_at < $3))
        SELECT (SELECT count(*)::int FROM o) AS total,
               (SELECT count(*)::int FROM o WHERE contains_personal_data) AS with_personal_data,
               COALESCE((SELECT jsonb_agg(jsonb_build_object('day', d, 'count', n) ORDER BY d) FROM (
                 SELECT to_char(date_trunc('day', observed_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS d, count(*)::int AS n FROM o GROUP BY 1) x), '[]') AS by_day,
               COALESCE((SELECT jsonb_object_agg(COALESCE(language, 'und'), n) FROM (SELECT language, count(*)::int AS n FROM o GROUP BY 1) x), '{}') AS by_language,
               COALESCE((SELECT jsonb_object_agg(COALESCE(credibility::text, 'none'), n) FROM (SELECT credibility, count(*)::int AS n FROM o GROUP BY 1) x), '{}')
-                AS by_credibility`, [task])).rows[0]));
+                AS by_credibility`, [task, from, to])).rows[0]));
   }
 
   /** One item, with its summary: an audited read of possibly personal data (G-11). */

@@ -68,6 +68,7 @@ BEGIN
     WHEN base = 'bytea'::regtype THEN $q$'\x00'::bytea$q$
     WHEN base = 'inet'::regtype THEN $q$'192.0.2.1'::inet$q$
     WHEN base = 'interval'::regtype THEN $q$'1 hour'::interval$q$
+    WHEN base = 'tsvector'::regtype THEN $q$'iso'::tsvector$q$
     WHEN EXISTS (SELECT 1 FROM pg_enum WHERE enumtypid = base) THEN
       format('%L::%s', (SELECT enumlabel FROM pg_enum WHERE enumtypid = base ORDER BY enumsortorder LIMIT 1), t)
     ELSE NULL

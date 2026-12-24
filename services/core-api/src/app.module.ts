@@ -69,6 +69,11 @@ import { EVENT_SUBSCRIBERS, OutboxRelay, RELAY_POOL, RELAY_SETTINGS, type EventS
 import { EMAIL_ADAPTER, NotificationsSubscriber, type EmailAdapter } from './notifications/notifications';
 import { NotificationsController, StaffNotificationsController } from './notifications/notifications.controller';
 import { EmailEventsController } from './notifications/email-events.controller';
+import { LIVE_SETTINGS, LiveChangeSubscriber, LiveController, LiveHub } from './intelligence/live';
+import { SearchController } from './intelligence/search.controller';
+import { EnrichmentController } from './intelligence/enrichment.controller';
+import { AlertingController } from './intelligence/alerting.controller';
+import { ENRICHMENT_SETTINGS, EnrichmentRunner } from './intelligence/enrichment.runner';
 import { flyttmailFromConfig } from './notifications/flyttmail';
 
 export interface AppDeps {
@@ -112,6 +117,7 @@ export interface AppDeps {
 export class AppModule {
   static register(deps: AppDeps): DynamicModule {
     const emailAdapter = deps.emailAdapter !== undefined ? deps.emailAdapter : emailFromConfig(deps.config);
+    const metrics = deps.metrics ?? new MetricsRegistry();
     return {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
@@ -119,7 +125,8 @@ export class AppModule {
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
         TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController,
         ContractLifecycleController, CommercialLifecycleController, OwnMentionController, NotificationsController, StaffNotificationsController,
-        PlatformOperationsController, ComplianceOperationsController, EmailEventsController, AiControlsController, AiControlsStaffController],
+        PlatformOperationsController, ComplianceOperationsController, EmailEventsController, AiControlsController, AiControlsStaffController,
+        LiveController, SearchController, EnrichmentController, AlertingController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -137,7 +144,7 @@ export class AppModule {
         { provide: AI_MEDIA_FETCHER, useValue: (deps.config.COLLECTOR_EGRESS_ALLOWED_HOSTS ?? []).length > 0 ? new EgressMediaFetcher(collectorSettings(deps.config).policy) : null },
         AiStreamHub,
         { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST, shutdownGraceMs: deps.config.WORKER_SHUTDOWN_GRACE_MS } },
-        { provide: METRICS, useValue: deps.metrics ?? new MetricsRegistry() },
+        { provide: METRICS, useValue: metrics },
         ResidencyGuard,
         DbService,
         StaffDbService,
@@ -164,10 +171,15 @@ export class AppModule {
         { provide: RELAY_POOL, useValue: deps.relayPool ?? null },
         { provide: RELAY_SETTINGS, useValue: { batch: deps.config.RELAY_BATCH, maxAttempts: deps.config.RELAY_MAX_ATTEMPTS, backoffSeconds: deps.config.RELAY_BACKOFF_SECONDS } },
         { provide: EVENT_SUBSCRIBERS, useValue: [
-          ...(deps.workerPool ? [new NotificationsSubscriber(deps.workerPool, emailAdapter !== null, deps.logger)] : []),
+          ...(deps.workerPool ? [new NotificationsSubscriber(deps.workerPool, emailAdapter !== null, deps.logger), new LiveChangeSubscriber(deps.workerPool, metrics)] : []),
           ...(deps.eventSubscribers ?? []),
         ] },
         OutboxRelay,
+        { provide: LIVE_SETTINGS, useValue: { pollMs: deps.config.LIVE_POLL_MS, heartbeatMs: deps.config.LIVE_HEARTBEAT_MS, maxSeconds: deps.config.LIVE_MAX_SECONDS } },
+        LiveHub,
+        { provide: ENRICHMENT_SETTINGS, useValue: { batch: deps.config.ENRICHMENT_BATCH, aiExtraction: deps.config.ENRICHMENT_AI_EXTRACTION,
+          credibilityIntervalMs: deps.config.CREDIBILITY_INTERVAL_MS, escalationIntervalMs: deps.config.ESCALATION_INTERVAL_MS } },
+        EnrichmentRunner,
         { provide: OPERATIONS_SETTINGS, useValue: { expiryIntervalMs: deps.config.AUTHORISATION_EXPIRY_INTERVAL_MS, retentionIntervalMs: deps.config.RETENTION_INTERVAL_MS,
           retentionBatch: deps.config.RETENTION_BATCH, emailIntervalMs: deps.config.NOTIFICATION_EMAIL_INTERVAL_MS } },
         OperationsRunner,

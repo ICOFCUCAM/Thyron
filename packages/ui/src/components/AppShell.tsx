@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { useOptionalAuth } from '../i18n/auth.js';
 import { useI18n } from '../i18n/ThyronProvider.js';
 import { LogoLockup } from './Logo.js';
-import { CommandPalette, type PaletteCommand } from './CommandPalette.js';
+import { CommandPalette, type PaletteCommand, type PaletteRecords } from './CommandPalette.js';
 import { ShellBrand } from './ShellBrand.js';
 import { useShellPreferences, type ShellPreferences } from './shellPreferences.js';
 import { ShortcutsSheet, useShellShortcuts, usesCommandKey } from './Shortcuts.js';
@@ -40,6 +40,8 @@ export interface AppShellProps {
   preferences?: PreferenceStore;
   /** More entries for the command palette: pages below the navigation's and actions, already checked against what the person may do. */
   commands?: readonly PaletteCommand[];
+  /** Looks up records for the palette's "Records" group on the server (M21): only what the person may open. */
+  records?: PaletteRecords;
   /** Follows an address inside the application (its router); default: the browser. */
   onNavigate?: (href: string) => void;
   /** Other controls at the end of the top bar. */
@@ -72,7 +74,7 @@ const PHONE = '(max-width: 47.99rem)';
  */
 export function AppShell({
   brand, product, brandHref = '/', navigation = [], sections, navigationLabel, workspace, notifications, user, languages, preferences,
-  commands = [], onNavigate, actions, footer, children,
+  commands = [], records, onNavigate, actions, footer, children,
 }: AppShellProps) {
   const { t } = useI18n();
   const auth = useOptionalAuth();
@@ -216,7 +218,7 @@ export function AppShell({
           <main id="thy-main" className="thy-shell__main" tabIndex={-1}>{children}</main>
           {footer && <footer className="thy-shell__footer">{footer}</footer>}
         </div>
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={allCommands} onNavigate={navigate} />
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={allCommands} onNavigate={navigate} {...(records ? { records } : {})} />
         <ShortcutsSheet open={sheetOpen} onClose={() => setSheetOpen(false)} items={items} />
       </div>
     </ShellContext.Provider>

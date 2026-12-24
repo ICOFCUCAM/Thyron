@@ -1,0 +1,52 @@
+# THYRON live intelligence (M21, migrations 0042-0044): the live stream falling
+# behind, and the enrichment worker (entities, near duplicates, narrative
+# clustering, coordination signals, translations, credibility, escalations)
+# failing. Specification 19 §3.2; services/core-api/src/intelligence/live.ts and
+# enrichment.runner.ts.
+groups:
+  - name: thyron-intelligence-live-alerts
+    rules:
+      - alert: ThyronLiveStreamBehind
+        expr: |
+          (
+            histogram_quantile(0.95, sum by (deployment_id, region, le) (rate(thyron_live_stream_delivery_lag_seconds_bucket[10m]))) > 30
+          )
+          or
+          (
+            max by (deployment_id, region) (thyron_outbox_oldest_unpublished_age_seconds) > 120
+            and on (deployment_id, region) max by (deployment_id, region) (thyron_live_streams_open) > 0
+          )
+        for: 10m
+        labels:
+          severity: notice
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-50
+        annotations:
+          summary: "Live intelligence updates falling behind in {{ $labels.deployment_id }} ({{ $labels.region }})"
+          description: "Changes to alerts, observations, incidents and cases reach the portal's live streams late: the 95th percentile from change to delivery is over 30 seconds, or the outbox holds an undelivered event older than two minutes while streams are open. Screens still show the right data when read again; only their live refresh is late."
+          runbook_url: docs/runbooks/live-stream-behind.md
+
+      - alert: ThyronIntelligenceEnrichmentFailing
+        expr: |
+          (
+            sum by (deployment_id, region, stage) (increase(thyron_intel_enrichment_runs_total{outcome="failure"}[30m])) > 5
+          )
+          or
+          (
+            max by (deployment_id, region) (thyron_intel_enrichment_failed_items) > 0
+          )
+          or
+          (
+            max by (deployment_id, region) (thyron_intel_enrichment_oldest_pending_seconds) > 3600
+          )
+        for: 15m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-51
+        annotations:
+          summary: "Intelligence enrichment failing in {{ $labels.deployment_id }} ({{ $labels.region }})"
+          description: "The enrichment worker is failing: more than five failed steps of one stage in 30 minutes (observation, entities_ai, translation, credibility or escalation), observations set aside after five failed attempts, or an observation waiting more than an hour. Alerts, raw observations and search still work; entities, narratives, watchlist and saved-search alerts, translations, credibility scores or escalations are missing or late."
+          runbook_url: docs/runbooks/intelligence-enrichment-failing.md

@@ -909,7 +909,10 @@ S['Alert'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'module_code': T('
     'status': E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': NUL(T('uuid')), 'note': NUL(T('text')),
     'triaged_by': NUL(T('uuid')), 'triaged_at': NUL(T('ts')), 'created_at': T('ts'),
     'escalated_incident_id': NUL(T('uuid', description='The incident the alert was escalated to (set once, M18)')),
-    'escalated_case_id': NUL(T('uuid', description='The case the alert was escalated to (set once, M18)'))},
+    'escalated_case_id': NUL(T('uuid', description='The case the alert was escalated to (set once, M18)')),
+    'group_id': NUL(T('uuid', description='The group of like alerts (same rule and subject within 24 hours, M21)')),
+    'snoozed_until': NUL(T('ts')), 'snoozed_by': NUL(T('uuid')), 'snooze_reason': NUL(T('text')),
+    'duplicates_suppressed': NUL(T('int', description='Like alerts the group absorbed instead of raising them again'))},
     ['id', 'workspace_id', 'module_code', 'severity', 'title', 'generated_by', 'status', 'created_at'],
     'Raised only by the monitoring worker\'s rules or an AI agent\'s proposal; people triage it. Its finding never changes.')
 S['AlertUpdate'] = obj({'status': E('acknowledged', 'escalated', 'dismissed', 'closed'), 'assigned_to': T('uuid', description='A member of the alert\'s workspace'),
@@ -1427,6 +1430,7 @@ def op(method, path, op_id, summary, tag, roles, module=None, body=None, resp=No
 def q(name, schema, desc):
     return {'name': name, 'in': 'query', 'required': False, 'schema': schema, 'description': desc}
 ANY_TENANT = ('tenant_owner', 'client_admin')
+DATE_RANGE = [q('from', T('text', format='date-time'), 'From this time (inclusive): a date-time with its offset, or a date (YYYY-MM-DD, the start of that day in UTC)'), q('to', T('text', format='date-time'), 'Until this time (exclusive), as from')]  # M21: the lists the dashboards read
 
 # Global
 op('get', '/global/countries', 'listCountries', 'List supported countries', 'Global', ['any_authenticated', 'platform_super_admin', 'platform_operator', 'national_admin'], lst=True, resp='Country', ws=False,
@@ -2065,7 +2069,7 @@ op('post', '/intelligence/collection-tasks/{taskId}/activation', 'activateCollec
 op('post', '/intelligence/collection-tasks/{taskId}/stop', 'stopCollectionTask', 'Stop collection', 'Intelligence', INT + ['compliance_officer'], body='CancelRequest',
    resp='CollectionTask', source='editor (R-11)')
 op('get', '/intelligence/alerts', 'listAlerts', 'List alerts', 'Intelligence', ['analyst', 'case_investigator', 'incident_coordinator'], lst=True, resp='Alert',
-   query=[q('severity', E('info', 'low', 'medium', 'high', 'critical'), 'Filter'), q('status', E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'Filter')],
+   query=[q('severity', E('info', 'low', 'medium', 'high', 'critical'), 'Filter'), q('status', E('open', 'acknowledged', 'escalated', 'dismissed', 'closed'), 'Filter')] + DATE_RANGE,
    source='editor (R-11)')
 op('patch', '/intelligence/alerts/{alertId}', 'updateAlert', 'Triage an alert', 'Intelligence', ['analyst', 'case_investigator', 'incident_coordinator'], body='AlertUpdate',
    resp='Alert', source='editor (R-11)')
@@ -2076,9 +2080,9 @@ op('post', '/intelligence/alerts/{alertId}/escalation', 'escalateAlert', 'Escala
    desc='Emits `intelligence.alert.escalated`, and `incident.declared` and `intelligence.case.opened` for what it creates. 409 unless the alert is open or acknowledged.')
 op('get', '/intelligence/observations', 'listObservations', 'List observations (metadata; summaries only of items without personal data)', 'Intelligence',
    ['analyst', 'case_investigator', 'compliance_officer'], lst=True, resp='Observation', source=S18F,
-   query=[q('collection_task_id', T('uuid'), 'Filter'), q('source_id', T('uuid'), 'Filter')])
+   query=[q('collection_task_id', T('uuid'), 'Filter'), q('source_id', T('uuid'), 'Filter')] + DATE_RANGE)
 op('get', '/intelligence/observations/summary', 'getObservationSummary', 'Observation counts by day, language and credibility', 'Intelligence',
-   ['analyst', 'case_investigator', 'compliance_officer', 'auditor'], resp='ObservationSummary', source=S18F, query=[q('collection_task_id', T('uuid'), 'Filter')])
+   ['analyst', 'case_investigator', 'compliance_officer', 'auditor'], resp='ObservationSummary', source=S18F, query=[q('collection_task_id', T('uuid'), 'Filter')] + DATE_RANGE)
 op('get', '/intelligence/observations/{observationId}', 'getObservation', 'Read one observation (audited drill-down)', 'Intelligence',
    ['analyst', 'case_investigator'], resp='Observation', source=S18F, desc='Writes `intelligence.observation.read` to the audit log.')
 TD_READ = ['analyst', 'incident_coordinator', 'case_investigator', 'client_admin', 'tenant_owner', 'compliance_officer', 'auditor']
@@ -2111,7 +2115,7 @@ CUST = ['evidence_custodian']
 op('post', '/intelligence/cases', 'openCase', 'Open case', 'Intelligence', INT, body='CaseCreate', resp='Case', status='201', source=S19,
    desc='Emits `intelligence.case.opened`.')
 op('get', '/intelligence/cases', 'listCases', 'List cases the caller may see', 'Intelligence', CASE_R, lst=True, resp='Case', source=S19,
-   query=[q('status', E('open', 'suspended', 'closed', 'archived'), 'Filter')])
+   query=[q('status', E('open', 'suspended', 'closed', 'archived'), 'Filter')] + DATE_RANGE)
 op('get', '/intelligence/cases/{caseId}', 'getCase', 'Read case', 'Intelligence', CASE_R, resp='Case', source=S19,
    desc='Returns 404, not 403, to callers without access, so a case\'s existence is not disclosed.')
 op('patch', '/intelligence/cases/{caseId}', 'updateCase', 'Rename, reclassify, suspend, reopen, close or archive a case', 'Intelligence', CASE_R, body='CaseUpdate',
@@ -2164,7 +2168,7 @@ INC_W = ['incident_coordinator', 'case_investigator']
 op('post', '/intelligence/incidents', 'declareIncident', 'Declare incident', 'Intelligence', ['incident_coordinator'], module='incident', body='IncidentCreate',
    resp='Incident', status='201', source=S34, desc='Emits `incident.declared`.')
 op('get', '/intelligence/incidents', 'listIncidents', 'List incidents', 'Intelligence', INC_R, module='incident', lst=True, resp='Incident', source=S34,
-   query=[q('status', E(*INC_ST), 'Filter'), q('severity', E(*SEV), 'Filter')])
+   query=[q('status', E(*INC_ST), 'Filter'), q('severity', E(*SEV), 'Filter')] + DATE_RANGE)
 op('get', '/intelligence/incidents/{incidentId}', 'getIncident', 'Read incident', 'Intelligence', INC_R, module='incident', resp='Incident', source=S34)
 op('patch', '/intelligence/incidents/{incidentId}', 'updateIncident', 'Change severity, status, commander, title or review date', 'Intelligence', INC_W,
    module='incident', body='IncidentUpdate', resp='Incident', source=S34,
@@ -2174,6 +2178,209 @@ op('post', '/intelligence/incidents/{incidentId}/actions', 'recordIncidentAction
    body='IncidentActionCreate', resp='IncidentAction', status='201', source=S34)
 op('get', '/intelligence/incidents/{incidentId}/actions', 'listIncidentActions', 'Incident log', 'Intelligence', INC_R, module='incident', lst=True,
    resp='IncidentAction', source=S34)
+# Live intelligence and search (M21 workstream A; specification 19 §13; migrations 0042-0044)
+S21 = 'editor (M21 A, specification 19 §3.2; migrations 0042-0044)'
+LIVE_R = sorted(set(TRIAGE_R + ['analyst', 'case_investigator', 'compliance_officer'] + INC_R + CASE_R))
+SEARCH_R = sorted(set(LIVE_R + ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator', 'publishing_operator', 'auditor', 'compliance_officer']))
+OBS_R = ['analyst', 'case_investigator', 'compliance_officer']
+DRILL = ['analyst', 'case_investigator']
+NARR_R = ['analyst', 'case_investigator', 'incident_coordinator', 'compliance_officer', 'auditor']
+SIG_R = ['analyst', 'compliance_officer', 'auditor']
+SRC_R = ['client_admin', 'tenant_owner', 'case_investigator', 'analyst', 'compliance_officer']
+WATCH_R = ['analyst', 'case_investigator', 'compliance_officer', 'auditor']
+FEAT_R = ['tenant_owner', 'client_admin', 'analyst', 'case_investigator', 'compliance_officer', 'auditor']
+PLAN = ['incident_coordinator', 'client_admin', 'tenant_owner']
+ONCALL_R = sorted(set(TRIAGE_R + PLAN + ['auditor']))
+SEVS = ('info', 'low', 'medium', 'high', 'critical')
+SEARCH_KINDS = ('alert', 'observation', 'incident', 'case', 'content', 'source')
+op('get', '/intelligence/stream', 'streamIntelligenceChanges', 'Live changes (server-sent events)', 'Intelligence', LIVE_R, source=S21,
+   query=[q('after', T('int', minimum=0), 'Resume after this event id (the last `id:` received; a reconnecting EventSource sends Last-Event-ID instead)'),
+          q('kinds', T('text', example='alert,incident'), 'A comma list of alert, observation, incident, case; default every kind the caller may read')],
+   errors=('400', '401', '403', '429'),
+   desc='`text/event-stream`. Each event is `id: <sequence>`, `event: change`, `data: {"kind", "change", "id"}`: identifiers and a change type only, so the '
+        'client re-reads what changed through the ordinary endpoints. Every event is checked against the reader\'s tenant, workspace and roles exactly as the '
+        'list of its kind is, and the record is re-read under the reader\'s rights before it is sent. Changes are fanned out from the outbox relay to every API '
+        'replica; a comment line keeps the connection alive, and the server ends a stream after a while (the client reconnects with `after`).')
+paths['/intelligence/stream']['get']['responses']['200'] = {'description': 'An event stream', 'headers': paths['/intelligence/stream']['get']['responses']['200']['headers'],
+    'content': {'text/event-stream': {'schema': {'type': 'string'}}}}
+S['SearchHit'] = obj({'kind': E(*SEARCH_KINDS), 'id': T('uuid'), 'title': T('text'), 'language': NUL(T('text')), 'occurred_at': NUL(T('ts')),
+    'workspace_id': T('uuid'), 'rank': T('num')}, ['kind', 'id', 'title', 'workspace_id', 'rank'],
+    'Observations holding personal data, and anonymised ones, are never indexed; a hit is re-read under the caller\'s rights before it is returned.')
+op('get', '/search', 'search', 'Search alerts, observations, incidents, cases, content and sources', 'Intelligence', SEARCH_R, arr=True, resp='SearchHit', source=S21,
+   query=[dict(q('q', T('text', minLength=1, maxLength=200), 'Words, "a phrase", or -excluded'), required=True),
+          q('kinds', T('text'), 'A comma list of kinds; default every kind the caller may read'),
+          q('lang', T('lang'), 'The language of the words, for stemming; default the national environment\'s language (never an assumed one)'),
+          q('limit', T('int', minimum=1, maximum=50, default=20), 'At most this many hits')] + DATE_RANGE,
+   desc='PostgreSQL full-text search: the language\'s configuration where one exists, and the language-neutral one beside it. A kind the caller may not list is '
+        'left out.')
+S['SavedSearch'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'owner_id': T('uuid'), 'name': T('text'), 'query': T('text'), 'language': NUL(T('lang')),
+    'kinds': {'type': 'array', 'items': E(*SEARCH_KINDS)}, 'alert_severity': NUL(E(*SEVS)), 'status': E('active', 'retired'), 'created_at': T('ts'),
+    'updated_at': T('ts'), 'last_alert_at': NUL(T('ts'))}, ['id', 'workspace_id', 'owner_id', 'name', 'query', 'kinds', 'status'])
+S['SavedSearchCreate'] = obj({'name': T('text', minLength=1, maxLength=200), 'query': T('text', minLength=1, maxLength=500), 'language': T('lang'),
+    'kinds': {'type': 'array', 'items': E(*SEARCH_KINDS), 'minItems': 1, 'maxItems': 6},
+    'alert_severity': E(*SEVS, description='Raise an alert (SAV-01) of this severity for each new observation it matches: analysts and case investigators only')},
+    ['name', 'query'])
+S['SavedSearchUpdate'] = obj({'name': T('text', minLength=1, maxLength=200), 'query': T('text', minLength=1, maxLength=500), 'language': NUL(T('lang')),
+    'kinds': {'type': 'array', 'items': E(*SEARCH_KINDS), 'minItems': 1, 'maxItems': 6}, 'alert_severity': NUL(E(*SEVS)), 'status': E('retired')},
+    (), 'Only its owner changes a saved search.')
+op('get', '/saved-searches', 'listSavedSearches', 'The caller\'s saved searches, and the workspace\'s alerting ones', 'Intelligence', SEARCH_R, arr=True,
+   resp='SavedSearch', source=S21)
+op('post', '/saved-searches', 'createSavedSearch', 'Save a search', 'Intelligence', SEARCH_R, body='SavedSearchCreate', resp='SavedSearch', status='201', source=S21)
+op('patch', '/saved-searches/{savedSearchId}', 'updateSavedSearch', 'Change or retire a saved search', 'Intelligence', SEARCH_R, body='SavedSearchUpdate',
+   resp='SavedSearch', source=S21)
+S['ObservationEntity'] = obj({'id': T('uuid'), 'entity_type': E('person', 'organisation', 'place'), 'value': T('text'), 'country_code': NUL(T('iso2')),
+    'jurisdiction_code': NUL(T('text')), 'personal_data': T('bool'), 'method': E('ai', 'rules'), 'created_at': T('ts')},
+    ['id', 'entity_type', 'value', 'personal_data', 'method'],
+    'People are personal data: shown only to analysts and case investigators (the database\'s rule), and the read is audited.')
+op('get', '/intelligence/observations/{observationId}/entities', 'listObservationEntities', 'People, organisations and places named in an observation',
+   'Intelligence', OBS_R, arr=True, resp='ObservationEntity', source=S21)
+S['ObservationPlace'] = obj({'country_code': T('iso2'), 'jurisdiction_code': NUL(T('text')), 'place': T('text'), 'observations': T('int')},
+    ['country_code', 'place', 'observations'])
+op('get', '/intelligence/observation-places', 'listObservationPlaces', 'Observations by place, for the map', 'Intelligence', OBS_R + ['auditor'], arr=True,
+   resp='ObservationPlace', source=S21, query=DATE_RANGE)
+S['ObservationDuplicates'] = obj({'observation_id': T('uuid'), 'fingerprinted': T('bool'), 'duplicate_of': NUL(T('uuid')), 'distance': NUL(T('int')),
+    'terms': T('texts'), 'duplicates': {'type': 'array', 'items': obj({'observation_id': T('uuid'), 'source_id': T('uuid'), 'source_name': T('text'),
+    'observed_at': T('ts'), 'distance': NUL(T('int'))}, ['observation_id', 'source_id'])}}, ['observation_id', 'fingerprinted', 'duplicates'],
+    'Near duplicates by a 64-bit SimHash of the words (at most 3 bits apart).')
+op('get', '/intelligence/observations/{observationId}/duplicates', 'getObservationDuplicates', 'Near duplicates of an observation', 'Intelligence', OBS_R,
+   resp='ObservationDuplicates', source=S21)
+S['ObservationTranslation'] = obj({'id': T('uuid'), 'observation_id': T('uuid'), 'target_language': T('lang'), 'status': E('requested', 'done', 'failed'),
+    'text': NUL(T('text')), 'machine': T('bool', description='Always true: every translation is machine-made and marked so'), 'provider': NUL(T('text')),
+    'model': NUL(T('text')), 'region': NUL(T('text')), 'failure': NUL(T('text')), 'requested_by': NUL(T('uuid')), 'requested_at': T('ts'), 'completed_at': NUL(T('ts'))},
+    ['id', 'observation_id', 'target_language', 'status', 'machine'], 'The original is never changed.')
+S['TranslationCreate'] = obj({'target_language': T('lang')}, ['target_language'])
+op('get', '/intelligence/observations/{observationId}/translations', 'listObservationTranslations', 'Machine translations of an observation', 'Intelligence',
+   OBS_R, arr=True, resp='ObservationTranslation', source=S21)
+op('post', '/intelligence/observations/{observationId}/translations', 'requestObservationTranslation', 'Ask for a machine translation', 'Intelligence',
+   DRILL, body='TranslationCreate', resp='ObservationTranslation', status='201', source=S21,
+   desc='Off by default: 403 `intelligence.feature_off` unless machine translation is switched on for the tenant or the national environment. The worker '
+        'translates through the AI provider chain in a permitted region.')
+S['NarrativeCluster'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'label': T('text'), 'status': E('proposed', 'confirmed', 'rejected', 'merged'),
+    'shared_terms': T('texts'), 'observation_count': T('int'), 'source_count': T('int'), 'first_seen': NUL(T('ts')), 'last_seen': NUL(T('ts')),
+    'merged_into': NUL(T('uuid')), 'created_by': NUL(T('uuid')), 'reviewed_by': NUL(T('uuid')), 'reviewed_at': NUL(T('ts')), 'created_at': T('ts'),
+    'updated_at': T('ts')}, ['id', 'workspace_id', 'label', 'status', 'shared_terms', 'observation_count', 'source_count'])
+S['NarrativeClusterDetail'] = {'allOf': [ref('NarrativeCluster'), {'type': 'object', 'properties': {
+    'explanation': T('json', description='Shared terms, the sources and the grouping rule'), 'members': {'type': 'array', 'items': T('json')},
+    'changes': {'type': 'array', 'items': T('json'), 'description': 'Every change, by the worker or an analyst'}}}]}
+S['NarrativeReview'] = obj({'action': E('confirm', 'rename', 'reject', 'merge', 'split'), 'label': T('text', minLength=1, maxLength=200),
+    'reason': T('text', minLength=5, maxLength=2000), 'into_cluster_id': T('uuid'), 'observation_ids': {'type': 'array', 'items': T('uuid'), 'maxItems': 500}},
+    ['action'], 'rename and split need a label; reject, merge and split a reason; merge names the cluster to merge into; split the observations that move.')
+op('get', '/intelligence/narratives', 'listNarratives', 'Narrative clusters', 'Intelligence', NARR_R, lst=True, resp='NarrativeCluster', source=S21,
+   query=[q('status', E('proposed', 'confirmed', 'rejected', 'merged'), 'Filter')])
+op('get', '/intelligence/narratives/{clusterId}', 'getNarrative', 'A narrative cluster and why it was grouped', 'Intelligence', NARR_R, resp='NarrativeClusterDetail',
+   source=S21)
+op('post', '/intelligence/narratives/{clusterId}/review', 'reviewNarrative', 'Confirm, rename, reject, merge or split a cluster', 'Intelligence', DRILL,
+   body='NarrativeReview', resp='NarrativeCluster', source=S21, desc='Recorded in the cluster\'s changes and audited. A merged cluster is final (409).')
+S['CoordinationSignal'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'cluster_id': NUL(T('uuid')), 'signal_type': E('same_text', 'same_narrative'),
+    'source_ids': {'type': 'array', 'items': T('uuid')}, 'observation_count': T('int'), 'window_start': T('ts'), 'window_end': T('ts'),
+    'explanation': T('text'), 'status': E('open', 'reviewed', 'dismissed'), 'review_note': NUL(T('text')), 'reviewed_by': NUL(T('uuid')),
+    'reviewed_at': NUL(T('ts')), 'created_at': T('ts')}, ['id', 'workspace_id', 'signal_type', 'source_ids', 'explanation', 'status'],
+    'Sources publishing the same text or narrative within an hour. Off by default; only where the country\'s approved intelligence-law profile permits it; '
+    'never about private individuals.')
+S['SignalReview'] = obj({'status': E('reviewed', 'dismissed'), 'note': T('text', minLength=5, maxLength=2000, description='Required to dismiss')}, ['status'])
+op('get', '/intelligence/coordination-signals', 'listCoordinationSignals', 'Coordinated-activity signals', 'Intelligence', SIG_R, lst=True,
+   resp='CoordinationSignal', source=S21, query=[q('status', E('open', 'reviewed', 'dismissed'), 'Filter')])
+op('post', '/intelligence/coordination-signals/{signalId}/review', 'reviewCoordinationSignal', 'Review or dismiss a signal', 'Intelligence', ['analyst'],
+   body='SignalReview', resp='CoordinationSignal', source=S21)
+S['SourceCredibility'] = obj({'source_id': T('uuid'), 'score': NUL(T('int')), 'method': NUL(E('computed', 'override')), 'reasons': {'type': 'array', 'items': T('json')},
+    'reason': NUL(T('text')), 'actor_id': NUL(T('uuid')), 'scored_at': NUL(T('ts')), 'computed_score': NUL(T('int')),
+    'history': {'type': 'array', 'items': T('json')}}, ['source_id', 'history'],
+    'The score from 0 to 100 with its reasons; an analyst\'s override wins until cleared, and the computed history is kept.')
+S['CredibilityOverride'] = obj({'score': NUL(T('int', minimum=0, maximum=100)), 'reason': T('text', minLength=5, maxLength=2000)}, ['score', 'reason'],
+    'A null score clears the override.')
+op('get', '/intelligence/sources/{sourceId}/credibility', 'getSourceCredibility', 'A source\'s credibility over time', 'Intelligence', SRC_R,
+   resp='SourceCredibility', source=S21)
+op('post', '/intelligence/sources/{sourceId}/credibility-override', 'overrideSourceCredibility', 'Override (or clear the override of) a source\'s score',
+   'Intelligence', ['analyst'], body='CredibilityOverride', resp='SourceCredibility', source=S21)
+S['Watchlist'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'name': T('text'), 'description': NUL(T('text')), 'alert_severity': NUL(E(*SEVS)),
+    'status': E('active', 'retired'), 'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'retired_by': NUL(T('uuid')), 'retired_at': NUL(T('ts')),
+    'retire_reason': NUL(T('text')), 'entries': T('int'), 'hits': T('int')}, ['id', 'workspace_id', 'name', 'status'])
+S['WatchlistCreate'] = obj({'name': T('text', minLength=3, maxLength=200), 'description': T('text', maxLength=2000), 'alert_severity': E(*SEVS)}, ['name'])
+S['WatchlistUpdate'] = obj({'name': T('text', minLength=3, maxLength=200), 'description': NUL(T('text', maxLength=2000)), 'alert_severity': NUL(E(*SEVS)),
+    'status': E('retired'), 'reason': T('text', minLength=5, maxLength=2000, description='Required to retire')})
+S['WatchlistEntry'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'watchlist_id': T('uuid'), 'entry_type': E('topic', 'term', 'official_account', 'individual'),
+    'value': NUL(T('text', description='Null for an individual unless the caller is a case investigator or compliance officer')), 'source_id': NUL(T('uuid')),
+    'authorisation_id': NUL(T('uuid')), 'added_by': NUL(T('uuid')), 'created_at': T('ts'), 'removed_by': NUL(T('uuid')), 'removed_at': NUL(T('ts'))},
+    ['id', 'watchlist_id', 'entry_type'])
+S['WatchlistEntryCreate'] = obj({'entry_type': E('topic', 'term', 'official_account', 'individual'), 'value': T('text', minLength=1, maxLength=200),
+    'source_id': T('uuid', description='An official account\'s source'),
+    'authorisation_id': T('uuid', description='Required for, and only for, an individual: an active legal authorisation of the workspace that permits individuals')},
+    ['entry_type', 'value'], 'A private individual only by a case investigator under a legal authorisation (403 otherwise).')
+S['WatchlistHit'] = obj({'id': T('uuid'), 'watchlist_id': T('uuid'), 'entry_id': T('uuid'), 'entry_type': T('text'), 'observation_id': T('uuid'),
+    'alert_id': NUL(T('uuid')), 'created_at': T('ts')}, ['id', 'watchlist_id', 'entry_id', 'observation_id'])
+op('get', '/intelligence/watchlists', 'listWatchlists', 'Watchlists', 'Intelligence', WATCH_R, lst=True, resp='Watchlist', source=S21)
+op('post', '/intelligence/watchlists', 'createWatchlist', 'Create a watchlist', 'Intelligence', DRILL, body='WatchlistCreate', resp='Watchlist', status='201', source=S21)
+op('patch', '/intelligence/watchlists/{watchlistId}', 'updateWatchlist', 'Change or retire a watchlist', 'Intelligence', DRILL, body='WatchlistUpdate',
+   resp='Watchlist', source=S21)
+op('get', '/intelligence/watchlists/{watchlistId}/entries', 'listWatchlistEntries', 'A watchlist\'s entries', 'Intelligence', WATCH_R, arr=True,
+   resp='WatchlistEntry', source=S21)
+op('post', '/intelligence/watchlists/{watchlistId}/entries', 'addWatchlistEntry', 'Add a topic, term, official account or (under authorisation) individual',
+   'Intelligence', DRILL, body='WatchlistEntryCreate', resp='WatchlistEntry', status='201', source=S21)
+op('post', '/intelligence/watchlist-entries/{entryId}/removal', 'removeWatchlistEntry', 'Remove an entry', 'Intelligence', DRILL, resp='WatchlistEntry',
+   source=S21, desc='Entries are removed, never edited; only a case investigator removes an individual.')
+op('get', '/intelligence/watchlists/{watchlistId}/hits', 'listWatchlistHits', 'Observations a watchlist matched', 'Intelligence', WATCH_R, lst=True,
+   resp='WatchlistHit', source=S21)
+S['IntelligenceFeature'] = obj({'feature': E('coordinated_activity', 'machine_translation'), 'enabled': T('bool', description='In effect now'),
+    'tenant_enabled': T('bool'), 'country_permits': NUL(T('bool')), 'environment': NUL(T('text')), 'changed_by': NUL(T('uuid')), 'changed_at': NUL(T('ts')),
+    'reason': NUL(T('text'))}, ['feature', 'enabled', 'tenant_enabled'])
+S['FeatureSet'] = obj({'enabled': T('bool'), 'reason': T('text', minLength=5, maxLength=1000)}, ['enabled', 'reason'])
+op('get', '/intelligence/features', 'listIntelligenceFeatures', 'Coordinated-activity detection and machine translation: on or off, and why', 'Intelligence',
+   FEAT_R, arr=True, resp='IntelligenceFeature', source=S21)
+op('put', '/intelligence/features/{featureCode}', 'setIntelligenceFeature', 'Switch a feature on or off for the tenant', 'Intelligence', ['tenant_owner'],
+   body='FeatureSet', resp='IntelligenceFeature', source=S21, errors=('400', '401', '403', '404', '429'),
+   desc='Both are off by default. Coordinated-activity detection is switched on only where the country\'s approved intelligence-law profile permits it (403 '
+        '`intelligence.not_permitted_in_country`); machine translation is refused where the national environment prohibits it. Audited.')
+S['AlertSnooze'] = obj({'until': NUL(T('ts', description='Within 30 days; null wakes the alert')), 'reason': T('text', minLength=5, maxLength=2000)}, ['until'])
+op('post', '/intelligence/alerts/{alertId}/snooze', 'snoozeAlert', 'Snooze (or wake) an alert', 'Intelligence', TRIAGE_R, body='AlertSnooze', resp='Alert',
+   source=S21, desc='An open or acknowledged alert only. A snoozed alert is not escalated.')
+S['AlertEscalationStep'] = obj({'id': T('uuid'), 'alert_id': T('uuid'), 'policy_id': T('uuid'), 'step_no': T('int'), 'schedule_id': T('uuid'),
+    'user_id': NUL(T('uuid')), 'notified_at': T('ts')}, ['id', 'alert_id', 'policy_id', 'step_no', 'schedule_id', 'notified_at'])
+op('get', '/intelligence/alerts/{alertId}/escalations', 'listAlertEscalations', 'Who was paged for an alert', 'Intelligence', TRIAGE_R + ['auditor'], arr=True,
+   resp='AlertEscalationStep', source=S21)
+S['OnCallSchedule'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'name': T('text'), 'time_zone': T('text', description='An IANA time zone, always stated'),
+    'status': E('active', 'retired'), 'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'on_call_now': NUL(T('uuid'))},
+    ['id', 'workspace_id', 'name', 'time_zone', 'status'])
+S['OnCallScheduleCreate'] = obj({'name': T('text', minLength=3, maxLength=200), 'time_zone': T('text', maxLength=64)}, ['name', 'time_zone'])
+S['OnCallShift'] = obj({'id': T('uuid'), 'schedule_id': T('uuid'), 'user_id': T('uuid'), 'starts_at': T('ts'), 'ends_at': T('ts'), 'created_by': NUL(T('uuid')),
+    'created_at': T('ts'), 'cancelled_by': NUL(T('uuid')), 'cancelled_at': NUL(T('ts'))}, ['id', 'schedule_id', 'user_id', 'starts_at', 'ends_at'])
+S['OnCallShiftCreate'] = obj({'user_id': T('uuid', description='An active member of the workspace who triages alerts'), 'starts_at': T('ts'), 'ends_at': T('ts')},
+    ['user_id', 'starts_at', 'ends_at'], 'At most 31 days, ending in the future.')
+S['EscalationPolicy'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'name': T('text'), 'min_severity': E(*SEVS),
+    'steps': {'type': 'array', 'items': obj({'after_minutes': T('int'), 'schedule_id': T('uuid')}, ['after_minutes', 'schedule_id'])},
+    'status': E('active', 'retired'), 'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'retired_by': NUL(T('uuid')), 'retired_at': NUL(T('ts'))},
+    ['id', 'workspace_id', 'name', 'min_severity', 'steps', 'status'])
+S['EscalationPolicyCreate'] = obj({'name': T('text', minLength=3, maxLength=200), 'min_severity': E(*SEVS),
+    'steps': {'type': 'array', 'minItems': 1, 'maxItems': 5, 'items': obj({'after_minutes': T('int', minimum=1, maximum=10080), 'schedule_id': T('uuid')},
+    ['after_minutes', 'schedule_id'])}}, ['name', 'min_severity', 'steps'],
+    'Each step waits longer than the one before. One active policy per workspace; a policy is never edited, only retired.')
+op('get', '/intelligence/on-call-schedules', 'listOnCallSchedules', 'On-call schedules', 'Intelligence', ONCALL_R, arr=True, resp='OnCallSchedule', source=S21)
+op('post', '/intelligence/on-call-schedules', 'createOnCallSchedule', 'Create an on-call schedule', 'Intelligence', PLAN, body='OnCallScheduleCreate',
+   resp='OnCallSchedule', status='201', source=S21)
+op('post', '/intelligence/on-call-schedules/{scheduleId}/retirement', 'retireOnCallSchedule', 'Retire a schedule', 'Intelligence', PLAN, body='RevokeRequest',
+   resp='OnCallSchedule', source=S21)
+op('get', '/intelligence/on-call-schedules/{scheduleId}/shifts', 'listOnCallShifts', 'A schedule\'s shifts', 'Intelligence', ONCALL_R, arr=True,
+   resp='OnCallShift', source=S21)
+op('post', '/intelligence/on-call-schedules/{scheduleId}/shifts', 'addOnCallShift', 'Plan a shift', 'Intelligence', PLAN, body='OnCallShiftCreate',
+   resp='OnCallShift', status='201', source=S21)
+op('post', '/intelligence/on-call-shifts/{shiftId}/cancellation', 'cancelOnCallShift', 'Cancel a shift', 'Intelligence', PLAN, resp='OnCallShift', source=S21)
+op('get', '/intelligence/escalation-policies', 'listEscalationPolicies', 'Escalation policies', 'Intelligence', ONCALL_R, arr=True, resp='EscalationPolicy',
+   source=S21)
+op('post', '/intelligence/escalation-policies', 'createEscalationPolicy', 'Create the workspace\'s escalation policy', 'Intelligence', PLAN,
+   body='EscalationPolicyCreate', resp='EscalationPolicy', status='201', source=S21,
+   desc='The worker pages the person on call for each step through the notifications service (`intelligence.alert.escalation_due`).')
+op('post', '/intelligence/escalation-policies/{policyId}/retirement', 'retireEscalationPolicy', 'Retire a policy', 'Intelligence', PLAN, body='RevokeRequest',
+   resp='EscalationPolicy', source=S21)
+S['ThreatRuleDryRun'] = obj({'match_kind': E('keywords', 'pattern'), 'keywords': {'type': 'array', 'items': T('text', minLength=1, maxLength=200), 'minItems': 1,
+    'maxItems': 50}, 'pattern': T('text', minLength=1, maxLength=200), 'max_credibility': T('int', minimum=1, maximum=6),
+    'min_sightings': T('int', minimum=1, default=1), 'window_minutes': T('int', minimum=5, maximum=43200, default=1440),
+    'days': T('int', minimum=1, maximum=30, default=30)}, ['match_kind'])
+S['ThreatRuleDryRunResult'] = obj({'days': T('int'), 'observations_scanned': T('int'), 'observations_matched': T('int'), 'alerts': T('int'),
+    'distinct_values': T('int'), 'capped': T('bool'), 'alert_times': {'type': 'array', 'items': T('ts')},
+    'alerts_by_day': {'type': 'array', 'items': obj({'day': T('date'), 'alerts': T('int')}, ['day', 'alerts'])}},
+    ['days', 'observations_scanned', 'observations_matched', 'alerts', 'alerts_by_day'])
+op('post', '/intelligence/threat-rules/dry-run', 'dryRunThreatRule', 'What a rule would have raised over the last 30 days', 'Intelligence', TD_RULES,
+   body='ThreatRuleDryRun', resp='ThreatRuleDryRunResult', source=S21,
+   desc='Reads topic-level observations without personal data; writes nothing but the audit.')
 # Compliance
 CO = ['compliance_officer']
 CR = ['compliance_officer', 'auditor']

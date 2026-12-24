@@ -10,6 +10,7 @@ import { PartnerExpiryRunner } from './global/partner-expiry.runner';
 import { CommercialLifecycleRunner } from './global/commercial-lifecycle.runner';
 import { OutboxRelay } from './events/relay';
 import { OperationsRunner } from './compliance/operations.runner';
+import { EnrichmentRunner } from './intelligence/enrichment.runner';
 import { createApp } from './app';
 import { staffVerifierConfig, TokenVerifier } from './auth/token-verifier';
 import { isControlPlane, loadConfig, platformEnabled } from './config/config';
@@ -70,6 +71,8 @@ async function main() {
   runner.start(config.AI_RUNNER_INTERVAL_MS);
   app.get(PublishingRunner).start(config.PUBLISHING_INTERVAL_MS);
   app.get(MonitoringRunner).start(config.MONITORING_INTERVAL_MS);
+  // Enrichment (M21): entities, duplicates, narratives, watchlists, saved-search alerts, translations, credibility and escalation.
+  app.get(EnrichmentRunner).start(config.ENRICHMENT_INTERVAL_MS);
   // Public-information collectors (M17): only where COLLECTORS_ENABLED and the workers have their login.
   app.get(CollectorService).start(config.COLLECTOR_INTERVAL_MS);
   app.get(DataExportRunner).start(config.DATA_EXPORT_INTERVAL_MS);

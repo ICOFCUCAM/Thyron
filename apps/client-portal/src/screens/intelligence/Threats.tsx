@@ -1,5 +1,5 @@
-import { Button, ConfirmAction, Form, RadioGroup, Select, StatusTag, Table, TextArea, TextField, useCursorPagination, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
-import { isApiError } from '@thyron/web-core';
+import { BarChart, Button, ConfirmAction, Form, lastDays, RadioGroup, Select, StatusTag, Table, TextArea, TextField, useCursorPagination, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
+import { isApiError, type components } from '@thyron/web-core';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { AccessNotice, AppLink, DataCard, Facts, Id, Loading, Page, ProblemNotice, useLabel } from '../../app/components.js';
@@ -185,6 +185,19 @@ function RuleForm({ onDone }: { onDone: () => void }) {
     max_credibility: 'cp-rule-cred', min_sightings: 'cp-rule-min', window_minutes: 'cp-rule-window', confidence: 'cp-rule-conf', severity: 'cp-rule-sev' };
   const errors = useFormErrors(act.error, ids);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const [dry, setDry] = useState<DryRunResult | null>(null);
+  const trial = useAction();
+  const trialErrors = useFormErrors(trial.error, ids);
+  async function tryIt() {
+    setDry(null);
+    await trial.run(async () => {
+      setDry(await api.post('/intelligence/threat-rules/dry-run', { body: {
+        match_kind: kind, ...(kind === 'keywords' ? { keywords: terms(f.keywords) } : { pattern: f.pattern }),
+        ...(f.max_credibility ? { max_credibility: Number(f.max_credibility) } : {}),
+        min_sightings: Number(f.min_sightings), window_minutes: Number(f.window_minutes), days: 30,
+      } }));
+    });
+  }
   async function submit() {
     if (await act.run(async () => {
       await api.post('/intelligence/threat-rules', { body: {
@@ -215,9 +228,33 @@ function RuleForm({ onDone }: { onDone: () => void }) {
         options={ALERT_SEVERITIES.map((s) => ({ value: s, label: label('alertSeverity', s) }))} />
       <div className="cp-row">
         <Button variant="primary" type="submit" loading={act.busy}>{t('app.intel.rules.draft')}</Button>
+        <Button variant="secondary" loading={trial.busy} onClick={() => void tryIt()}>{t('app.intel.rules.dryRun')}</Button>
         <Button onClick={onDone} disabled={act.busy}>{t('app.common.cancel')}</Button>
       </div>
+      {trial.error !== null && <ProblemNotice error={trial.error} title={t(trialErrors.summary.length ? 'app.intel.rules.dryRunInvalid' : 'app.intel.rules.dryRunFailed')} />}
+      {dry && <DryRunPanel result={dry} />}
     </Form>
+  );
+}
+
+type DryRunResult = components['schemas']['ThreatRuleDryRunResult'];
+
+/** What the draft would have raised over the last 30 days: counts, a chart by day with its table, and whether the scan was cut short. */
+function DryRunPanel({ result }: { result: DryRunResult }) {
+  const { t, fmt } = useI18n();
+  const today = fmt.dayKey(Date.now());
+  const days = lastDays(today, result.days);
+  const byDay = new Map(result.alerts_by_day.map((d) => [d.day, d.alerts]));
+  return (
+    <section className="cp-stack" aria-labelledby="cp-rule-dry">
+      <h4 id="cp-rule-dry">{t('app.intel.rules.dryRunTitle', { days: result.days })}</h4>
+      <p role="status">{t('app.intel.rules.dryRunSummary', { scanned: fmt.number(result.observations_scanned), matched: fmt.number(result.observations_matched), alerts: result.alerts })}</p>
+      {result.capped && <p className="cp-muted">{t('app.intel.rules.dryRunCapped')}</p>}
+      <BarChart title={t('app.intel.rules.dryRunChart')} categories={days} categoryKind="day" integer
+        series={[{ id: 'alerts', label: t('app.intel.rules.dryRunAlerts'), values: days.map((d) => byDay.get(d) ?? 0) }]}
+        tableCaption={t('app.intel.rules.dryRunChart')} />
+      <p className="cp-muted">{t('app.intel.rules.dryRunNote')}</p>
+    </section>
   );
 }
 

@@ -6,6 +6,7 @@ import { CurrentPrincipal, Roles } from '../auth/decorators';
 import type { Principal } from '../auth/principal';
 import { DbService, type DbContext } from '../db/db.service';
 import { envelope } from '../http/envelope';
+import { parseDateRange } from '../http/date-range';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
@@ -86,9 +87,11 @@ export class IncidentsController {
     const severity = q.severity === undefined ? null : String(q.severity);
     if (status !== null && !(STATUSES as readonly string[]).includes(status)) throw Problems.validation([{ field: '/status', message: 'is not a status' }]);
     if (severity !== null && !(SEVERITIES as readonly string[]).includes(severity)) throw Problems.validation([{ field: '/severity', message: 'is not a severity' }]);
+    const { from, to } = parseDateRange(q);
     const rows = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
       `SELECT ${INCIDENT} FROM intelligence.incidents i WHERE ($1::uuid IS NULL OR i.id > $1::uuid) AND ($2::text IS NULL OR i.status = $2)
-         AND ($3::text IS NULL OR i.severity = $3) ORDER BY i.id LIMIT $4`, [after, status, severity, limit + 1])).rows);
+         AND ($3::text IS NULL OR i.severity = $3) AND ($5::timestamptz IS NULL OR i.declared_at >= $5) AND ($6::timestamptz IS NULL OR i.declared_at < $6)
+       ORDER BY i.id LIMIT $4`, [after, status, severity, limit + 1, from, to])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
     return envelope(req, page, { nextCursor });
   }
