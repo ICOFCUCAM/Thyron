@@ -10,7 +10,7 @@ import { envelope } from '../http/envelope';
 import { ApiProblem } from '../http/problem';
 import { parseBody } from '../http/validation';
 import { ctxOf, one, uuidParam } from '../integrations/common';
-import { KeyRevokedError, KeyServiceUnavailableError } from './key-service';
+import { KeyRevokedError, KeyServiceUnavailableError, SimulatorKeyService } from './key-service';
 import { keyServiceNotConfigured, TENANT_KEYRING, type KeyMaterial, type TenantKeyring } from './keyring';
 
 /**
@@ -171,7 +171,9 @@ export class KeyProtectionController {
       } else if (op.operation === 'revoke') {
         await service.revoke(op.key_name);
       } else if (op.operation === 'restore') {
-        // The customer restored the key in the key service: every data key must unwrap again.
+        // The customer restored the key in the key service: every data key must unwrap again. (With the simulator's
+        // preset keys, development and test sites only, the simulator plays the customer and restores its backup first.)
+        if (service instanceof SimulatorKeyService) service.restoreFromCustomerBackup(op.key_name);
         for (const d of material?.data_keys ?? []) (await service.unwrap(op.key_name, d.wrapped_key)).fill(0);
       }
     } catch (e) {

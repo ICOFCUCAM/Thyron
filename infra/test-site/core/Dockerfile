@@ -37,6 +37,8 @@ COPY database/tests/fixtures/helpers.sql database/tests/fixtures/seed.sql /app/d
 COPY tests/e2e/fixtures/e2e-extra.sql /app/database/fixtures/e2e-extra.sql
 COPY tests/e2e/fixtures/agency-portal/seed.sql /app/database/fixtures/agency-portal.sql
 COPY tests/e2e/fixtures/staff/staff.sql /app/database/fixtures/staff.sql
+# The launch rehearsal's country XT (docs/pilot/rehearsal-country.md), loaded once per volume.
+COPY tests/rehearsal/fixtures/ /app/database/fixtures/rehearsal/
 COPY infra/test-site/core/start.sh /usr/local/bin/thyron-test-core
 # AI settings (M17) and THYRON's synthetic model, the stand-in that
 # THYRON_TEST_AI_PROVIDER=synthetic runs on the loopback interface (not a

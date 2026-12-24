@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MemoryVault } from '../../src/accounts/vault';
@@ -218,6 +218,49 @@ describe('Vault Transit adapter', () => {
   });
 });
 
+describe('the simulator on a hosted test site (preset keys and a state file)', () => {
+  let dir: string;
+  beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'thyron-keysim-')); });
+  afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
+
+  it('has the preset keys from the start, and keeps keys across a restart in a file only its owner reads', async () => {
+    const file = join(dir, 'state.json');
+    const a = new SimulatorKeyService({ presetKeys: ['xt-key'], stateFile: file });
+    expect(await a.health('xt-key')).toBe(true);
+    const dk = randomBytes(32);
+    const w = await a.wrap('xt-key', dk);
+    expect(await a.rotate('xt-key')).toBe(2);
+    const b = new SimulatorKeyService({ presetKeys: ['xt-key'], stateFile: file });
+    expect((await b.unwrap('xt-key', w.wrapped)).equals(dk)).toBe(true);
+    expect((await b.wrap('xt-key', dk)).kekVersion).toBe(2);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+  });
+
+  it('plays the customer for a preset key: a revocation keeps its backup, and a restore brings it back', async () => {
+    const file = join(dir, 'state.json');
+    const s = new SimulatorKeyService({ presetKeys: ['xt-key'], stateFile: file });
+    const dk = randomBytes(32);
+    const w = await s.wrap('xt-key', dk);
+    await s.revoke('xt-key');
+    await expect(s.unwrap('xt-key', w.wrapped)).rejects.toBeInstanceOf(KeyRevokedError);
+    // A restart while revoked: still revoked, and the preset is not created afresh.
+    const again = new SimulatorKeyService({ presetKeys: ['xt-key'], stateFile: file });
+    await expect(again.unwrap('xt-key', w.wrapped)).rejects.toBeInstanceOf(KeyRevokedError);
+    expect(again.restoreFromCustomerBackup('xt-key')).toBe(true);
+    expect((await again.unwrap('xt-key', w.wrapped)).equals(dk)).toBe(true);
+    expect(again.restoreFromCustomerBackup('xt-key')).toBe(false);
+  });
+
+  it('keeps no backup of a key the customer created itself (tests), so a revocation stays final', async () => {
+    const s = new SimulatorKeyService();
+    s.create('own-key');
+    const w = await s.wrap('own-key', randomBytes(32));
+    await s.revoke('own-key');
+    expect(s.restoreFromCustomerBackup('own-key')).toBe(false);
+    await expect(s.unwrap('own-key', w.wrapped)).rejects.toBeInstanceOf(KeyRevokedError);
+  });
+});
+
 describe('key service configuration', () => {
   const base = { DATABASE_URL: 'postgres://svc@db:5432/thyron', OIDC_ISSUER: 'https://id.test/', OIDC_AUDIENCE: 'thyron-api', OIDC_JWKS_URI: 'https://id.test/jwks' };
   it('has no key service by default', () => {
@@ -228,6 +271,13 @@ describe('key service configuration', () => {
     expect(() => loadConfig({ ...prod, KEY_SERVICE: 'simulator' })).toThrow(/KEY_SERVICE/);
     expect(() => loadConfig({ ...prod, KEY_SERVICE: 'vault_transit', KEY_SERVICE_ADDR: 'http://vault:8200', KEY_SERVICE_TOKEN: 't', KEY_SERVICE_TRANSIT_MOUNT: 'transit' }))
       .toThrow(/KEY_SERVICE_ADDR/);
+  });
+  it('takes preset keys and a state file for the simulator only, never in production', () => {
+    const sim = loadConfig({ ...base, KEY_SERVICE: 'simulator', KEY_SERVICE_SIMULATOR_KEYS: 'xt-key,other-key', KEY_SERVICE_SIMULATOR_STATE_FILE: '/var/lib/x/keys.json' });
+    expect(sim.KEY_SERVICE_SIMULATOR_KEYS).toEqual(['xt-key', 'other-key']);
+    expect(() => loadConfig({ ...base, KEY_SERVICE_SIMULATOR_KEYS: 'xt-key' })).toThrow(/KEY_SERVICE_SIMULATOR_KEYS/);
+    expect(() => loadConfig({ ...base, KEY_SERVICE: 'simulator', KEY_SERVICE_SIMULATOR_STATE_FILE: 'relative.json' })).toThrow(/KEY_SERVICE_SIMULATOR_STATE_FILE/);
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production', KEY_SERVICE: 'simulator', KEY_SERVICE_SIMULATOR_KEYS: 'xt-key' })).toThrow(/KEY_SERVICE_SIMULATOR_KEYS/);
   });
   it('needs the address, token and mount for Vault Transit', () => {
     expect(() => loadConfig({ ...base, KEY_SERVICE: 'vault_transit' })).toThrow(/KEY_SERVICE_ADDR/);

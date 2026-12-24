@@ -21,6 +21,17 @@
 #   THYRON_TEST_ADMIN_URL   staff console origin
 #   PORT                    API port (default 8080)
 #   THYRON_TEST_AI_*        AI, off by default (M17): see ai-settings.sh and the README
+#   THYRON_TEST_KEY_SERVICE none (default) or simulator: customer-managed keys on the
+#                           in-process key simulator (never production), with the customer
+#                           keys of THYRON_TEST_KEY_SIMULATOR_KEYS (default xt-rehearsal-kek)
+#                           kept on the volume across restarts
+#   THYRON_TEST_STATUS_PAGE_URL  unset (default): no status page. An https address: the
+#                           status page's public routes (/api/v1/status/*) are served, with a
+#                           link key generated on the volume (no e-mail provider: no e-mails)
+#
+# Rehearsal fixtures (tests/rehearsal/fixtures/*.sql, the rehearsal country XT) are
+# loaded once per volume, on the first start and on the first start after they were
+# added to an existing site, each recorded in public.thyron_test_fixtures.
 set -eu
 
 DATA=/var/lib/thyron-test
@@ -37,6 +48,10 @@ for v in THYRON_TEST_ID_URL THYRON_TEST_CLIENT_URL THYRON_TEST_AGENCY_URL THYRON
   case "$val" in https://*) ;; *) [ "${THYRON_TEST_ALLOW_HTTP:-}" = 1 ] || fail "$v must use https" ;; esac
 done
 ID="${THYRON_TEST_ID_URL%/}"
+KEY_SVC="${THYRON_TEST_KEY_SERVICE:-none}"
+case "$KEY_SVC" in none|simulator) ;; *) fail "THYRON_TEST_KEY_SERVICE must be none or simulator" ;; esac
+STATUS_URL="${THYRON_TEST_STATUS_PAGE_URL:-}"
+case "$STATUS_URL" in ''|https://*) ;; *) fail "THYRON_TEST_STATUS_PAGE_URL must use https" ;; esac
 
 # AI (M17): read first, so that the key leaves this script's environment before
 # anything is started; only core-api is given it, and it is never printed.
@@ -160,6 +175,19 @@ ALTER ROLE thyron_site_staff PASSWORD '$staff';
 EOF
 fi
 
+# Rehearsal fixtures (the rehearsal country XT, docs/pilot/rehearsal-country.md): each loaded
+# once, also on a site set up before they existed, and recorded. Each file is idempotent itself.
+psql_db "$DB" -c "CREATE TABLE IF NOT EXISTS public.thyron_test_fixtures (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+for f in /app/database/fixtures/rehearsal/*.sql; do
+  [ -e "$f" ] || continue
+  n="rehearsal/$(basename "$f")"
+  if ! psql_db "$DB" -tA -c "SELECT 1 FROM public.thyron_test_fixtures WHERE name = '$n'" | grep -q 1; then
+    echo "fixture  $n"
+    psql_db "$DB" -f "$f" >/dev/null
+    psql_db "$DB" -c "INSERT INTO public.thyron_test_fixtures (name) VALUES ('$n')"
+  fi
+done
+
 # The scheduled checks' and the relay's own logins, also on a site set up before them: the
 # partner-expiry check (M16, migration 0032), the contract-lifecycle check (M18, 0035) and the
 # outbox relay (M18, 0038), each a member of its one database role only.
@@ -197,6 +225,16 @@ if [ "$AI_SET_SYNTHETIC" = 1 ]; then
   synthetic=$!
 fi
 AI_SET_SECRET=
+# Customer-managed keys on the simulator (test site only; core-api refuses it in production).
+if [ "$KEY_SVC" = simulator ]; then
+  set -- "$@" KEY_SERVICE=simulator KEY_SERVICE_SIMULATOR_KEYS="${THYRON_TEST_KEY_SIMULATOR_KEYS:-xt-rehearsal-kek}" \
+    KEY_SERVICE_SIMULATOR_STATE_FILE="$SECRETS/key-simulator.json"
+fi
+# The status page's public routes, with a link key kept on the volume (given to core-api only).
+if [ -n "$STATUS_URL" ]; then
+  [ -s "$SECRETS/status-link" ] || (umask 077; node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64url'))" > "$SECRETS/status-link")
+  set -- "$@" STATUS_PAGE_ENABLED=true STATUS_PAGE_URL="$STATUS_URL" STATUS_LINK_SECRET="$(cat "$SECRETS/status-link")"
+fi
 
 cd /app/services/core-api
 env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent \

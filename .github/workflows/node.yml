@@ -62,6 +62,11 @@ jobs:
           npx tsc -p infra/efficiency/tsconfig.json && node --test infra/efficiency/test/*.test.ts
           bash -n infra/efficiency/run.sh && sh -n infra/efficiency/setup.sh infra/efficiency/rehearse.sh
           EFF_PG_PASSWORD=x EFF_WORKER_PASSWORD=x docker compose -f infra/efficiency/compose.yaml config -q
+      - name: Launch rehearsal of the country XT (tests/rehearsal) - the runner's pure parts and the files' consistency
+        run: |
+          node --test tests/rehearsal/test/*.test.mjs
+          python3 -I tests/rehearsal/test/test_personas.py
+          node tests/rehearsal/run.mjs --list > /dev/null
       - name: Production rehearsal harness (tools/rehearsal) - type check, tests, and a run against a local stack
         # Exit 3 is "incomplete": nothing failed, and the steps whose infrastructure is not built yet
         # (control-plane failover, tenant exit) and the load step (no k6 here) are not available.

@@ -12,6 +12,7 @@
 !tests/e2e/fixtures/e2e-extra.sql
 !tests/e2e/fixtures/agency-portal/seed.sql
 !tests/e2e/fixtures/staff/staff.sql
+!tests/rehearsal/fixtures/
 !infra/test-site/core/start.sh
 !infra/test-site/core/ai-settings.sh
 !tools/synthetic-model/synthetic-model.ts

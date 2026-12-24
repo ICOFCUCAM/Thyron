@@ -56,6 +56,7 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 
 ## 6. Release
 
+- [ ] 6.0 The launch rehearsal in the invented country XT passed its gate on the test site ([rehearsal-country.md §3](rehearsal-country.md#3-the-gate)) before Uganda's staging starts. **Eng.** Evidence: `docs/pilot/rehearsal-results/<date>.md` and the manual items' evidence.
 - [ ] 6.1 Release scope placed at `release-evidence/<release>/scope.json`, from [`scope-ug.example.json`](../../tools/release-gates/templates/scope-ug.example.json) (Uganda alone) or with further countries, platforms per country from the country files. **Eng.**
 - [ ] 6.2 `python3 -I tools/release-gates/release_gates.py --release <version> --scope release-evidence/<version>/scope.json --run all` reports **ready**: every gate passed for `UG`, none with missing evidence. Release-wide evidence (G-01, G-03 including the external penetration test, G-07, G-08) is shared with any other launch jurisdiction. **Eng.** Evidence: `report/release-readiness.json` and `.md`; **gate G-12**.
 - [ ] 6.3 Report and evidence in the signed release bundle; `bundle verify` passes ([`packages/release-tools`](../../packages/release-tools/README.md)). **Eng.**

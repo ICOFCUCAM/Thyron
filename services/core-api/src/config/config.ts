@@ -122,6 +122,14 @@ const schema = z.object({
   KEY_SERVICE_ADDR: z.string().url().optional(),
   KEY_SERVICE_TOKEN: z.string().min(1).optional(),
   KEY_SERVICE_TRANSIT_MOUNT: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/).optional(),
+  /**
+   * The simulator only (development, tests and the hosted test site; refused
+   * in production): customer keys that exist from the start (comma-separated
+   * names), for which the simulator also keeps the customer's backup, and a
+   * file in which it keeps its keys across restarts.
+   */
+  KEY_SERVICE_SIMULATOR_KEYS: commaList(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{2,127}$/, 'must be key names, comma-separated'), 20).optional(),
+  KEY_SERVICE_SIMULATOR_STATE_FILE: z.string().regex(/^\/[^\0]{1,4000}$/, 'must be an absolute path').optional(),
   // How long an unwrapped data key stays in memory: a revocation made in the customer's key service takes effect within this time.
   KEY_CACHE_TTL_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
   // How often the key service's reachability is checked (THY-MON-62); 0 disables the check.
@@ -594,6 +602,9 @@ const schema = z.object({
   if (c.THYRON_PLANE !== 'control' && c.CONTROL_PLANE_REGIONS.length > 0) {
     ctx.addIssue({ code: 'custom', path: ['CONTROL_PLANE_REGIONS'], message: 'only the control plane runs in several regions; a data plane stays in its own region' });
   }
+  for (const k of ['KEY_SERVICE_SIMULATOR_KEYS', 'KEY_SERVICE_SIMULATOR_STATE_FILE'] as const) {
+    if (c[k] !== undefined && c.KEY_SERVICE !== 'simulator') ctx.addIssue({ code: 'custom', path: [k], message: 'only for the simulator key service' });
+  }
   if (c.KEY_SERVICE === 'vault_transit') {
     for (const k of ['KEY_SERVICE_ADDR', 'KEY_SERVICE_TOKEN', 'KEY_SERVICE_TRANSIT_MOUNT'] as const) {
       if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the vault_transit key service' });
@@ -727,6 +738,9 @@ const schema = z.object({
   if (c.NODE_ENV === 'production') {
     if (c.CREDENTIAL_VAULT !== 'kv') ctx.addIssue({ code: 'custom', path: ['CREDENTIAL_VAULT'], message: 'must be kv in production' });
     if (c.KEY_SERVICE === 'simulator') ctx.addIssue({ code: 'custom', path: ['KEY_SERVICE'], message: 'the simulator is for development and tests only, never production' });
+    for (const k of ['KEY_SERVICE_SIMULATOR_KEYS', 'KEY_SERVICE_SIMULATOR_STATE_FILE'] as const) {
+      if (c[k] !== undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'is for development and tests only, never production' });
+    }
     if (c.KEY_SERVICE_ADDR !== undefined && !c.KEY_SERVICE_ADDR.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['KEY_SERVICE_ADDR'], message: 'must use https in production' });
     if (c.VAULT_ADDR !== undefined && !c.VAULT_ADDR.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['VAULT_ADDR'], message: 'must use https in production' });
     for (const k of ['PLATFORM_OIDC_ISSUER', 'PLATFORM_OIDC_JWKS_URI'] as const) {

@@ -1,0 +1,26 @@
+{
+  "format": "thyron.rehearsal-personas/1",
+  "note": "Synthetic people of the rehearsal country XT (Rehearsal Republic). Each subject is the person's Keycloak user id and the external identity in identity.users or global.platform_operators (tests/rehearsal/fixtures/xt.sql). No password is kept here: tests/rehearsal/personas.py generates them into a file outside the repository.",
+  "tenant_id": "a7e50000-0000-4000-8000-000000000000",
+  "workspace_id": "a7e50000-0000-4000-8000-00000000a001",
+  "customers": [
+    { "key": "owner",        "username": "xt-owner",        "subject": "17e50000-0000-4000-8000-000000000001", "role": "tenant_owner",         "workspace": false, "name": "Rehearsal Owner",        "locale": "en" },
+    { "key": "clientadmin",  "username": "xt-clientadmin",  "subject": "17e50000-0000-4000-8000-000000000002", "role": "client_admin",         "workspace": true,  "name": "Rehearsal Admin",        "locale": "en" },
+    { "key": "analyst",      "username": "xt-analyst",      "subject": "17e50000-0000-4000-8000-000000000003", "role": "analyst",              "workspace": true,  "name": "Rehearsal Analyst",      "locale": "ar" },
+    { "key": "investigator", "username": "xt-investigator", "subject": "17e50000-0000-4000-8000-000000000004", "role": "case_investigator",    "workspace": true,  "name": "Rehearsal Investigator", "locale": "en" },
+    { "key": "custodian",    "username": "xt-custodian",    "subject": "17e50000-0000-4000-8000-000000000005", "role": "evidence_custodian",   "workspace": true,  "name": "Rehearsal Custodian",    "locale": "fr" },
+    { "key": "coordinator",  "username": "xt-coordinator",  "subject": "17e50000-0000-4000-8000-000000000006", "role": "incident_coordinator", "workspace": true,  "name": "Rehearsal Coordinator",  "locale": "en" },
+    { "key": "editor",       "username": "xt-editor",       "subject": "17e50000-0000-4000-8000-000000000007", "role": "content_creator",      "workspace": true,  "name": "Rehearsal Editor",       "locale": "fr" },
+    { "key": "approver",     "username": "xt-approver",     "subject": "17e50000-0000-4000-8000-000000000008", "role": "editorial_manager",    "workspace": true,  "name": "Rehearsal Approver",     "locale": "en" },
+    { "key": "publisher",    "username": "xt-publisher",    "subject": "17e50000-0000-4000-8000-000000000009", "role": "publishing_operator",  "workspace": true,  "name": "Rehearsal Publisher",    "locale": "en" },
+    { "key": "billing",      "username": "xt-billing",      "subject": "17e50000-0000-4000-8000-00000000000a", "role": "contract_manager",     "workspace": false, "name": "Rehearsal Billing",      "locale": "en" },
+    { "key": "compliance",   "username": "xt-compliance",   "subject": "17e50000-0000-4000-8000-00000000000b", "role": "compliance_officer",   "workspace": false, "name": "Rehearsal Compliance",   "locale": "fr" },
+    { "key": "auditor",      "username": "xt-auditor",      "subject": "17e50000-0000-4000-8000-00000000000c", "role": "auditor",              "workspace": false, "name": "Rehearsal Auditor",      "locale": "ar" }
+  ],
+  "staff": [
+    { "key": "super_a",      "username": "xt-super-a",      "subject": "97e50000-0000-4000-8000-000000000001", "role": "platform_super_admin", "name": "Rehearsal Super Administrator A" },
+    { "key": "super_b",      "username": "xt-super-b",      "subject": "97e50000-0000-4000-8000-000000000002", "role": "platform_super_admin", "name": "Rehearsal Super Administrator B" },
+    { "key": "commercial_a", "username": "xt-commercial-a", "subject": "97e50000-0000-4000-8000-000000000003", "role": "commercial_admin",     "name": "Rehearsal Commercial Administrator A" },
+    { "key": "commercial_b", "username": "xt-commercial-b", "subject": "97e50000-0000-4000-8000-000000000004", "role": "commercial_admin",     "name": "Rehearsal Commercial Administrator B" }
+  ]
+}

@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
 /**
  * The key service behind customer-managed keys (M22, migration 0060;
@@ -148,12 +149,50 @@ export class VaultTransitKeyService implements KeyService {
  * For tests and development only (start-up refuses it in production): keys
  * held in memory, AES-256-GCM, versions like a real key service, revocation
  * that deletes the key and a restore from a backup the customer kept.
+ *
+ * A hosted test site may also give it (KEY_SERVICE_SIMULATOR_KEYS,
+ * KEY_SERVICE_SIMULATOR_STATE_FILE; both refused in production):
+ *  - customer keys that exist from the start, as if the customer had created
+ *    them in its own key service, so that a rehearsal can enable one through
+ *    the API. For these the simulator also plays the customer's side: a
+ *    revocation keeps the customer's own backup, and an approved restore
+ *    restores the key from it first (restoreFromCustomerBackup);
+ *  - a file (mode 0600) where the keys and those backups are kept, so that a
+ *    restart does not make a customer's data unreadable.
  */
 export class SimulatorKeyService implements KeyService {
   readonly kind = 'simulator';
   private readonly keys = new Map<string, Buffer[]>();
+  private readonly customerBackups = new Map<string, Buffer[]>();
+  private readonly preset: ReadonlySet<string>;
   /** Test helper: make the key service unreachable. */
   unreachable = false;
+
+  constructor(opts: { presetKeys?: readonly string[]; stateFile?: string } = {}) {
+    this.preset = new Set(opts.presetKeys ?? []);
+    this.stateFile = opts.stateFile ?? null;
+    if (this.stateFile && existsSync(this.stateFile)) {
+      const st = JSON.parse(readFileSync(this.stateFile, 'utf8')) as { keys?: Record<string, string[]>; backups?: Record<string, string[]> };
+      for (const [n, v] of Object.entries(st.keys ?? {})) this.keys.set(n, v.map((k) => Buffer.from(k, 'base64')));
+      for (const [n, v] of Object.entries(st.backups ?? {})) this.customerBackups.set(n, v.map((k) => Buffer.from(k, 'base64')));
+    }
+    let added = false;
+    for (const n of this.preset) {
+      checkName(n);
+      if (!this.keys.has(n) && !this.customerBackups.has(n)) { this.keys.set(n, [randomBytes(32)]); added = true; }
+    }
+    if (added) this.save();
+  }
+  private readonly stateFile: string | null;
+
+  private save() {
+    if (!this.stateFile) return;
+    const enc = (m: Map<string, Buffer[]>) => Object.fromEntries([...m].map(([n, v]) => [n, v.map((k) => k.toString('base64'))]));
+    const tmp = `${this.stateFile}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ keys: enc(this.keys), backups: enc(this.customerBackups) }), { mode: 0o600 });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, this.stateFile);
+  }
 
   private versions(name: string): Buffer[] {
     checkName(name);
@@ -166,7 +205,7 @@ export class SimulatorKeyService implements KeyService {
   /** Creates the customer's key (in a real key service, the customer does this). */
   create(name: string) {
     checkName(name);
-    if (!this.keys.has(name)) this.keys.set(name, [randomBytes(32)]);
+    if (!this.keys.has(name)) { this.keys.set(name, [randomBytes(32)]); this.save(); }
   }
   /** The customer's own backup of every version (what they keep to be able to restore). */
   backup(name: string): string {
@@ -176,6 +215,21 @@ export class SimulatorKeyService implements KeyService {
   restore(name: string, backup: string) {
     checkName(name);
     this.keys.set(name, (JSON.parse(Buffer.from(backup, 'base64').toString()) as string[]).map((k) => Buffer.from(k, 'base64')));
+    this.save();
+  }
+  /**
+   * The simulated customer restores one of the preset keys from the backup it
+   * kept when the key was revoked. False when there is none (not a preset
+   * key, or never revoked): then the key stays as it is.
+   */
+  restoreFromCustomerBackup(name: string): boolean {
+    checkName(name);
+    const b = this.customerBackups.get(name);
+    if (!b || this.keys.has(name)) return false;
+    this.keys.set(name, b);
+    this.customerBackups.delete(name);
+    this.save();
+    return true;
   }
 
   private enc(key: Buffer, plain: Buffer): string {
@@ -209,6 +263,7 @@ export class SimulatorKeyService implements KeyService {
   async rotate(name: string) {
     const v = this.versions(name);
     v.push(randomBytes(32));
+    this.save();
     return v.length;
   }
   async rewrap(name: string, wrapped: string) {
@@ -217,7 +272,10 @@ export class SimulatorKeyService implements KeyService {
   async revoke(name: string) {
     checkName(name);
     if (this.unreachable) throw new KeyServiceUnavailableError();
+    const v = this.keys.get(name);
+    if (v && this.preset.has(name)) this.customerBackups.set(name, v);
     this.keys.delete(name);
+    this.save();
   }
   async health(name?: string) {
     if (this.unreachable) return false;

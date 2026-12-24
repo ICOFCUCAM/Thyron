@@ -333,7 +333,7 @@ function emailFromConfig(c: AppConfig): EmailAdapter | null {
 /** The key service KEY_SERVICE names; none by default (customer-managed keys then cannot be enabled). */
 function keyServiceFromConfig(c: AppConfig): KeyService | null {
   if (c.KEY_SERVICE === 'vault_transit') return new VaultTransitKeyService(c.KEY_SERVICE_ADDR!, c.KEY_SERVICE_TOKEN!, c.KEY_SERVICE_TRANSIT_MOUNT!);
-  if (c.KEY_SERVICE === 'simulator') return new SimulatorKeyService();
+  if (c.KEY_SERVICE === 'simulator') return new SimulatorKeyService({ presetKeys: c.KEY_SERVICE_SIMULATOR_KEYS, stateFile: c.KEY_SERVICE_SIMULATOR_STATE_FILE });
   return null;
 }
 

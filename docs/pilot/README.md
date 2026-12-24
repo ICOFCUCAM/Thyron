@@ -14,6 +14,7 @@ The first launch country is chosen by the owner: currently Uganda ([17 D-32](../
 | [Uganda launch checklist](launch-ug.md) | Every step from the owner's choice of Uganda (D-32) to go-live, each with its evidence |
 | [Pilot plan for Uganda](pilot-plan-ug.md) | This plan applied to Uganda, with blanks for the pilot customer not yet named |
 | [Ghana launch checklist](launch-gh.md) | Every step from the owner's decision to go-live in Ghana (M14 candidate), each with its evidence |
+| [Launch rehearsal: the country XT](rehearsal-country.md) | The whole customer path rehearsed on the test site in an invented country (XT), item by item, with its automated runner and the gate before Uganda's staging |
 | [Production rehearsal: infrastructure](production-rehearsal-infrastructure.md) | M16: the control plane in its regions with a failover, the first country's data plane, the edge and worker autoscaling, each with its evidence |
 | [`tools/pilot/`](../../tools/pilot/README.md) | The provisioning tool, the country files and example pilot definitions |
 

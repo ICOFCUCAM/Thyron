@@ -1,0 +1,25 @@
+{
+  "$comment": "The rehearsal country XT (Rehearsal Republic, docs/pilot/rehearsal-country.md): a stated reduced volume for the launch rehearsal on the test site's scale, not a capacity plan. XT is a user-assigned ISO 3166 code: it names no country. A run with this profile is checked with gate.py --rehearsal and can never pass G2; launch readiness needs the launching environment's own profile at SCALE=1 in staging.",
+  "national_environment": "XT",
+  "description": "Rehearsal Republic national environment, rehearsal volume (one small customer organisation)",
+  "projection_source": "rehearsal statement (docs/pilot/rehearsal-country.md, item OPS-02): about a tenth of the local reduced run, sized for the shared test site",
+  "projection_date": "2026-12-24",
+  "languages": ["en", "fr", "ar"],
+  "peak": {
+    "sign_ins_per_minute": 12,
+    "dashboard_views_per_minute": 60,
+    "searches_per_minute": 30,
+    "concurrent_live_streams": 5,
+    "co_edit_updates_per_minute": 24,
+    "publishing_requests_per_minute": 6
+  },
+  "data": {
+    "observations_per_day": 2000,
+    "retention_days": 30,
+    "accounts": 100
+  },
+  "run": {
+    "ramp_minutes": 1,
+    "steady_minutes": 3
+  }
+}

@@ -36,7 +36,12 @@ Core (`core/start.sh`):
 | `THYRON_TEST_ID_URL` | `https://thyron-id.deploypro.us` |
 | `THYRON_TEST_CLIENT_URL`, `THYRON_TEST_AGENCY_URL`, `THYRON_TEST_ADMIN_URL` | `https://thyron-client.deploypro.us`, … (allowed to call the API) |
 
+| `THYRON_TEST_KEY_SERVICE` | `none` (the default) or `simulator`: customer-managed keys on core-api's in-process key simulator (refused in production), for the rehearsal's key items |
+| `THYRON_TEST_KEY_SIMULATOR_KEYS` | the simulator's customer keys, comma-separated (default `xt-rehearsal-kek`); kept on the volume across restarts |
+| `THYRON_TEST_STATUS_PAGE_URL` | unset (the default): no status page. An `https` address (where the status app would be): core-api serves the status page's public routes, with a link key generated on the volume; no e-mail provider, so subscriptions send nothing |
+
 AI is off unless switched on (M17): see [Switching AI on](#switching-ai-on).
+The rehearsal country XT is loaded by itself: see [The rehearsal country XT](#the-rehearsal-country-xt).
 
 Sign-in (`id/Dockerfile`):
 
@@ -124,6 +129,33 @@ First sign-in: the temporary password (`THYRON_TEST_INITIAL_PASSWORD`), then an
 authenticator app (scan the code) and a new password. The applications then ask once
 to "sign in again with your second factor": Keycloak does not count setting up the
 authenticator as using it. Every later sign-in is password and one-time code.
+
+## The rehearsal country XT
+
+The launch rehearsal ([docs/pilot/rehearsal-country.md](../../docs/pilot/rehearsal-country.md))
+runs in an invented country, Rehearsal Republic (XT), with its own environment, rules,
+customer and people: [`tests/rehearsal/fixtures/xt.sql`](../../tests/rehearsal/fixtures/xt.sql).
+
+- **Loading.** The core image carries every file of `tests/rehearsal/fixtures/` in
+  `/app/database/fixtures/rehearsal/`. At every start, after the migrations (and on a
+  fresh volume after the shared fixtures), `core/start.sh` loads each file it has not
+  loaded yet and records it in `public.thyron_test_fixtures`, as it records migrations
+  in `public.thyron_test_migrations`. So a site set up before the fixture existed gets
+  it at its next start, and no file is loaded twice; each file is idempotent besides.
+  Redeploying the core service is all it takes.
+- **People.** The test site's Keycloak imports its realms once, so the personas are not
+  in the realm files: after deploying, run
+  `python3 -I tests/rehearsal/personas.py --id-url <id> --admin-user <admin>
+  --admin-password-file <file> --out <credentials file>` (both files outside the
+  repository). It creates the 12 customer and 4 staff personas with their fixed
+  subjects, or brings them in line; passwords are generated into the credentials file
+  and never printed. The sign-in service needs no rebuild.
+- **Switches.** For the key items, start core with `THYRON_TEST_KEY_SERVICE=simulator`;
+  for the AI items, `THYRON_TEST_AI_PROVIDER=synthetic`; for the public status feed,
+  `THYRON_TEST_STATUS_PAGE_URL`. Without them the matching items are skipped with the reason.
+- **Running.** `node tests/rehearsal/run.mjs --api <core> --id <id> --client-url <client>
+  --admin-url <staff console> --credentials <credentials file>`
+  ([tests/rehearsal/README.md](../../tests/rehearsal/README.md)).
 
 ## How it is put together
 
