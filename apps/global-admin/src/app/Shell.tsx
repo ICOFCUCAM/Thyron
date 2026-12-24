@@ -25,9 +25,13 @@ export function navigationFor(role: StaffRole): NavEntry[] {
   const operations: NavEntry = { href: '/operations', labelKey: 'ga.nav.operations', match: /^\/operations/, icon: 'operations', shortcut: 'h', group: 'operations' };
   const controls: NavEntry = { href: '/controls', labelKey: 'ga.nav.controls', match: /^\/controls/, icon: 'controls', shortcut: 'k', group: 'operations' };
   const ai: NavEntry = { href: '/ai', labelKey: 'ga.nav.ai', match: /^\/ai(\/|$)/, icon: 'ai', shortcut: 'i', group: 'operations' };
+  // M22: reliability, support tickets and the status page.
+  const reliability: NavEntry = { href: '/reliability', labelKey: 'ga.nav.reliability', match: /^\/reliability/, icon: 'analytics', shortcut: 'y', group: 'operations' };
+  const support: NavEntry = { href: '/support', labelKey: 'ga.nav.supportTickets', match: /^\/support(\/|$)/, icon: 'inbox', shortcut: 'u', group: 'operations' };
+  const statusPage: NavEntry = { href: '/status-page', labelKey: 'ga.nav.statusPage', match: /^\/status-page/, icon: 'incidents', shortcut: 'b', group: 'operations' };
   switch (role) {
-    case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers, identityProviders, operations, controls, ai];
-    case 'platform_operator': return [overview, countries, registries, tenants, partners, identityProviders, operations, controls, ai];
+    case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers, identityProviders, operations, controls, ai, reliability, support, statusPage];
+    case 'platform_operator': return [overview, countries, registries, tenants, partners, identityProviders, operations, controls, ai, reliability, support, statusPage];
     case 'national_admin': return [overview, countries, partners];
     case 'commercial_admin': return [overview, tenants, finance, catalogue, registrations, renewals, approvers, partners];
   }

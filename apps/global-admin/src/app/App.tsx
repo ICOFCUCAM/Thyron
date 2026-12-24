@@ -20,6 +20,9 @@ import { RegistrationPage, Registrations } from '../pages/Registrations.js';
 import { Renewals } from '../pages/Renewals.js';
 import { SupportArrangementPage, SupportArrangements } from '../pages/SupportArrangements.js';
 import { Registries } from '../pages/Registries.js';
+import { Reliability } from '../pages/Reliability.js';
+import { StatusIncidentPage, StatusPageAdmin } from '../pages/StatusPage.js';
+import { Support, SupportTicketPage } from '../pages/Support.js';
 import { ContractPage } from '../pages/tenant/ContractLifecycle.js';
 import { TenantPage, Tenants } from '../pages/Tenants.js';
 import { detectAccess, type Access } from './access.js';
@@ -170,6 +173,11 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/operations" element={<Operations />} />
               <Route path="/controls" element={<Controls />} />
               <Route path="/ai" element={<AiControls />} />
+              <Route path="/reliability" element={<Reliability />} />
+              <Route path="/support" element={<Support />} />
+              <Route path="/support/:ticketId" element={<SupportTicketPage />} />
+              <Route path="/status-page" element={<StatusPageAdmin />} />
+              <Route path="/status-page/:incidentId" element={<StatusIncidentPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </ErrorBoundary>

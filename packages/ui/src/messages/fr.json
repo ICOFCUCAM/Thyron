@@ -388,5 +388,13 @@
   "ui.status.answered": "Répondu",
   "ui.status.assigned": "Attribué",
   "ui.status.new": "Nouveau",
-  "ui.status.processing": "En traitement"
+  "ui.status.processing": "En traitement",
+  "ui.status.aborted": "Interrompu",
+  "ui.status.operational": "Opérationnel",
+  "ui.status.outage": "Panne",
+  "ui.status.unknown": "Inconnu",
+  "ui.status.pending_customer": "En attente du client",
+  "ui.status.identified": "Identifié",
+  "ui.status.monitoring": "Sous surveillance",
+  "ui.status.placeholder": "Provisoire"
 }

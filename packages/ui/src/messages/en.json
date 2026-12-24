@@ -388,5 +388,13 @@
   "ui.status.answered": "Answered",
   "ui.status.assigned": "Assigned",
   "ui.status.new": "New",
-  "ui.status.processing": "Processing"
+  "ui.status.processing": "Processing",
+  "ui.status.aborted": "Aborted",
+  "ui.status.operational": "Operational",
+  "ui.status.outage": "Outage",
+  "ui.status.unknown": "Unknown",
+  "ui.status.pending_customer": "Waiting for the customer",
+  "ui.status.identified": "Identified",
+  "ui.status.monitoring": "Monitoring",
+  "ui.status.placeholder": "Placeholder"
 }

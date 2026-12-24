@@ -99,3 +99,8 @@
 /* Operations (M18) */
 .ga-pre { overflow-x: auto; max-block-size: 24rem; padding: var(--thy-space-3); background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1); }
 .ga-notice { display: grid; gap: var(--thy-space-2); padding: var(--thy-space-3); border-inline-start: 4px solid var(--thy-color-accent); background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1); margin-block: var(--thy-space-3); }
+
+/* Reliability, support tickets and the status page (M22) */
+.ga-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--thy-space-3); }
+.ga-timeline > li { border-inline-start: 3px solid var(--thy-color-border-subtle); padding-inline-start: var(--thy-space-3); }
+.ga-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--thy-space-1) 0 0; }
