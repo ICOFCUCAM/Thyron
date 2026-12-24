@@ -9,6 +9,7 @@ import { DataExportRunner } from './portability/export.runner';
 import { PartnerExpiryRunner } from './global/partner-expiry.runner';
 import { CommercialLifecycleRunner } from './global/commercial-lifecycle.runner';
 import { OutboxRelay } from './events/relay';
+import { CaseWebhookRunner } from './intelligence/case-webhooks';
 import { OperationsRunner } from './compliance/operations.runner';
 import { createApp } from './app';
 import { staffVerifierConfig, TokenVerifier } from './auth/token-verifier';
@@ -74,6 +75,8 @@ async function main() {
   app.get(CollectorService).start(config.COLLECTOR_INTERVAL_MS);
   app.get(DataExportRunner).start(config.DATA_EXPORT_INTERVAL_MS);
   app.get(TenantDeletionRunner).start(config.TENANT_DELETION_INTERVAL_MS);
+  // Signed case-event webhooks to customers' systems (M21): only where CASE_WEBHOOKS_ENABLED.
+  app.get(CaseWebhookRunner).start(config.CASE_WEBHOOKS_INTERVAL_MS);
   const relay = app.get(OutboxRelay);
   relay.start(config.RELAY_INTERVAL_MS);
   const operations = app.get(OperationsRunner);

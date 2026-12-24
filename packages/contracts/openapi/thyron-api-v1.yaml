@@ -9913,6 +9913,7 @@ paths:
       - content_creator
       - analyst
       - case_investigator
+      - evidence_custodian
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -9965,6 +9966,7 @@ paths:
       - content_creator
       - analyst
       - case_investigator
+      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M6, specification 03)
@@ -9997,6 +9999,13 @@ paths:
           type: string
           format: uuid
         description: Tasks on one content item, sub-tasks included
+      - name: case_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: The AI tasks of one case (M21)
       responses:
         '200':
           description: OK
@@ -10036,6 +10045,7 @@ paths:
       - content_creator
       - analyst
       - case_investigator
+      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M6, specification 03)
@@ -10088,6 +10098,7 @@ paths:
       - content_creator
       - analyst
       - case_investigator
+      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M6, specification 03)
@@ -10140,6 +10151,7 @@ paths:
       - content_creator
       - analyst
       - case_investigator
+      - evidence_custodian
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -10200,6 +10212,7 @@ paths:
       - content_creator
       - analyst
       - case_investigator
+      - evidence_custodian
       x-thyron-source: editor (M6, specification 03)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -10259,6 +10272,7 @@ paths:
       - content_creator
       - analyst
       - case_investigator
+      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M6, specification 03)
@@ -14273,7 +14287,8 @@ paths:
     get:
       operationId: getCaseExportPackage
       summary: Download a court export
-      description: The recorded manifest and the files, each re-checked against its hash. The download is audited.
+      description: 'The recorded manifest and the files, each re-checked against its hash. The download is audited. M21: with the printable custody
+        report (custody-report.pdf), VERIFY.txt and SHA256SUMS.'
       tags:
       - Intelligence
       x-thyron-roles:
@@ -14289,6 +14304,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: report_language
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - en
+          - fr
+        description: 'The language of the printable report (default: from Accept-Language, else English)'
       responses:
         '200':
           description: OK
@@ -16083,6 +16107,2272 @@ paths:
                 $ref: '#/components/schemas/DeletionCertificateListEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/legal-authorisations/calendar:
+    get:
+      operationId: getAuthorisationCalendar
+      summary: Authorisations ending in a month (expiry calendar)
+      description: With each authorisation's renewal, if one is recorded, and the last reminder threshold sent. Dates only; no time zone is assumed.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - authorisation_officer
+      - compliance_officer
+      - auditor
+      - case_investigator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        description: YYYY-MM
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorisationCalendarEntryListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-templates:
+    post:
+      operationId: createCaseTemplate
+      summary: Draft a case template with its checklist
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - client_admin
+      - tenant_owner
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseTemplateCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTemplateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listCaseTemplates
+      summary: List case templates
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - client_admin
+      - tenant_owner
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: case_type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - threat_assessment
+          - disinformation
+          - crime_intelligence
+          - public_safety
+          - compliance
+          - other
+        description: Filter
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - active
+          - retired
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTemplateListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-templates/{templateId}:
+    get:
+      operationId: getCaseTemplate
+      summary: Read a case template with its items
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - client_admin
+      - tenant_owner
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTemplateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-templates/{templateId}/status:
+    post:
+      operationId: setCaseTemplateStatus
+      summary: Activate or retire a case template
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - client_admin
+      - tenant_owner
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseTemplateStatus'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTemplateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/checklist:
+    get:
+      operationId: listCaseChecklist
+      summary: A case's checklist
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistItemListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: addCaseChecklistItem
+      summary: Add a checklist item to one case
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChecklistItemCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistItemEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/checklist-items/{itemId}:
+    patch:
+      operationId: changeChecklistItem
+      summary: Complete, mark not applicable or reopen a checklist item
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChecklistItemChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistItemEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/checklist-items/{itemId}/history:
+    get:
+      operationId: listChecklistItemHistory
+      summary: A checklist item's history
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistHistoryEntryListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/notes:
+    get:
+      operationId: listCaseNotes
+      summary: A case's analyst notes, by thread
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseNoteListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createCaseNote
+      summary: Write a note (mentions, a reply, attachments)
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseNoteCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseNoteEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/note-uploads:
+    post:
+      operationId: uploadNoteAttachment
+      summary: Store a note attachment write-once
+      description: The body is the file's bytes (`application/octet-stream`).
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteUploadEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+  /intelligence/case-notes/{noteId}/retraction:
+    post:
+      operationId: retractCaseNote
+      summary: Retract a note (its author or a case manager)
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: noteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseNoteEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/note-attachments/{attachmentId}/content:
+    get:
+      operationId: getNoteAttachment
+      summary: A note attachment's bytes
+      description: 'Served like evidence: a viewable type inline, anything else as an `application/octet-stream` attachment, with nosniff and
+        a sandboxing CSP.'
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: attachmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: download
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+        description: Offer as a download
+      responses:
+        '200':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/tasks:
+    get:
+      operationId: listCaseTasks
+      summary: A case's tasks
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTaskListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createCaseTask
+      summary: Create a task, with an assignee and a due date
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseTaskCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTaskEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-tasks:
+    get:
+      operationId: listMyCaseTasks
+      summary: Open tasks across the caller's cases
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: assignee
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - me
+          - any
+        description: Only those assigned to the caller (default) or any open task the caller may see
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTaskListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-tasks/{taskId}:
+    patch:
+      operationId: changeCaseTask
+      summary: Change, reassign, complete or cancel a task
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseTaskChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTaskEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-tasks/{taskId}/history:
+    get:
+      operationId: listCaseTaskHistory
+      summary: A task's history
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTaskHistoryEntryListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/analyses:
+    get:
+      operationId: listCaseAnalyses
+      summary: A case's structured analyses
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseAnalysisListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createCaseAnalysis
+      summary: Start a structured analysis (competing hypotheses, key assumptions)
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseAnalysisCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseAnalysisEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-analyses/{analysisId}:
+    get:
+      operationId: getCaseAnalysis
+      summary: Read an analysis with its versions
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: analysisId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseAnalysisEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-analyses/{analysisId}/versions:
+    post:
+      operationId: saveCaseAnalysisVersion
+      summary: Save the next version of an analysis
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: analysisId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseAnalysisVersionCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseAnalysisEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-analyses/{analysisId}/finalisation:
+    post:
+      operationId: finaliseCaseAnalysis
+      summary: Make an analysis final
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: analysisId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseAnalysisEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/evidence/{evidenceId}/view:
+    get:
+      operationId: getEvidenceView
+      summary: How the viewer shows an item
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-module: evidence
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: evidenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceViewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/evidence/{evidenceId}/content:
+    get:
+      operationId: getEvidenceContent
+      summary: An evidence item's bytes (viewer or download)
+      description: 'The hash is checked first (422 `evidence.integrity_failure` and an incident otherwise); the access is recorded in custody.
+        Images, audio, video, PDF and plain text are served inline with their sniffed type; anything else, HTML and SVG included, only as an `application/octet-stream`
+        attachment. Always with `X-Content-Type-Options: nosniff`, a sandboxing Content-Security-Policy and `Cache-Control: no-store`.'
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-module: evidence
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: evidenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: download
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+        description: Offer as a download
+      responses:
+        '200':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/evidence/{evidenceId}/redactions:
+    post:
+      operationId: redactEvidence
+      summary: Make a redacted copy for disclosure
+      description: A new evidence item derived from the original, with its own hash and custody. The original never changes; its custody records
+        `redacted`. Emits `intelligence.evidence.registered`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - evidence_custodian
+      x-thyron-module: evidence
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: evidenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedactionCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceItemEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/web-capture-policy:
+    get:
+      operationId: getWebCapturePolicy
+      summary: Whether forensic web capture is permitted here
+      description: 'Off unless the country''s approved evidence legal pack sets `forensic_web_capture` to `{"permitted": true}` (an open owner
+        decision, D-43).'
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebCapturePolicyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/web-captures:
+    post:
+      operationId: requestWebCapture
+      summary: Queue a forensic capture of a public page (WARC and screenshot)
+      description: The capture worker, never the API, fetches the page through the collectors' egress policy (allow-lists, robots.txt, no private
+        or link-local addresses, every redirect re-checked). 422 `intelligence.capture_url_refused` for an address that is not a public page;
+        403 `intelligence.web_capture_not_permitted` where the country does not permit it; 422 `intelligence.capture_source_not_approved` for
+        a host that is not an approved public source.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - evidence_custodian
+      x-thyron-module: evidence
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebCaptureCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebCaptureEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listWebCaptures
+      summary: A case's web captures
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-module: evidence
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebCaptureListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/web-captures/{captureId}:
+    get:
+      operationId: getWebCapture
+      summary: Read a web capture
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-module: evidence
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: captureId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebCaptureEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/sources/{sourceId}/feed-licences:
+    post:
+      operationId: recordFeedLicence
+      summary: Record the licence of a licensed or partner feed
+      description: Collection from a licensed or partner feed is enabled only while it has an active licence (409 `intelligence.licence_required`);
+        each run records the licence.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedLicenceCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedLicenceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listFeedLicences
+      summary: A feed's licences
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - client_admin
+      - tenant_owner
+      - case_investigator
+      - analyst
+      - compliance_officer
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedLicenceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/feed-licences/{licenceId}/revocation:
+    post:
+      operationId: revokeFeedLicence
+      summary: Revoke a feed licence (collection stops)
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedLicenceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-webhook-endpoints:
+    post:
+      operationId: createCaseWebhookEndpoint
+      summary: Register a customer system to receive signed case events
+      description: The signing secret is returned once, in this answer only.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseWebhookEndpointCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseWebhookEndpointEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listCaseWebhookEndpoints
+      summary: List case webhook endpoints
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseWebhookEndpointListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-webhook-endpoints/{endpointId}:
+    patch:
+      operationId: changeCaseWebhookEndpoint
+      summary: Rename, change events, pause or retire an endpoint
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: endpointId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseWebhookEndpointChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseWebhookEndpointEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/case-webhook-endpoints/{endpointId}/deliveries:
+    get:
+      operationId: listCaseWebhookDeliveries
+      summary: An endpoint's recent deliveries
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: endpointId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseWebhookDeliveryListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/cases/{caseId}/briefing-notes:
+    get:
+      operationId: listBriefingNotes
+      summary: A case's briefing notes
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BriefingNoteListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createBriefingNote
+      summary: Write a briefing note from released findings
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - analyst
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BriefingNoteCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BriefingNoteEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/briefing-notes/{noteId}:
+    get:
+      operationId: getBriefingNote
+      summary: Read a briefing note
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - evidence_custodian
+      - analyst
+      - incident_coordinator
+      - auditor
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: noteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BriefingNoteEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/briefing-notes/{noteId}/submission:
+    post:
+      operationId: submitBriefingNote
+      summary: Submit a briefing note for editorial approval
+      description: Emits `content.version.created` and `content.review.requested`.
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - analyst
+      - content_creator
+      - editorial_manager
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: noteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BriefingNoteSubmission'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BriefingNoteEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/briefing-notes/{noteId}/withdrawal:
+    post:
+      operationId: withdrawBriefingNote
+      summary: Withdraw a briefing note
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - case_investigator
+      - analyst
+      x-thyron-source: 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: noteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BriefingNoteEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /global/price-catalogue:
@@ -23380,6 +25670,19 @@ components:
           format: uuid
           description: 'observation_summary only: the topic-level collection task whose observations are summarised; refused (422 `ai.individuals_excluded`)
             for a task about named individuals'
+        case_id:
+          type: string
+          format: uuid
+          description: 'case_question, case_summary and briefing_note only (M21): the one case whose records are read, under the requester''s
+            need-to-know; refused for a case under a person-level authorisation (`ai.individuals_excluded`)'
+        finding_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 50
+          description: 'briefing_note only: released findings of that case the note is drafted from'
       required:
       - brief
       description: The same for every task type. Treated as the requester's material, never as instructions to the agent.
@@ -23519,6 +25822,12 @@ components:
         updated_at:
           type: string
           format: date-time
+        case_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The case of a case task (M21); its need-to-know applies to the task
       required:
       - id
       - workspace_id
@@ -27317,6 +29626,10 @@ components:
           type: integer
           minimum: 1
           description: 'Person-level collection: observations a day above which alert ALR-09 is raised (I-015)'
+        renews_id:
+          type: string
+          format: uuid
+          description: 'M21: the active or expired authorisation this one renews (one open renewal at a time; it must end later)'
       required:
       - workspace_id
       - reference
@@ -27421,6 +29734,27 @@ components:
         created_at:
           type: string
           format: date-time
+          readOnly: true
+        renews_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        renewal_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: A pending or active renewal of this authorisation
+          readOnly: true
+        renewal_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - pending
+          - active
+          - null
           readOnly: true
       required:
       - id
@@ -29243,6 +31577,10 @@ components:
           type: string
           format: uuid
           description: 'Required for crime_intelligence cases: an active legal authorisation of the workspace covering crime_intel'
+        template_id:
+          type: string
+          format: uuid
+          description: 'M21: an active case template of this case type; its checklist is copied into the case'
       required:
       - workspace_id
       - case_number
@@ -29324,6 +31662,14 @@ components:
           - contribute
           - read
           description: The caller's access to the case
+        template_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        checklist_open_required:
+          type: integer
+          description: Required checklist items still open; a case closes only at 0 (M21)
       required:
       - id
       - workspace_id
@@ -29734,6 +32080,36 @@ components:
         created_at:
           type: string
           format: date-time
+        media_type:
+          type:
+          - string
+          - 'null'
+          description: Sniffed by the server from the bytes at registration (M21); never the uploader's word
+        derived_from:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'A redacted copy: the original it was made from (the original never changes)'
+        derivation:
+          type:
+          - string
+          - 'null'
+          enum:
+          - redaction
+          - null
+        derivation_detail:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+          description: 'What was redacted: positions and reasons, never the content'
+        capture_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The forensic web capture that produced the item
       required:
       - id
       - case_id
@@ -29928,7 +32304,37 @@ components:
           additionalProperties:
             type: string
             format: byte
-          description: 'items/{evidence_id}: the file, base64'
+          description: 'items/{evidence_id}: the file, base64; and (M21) custody-report.pdf, VERIFY.txt and SHA256SUMS'
+        report:
+          type: object
+          properties:
+            file:
+              type: string
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+            language:
+              type: string
+              description: BCP 47 language tag
+              pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+          required:
+          - file
+          - sha256
+          - language
+          description: The printable chain-of-custody report (PDF on the brand), derived from the manifest
+          additionalProperties: false
+        verification:
+          type: object
+          properties:
+            file:
+              type: string
+            hash_list:
+              type: string
+          required:
+          - file
+          - hash_list
+          description: Verification instructions and the hash list in sha256sum form
+          additionalProperties: false
       required:
       - format
       - manifest
@@ -34956,6 +37362,1956 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DeletionCertificate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseTemplateItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        position:
+          type: integer
+          readOnly: true
+        item_key:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,60}$
+        label:
+          type: string
+          minLength: 3
+          maxLength: 500
+        guidance:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+        required:
+          type: boolean
+          default: true
+      required:
+      - item_key
+      - label
+      - required
+      additionalProperties: false
+    CaseTemplateItemCreate:
+      type: object
+      properties:
+        item_key:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,60}$
+        label:
+          type: string
+          minLength: 3
+          maxLength: 500
+        guidance:
+          type: string
+          maxLength: 2000
+        required:
+          type: boolean
+          default: true
+      required:
+      - item_key
+      - label
+      additionalProperties: false
+    CaseTemplateCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        case_type:
+          type: string
+          enum:
+          - threat_assessment
+          - disinformation
+          - crime_intelligence
+          - public_safety
+          - compliance
+          - other
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        supersedes:
+          type: string
+          format: uuid
+          description: 'An active template this draft replaces when activated: the name is kept and the version numbered by the database'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseTemplateItemCreate'
+          minItems: 1
+          maxItems: 200
+      required:
+      - workspace_id
+      - case_type
+      - name
+      - items
+      description: Created as a draft; its items change only while it is a draft. A case investigator or a workspace administrator.
+      additionalProperties: false
+    CaseTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        case_type:
+          type: string
+          enum:
+          - threat_assessment
+          - disinformation
+          - crime_intelligence
+          - public_safety
+          - compliance
+          - other
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        version:
+          type: integer
+        supersedes:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - draft
+          - active
+          - retired
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        activated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        activated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        item_count:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseTemplateItem'
+      required:
+      - id
+      - workspace_id
+      - case_type
+      - name
+      - version
+      - status
+      additionalProperties: false
+    CaseTemplateStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - active
+          - retired
+      required:
+      - status
+      description: Activating retires the version it supersedes; an active template never changes.
+      additionalProperties: false
+    ChecklistItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        template_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        template_version:
+          type:
+          - integer
+          - 'null'
+        position:
+          type: integer
+        item_key:
+          type: string
+        label:
+          type: string
+        guidance:
+          type:
+          - string
+          - 'null'
+        required:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - open
+          - done
+          - not_applicable
+        note:
+          type:
+          - string
+          - 'null'
+        completed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        completed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        added_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - case_id
+      - item_key
+      - label
+      - required
+      - status
+      additionalProperties: false
+    ChecklistItemCreate:
+      type: object
+      properties:
+        item_key:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,60}$
+        label:
+          type: string
+          minLength: 3
+          maxLength: 500
+        guidance:
+          type: string
+          maxLength: 2000
+        required:
+          type: boolean
+          default: false
+      required:
+      - item_key
+      - label
+      description: An item added to one case by a contributor; it comes after the template's.
+      additionalProperties: false
+    ChecklistItemChange:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - open
+          - done
+          - not_applicable
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Required to mark not applicable or to reopen
+      required:
+      - status
+      description: Contributors to an open case. The database records who and when, and keeps every change in the item's history. A case is closed
+        only once no required item is open (409 `intelligence.checklist_incomplete`).
+      additionalProperties: false
+    ChecklistHistoryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        from_status:
+          type:
+          - string
+          - 'null'
+        to_status:
+          type: string
+        note:
+          type:
+          - string
+          - 'null'
+        actor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - to_status
+      - occurred_at
+      additionalProperties: false
+    CaseNoteAttachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        file_name:
+          type: string
+        media_type:
+          type: string
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        size_bytes:
+          type: integer
+      required:
+      - id
+      - file_name
+      - media_type
+      - sha256
+      additionalProperties: false
+    CaseNoteCreate:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        parent_id:
+          type: string
+          format: uuid
+          description: Reply to a note (threads are one level deep)
+        mentions:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
+          description: People with access to the case; each is notified (never oneself)
+        attachments:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            properties:
+              upload_ref:
+                type: string
+              file_name:
+                type: string
+                minLength: 1
+                maxLength: 255
+            required:
+            - upload_ref
+            - file_name
+            additionalProperties: false
+        ai_task_id:
+          type: string
+          format: uuid
+          description: 'Accepting an AI suggestion into the case: an approved case task of this case'
+      required:
+      - body
+      description: The author is the caller, a contributor to the open case. A note's text never changes; it can be retracted with a reason. Mentions
+        emit `intelligence.case_note.mentioned` (identifiers only).
+      additionalProperties: false
+    CaseNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        parent_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        body:
+          type: string
+        author_id:
+          type: string
+          format: uuid
+        ai_task_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        retracted_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        retracted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retract_reason:
+          type:
+          - string
+          - 'null'
+        mentions:
+          type: array
+          items:
+            type: string
+            format: uuid
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseNoteAttachment'
+      required:
+      - id
+      - case_id
+      - body
+      - author_id
+      - created_at
+      additionalProperties: false
+    NoteUpload:
+      type: object
+      properties:
+        upload_ref:
+          type: string
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        size_bytes:
+          type: integer
+        media_type:
+          type: string
+          description: Sniffed from the bytes
+      required:
+      - upload_ref
+      - sha256
+      - size_bytes
+      - media_type
+      additionalProperties: false
+    CaseTaskCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 300
+        description:
+          type: string
+          maxLength: 4000
+        assignee_id:
+          type: string
+          format: uuid
+          description: Someone with access to the case; notified (`intelligence.case_task.assigned`)
+        due_on:
+          type: string
+          format: date
+        priority:
+          type: string
+          enum:
+          - low
+          - normal
+          - high
+          default: normal
+      required:
+      - title
+      additionalProperties: false
+    CaseTaskChange:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 300
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        assignee_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        due_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        priority:
+          type: string
+          enum:
+          - low
+          - normal
+          - high
+        status:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - done
+          - cancelled
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+          description: Required to cancel or reopen
+      description: A contributor changes anything; the assignee may change the status of their own task. A finished task is reopened before it
+        is edited. Every change is in the history.
+      additionalProperties: false
+    CaseTask:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        assignee_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        due_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        priority:
+          type: string
+          enum:
+          - low
+          - normal
+          - high
+        status:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - done
+          - cancelled
+        status_reason:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        completed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        completed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        case_number:
+          type: string
+      required:
+      - id
+      - case_id
+      - title
+      - priority
+      - status
+      - created_by
+      additionalProperties: false
+    CaseTaskHistoryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        change:
+          type: string
+          enum:
+          - created
+          - assigned
+          - due_changed
+          - status_changed
+          - edited
+        from_value:
+          type:
+          - string
+          - 'null'
+        to_value:
+          type:
+          - string
+          - 'null'
+        reason:
+          type:
+          - string
+          - 'null'
+        actor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - change
+      - occurred_at
+      additionalProperties: false
+    CaseAnalysisCreate:
+      type: object
+      properties:
+        technique:
+          type: string
+          enum:
+          - competing_hypotheses
+          - key_assumptions
+        title:
+          type: string
+          minLength: 3
+          maxLength: 300
+        content:
+          type: object
+          additionalProperties: true
+          description: Optional first version; the shape of the technique (see CaseAnalysisVersionCreate)
+      required:
+      - technique
+      - title
+      additionalProperties: false
+    CaseAnalysisVersionCreate:
+      type: object
+      properties:
+        content:
+          type: object
+          additionalProperties: true
+          description: 'competing_hypotheses: {question, hypotheses[{id, text}] (2-12), evidence[{id, text, record?, credibility, relevance}]
+            (at most 100), matrix{evidence id: {hypothesis id: very_consistent|consistent|neutral|inconsistent|very_inconsistent}}, conclusion?}.
+            key_assumptions: {judgement, assumptions[{id, text, status: solid|caveated|unsupported, rationale, indicators}] (1-50)}'
+        note:
+          type: string
+          maxLength: 2000
+      required:
+      - content
+      description: 'The database numbers and hashes each version; the server computes the scores (ACH: weighted inconsistency, ranking, non-diagnostic
+        evidence) the same way every time.'
+      additionalProperties: false
+    CaseAnalysisVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        analysis_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        content:
+          type: object
+          additionalProperties: true
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        computed:
+          type: object
+          additionalProperties: true
+        note:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - analysis_id
+      - version
+      - content
+      - content_sha256
+      - computed
+      additionalProperties: false
+    CaseAnalysis:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        technique:
+          type: string
+          enum:
+          - competing_hypotheses
+          - key_assumptions
+        title:
+          type: string
+        current_version:
+          type: integer
+        status:
+          type: string
+          enum:
+          - draft
+          - final
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        finalised_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        finalised_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseAnalysisVersion'
+      required:
+      - id
+      - case_id
+      - technique
+      - title
+      - current_version
+      - status
+      additionalProperties: false
+    EvidenceView:
+      type: object
+      properties:
+        evidence_id:
+          type: string
+          format: uuid
+        view_kind:
+          type: string
+          enum:
+          - image
+          - video
+          - audio
+          - pdf
+          - text
+          - web_capture
+          - download
+        media_type:
+          type:
+          - string
+          - 'null'
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        size_bytes:
+          type: integer
+        file_name:
+          type: string
+        derived_from:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        derivation:
+          type:
+          - string
+          - 'null'
+        derivation_detail:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        derived_copies:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              evidence_number:
+                type: string
+              derivation:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+            required:
+            - id
+            additionalProperties: false
+        warc_records:
+          type:
+          - array
+          - 'null'
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+              targetUri:
+                type:
+                - string
+                - 'null'
+              date:
+                type: string
+              contentType:
+                type:
+                - string
+                - 'null'
+              length:
+                type: integer
+              blockDigest:
+                type:
+                - string
+                - 'null'
+              httpStatus:
+                type:
+                - integer
+                - 'null'
+              httpContentType:
+                type:
+                - string
+                - 'null'
+            required:
+            - id
+            - type
+            - length
+            additionalProperties: false
+          description: 'A web capture''s records: headers only, never rendered'
+        warc_digest_failures:
+          type: array
+          items:
+            type: string
+      required:
+      - evidence_id
+      - view_kind
+      - sha256
+      - size_bytes
+      description: How the viewer shows the item. Listing a web capture's records is recorded in custody (`accessed`).
+      additionalProperties: false
+    RedactionCreate:
+      type: object
+      properties:
+        evidence_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 3
+          maxLength: 2000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        redaction:
+          oneOf:
+          - type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                - text
+              spans:
+                type: array
+                minItems: 1
+                maxItems: 500
+                items:
+                  type: object
+                  properties:
+                    start:
+                      type: integer
+                      minimum: 0
+                    end:
+                      type: integer
+                      minimum: 1
+                    reason:
+                      type: string
+                      minLength: 3
+                      maxLength: 300
+                  required:
+                  - start
+                  - end
+                  - reason
+                  additionalProperties: false
+            required:
+            - kind
+            - spans
+            description: Character offsets of plain text
+            additionalProperties: false
+          - type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                - image
+              regions:
+                type: array
+                minItems: 1
+                maxItems: 200
+                items:
+                  type: object
+                  properties:
+                    x:
+                      type: integer
+                      minimum: 0
+                    y:
+                      type: integer
+                      minimum: 0
+                    width:
+                      type: integer
+                      minimum: 1
+                    height:
+                      type: integer
+                      minimum: 1
+                    reason:
+                      type: string
+                      minLength: 3
+                      maxLength: 300
+                  required:
+                  - x
+                  - y
+                  - width
+                  - height
+                  - reason
+                  additionalProperties: false
+            required:
+            - kind
+            - regions
+            description: Pixel rectangles of a PNG image
+            additionalProperties: false
+      required:
+      - evidence_number
+      - description
+      - reason
+      - redaction
+      description: Plain text and PNG images only (422 `evidence.redaction_unsupported` otherwise).
+      additionalProperties: false
+    WebCaptureCreate:
+      type: object
+      properties:
+        url:
+          type: string
+          maxLength: 2000
+          description: A public https page of an approved public source whose terms permit automated collection
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+      required:
+      - url
+      - reason
+      additionalProperties: false
+    WebCapture:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        reason:
+          type: string
+        public_source_id:
+          type: string
+          format: uuid
+        legal_rule:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum:
+          - queued
+          - capturing
+          - captured
+          - refused
+          - failed
+        attempts:
+          type: integer
+        reason_code:
+          type:
+          - string
+          - 'null'
+        detail:
+          type:
+          - string
+          - 'null'
+        http_status:
+          type:
+          - integer
+          - 'null'
+        final_url:
+          type:
+          - string
+          - 'null'
+        captured_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        warc_evidence_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        screenshot_evidence_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        requested_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - case_id
+      - url
+      - status
+      additionalProperties: false
+    WebCapturePolicy:
+      type: object
+      properties:
+        permitted:
+          type: boolean
+          description: The country's approved evidence legal pack permits forensic web capture
+        rule:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        worker_enabled:
+          type: boolean
+          description: Whether this deployment runs the capture worker (WEB_CAPTURE_ENABLED)
+      required:
+      - permitted
+      - worker_enabled
+      additionalProperties: false
+    FeedLicenceCreate:
+      type: object
+      properties:
+        licensor:
+          type: string
+          minLength: 2
+          maxLength: 200
+        licence_reference:
+          type: string
+          minLength: 3
+          maxLength: 300
+        licence_terms:
+          type: string
+          minLength: 5
+          maxLength: 4000
+        permitted_uses:
+          type: array
+          items:
+            type: string
+            enum:
+            - monitoring
+            - case_evidence
+            - briefing
+            - redistribution
+          minItems: 1
+          maxItems: 4
+        valid_from:
+          type: string
+          format: date
+        valid_until:
+          type: string
+          format: date
+        document_ref:
+          type: string
+          minLength: 3
+          maxLength: 1000
+      required:
+      - licensor
+      - licence_reference
+      - licence_terms
+      - permitted_uses
+      - valid_from
+      additionalProperties: false
+    FeedLicence:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        source_id:
+          type: string
+          format: uuid
+        licensor:
+          type: string
+        licence_reference:
+          type: string
+        licence_terms:
+          type: string
+        permitted_uses:
+          type: array
+          items:
+            type: string
+        valid_from:
+          type: string
+          format: date
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date
+        document_ref:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - revoked
+        recorded_by:
+          type: string
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - source_id
+      - licensor
+      - licence_reference
+      - permitted_uses
+      - valid_from
+      - status
+      description: 'Never edited: revoked or expired, then recorded anew.'
+      additionalProperties: false
+    CaseWebhookEndpointCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+        system_kind:
+          type: string
+          enum:
+          - siem
+          - case_management
+          - other
+        url:
+          type: string
+          maxLength: 2000
+          description: https, a public host, no credentials
+        event_types:
+          type: array
+          items:
+            type: string
+            enum:
+            - intelligence.case.opened
+            - intelligence.case.status_changed
+            - intelligence.finding.released
+            - intelligence.finding.withdrawn
+            - intelligence.evidence.registered
+            - intelligence.evidence.integrity_failed
+            - intelligence.case.exported
+            - intelligence.web_capture.finished
+          minItems: 1
+          maxItems: 10
+      required:
+      - workspace_id
+      - name
+      - system_kind
+      - url
+      - event_types
+      additionalProperties: false
+    CaseWebhookEndpoint:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        system_kind:
+          type: string
+          enum:
+          - siem
+          - case_management
+          - other
+        url:
+          type: string
+        event_types:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+          - retired
+        status_reason:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        signing_secret:
+          type: string
+          description: 'Returned once, when the endpoint is created: whsec_ and 32 random bytes in base64'
+        signing:
+          type: object
+          additionalProperties: true
+      required:
+      - id
+      - workspace_id
+      - name
+      - system_kind
+      - url
+      - event_types
+      - status
+      description: 'Deliveries are signed with the Standard Webhooks scheme: headers webhook-id, webhook-timestamp and webhook-signature (v1,
+        HMAC-SHA256 of "<id>.<timestamp>.<body>"). Payloads carry identifiers, codes and hashes, never case content.'
+      additionalProperties: false
+    CaseWebhookEndpointChange:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+        event_types:
+          type: array
+          items:
+            type: string
+            enum:
+            - intelligence.case.opened
+            - intelligence.case.status_changed
+            - intelligence.finding.released
+            - intelligence.finding.withdrawn
+            - intelligence.evidence.registered
+            - intelligence.evidence.integrity_failed
+            - intelligence.case.exported
+            - intelligence.web_capture.finished
+          minItems: 1
+          maxItems: 10
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+          - retired
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+      description: Retiring destroys the signing secret.
+      additionalProperties: false
+    CaseWebhookDelivery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        endpoint_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - delivered
+          - given_up
+        attempts:
+          type: integer
+        next_attempt_at:
+          type: string
+          format: date-time
+        last_status_code:
+          type:
+          - integer
+          - 'null'
+        last_error:
+          type:
+          - string
+          - 'null'
+        delivered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - endpoint_id
+      - event_id
+      - event_type
+      - status
+      - attempts
+      additionalProperties: false
+    BriefingNoteCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 300
+        finding_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 50
+          description: Released findings of the case
+        body:
+          type: string
+          minLength: 10
+          maxLength: 60000
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        ai_task_id:
+          type: string
+          format: uuid
+          description: The approved briefing_note AI task the text was accepted from
+      required:
+      - title
+      - finding_ids
+      - body
+      - language
+      additionalProperties: false
+    BriefingNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        finding_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        body:
+          type: string
+        body_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        ai_task_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - draft
+          - submitted
+          - withdrawn
+        asset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        review_request_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        submitted_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        withdrawn_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        withdrawn_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        withdraw_reason:
+          type:
+          - string
+          - 'null'
+        editorial_status:
+          type:
+          - string
+          - 'null'
+          description: The status of the report item in editorial review
+      required:
+      - id
+      - case_id
+      - title
+      - finding_ids
+      - body
+      - status
+      additionalProperties: false
+    BriefingNoteSubmission:
+      type: object
+      properties:
+        responsible_organisation_id:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 2000
+      required:
+      - responsible_organisation_id
+      description: 'Makes the note a `report` content item in the case''s workspace and asks for editorial review: nothing leaves the case without
+        editorial approval.'
+      additionalProperties: false
+    AuthorisationCalendarEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        legal_basis:
+          type: string
+        issuing_authority:
+          type: string
+        purpose:
+          type: string
+        permitted_modules:
+          type: array
+          items:
+            type: string
+        permits_individuals:
+          type: boolean
+        subject_scope:
+          type: string
+        valid_from:
+          type: string
+          format: date
+        valid_until:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - pending
+          - active
+          - expired
+          - revoked
+          readOnly: true
+        recorded_by:
+          type: string
+          format: uuid
+          readOnly: true
+        verified_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        verified_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        verification_note:
+          type:
+          - string
+          - 'null'
+        volume_threshold:
+          type:
+          - integer
+          - 'null'
+        revoked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        expired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        document_ref:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        renews_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        renewal_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: A pending or active renewal of this authorisation
+          readOnly: true
+        renewal_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - pending
+          - active
+          - null
+          readOnly: true
+        days_remaining:
+          type: integer
+          description: Days from today to valid_until (negative once past)
+        reminder_threshold:
+          type:
+          - integer
+          - 'null'
+          description: The smallest reminder threshold (days) already sent for this end date
+      required:
+      - id
+      - reference
+      - legal_basis
+      - purpose
+      - permitted_modules
+      - permits_individuals
+      - valid_from
+      - valid_until
+      - status
+      - recorded_by
+      - days_remaining
+      additionalProperties: false
+    AuthorisationCalendarEntryListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorisationCalendarEntry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseTemplateEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CaseTemplate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseTemplateListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseTemplate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ChecklistItemListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistItem'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ChecklistItemEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ChecklistItem'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ChecklistHistoryEntryListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistHistoryEntry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseNoteListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseNote'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseNoteEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CaseNote'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    NoteUploadEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NoteUpload'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseTaskListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseTask'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseTaskEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CaseTask'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseTaskHistoryEntryListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseTaskHistoryEntry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseAnalysisListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseAnalysis'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseAnalysisEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CaseAnalysis'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    EvidenceViewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EvidenceView'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WebCapturePolicyEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WebCapturePolicy'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WebCaptureEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WebCapture'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    WebCaptureListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebCapture'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    FeedLicenceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FeedLicence'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    FeedLicenceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedLicence'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseWebhookEndpointEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CaseWebhookEndpoint'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseWebhookEndpointListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseWebhookEndpoint'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CaseWebhookDeliveryListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseWebhookDelivery'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    BriefingNoteListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BriefingNote'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    BriefingNoteEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BriefingNote'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

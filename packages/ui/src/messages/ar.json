@@ -352,5 +352,12 @@
   "ui.chart.calendar.next": "الشهر التالي",
   "ui.chart.calendar.more": "{count} أخرى",
   "ui.chart.calendar.none": "لا شيء مجدول هذا الشهر.",
-  "ui.chart.calendar.tableCaption": "المجدول في {month}"
+  "ui.chart.calendar.tableCaption": "المجدول في {month}",
+  "ui.status.done": "منجز",
+  "ui.status.not_applicable": "لا ينطبق",
+  "ui.status.capturing": "جارٍ الالتقاط",
+  "ui.status.captured": "مُلتقطة",
+  "ui.status.final": "نهائي",
+  "ui.status.submitted": "مُرسلة",
+  "ui.status.given_up": "توقفت المحاولات"
 }

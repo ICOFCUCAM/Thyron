@@ -352,5 +352,12 @@
   "ui.chart.calendar.next": "Next month",
   "ui.chart.calendar.more": "{count} more",
   "ui.chart.calendar.none": "Nothing scheduled this month.",
-  "ui.chart.calendar.tableCaption": "Scheduled in {month}"
+  "ui.chart.calendar.tableCaption": "Scheduled in {month}",
+  "ui.status.done": "Done",
+  "ui.status.not_applicable": "Not applicable",
+  "ui.status.capturing": "Capturing",
+  "ui.status.captured": "Captured",
+  "ui.status.final": "Final",
+  "ui.status.submitted": "Submitted",
+  "ui.status.given_up": "Given up"
 }

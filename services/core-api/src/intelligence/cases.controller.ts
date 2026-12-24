@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Optional, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { CurrentPrincipal, Roles } from '../auth/decorators';
@@ -12,8 +12,13 @@ import { isUuid, pageOf, parsePage } from '../http/pagination';
 import { ApiProblem, Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
 import { auditCustomer } from '../organisation/customer-actions';
+import { METRICS, type MetricsRegistry } from '../metrics/registry';
 import { EXPORT_FORMAT, firstBrokenSeq, manifestHash, type CustodyRow } from './case-export';
-import { EVIDENCE_SETTINGS, EVIDENCE_STORE, parseRef, readObject, readUpload, recordStoredObject, type EvidenceSettings, type EvidenceStore } from './evidence-store';
+import { custodyReportPdf, hashList, verificationText, type CustodyReport } from './custody-report-pdf';
+import { contentHeaders, extensionOf, sniffMediaType, viewKind } from './media-type';
+import { redact, RedactionSpec, redactionDetail } from './redaction';
+import { listWarcRecords, verifyWarcDigests } from './warc';
+import { EVIDENCE_SETTINGS, EVIDENCE_STORE, parseRef, readObject, readUpload, recordStoredObject, sha256 as sha256Of, type EvidenceSettings, type EvidenceStore } from './evidence-store';
 
 const CASE_TYPES = ['threat_assessment', 'disinformation', 'crime_intelligence', 'public_safety', 'compliance', 'other'] as const;
 const CLASSIFICATIONS = ['internal', 'restricted', 'confidential', 'secret'] as const;
@@ -24,6 +29,8 @@ const hash = z.string().regex(/^[0-9a-f]{64}$/, 'must be a lowercase SHA-256 hex
 const CaseCreate = z.strictObject({
   workspace_id: z.guid(), case_number: text(1, 100), case_type: z.enum(CASE_TYPES), title: text(3, 300),
   classification: z.enum(CLASSIFICATIONS).default('restricted'), authorisation_id: z.guid().optional(),
+  /** An active template of the case type (M21): its checklist is copied into the case. */
+  template_id: z.guid().optional(),
 }).refine((b) => b.case_type !== 'crime_intelligence' || b.authorisation_id !== undefined,
   { path: ['authorisation_id'], message: 'a crime_intelligence case names its legal authorisation' });
 const CaseUpdate = z.strictObject({
@@ -54,14 +61,20 @@ const CustodyCreate = z.strictObject({
   observed_sha256: hash.optional().describe('A hash the handler computed; the server also re-computes the stored object\'s'),
 }).refine((b) => b.action !== 'transferred' || b.to_custodian !== undefined, { path: ['to_custodian'], message: 'a transfer names the receiving custodian' });
 const ExportCreate = z.strictObject({ purpose: text(5, 2000) });
+const RedactionCreate = z.strictObject({
+  evidence_number: text(1, 100), description: text(3, 2000), reason: text(5, 2000), redaction: RedactionSpec,
+});
+/** The court bundle's printable report is written in one of these languages (custody-report-pdf.ts); the default is the request's own. */
+const PackageQuery = z.strictObject({ report_language: z.enum(['en', 'fr']).optional() });
 
 const CASE = `c.id, c.workspace_id, c.case_number, c.case_type, c.title, c.classification, c.authorisation_id, c.lead_investigator, c.status, c.status_reason,
-  c.opened_at, c.closed_at, c.closed_by, c.updated_at, security.case_access_level(c.id) AS my_access`;
+  c.opened_at, c.closed_at, c.closed_by, c.updated_at, security.case_access_level(c.id) AS my_access, c.template_id,
+  (SELECT count(*)::int FROM intelligence.case_checklist_items k WHERE k.case_id = c.id AND k.required AND k.status = 'open') AS checklist_open_required`;
 const GRANT = 'g.id, g.case_id, g.user_id, g.access_level, g.reason, g.granted_by, g.granted_at, g.expires_at, g.revoked_at, g.revoked_by, g.revoke_reason';
 const FINDING = `f.id, f.case_id, f.statement, f.confidence, f.consequential, f.ai_assisted, f.ai_task_id, f.status, f.created_by, f.created_at, f.submitted_at,
   f.reviewed_by, f.reviewed_at, f.withdrawn_by, f.withdrawn_at, f.withdraw_reason, f.updated_at`;
 const EVIDENCE = `e.id, e.case_id, e.evidence_number, e.description, e.source_id, e.observation_id, e.storage_ref, e.storage_version_id, e.sha256, e.size_bytes,
-  e.acquired_at, e.acquired_by, e.acquisition_method, e.registered_by, e.created_at`;
+  e.acquired_at, e.acquired_by, e.acquisition_method, e.registered_by, e.created_at, e.media_type, e.derived_from, e.derivation, e.derivation_detail, e.capture_id`;
 const CUSTODY_COLS = `x.seq, x.evidence_id, x.action, x.actor_id, x.from_custodian, x.to_custodian, x.observed_sha256, x.reason,
   to_char(x.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS occurred_at, x.prev_hash, x.row_hash`;
 const EXPORT = 'x.id, x.case_id, x.purpose, x.manifest_sha256, x.item_count, x.exported_by, x.created_at';
@@ -95,7 +108,8 @@ const integrityFailure = (incidentId: string | null) => new ApiProblem(422, 'evi
 @Controller('api/v1/intelligence')
 export class CasesController {
   constructor(private readonly db: DbService, @Inject(EVIDENCE_STORE) private readonly store: EvidenceStore,
-              @Inject(EVIDENCE_SETTINGS) private readonly settings: EvidenceSettings) {}
+              @Inject(EVIDENCE_SETTINGS) private readonly settings: EvidenceSettings,
+              @Optional() @Inject(METRICS) private readonly metrics: MetricsRegistry | null = null) {}
 
   // ---------------------------------------------------------------- cases
   @Post('cases')
@@ -103,11 +117,12 @@ export class CasesController {
   async open(@Req() req: Request, @CurrentPrincipal() p: Principal, @Body() body: unknown) {
     const b = parseBody(CaseCreate, body);
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
-      const id = (await c.query(`INSERT INTO intelligence.cases (tenant_id, workspace_id, case_number, case_type, title, classification, authorisation_id, lead_investigator)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [p.tenantId, b.workspace_id, b.case_number, b.case_type, b.title, b.classification, b.authorisation_id ?? null, p.userId])).rows[0].id;
+      const id = (await c.query(`INSERT INTO intelligence.cases (tenant_id, workspace_id, case_number, case_type, title, classification, authorisation_id, lead_investigator,
+          template_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        [p.tenantId, b.workspace_id, b.case_number, b.case_type, b.title, b.classification, b.authorisation_id ?? null, p.userId, b.template_id ?? null])).rows[0].id;
       await auditCustomer(c, req, p, { action: 'intelligence.case.opened', objectType: 'case', objectId: id, workspaceId: b.workspace_id,
-        details: { case_number: b.case_number, case_type: b.case_type, classification: b.classification, authorisation_id: b.authorisation_id ?? null },
+        details: { case_number: b.case_number, case_type: b.case_type, classification: b.classification, authorisation_id: b.authorisation_id ?? null,
+          template_id: b.template_id ?? null },
         event: { type: 'intelligence.case.opened', aggregateId: id, payload: { case_id: id, case_type: b.case_type, classification: b.classification,
           authorisation_id: b.authorisation_id ?? null } } });
       return one(c, `SELECT ${CASE} FROM intelligence.cases c WHERE c.id = $1`, id);
@@ -338,10 +353,10 @@ export class CasesController {
         throw new ApiProblem(409, 'evidence.number_taken', 'Another item has this evidence number');
       }
       const id = (await c.query(`INSERT INTO intelligence.evidence_items (tenant_id, workspace_id, case_id, evidence_number, description, source_id, observation_id,
-          storage_ref, storage_version_id, sha256, size_bytes, acquired_at, acquired_by, acquisition_method)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+          storage_ref, storage_version_id, sha256, size_bytes, acquired_at, acquired_by, acquisition_method, media_type)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
         [p.tenantId, cs.workspace_id, caseId, b.evidence_number, b.description, b.source_id ?? null, b.observation_id ?? null, b.upload_ref, state!.versionId, actual,
-         bytes.length, b.acquired_at, b.acquired_by ?? p.userId, b.acquisition_method])).rows[0].id;
+         bytes.length, b.acquired_at, b.acquired_by ?? p.userId, b.acquisition_method, sniffMediaType(bytes)])).rows[0].id;
       await auditCustomer(c, req, p, { action: 'intelligence.evidence.registered', objectType: 'evidence_item', objectId: id, workspaceId: cs.workspace_id,
         details: { case_id: caseId, evidence_number: b.evidence_number, sha256: actual, size_bytes: bytes.length, acquisition_method: b.acquisition_method,
           object_version_id: state!.versionId },
@@ -421,10 +436,111 @@ export class CasesController {
       return { item, broken: v.broken as number | null, events: v.events as number };
     });
     const objectIntact = (await readObject(this.store, p.tenantId, r.item.storage_ref, r.item.storage_version_id)).sha256 === r.item.sha256;
+    this.metrics?.counter('thyron_evidence_verifications_total', 'Evidence verifications on demand, by outcome (THY-MON-53)',
+      { outcome: r.broken === null && objectIntact ? 'intact' : objectIntact ? 'chain_broken' : 'object_mismatch' }).inc();
     await this.db.withContext(ctxOf(p), (c) => auditCustomer(c, req, p, { action: 'intelligence.custody.verified', objectType: 'evidence_item', objectId: id,
       workspaceId: r.item.workspace_id, details: { intact: r.broken === null && objectIntact, first_broken_seq: r.broken, object_intact: objectIntact } }));
     return envelope(req, { intact: r.broken === null && objectIntact, first_broken_seq: r.broken, events: r.events, object_intact: objectIntact,
       verified_at: new Date().toISOString() });
+  }
+
+  // ---------------------------------------------------------------- evidence viewer (M21)
+  /**
+   * What the viewer needs to show an item: how it is shown (from the media
+   * type the server sniffed, never the uploader's word), its hash, and for a
+   * web capture the WARC's records (headers only: a captured page is never
+   * rendered). Reading a capture's records is recorded in custody.
+   */
+  @Get('evidence/:evidenceId/view')
+  @Roles(...CASE_ROLES, 'auditor')
+  async view(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('evidenceId') id: string) {
+    uuidParam('evidenceId', id);
+    const item = await this.db.withContext(ctxOf(p), (c) => one(c, `SELECT ${EVIDENCE}, e.workspace_id FROM intelligence.evidence_items e WHERE e.id = $1`, id));
+    const kind = viewKind(item.media_type);
+    let records: ReturnType<typeof listWarcRecords> | null = null;
+    let badRecords: string[] = [];
+    if (kind === 'web_capture') {
+      const bytes = await this.intactBytes(req, p, item);
+      records = listWarcRecords(bytes);
+      badRecords = verifyWarcDigests(bytes);
+      await this.recordAccess(p, item, 'Web capture records listed in the evidence viewer');
+    }
+    const derived = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
+      `SELECT e.id, e.evidence_number, e.derivation, e.created_at FROM intelligence.evidence_items e WHERE e.derived_from = $1 ORDER BY e.created_at, e.id`, [id])).rows);
+    return envelope(req, { evidence_id: id, view_kind: kind, media_type: item.media_type, sha256: item.sha256, size_bytes: Number(item.size_bytes),
+      file_name: `${item.evidence_number}.${extensionOf(item.media_type)}`, derived_from: item.derived_from, derivation: item.derivation,
+      derivation_detail: item.derivation_detail, derived_copies: derived, warc_records: records, warc_digest_failures: badRecords });
+  }
+
+  /**
+   * The item's bytes, for the viewer or as a download. The hash is checked
+   * first (a mismatch declares an integrity incident and nothing is served),
+   * and the access is recorded in custody. Served with a restrictive type:
+   * images, audio, video, PDF and plain text inline; anything else, HTML and
+   * SVG included, only as an `application/octet-stream` attachment; always
+   * with nosniff and a sandboxing Content-Security-Policy.
+   */
+  @Get('evidence/:evidenceId/content')
+  @Roles(...CASE_ROLES, 'auditor')
+  async content(@Req() req: Request, @Res() res: Response, @CurrentPrincipal() p: Principal, @Param('evidenceId') id: string, @Query() q: Record<string, unknown>) {
+    uuidParam('evidenceId', id);
+    const download = q.download === 'true' || q.download === '1';
+    const item = await this.db.withContext(ctxOf(p), (c) => one(c, `SELECT ${EVIDENCE}, e.workspace_id FROM intelligence.evidence_items e WHERE e.id = $1`, id));
+    const bytes = await this.intactBytes(req, p, item);
+    await this.recordAccess(p, item, download ? 'Downloaded from the evidence viewer' : 'Viewed in the evidence viewer');
+    for (const [k, v] of Object.entries(contentHeaders(item.media_type, `${item.evidence_number}.${extensionOf(item.media_type)}`, download))) res.setHeader(k, v);
+    res.setHeader('X-Evidence-SHA256', item.sha256);
+    res.status(200).end(bytes);
+  }
+
+  /**
+   * A redacted copy for disclosure (review item 139): a new evidence item
+   * derived from the original, with its own hash and custody. The original
+   * is never altered; its custody records the redaction (migration 0046).
+   */
+  @Post('evidence/:evidenceId/redactions')
+  @Roles(...CUSTODIANS)
+  async redactEvidence(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('evidenceId') id: string, @Body() body: unknown) {
+    uuidParam('evidenceId', id);
+    const b = parseBody(RedactionCreate, body);
+    const item = await this.db.withContext(ctxOf(p), (c) => one(c, `SELECT ${EVIDENCE}, e.workspace_id FROM intelligence.evidence_items e WHERE e.id = $1`, id));
+    const original = await this.intactBytes(req, p, item);
+    const { bytes, mediaType } = redact(Buffer.from(original), parseBody(RedactionSpec, b.redaction));
+    if (sha256Of(bytes) === item.sha256) throw new ApiProblem(422, 'evidence.redaction_invalid', 'The redaction changes nothing');
+    const held = await this.db.withContext(ctxOf(p), async (c) => (await c.query('SELECT compliance.case_under_hold($1) AS held', [item.case_id])).rows[0].held as boolean);
+    await this.db.withContext(ctxOf(p), (c) => checkCapacity(c, req.res ?? null, p.tenantId, 'storage_gb', bytes.length / 1e9));
+    const o = await this.store.put(p.tenantId, bytes, { purpose: 'evidence', legalHold: held });
+    const detail = { ...redactionDetail(b.redaction, item.sha256), reason: b.reason };
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
+      await recordStoredObject(c, p.tenantId, this.store.backend, 'evidence', o);
+      if ((await c.query('SELECT 1 FROM intelligence.evidence_items WHERE evidence_number = $1', [b.evidence_number])).rowCount) {
+        throw new ApiProblem(409, 'evidence.number_taken', 'Another item has this evidence number');
+      }
+      const newId = (await c.query(`INSERT INTO intelligence.evidence_items (tenant_id, workspace_id, case_id, evidence_number, description, storage_ref, storage_version_id,
+          sha256, size_bytes, acquired_at, acquired_by, acquisition_method, media_type, derived_from, derivation, derivation_detail)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11, $12, $13, 'redaction', $14) RETURNING id`,
+        [p.tenantId, item.workspace_id, item.case_id, b.evidence_number, b.description, o.ref, o.versionId, o.sha256, o.size, p.userId,
+         `Redacted copy of ${item.evidence_number}: ${b.reason}`.slice(0, 300), mediaType, id, JSON.stringify(detail)])).rows[0].id;
+      await auditCustomer(c, req, p, { action: 'intelligence.evidence.redacted', objectType: 'evidence_item', objectId: newId, workspaceId: item.workspace_id,
+        details: { case_id: item.case_id, original_id: id, original_sha256: item.sha256, sha256: o.sha256, kind: b.redaction.kind,
+          regions: b.redaction.kind === 'text' ? b.redaction.spans.length : b.redaction.regions.length },
+        event: { type: 'intelligence.evidence.registered', aggregateId: newId, payload: { evidence_id: newId, case_id: item.case_id, sha256: o.sha256, derived_from: id } } });
+      return one(c, `SELECT ${EVIDENCE} FROM intelligence.evidence_items e WHERE e.id = $1`, newId);
+    }));
+  }
+
+  /** The item's bytes once their hash matches the registered one; otherwise an integrity incident is declared and nothing is returned. */
+  private async intactBytes(req: Request, p: Principal, item: { id: string; case_id: string; workspace_id: string; sha256: string; storage_ref: string;
+                            storage_version_id: string | null }): Promise<Buffer> {
+    const read = await readObject(this.store, p.tenantId, item.storage_ref, item.storage_version_id);
+    const got = read.sha256 ?? '0'.repeat(64);
+    if (got !== item.sha256 || !read.bytes) throw integrityFailure(await this.declareIntegrityFailure(req, p, item, got));
+    return read.bytes;
+  }
+
+  private recordAccess(p: Principal, item: { id: string; workspace_id: string; sha256: string }, reason: string) {
+    return this.db.withContext(ctxOf(p), (c) => c.query(`INSERT INTO intelligence.custody_events (tenant_id, workspace_id, evidence_id, action, actor_id, observed_sha256,
+        reason, seq, prev_hash, row_hash) VALUES ($1, $2, $3, 'accessed', $4, $5, $6, 0, '', '')`, [p.tenantId, item.workspace_id, item.id, p.userId, item.sha256, reason]));
   }
 
   // ---------------------------------------------------------------- court exports
@@ -466,6 +582,7 @@ export class CasesController {
         if (firstBrokenSeq(p.tenantId, it.id, rows) !== null) throw new ApiProblem(409, 'intelligence.custody_broken', `The custody chain of ${it.evidence_number} does not verify`);
         out.push({ evidence_id: it.id, evidence_number: it.evidence_number, description: it.description, sha256: it.sha256, size_bytes: Number(it.size_bytes),
           acquired_at: new Date(it.acquired_at).toISOString(), acquired_by: it.acquired_by, acquisition_method: it.acquisition_method, file: `items/${it.id}`,
+          ...(it.media_type ? { media_type: it.media_type } : {}), ...(it.derived_from ? { derived_from: it.derived_from, derivation: it.derivation } : {}),
           custody: rows, chain: { intact: true, events: rows.length, head: rows[rows.length - 1].row_hash } });
       }
       const auth = cs.authorisation_id ? (await c.query(`SELECT id, reference, legal_basis, issuing_authority, valid_from::text AS valid_from, valid_until::text AS valid_until,
@@ -499,8 +616,9 @@ export class CasesController {
   /** The package: the recorded manifest, its hash and the files (base64), each re-checked against its hash. */
   @Get('case-exports/:exportId/package')
   @Roles(...CUSTODIANS)
-  async package(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('exportId') id: string) {
+  async package(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('exportId') id: string, @Query() q: Record<string, unknown>) {
     uuidParam('exportId', id);
+    const pq = parseBody(PackageQuery, q ?? {});
     const x = await this.db.withContext(ctxOf(p), (c) => one(c, 'SELECT x.id, x.case_id, x.workspace_id, x.manifest_sha256, x.bundle FROM intelligence.case_exports x WHERE x.id = $1', id));
     const files: Record<string, string> = {};
     for (const it of x.bundle.items as { evidence_id: string; sha256: string; file: string }[]) {
@@ -510,15 +628,36 @@ export class CasesController {
       if (got !== it.sha256 || !read.bytes) throw integrityFailure(await this.declareIntegrityFailure(req, p, item, got));
       files[it.file] = read.bytes.toString('base64');
     }
+    // The printable custody report and the verification instructions with the hash list (M21, review item 140).
+    // Both are derived from the recorded manifest, so they never change what the manifest says.
+    const m = x.bundle;
+    const report: CustodyReport = {
+      language: pq.report_language ?? (String(req.headers['accept-language'] ?? '').toLowerCase().startsWith('fr') ? 'fr' : 'en'),
+      case: m.case, export_id: m.export_id, exported_at: m.exported_at, exported_by: m.exported_by, purpose: m.purpose, manifest_sha256: x.manifest_sha256,
+      authorisation: m.authorisation, files: [],
+      items: (m.items as Record<string, unknown>[]).map((it) => ({ evidence_number: String(it.evidence_number), description: String(it.description), sha256: String(it.sha256),
+        size_bytes: Number(it.size_bytes), media_type: (it.media_type as string | undefined) ?? null, acquired_at: String(it.acquired_at), acquired_by: String(it.acquired_by),
+        acquisition_method: String(it.acquisition_method), derived_from: (it.derived_from as string | undefined) ?? null,
+        custody: (it.custody as CustodyReport['items'][number]['custody']) })),
+    };
+    report.files = [{ path: 'manifest.json', sha256: x.manifest_sha256 },
+      ...(m.items as { file: string; sha256: string }[]).map((it) => ({ path: it.file, sha256: it.sha256 }))];
+    const pdf = custodyReportPdf(report);
+    files['custody-report.pdf'] = pdf.toString('base64');
+    report.files.push({ path: 'custody-report.pdf', sha256: sha256Of(pdf) });
+    files['VERIFY.txt'] = Buffer.from(verificationText(report), 'utf8').toString('base64');
+    files['SHA256SUMS'] = Buffer.from(hashList(report), 'utf8').toString('base64');
     await this.db.withContext(ctxOf(p), (c) => auditCustomer(c, req, p, { action: 'intelligence.case_export.downloaded', objectType: 'case_export', objectId: id,
       workspaceId: x.workspace_id, details: { case_id: x.case_id, manifest_sha256: x.manifest_sha256 } }));
-    return envelope(req, { format: EXPORT_FORMAT, manifest: x.bundle, manifest_sha256: x.manifest_sha256, files });
+    return envelope(req, { format: EXPORT_FORMAT, manifest: x.bundle, manifest_sha256: x.manifest_sha256, files,
+      report: { file: 'custody-report.pdf', sha256: sha256Of(pdf), language: report.language }, verification: { file: 'VERIFY.txt', hash_list: 'SHA256SUMS' } });
   }
 
   // ---------------------------------------------------------------- integrity
   /** Declares the SEV2 integrity incident and announces it, in a transaction of its own. Returns the incident, or null if it could not be recorded. */
   private async declareIntegrityFailure(req: Request, p: Principal, item: { id: string; case_id: string; workspace_id: string; sha256: string },
                                         observed: string): Promise<string | null> {
+    this.metrics?.counter('thyron_evidence_integrity_failures_total', 'Evidence objects found not to match their registered hash (THY-MON-53)').inc();
     return this.db.withContext(ctxOf(p), async (c) => {
       const inc = (await c.query('SELECT intelligence.declare_integrity_failure($1, $2) AS id', [item.id, observed])).rows[0].id as string;
       await auditCustomer(c, req, p, { action: 'intelligence.evidence.integrity_failed', objectType: 'evidence_item', objectId: item.id, workspaceId: item.workspace_id,

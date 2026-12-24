@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
+    "capture-worker": "node dist/capture-worker.js",
     "test": "jest --selectProjects unit",
     "test:integration": "jest --selectProjects integration --runInBand"
   },

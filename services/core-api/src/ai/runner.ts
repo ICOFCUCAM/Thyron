@@ -5,7 +5,8 @@ import { versionEvent } from '../content/content.controller';
 import { setContext, type DbContext } from '../db/db.service';
 import { emitEvent } from '../events/outbox';
 import { LOGGER } from '../logger.provider';
-import { AGENT_INSTRUCTIONS, OUTPUT_SCHEMAS, taskMessage, TaskInput, type OutputKind, type PromptMaterial } from './agents';
+import { AGENT_INSTRUCTIONS, CASE_ANSWER_SCHEMA, CASE_TASK_RULES, isCaseTask, OUTPUT_SCHEMAS, taskMessage, TaskInput, type CaseAnswer, type OutputKind, type PromptMaterial } from './agents';
+import { caseRecords, checkCaseAnswer, type CaseRecord } from './case-material';
 import { METRICS, type MetricsRegistry } from '../metrics/registry';
 import { LLM_PROVIDER, ProviderChain, type ChainResult, type LlmProvider } from './gateway';
 import { recordGatewayMetrics } from './providers-config';
@@ -50,6 +51,8 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   private draining = false;
   /** Aborted at shutdown once the grace period has passed: a model call still running is cancelled and its task fails with a reason. */
   private readonly stopping = new AbortController();
+  /** The records each running case task was given, to check its citations against (M21). */
+  private readonly caseRecordsOf = new Map<string, CaseRecord[]>();
 
   /** The deployment's providers in order (M19): a single provider is a chain of one. */
   private readonly llm: ProviderChain | null;
@@ -218,6 +221,12 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
           WHERE o.collection_task_id = $1 AND o.summary IS NOT NULL AND (NOT o.contains_personal_data OR o.anonymised_at IS NOT NULL)
           ORDER BY o.observed_at, o.id LIMIT 200`, [m.input.collection_task_id])).rows;
       }
+      if (isCaseTask(t.task_type)) {
+        // One case's records, read as the requester under the case's need-to-know (M21).
+        const records = await caseRecords(c, t.task_type, m.input);
+        this.caseRecordsOf.set(t.id, records);
+        m.caseRecords = records.map(({ kind, label, text }) => ({ kind, label, text }));
+      }
       if (t.asset_id) {
         const v = (await c.query(`SELECT id, title, body, language, version_number FROM content.versions WHERE asset_id = $1 ORDER BY version_number DESC LIMIT 1`,
           [t.asset_id])).rows[0];
@@ -233,9 +242,11 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
 
   private async runAgent(t: TaskRow, prior: PromptMaterial['prior']): Promise<Record<string, unknown>> {
     const kind = t.output_kind as keyof typeof OUTPUT_SCHEMAS;
-    const schema = OUTPUT_SCHEMAS[kind];
-    const system = AGENT_INSTRUCTIONS[t.agent_code];
-    if (!system) throw new TaskFailed(`no instructions for the ${t.agent_code} agent`);
+    const caseTask = isCaseTask(t.task_type);
+    const schema = caseTask ? CASE_ANSWER_SCHEMA : OUTPUT_SCHEMAS[kind];
+    const base = AGENT_INSTRUCTIONS[t.agent_code];
+    if (!base) throw new TaskFailed(`no instructions for the ${t.agent_code} agent`);
+    const system = caseTask ? `${base}\n${CASE_TASK_RULES}` : base;
     const user = taskMessage(await this.material(t, prior));
     let res: ChainResult<Record<string, unknown>> | null = null;
     // A reply that does not match the schema is discarded and asked for once more.
@@ -277,6 +288,15 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
       }
     });
     if (kind === 'draft') return this.writeDraft(t, out as z_Draft);
+    if (caseTask) {
+      const records = this.caseRecordsOf.get(t.id) ?? [];
+      this.caseRecordsOf.delete(t.id);
+      const checked = checkCaseAnswer(TaskInput.parse(t.input).case_id!, out as unknown as CaseAnswer, records);
+      if (checked.points.length === 0) throw new TaskFailed('the answer cited none of the case records');
+      if (t.primary_tool) await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'tool.apply', t.primary_tool, null, 0, 0, 'ok', { kind, citations: checked.citations.length,
+        unsupported: checked.unsupported_points.length }));
+      return checked as unknown as Record<string, unknown>;
+    }
     if (t.primary_tool) await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'tool.apply', t.primary_tool, null, 0, 0, 'ok', { kind }));
     return out;
   }

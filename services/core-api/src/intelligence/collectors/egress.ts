@@ -45,6 +45,13 @@ export interface FetchResult {
   etag: string | null;
   lastModified: string | null;
   notModified: boolean;
+  /** The response's header lines as received (name, value), for a forensic record (WARC, M21). Never logged. */
+  headers?: [string, string][];
+  /** The HTTP version and status text of the response. */
+  httpVersion?: string;
+  statusText?: string;
+  /** The request's header lines as sent. */
+  requestHeaders?: [string, string][];
 }
 
 /** Counts what one run asked for and received, for the run record and the metrics. */
@@ -265,7 +272,12 @@ export class EgressFetcher {
       throw new CollectorFailure('network_error', `${u.hostname}: the response was cut off`, status);
     }
     const charset = params.map((p) => /^charset=("?)([a-z0-9_.:-]+)\1$/.exec(p)?.[2] ?? null).find((c) => c !== null) ?? null;
-    return { status, url: u, mediaType, charset, body: Buffer.concat(chunks, size), etag, lastModified, notModified: false };
+    const raw = res.rawHeaders ?? [];
+    const headers: [string, string][] = [];
+    for (let i = 0; i + 1 < raw.length; i += 2) headers.push([raw[i]!, raw[i + 1]!]);
+    const requestHeaders: [string, string][] = Object.entries(((res as unknown as { req?: { getHeaders?: () => Record<string, unknown> } }).req?.getHeaders?.() ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(v)]);
+    return { status, url: u, mediaType, charset, body: Buffer.concat(chunks, size), etag, lastModified, notModified: false,
+      headers, httpVersion: res.httpVersion, statusText: res.statusMessage ?? '', requestHeaders };
   }
 }
 

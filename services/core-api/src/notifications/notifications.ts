@@ -96,6 +96,9 @@ export function noticePath(subjectType: string, subjectId: string, params: Recor
     case 'legal_authorisation': return '/intelligence/authorisations';
     case 'staff_access_grant': return '/compliance?tab=staff-access';
     case 'tenant': return '/settings';
+    // Case collaboration (M21): the case's own page, at the right tab. A notice never names the case's content.
+    case 'case_note': return typeof params.case_id === 'string' ? `/intelligence/cases/${params.case_id}?tab=notes` : '/intelligence/cases';
+    case 'case_task': return typeof params.case_id === 'string' ? `/intelligence/cases/${params.case_id}?tab=tasks` : '/intelligence/cases';
     default: return '/notifications';
   }
 }
