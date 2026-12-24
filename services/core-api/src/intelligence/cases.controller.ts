@@ -435,7 +435,12 @@ export class CasesController {
         [id])).rows[0];
       return { item, broken: v.broken as number | null, events: v.events as number };
     });
-    const objectIntact = (await readObject(this.store, p.tenantId, r.item.storage_ref, r.item.storage_version_id)).sha256 === r.item.sha256;
+    const read = await readObject(this.store, p.tenantId, r.item.storage_ref, r.item.storage_version_id).catch((e: unknown) => {
+      // The store could not be read: the item's integrity cannot be confirmed (THY-MON-53).
+      this.metrics?.counter('thyron_evidence_verifications_total', 'Evidence verifications on demand, by outcome (THY-MON-53)', { outcome: 'unreadable' }).inc();
+      throw e;
+    });
+    const objectIntact = read.sha256 === r.item.sha256;
     this.metrics?.counter('thyron_evidence_verifications_total', 'Evidence verifications on demand, by outcome (THY-MON-53)',
       { outcome: r.broken === null && objectIntact ? 'intact' : objectIntact ? 'chain_broken' : 'object_mismatch' }).inc();
     await this.db.withContext(ctxOf(p), (c) => auditCustomer(c, req, p, { action: 'intelligence.custody.verified', objectType: 'evidence_item', objectId: id,

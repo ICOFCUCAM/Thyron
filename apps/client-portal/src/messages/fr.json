@@ -1389,7 +1389,7 @@
   "app.intel.redact.description": "Copie caviardée de {number}",
   "app.intel.exports.report": "Rapport de possession (PDF)",
   "app.intel.auth.calendarTitle": "Fin des autorisations",
-  "app.intel.auth.calendarHelp": "Chaque autorisation au jour de sa fin, avec son renouvellement. Des rappels sont envoyés aux responsables avant chaque échéance.",
+  "app.intel.auth.calendarHelp": "Chaque autorisation au jour de sa fin, avec son renouvellement. Des rappels sont envoyés aux responsables 30 et 7 jours avant chaque échéance.",
   "app.intel.auth.calendarEmpty": "Aucune autorisation ne prend fin ce mois-ci.",
   "app.intel.auth.renewalNeeded": "Renouvellement à prévoir",
   "app.intel.auth.renewalPending": "Renouvellement en attente de vérification",

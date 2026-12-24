@@ -78,11 +78,13 @@ mkdir -p "$RUNTIME"
 mv "$RUNTIME/config.json.tmp" "$RUNTIME/config.json"
 
 # connect-src: this origin, the API and the identity provider (discovery, token, refresh) only.
+# img-src and media-src blob: let the evidence viewer show bytes it fetched itself (M21);
+# nothing else of the page is loosened (no frames, objects or scripts from blobs).
 api_origin="$(origin_of "$THYRON_API_BASE_URL")"
 issuer_origin="$(origin_of "$THYRON_OIDC_ISSUER")"
 # The single quotes are part of the CSP value, not shell quoting.
 # shellcheck disable=SC2089,SC2090
-THYRON_CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' $api_origin $issuer_origin$extra; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+THYRON_CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' $api_origin $issuer_origin$extra; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 THYRON_RUNTIME_DIR="$RUNTIME"
 THYRON_WEB_ROOT="$WEB_ROOT"
 THYRON_WEB_PORT="$PORT"

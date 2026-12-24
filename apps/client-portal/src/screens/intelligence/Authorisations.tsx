@@ -173,8 +173,8 @@ function RecordForm({ onDone, renews }: { onDone: () => void; renews?: LegalAuth
 
 /**
  * The expiry calendar (M21; review item 148): authorisations by the day
- * they end, with their renewal. Reminders go out at the thresholds the
- * country sets (check_authorisation_expiry); a renewal is a new
+ * they end, with their renewal. Reminders go 30 and 7 days before the end
+ * (check_authorisation_expiry), until a renewal is active; a renewal is a new
  * authorisation, verified by a second person like any other.
  */
 function ExpiryCalendar({ onOpen }: { onOpen: (id: string) => void }) {
@@ -190,7 +190,7 @@ function ExpiryCalendar({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <CalendarMonth title={t('app.intel.auth.calendarTitle')} description={t('app.intel.auth.calendarHelp')} month={month} onMonthChange={setMonth} today={today}
       loading={q.loading} error={q.error} onRetry={q.reload}
-      events={entries.map((e) => ({ id: e.id, at: e.valid_until, title: e.reference, tone: tone(e), statusLabel: status(e),
+      events={entries.map((e) => ({ id: e.id, at: e.valid_until.slice(0, 10), title: e.reference, tone: tone(e), statusLabel: status(e),
         renderLink: (children) => <Button variant="ghost" size="small" onClick={() => onOpen(e.id)}>{children}</Button> }))}
       emptyTitle={t('app.intel.auth.calendarEmpty')} />
   );

@@ -1389,7 +1389,7 @@
   "app.intel.redact.description": "Redacted copy of {number}",
   "app.intel.exports.report": "Custody report (PDF)",
   "app.intel.auth.calendarTitle": "Authorisations ending",
-  "app.intel.auth.calendarHelp": "Each authorisation on the day it ends, with its renewal. Reminders go to the officers before each one ends.",
+  "app.intel.auth.calendarHelp": "Each authorisation on the day it ends, with its renewal. Reminders go to the officers 30 and 7 days before each one ends.",
   "app.intel.auth.calendarEmpty": "No authorisation ends this month.",
   "app.intel.auth.renewalNeeded": "Renewal needed",
   "app.intel.auth.renewalPending": "Renewal awaiting verification",

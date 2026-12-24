@@ -79,3 +79,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Dead letters left unresolved for a day](dead-letters-unresolved.md) | `ThyronDeadLettersUnresolved` | THY-MON-47 | SEV3 | platform-on-call |
 | [AI provider failing, tasks moving to a fallback](ai-provider-failing.md) | `ThyronAiProviderFailing` | THY-MON-48 | Notice | platform-on-call |
 | [AI tasks failing: no permitted provider could serve them](ai-providers-unavailable.md) | `ThyronAiProvidersUnavailable` | THY-MON-49 | SEV3 | platform-on-call |
+| [Forensic web-capture worker failing](web-capture-worker-failing.md) | `ThyronWebCaptureWorkerFailing` | THY-MON-52 | SEV3 | platform-on-call |
+| [Evidence hash verification failing](evidence-verification-failing.md) | `ThyronEvidenceVerificationFailing` | THY-MON-53 | SEV3 | security-on-call |
