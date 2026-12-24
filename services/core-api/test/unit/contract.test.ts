@@ -9,7 +9,7 @@ import { ConnectorRegistry } from '../../src/accounts/connectors';
 import { MemoryVault } from '../../src/accounts/vault';
 import type { AppConfig } from '../../src/config/config';
 import type { EvidenceStore } from '../../src/intelligence/evidence-store';
-import { ALLOW_STAFF, API_KEY_SCOPES, CREDENTIAL, IS_PUBLIC, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
+import { ALLOW_STAFF, API_KEY_SCOPES, CREDENTIAL, IS_PUBLIC, ROLES, SIGNED_IN, STAFF_ROLES, STATUS_PAGE } from '../../src/auth/decorators';
 
 /**
  * Contract test, both ways: every /api/v1 route the service implements is an
@@ -25,7 +25,7 @@ const controllers = (AppModule.register({ config: {} as AppConfig, logger: {} as
   vault: new MemoryVault(), connectors: new ConnectorRegistry(new Map()), workerPool: null, llm: null, evidenceStore: {} as EvidenceStore }).controllers ?? []) as Function[];
 
 interface Route { method: string; path: string; roles: string[] | undefined; staff: string[] | undefined; allowStaff: boolean; signedIn: boolean; isPublic: boolean;
-  credential: string | undefined; apiScopes: string[] | undefined }
+  credential: string | undefined; apiScopes: string[] | undefined; statusPage: boolean }
 
 function routes(): Route[] {
   const out: Route[] = [];
@@ -43,7 +43,8 @@ function routes(): Route[] {
       const full = `/${base}/${path}`.replace(/\/+/g, '/').replace(/^\/api\/v1/, '').replace(/:([A-Za-z]+)/g, '{$1}').replace(/(.)\/$/, '$1');
       out.push({ method, path: full, roles: Reflect.getMetadata(ROLES, fn), staff: Reflect.getMetadata(STAFF_ROLES, fn), allowStaff: classAllow,
         signedIn: Boolean(Reflect.getMetadata(SIGNED_IN, fn)), isPublic: Boolean(Reflect.getMetadata(IS_PUBLIC, fn) ?? Reflect.getMetadata(IS_PUBLIC, ctl)),
-        credential: Reflect.getMetadata(CREDENTIAL, fn), apiScopes: Reflect.getMetadata(API_KEY_SCOPES, fn) });
+        credential: Reflect.getMetadata(CREDENTIAL, fn), apiScopes: Reflect.getMetadata(API_KEY_SCOPES, fn),
+        statusPage: Boolean(Reflect.getMetadata(STATUS_PAGE, fn) ?? Reflect.getMetadata(STATUS_PAGE, ctl)) });
     }
   }
   return out;
@@ -75,6 +76,11 @@ describe('implementation matches the contract', () => {
       expect(declared).toEqual(['api_key']);
       expect(op!.security).toEqual([{ apiKey: [] }]);
       expect((op!['x-thyron-api-scopes'] as string[]).slice().sort()).toEqual(r.apiScopes.slice().sort());
+    } else if (r.statusPage) {
+      // The status page's public routes (M22): no sign-in, off unless the deployment enabled the page.
+      expect(declared).toEqual(['public_status']);
+      expect(op!.security).toEqual([]);
+      expect(r.path.startsWith('/status/')).toBe(true);
     } else if (r.isPublic) {
       // Called by an outside service and authenticated by its signature (M19): no THYRON token.
       expect(declared).toEqual(['provider_signed']);

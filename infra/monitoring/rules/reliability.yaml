@@ -1,0 +1,49 @@
+# THYRON reliability and operations (M22, migration 0066): synthetic
+# journeys, scheduled chaos experiments (failover tests) and the synthetic
+# journeys' SLO. The results are recorded in operations.reliability_runs by
+# tests/e2e/synthetic/journeys.mjs and infra/tools/chaos.py and exported by
+# the core API's reliability worker. Specification 23 §§7, 8; NFR-AV-05.
+groups:
+  - name: thyron-reliability-records
+    rules:
+      - record: slo:synthetic_journeys:success_ratio_30d
+        expr: |
+          sum by (deployment_id, region, environment, journey) (thyron_synthetic_journey_passed_30d)
+          /
+          (sum by (deployment_id, region, environment, journey) (thyron_synthetic_journey_runs_30d) > 0)
+
+  - name: thyron-reliability-alerts
+    rules:
+      - alert: ThyronSyntheticJourneyFailing
+        expr: |
+          min by (deployment_id, region, environment, journey) (thyron_synthetic_journey_last_result) == 0
+          or
+          (time() - max by (deployment_id, region, environment, journey) (thyron_synthetic_journey_last_run_timestamp_seconds)) > 1800
+        for: 5m
+        labels:
+          severity: sev2
+          page: "true"
+          team: platform-on-call
+          alert_id: THY-MON-66
+        annotations:
+          summary: "Synthetic journey {{ $labels.journey }} failing or not running in {{ $labels.deployment_id }} ({{ $labels.environment }})"
+          description: "The last run of the synthetic journey (sign-in, dashboard, alert, incident, case, publish approval or website) failed, or no run has finished for 30 minutes although they run every 15 (NFR-AV-05, specification 23 §8). Customers are probably seeing the same failure."
+          runbook_url: docs/runbooks/synthetic-journey-failing.md
+
+      - alert: ThyronFailoverTestFailing
+        expr: |
+          min by (deployment_id, region, environment, experiment) (thyron_chaos_test_last_result) == 0
+          or
+          (time() - max by (deployment_id, region, environment, experiment) (thyron_chaos_test_last_success_timestamp_seconds{experiment!="database_failover"})) > 8 * 86400
+          or
+          (time() - max by (deployment_id, region, environment, experiment) (thyron_chaos_test_last_success_timestamp_seconds{experiment="database_failover"})) > 35 * 86400
+        for: 0m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-67
+        annotations:
+          summary: "Failover test {{ $labels.experiment }} failed or is overdue in {{ $labels.deployment_id }} ({{ $labels.environment }})"
+          description: "The last scheduled chaos experiment (pod, node or zone loss, or the staging database failover) did not keep the service within its steady state, or none has passed for 8 days (35 for the monthly database failover). The redundancy the availability targets rely on is unproven (specification 23 §7)."
+          runbook_url: docs/runbooks/failover-test-failing.md

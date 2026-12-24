@@ -1,0 +1,20 @@
+# Which control-plane regions THYRON runs (M22, active-active; ADR-0025,
+# specification 23). The regions are those of the control-plane overlays
+# (infra/k8s/overlays/control-plane-region-*: CONTROL_PLANE_REGIONS) and the
+# edge routing (infra/terraform/deployments/edge/example/routing.yaml);
+# infra/tools/regions.py check keeps the three consistent.
+#
+# enabled: the region's overlay is rolled out and serves staff. A region that
+#   is not enabled is not deployed: the edge's health checks of /health/ready
+#   fail there, so it receives no traffic, and failover never targets it.
+#   The second region is OFF until the owner decides to run it (D-45: its
+#   cost and hosting are the owner's decision).
+# writer: the region whose database is the writer (one, and enabled); the
+#   others hold replicas (infra/terraform/deployments/control_plane).
+regions:
+  - name: region-a
+    enabled: true
+    writer: true
+  - name: region-b
+    enabled: false
+    writer: false

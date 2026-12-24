@@ -74,3 +74,12 @@ export type AiAgent = S['AiAgent'];
 export type AiTaskType = S['AiTaskType'];
 export type PlatformRateLimit = S['PlatformRateLimit'];
 export type TenantDeletion = S['TenantDeletion'];
+// M22 workstream D: reliability, service levels, support tickets and the status page.
+export type ReliabilityCheck = S['ReliabilityCheck'];
+export type ReliabilityRun = S['ReliabilityRun'];
+export type EditionServiceLevel = S['EditionServiceLevel'];
+export type ServiceLevelReportStaff = S['ServiceLevelReportStaff'];
+export type SupportTicketStaff = S['SupportTicketStaff'];
+export type SupportAssignee = S['SupportAssignee'];
+export type StatusComponent = S['StatusComponent'];
+export type StatusIncident = S['StatusIncident'];

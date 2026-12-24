@@ -40,6 +40,9 @@ metadata:
 spec:
   replicas: 2
   revisionHistoryLimit: 5
+  # Readiness gates (M22, R1): a new pod must stay ready 10 s before it counts; a rollout stuck 10 minutes fails.
+  minReadySeconds: 10
+  progressDeadlineSeconds: 600
   selector:
     matchLabels:
       app.kubernetes.io/name: web

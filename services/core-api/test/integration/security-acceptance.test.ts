@@ -116,6 +116,8 @@ describe('S-002: expired or invalid authentication is refused on every route', (
         // Secret-URL routes (a calendar feed, a shared briefing) answer 404 for a token that is not theirs, and so does the
         // partner portal while no partner sign-in is configured (as here): neither reveals whether the route exists for someone else.
         if (op.credential && res.status === 404 && (op.path.includes('{token}') || op.path.startsWith('/partner-portal'))) continue;
+        // The status page's public routes (M22) take no sign-in at all, and answer 404 while the page is not enabled (as here).
+        if (op.roles.includes('public_status') && res.status === 404 && res.body.code === 'status.not_enabled') continue;
         if (res.status !== 401) failures.push(`${label}: ${op.method.toUpperCase()} ${op.path} -> ${res.status} ${res.body.code}`);
       }
     }

@@ -1,0 +1,40 @@
+/* Status page layout. Tokens and components come from @thyron/ui; logical properties only (right to left works unchanged). */
+.st-app { min-block-size: 100vh; display: flex; flex-direction: column; background: var(--thy-color-bg); color: var(--thy-color-text); }
+.st-skip { position: absolute; inset-inline-start: var(--thy-space-3); inset-block-start: -10rem; padding: var(--thy-space-2) var(--thy-space-3);
+  background: var(--thy-color-surface); color: var(--thy-color-text); border: 2px solid var(--thy-color-focus, currentColor); z-index: 10; }
+.st-skip:focus { inset-block-start: var(--thy-space-3); }
+.st-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-3); padding: var(--thy-space-3) var(--thy-space-5);
+  background: var(--thy-color-surface); border-block-end: 1px solid var(--thy-color-border-subtle); }
+.st-header__product { color: var(--thy-color-text-muted); margin-inline-end: auto; }
+.st-languages ul { display: flex; flex-wrap: wrap; gap: var(--thy-space-3); list-style: none; margin: 0; padding: 0; }
+.st-languages a { color: var(--thy-color-text-link, inherit); }
+.st-languages a[aria-current='true'] { font-weight: var(--thy-font-weight-strong); text-decoration: none; }
+.st-main { flex: 1; inline-size: 100%; max-inline-size: 60rem; margin-inline: auto; padding: var(--thy-space-5); box-sizing: border-box; }
+.st-main:focus { outline: none; }
+.st-page { display: grid; gap: var(--thy-space-5); }
+.st-panel { display: grid; gap: var(--thy-space-3); padding: var(--thy-space-4); background: var(--thy-color-surface);
+  border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-2); }
+.st-panel h1, .st-panel h2, .st-panel p { margin: 0; }
+.st-overall { margin: 0; padding: var(--thy-space-4); border-radius: var(--thy-radius-2); border: 1px solid var(--thy-color-border-subtle);
+  background: var(--thy-color-surface); font-size: var(--thy-font-size-3, 1.25rem); display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-2); }
+.st-components { list-style: none; margin: 0; padding: 0; display: grid; }
+.st-components li { display: flex; justify-content: space-between; gap: var(--thy-space-3); padding-block: var(--thy-space-2); border-block-end: 1px solid var(--thy-color-border-subtle); }
+.st-components li:last-child { border-block-end: 0; }
+.st-incidents { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--thy-space-4); }
+.st-incident { display: grid; gap: var(--thy-space-1); }
+.st-incident__title { margin: 0; font-size: var(--thy-font-size-2, 1.1rem); }
+.st-meta { margin: 0; display: flex; flex-wrap: wrap; gap: var(--thy-space-2); align-items: center; }
+.st-ref { font-family: var(--thy-font-mono, monospace); color: var(--thy-color-text-muted); }
+.st-muted { margin: 0; color: var(--thy-color-text-muted); }
+.st-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.st-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--thy-space-4); }
+.st-timeline > li { border-inline-start: 3px solid var(--thy-color-border-subtle); padding-inline-start: var(--thy-space-3); display: grid; gap: var(--thy-space-1); }
+.st-form { display: grid; gap: var(--thy-space-3); max-inline-size: 32rem; }
+.st-fieldset { border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-1); padding: var(--thy-space-3); margin: 0; }
+.st-fieldset legend { padding-inline: var(--thy-space-1); }
+.st-ok { font-weight: var(--thy-font-weight-strong); }
+.st-error { color: var(--thy-color-text-danger, inherit); font-weight: var(--thy-font-weight-strong); }
+.st-visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.st-footer { padding: var(--thy-space-4) var(--thy-space-5); color: var(--thy-color-text-muted); border-block-start: 1px solid var(--thy-color-border-subtle); }
+.st-footer p { margin: 0; max-inline-size: 60rem; margin-inline: auto; }
+@media (max-width: 40rem) { .st-header, .st-main, .st-footer { padding: var(--thy-space-3); } }

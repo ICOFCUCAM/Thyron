@@ -3175,6 +3175,7 @@ exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'o
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m22_trust.py')).read(), 'openapi_m22_trust.py', 'exec'))
 # M22 B: customer-managed keys, control evidence and vulnerability disclosure (a file of its own)
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m22_keys_evidence.py')).read(), 'openapi_m22_keys_evidence.py', 'exec'))
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m22_reliability.py')).read(), 'openapi_m22_reliability.py', 'exec'))
 
 # ---------------------------------------------------------------- document
 
@@ -3493,6 +3494,7 @@ doc['components'] = {
     'schemas': S,
 }
 m21_document(doc)
+m22_document(doc)
 
 class D(yaml.SafeDumper):
     def ignore_aliases(self, data): return True

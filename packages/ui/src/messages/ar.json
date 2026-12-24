@@ -395,5 +395,15 @@
   "ui.status.fixed": "مُصلَح",
   "ui.status.missing": "مفقود",
   "ui.status.off": "متوقف",
-  "ui.status.triaging": "قيد الفرز"
+  "ui.status.triaging": "قيد الفرز",
+  "ui.status.aborted": "أُوقف",
+  "ui.status.operational": "يعمل",
+  "ui.status.outage": "انقطاع",
+  "ui.status.unknown": "غير معروف",
+  "ui.status.pending_customer": "بانتظار العميل",
+  "ui.status.identified": "حُدِّد السبب",
+  "ui.status.monitoring": "قيد المراقبة",
+  "ui.status.placeholder": "مؤقت",
+  "ui.status.confirmation_sent": "أُرسل التأكيد",
+  "ui.status.unsubscribed": "أُلغي الاشتراك"
 }

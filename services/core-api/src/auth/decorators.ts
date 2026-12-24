@@ -8,6 +8,7 @@ export const ALLOW_STAFF = 'thyron:allow_staff';
 export const SIGNED_IN = 'thyron:signed_in';
 export const API_KEY_SCOPES = 'thyron:api_key_scopes';
 export const CREDENTIAL = 'thyron:credential';
+export const STATUS_PAGE = 'thyron:status_page';
 
 /** No authentication (health probes only). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
@@ -33,6 +34,13 @@ export const ApiKey = (...scopes: string[]) => SetMetadata(API_KEY_SCOPES, scope
  */
 export type CredentialKind = 'calendar_feed' | 'share_link' | 'scim_token' | 'partner_portal';
 export const Credential = (kind: CredentialKind) => applyDecorators(SetMetadata(IS_PUBLIC, true), SetMetadata(CREDENTIAL, kind));
+
+/**
+ * The customer-facing status page's public routes (M22): no sign-in at all;
+ * each answers 404 unless the deployment enabled the status page. They hold
+ * no tenant data. The contract declares them `public_status`.
+ */
+export const StatusPage = () => applyDecorators(SetMetadata(IS_PUBLIC, true), SetMetadata(STATUS_PAGE, true));
 
 export const CurrentPrincipal = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<Request>().principal!);
 export const CurrentIdentity = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<Request>().identity!);

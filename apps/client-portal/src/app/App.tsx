@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { AcceptInvitation } from '../screens/AcceptInvitation.js';
 import { NotFoundScreen } from '../screens/NotFound.js';
-import { AccountConnectCallback, AccountsScreen, AiControlsScreen, AlertsScreen, AnalyticsScreen, ApprovalsScreen, AuthorisationsScreen, CampaignDetailScreen, CampaignsScreen, CaseDetailScreen, CasesScreen, CollectionTasksScreen, ComplianceScreen, ContentCreateScreen, ContentDetailScreen, ContentListScreen, DashboardScreen, FeaturesScreen, GuestCaseScreen, GuestCasesScreen, InboxScreen, IncidentDetailScreen, IncidentsScreen, IndicatorDetailScreen, IntegrationsScreen, IntelligenceHomeScreen, InvitationScreen, MediaLibraryScreen, NarrativeDetailScreen, NarrativesScreen, ObservationsScreen, OnCallScreen, OversightScreen, PersonalAlertsScreen, PublishingScreen, SearchScreen, SettingsScreen, SharedBriefingPage, SourcesScreen, TemplatesScreen, ThreatBoardScreen, TrustCentreScreen, WallboardScreen, WatchlistsScreen, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
+import { AccountConnectCallback, AccountsScreen, AiControlsScreen, AlertsScreen, AnalyticsScreen, ApprovalsScreen, AuthorisationsScreen, CampaignDetailScreen, CampaignsScreen, CaseDetailScreen, CasesScreen, CollectionTasksScreen, ComplianceScreen, ContentCreateScreen, ContentDetailScreen, ContentListScreen, DashboardScreen, FeaturesScreen, GuestCaseScreen, GuestCasesScreen, InboxScreen, IncidentDetailScreen, IncidentsScreen, IndicatorDetailScreen, IntegrationsScreen, IntelligenceHomeScreen, InvitationScreen, MediaLibraryScreen, NarrativeDetailScreen, NarrativesScreen, ObservationsScreen, OnCallScreen, OversightScreen, PersonalAlertsScreen, PublishingScreen, SearchScreen, SettingsScreen, SharedBriefingPage, SourcesScreen, SupportScreen, SupportTicketScreen, TemplatesScreen, ThreatBoardScreen, TrustCentreScreen, WallboardScreen, WatchlistsScreen, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
 import { Loading, ProblemNotice } from './components.js';
 import { RuntimeContext, useRuntime, useStore } from './context.js';
 import { LocaleRoot } from './LocaleRoot.js';
@@ -109,6 +109,8 @@ function SignedInRoutes() {
       <Route path="/search" element={<SearchScreen />} />
       <Route path="/compliance" element={<ComplianceScreen />} />
       <Route path="/trust" element={<TrustCentreScreen />} />
+      <Route path="/support" element={<SupportScreen />} />
+      <Route path="/support/:ticketId" element={<SupportTicketScreen />} />
       <Route path="/settings" element={<SettingsScreen />} />
       <Route path="/settings/alerts" element={<PersonalAlertsScreen />} />
       <Route path="/settings/integrations" element={<IntegrationsScreen />} />

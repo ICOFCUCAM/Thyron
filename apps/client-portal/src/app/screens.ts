@@ -48,6 +48,8 @@ export const IntegrationsScreen = lazyScreen(() => import('../screens/integratio
 export const PersonalAlertsScreen = lazyScreen(() => import('../screens/integrations/Personal.js'), 'PersonalAlertsScreen');
 export const SharedBriefingPage = lazyScreen(() => import('../screens/integrations/SharedBriefing.js'), 'SharedBriefingPage');
 export const TrustCentreScreen = lazyScreen(() => import('../screens/trust/TrustCentre.js'), 'TrustCentreScreen');
+export const SupportScreen = lazyScreen(() => import('../screens/Support.js'), 'SupportScreen');
+export const SupportTicketScreen = lazyScreen(() => import('../screens/Support.js'), 'SupportTicketScreen');
 
 /** The screen of each route, for prefetching (the same paths as the routes of App.tsx). */
 export const SCREEN_PREFETCH: PrefetchTable = [

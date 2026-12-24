@@ -933,5 +933,41 @@ class EdgePolicies(unittest.TestCase):
         self.assertTrue(any("WEB_ALLOWED_ORIGINS" in e and "control-plane-region-a" in e for e in errs), errs)
 
 
+class ReliabilityPolicies(unittest.TestCase):
+    """R1 readiness gates and R2 CronJob shape (M22)."""
+    STAGING = os.path.join(cp.OVERLAYS, "shared-cloud-staging")
+
+    def errors(self, mutate, overlay=None):
+        docs = render_kustomize.render(overlay or self.STAGING)
+        mutate(docs)
+        r = cp.Report()
+        cp.check_overlay(r, "shared-cloud-staging", docs)
+        return r.errors
+
+    def test_rendered_overlay_passes(self):
+        self.assertEqual([e for e in self.errors(lambda d: None) if e.startswith(("R1", "R2"))], [])
+
+    def test_min_ready_seconds(self):
+        errs = self.errors(lambda d: find(d, "Deployment", "core-api")["spec"].pop("minReadySeconds"))
+        self.assertTrue(any(e.startswith("R1") and "minReadySeconds" in e for e in errs), errs)
+
+    def test_progress_deadline(self):
+        errs = self.errors(lambda d: find(d, "Deployment", "worker")["spec"].update(progressDeadlineSeconds=7200))
+        self.assertTrue(any(e.startswith("R1") and "progressDeadlineSeconds" in e for e in errs), errs)
+
+    def test_cron_job_shape(self):
+        def mutate(d):
+            cj = find(d, "CronJob", "restore-test")["spec"]
+            cj.pop("timeZone")
+            cj["concurrencyPolicy"] = "Allow"
+            cj["jobTemplate"]["spec"].pop("activeDeadlineSeconds")
+        errs = [e for e in self.errors(mutate) if e.startswith("R2")]
+        self.assertEqual(len(errs), 3, errs)
+
+    def test_restore_test_starts_suspended(self):
+        docs = render_kustomize.render(self.STAGING)
+        self.assertTrue(find(docs, "CronJob", "restore-test")["spec"]["suspend"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

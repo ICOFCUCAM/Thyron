@@ -9130,24 +9130,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/security/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What the security centre offers here */
-        get: operations["getSecurityOverview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/security/sign-ins": {
+    "/global/reliability/summary": {
         parameters: {
             query?: never;
             header?: never;
@@ -9155,533 +9138,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Sign-in history
-         * @description The caller's own, or of people they oversee (row-level security). The latest 200.
-         */
-        get: operations["listSignIns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/security/devices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Devices */
-        get: operations["listKnownDevices"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/security/sign-ins/{signInId}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * End a sign-in session
-         * @description THYRON refuses the session from then on (`401 auth.session_revoked`), and the identity provider's session is ended where it is known. Audited.
-         */
-        post: operations["revokeSignIn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/security/devices/{deviceId}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke a device
-         * @description Ends every session from the device; the device is no longer trusted, so a sign-in from it is treated as a new device. Audited.
-         */
-        post: operations["revokeKnownDevice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/security/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Live sessions at the identity provider */
-        get: operations["listBrokerSessions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/security/sessions/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * End a live session at the identity provider
-         * @description `409 security.identity_provider_unavailable` where none is connected.
-         */
-        post: operations["revokeBrokerSession"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/security/passkeys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * My passkeys
-         * @description Offered only where the country switched `passkeys` on (an owner decision, off by default) and the realm allows them (`--customer-passkeys`).
-         */
-        get: operations["listPasskeys"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/security/passkeys/{passkeyId}/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Remove one of my passkeys
-         * @description Audited with the reason.
-         */
-        post: operations["removePasskey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/residency": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Where a record is stored
-         * @description Without a record, the organisation's placement. A record the caller cannot see is `404`.
-         */
-        get: operations["getRecordResidency"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compliance/reports/{reportCode}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * A compliance report
-         * @description `reportCode`: `data_subject_requests`, `retention` or `legal_holds`. Watermarked; the file's hash is recorded. Audited.
-         */
-        get: operations["getComplianceReport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compliance/audit-chain/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export a verifiable segment of the audit chain
-         * @description At most 50 000 events. Check it offline with `tools/audit-chain-verifier` (TypeScript or Python). The server checks it too; a mismatch raises THY-MON-61.
-         */
-        get: operations["exportAuditChain"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelligence/alerts/{alertId}/explanation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Why this alert fired */
-        get: operations["explainAlert"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/explanations/problem": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Why was this request refused? */
-        get: operations["explainProblem"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compliance/ethics-reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Ethics reviews
-         * @description An extra gate before a sensitive use case is switched on (coordinated-activity detection, forensic web capture, watchlists of individuals, guest access); it never replaces the country's own rules. Without an approved review, switching on is `403 ethics.review_required`.
-         */
-        get: operations["listEthicsReviews"];
-        put?: never;
-        /**
-         * Ask for an ethics review
-         * @description Named reviewers, in the configured reviewer roles (national configuration `ethics_review`), at least the configured number; never the requester.
-         */
-        post: operations["requestEthicsReview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compliance/ethics-reviews/{reviewId}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Decide an ethics review
-         * @description Named reviewers only. Every reviewer must approve; one rejection rejects.
-         */
-        post: operations["decideEthicsReview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compliance/ethics-reviews/{reviewId}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Withdraw an ethics review
-         * @description No new switch-on or use is admitted from then on; what is already on stays on until it is switched off.
-         */
-        post: operations["withdrawEthicsReview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/transparency/reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * THYRON's transparency reports
-         * @description Only records approved for publication are counted; nothing is shown until publishing is switched on.
-         */
-        get: operations["listTransparencyReports"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/policies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Policies in force */
-        get: operations["listPoliciesInForce"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/transparency": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Transparency records
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        get: operations["getTransparencyStaff"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/transparency/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record a government request
-         * @description Unpublished until a second super administrator approves its publication.
+         * Latest result of every reliability check
+         * @description Restore tests, chaos experiments, synthetic journeys and canary analyses: the latest result of each, with 30-day counts.
          *
          *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
          */
-        post: operations["recordTransparencyRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/transparency/requests/{requestId}/outcome": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record the outcome of a government request
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["recordTransparencyOutcome"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/transparency/requests/{requestId}/publication": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve or withhold publication
-         * @description Not by whoever recorded it.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["decideTransparencyPublication"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/transparency/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Switch publishing on or off
-         * @description Off until configured.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["setTransparencyPublishing"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/transparency/reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Publish a transparency report
-         * @description For an ended period whose every request has a publication decision.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["publishTransparencyReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/policy-documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Policy documents
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        get: operations["listPolicyDocuments"];
-        put?: never;
-        /**
-         * Write a policy version
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["writePolicyDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/policy-documents/{documentId}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve a policy version
-         * @description By someone other than its writer; the version is never changed afterwards.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["approvePolicyDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/key-protection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Customer-managed key protection of this tenant
-         * @description Off by default; switched on per national environment (`customer_managed_keys`) and enabled per tenant by a two-person operation. Lists exactly what a revoked key makes unreadable and what stays readable.
-         */
-        get: operations["getKeyProtection"];
+        get: operations["getReliabilitySummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9690,85 +9152,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/key-protection/operations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Key operations of this tenant */
-        get: operations["listKeyOperations"];
-        put?: never;
-        /**
-         * Ask for a key operation
-         * @description One open operation at a time (`409`). Enable needs the national switch (`403 keys.not_switched_on`) and a configured key service (`503 keys.service_not_configured`). The request waits at most 24 hours for its second person.
-         */
-        post: operations["requestKeyOperation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/key-protection/operations/{operationId}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve or refuse a key operation
-         * @description Never by the requester (`403 keys.same_person`). Revoke and restore need the key's name typed (`422 keys.confirmation_mismatch`). Both refused attempts are audited. An approval runs the operation at once; with the key service unreachable (`503 keys.service_unavailable`) it stays approved to retry.
-         */
-        post: operations["decideKeyOperation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/key-protection/operations/{operationId}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Run an approved key operation again */
-        post: operations["retryKeyOperation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/key-protection/operations/{operationId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancel a key operation that waits for approval
-         * @description By its requester only.
-         */
-        post: operations["cancelKeyOperation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/assurance/controls": {
+    "/global/reliability/runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -9776,12 +9160,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Control evidence status (ISO/IEC 27001 Annex A, SOC 2)
-         * @description Evidence for controls, from THYRON's own records and CI artefacts; not a certification.
+         * Recorded reliability runs
+         * @description Newest first.
          *
          *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
          */
-        get: operations["getControlOverview"];
+        get: operations["listReliabilityRuns"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9790,7 +9174,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/global/assurance/evidence": {
+    "/global/service-levels": {
         parameters: {
             query?: never;
             header?: never;
@@ -9798,10 +9182,58 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Control evidence items
+         * Service levels per edition, every version
          * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
          */
-        get: operations["listControlEvidence"];
+        get: operations["listEditionServiceLevels"];
+        put?: never;
+        /**
+         * Propose an edition's service level
+         * @description One open proposal per edition (`409 request.conflict`). Another super administrator approves it (two-person rule, D-45).
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["proposeEditionServiceLevel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/service-levels/{levelId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or withdraw a proposed service level
+         * @description Never by who proposed it (`403 global.two_person_rule`). Approval supersedes the edition's previous level; customers then see its objective and due times.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["decideEditionServiceLevel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/service-level-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monthly service-level reports of every customer
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listServiceLevelReportsStaff"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9810,29 +9242,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/global/assurance/collect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Collect control evidence now
-         * @description As the schedule does; audited.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["collectControlEvidence"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/assurance/export": {
+    "/support/service-level-reports": {
         parameters: {
             query?: never;
             header?: never;
@@ -9840,12 +9250,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Auditor export of control evidence (zip)
-         * @description A zip with INDEX.md, index.json (`thyron.control-evidence-export/1`), one file per item, the catalogue, VERIFY.txt and SHA256SUMS. Audited.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         * My monthly service-level reports
+         * @description Newest first. The objective appears once the owner approved the edition's level.
          */
-        get: operations["exportControlEvidence"];
+        get: operations["listServiceLevelReports"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9854,7 +9262,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/global/assurance/access-reviews": {
+    "/global/status/components": {
         parameters: {
             query?: never;
             header?: never;
@@ -9862,125 +9270,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Staff access reviews
+         * Status-page components and their health
          * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
          */
-        get: operations["listAccessReviews"];
-        put?: never;
-        /**
-         * Record a staff access review
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["recordAccessReview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/assurance/training-records": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Staff security training records
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        get: operations["listTrainingRecords"];
-        put?: never;
-        /**
-         * Record a staff member's security training
-         * @description Never by the person trained.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["recordTraining"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/security/vulnerability-reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Vulnerability reports received
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        get: operations["listVulnerabilityReports"];
-        put?: never;
-        /**
-         * Record a vulnerability report
-         * @description The reporter's contact is never written to the audit log and is erased when the report closes.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["recordVulnerabilityReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/security/vulnerability-reports/{reportId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * A vulnerability report and its history
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        get: operations["getVulnerabilityReport"];
+        get: operations["listStatusComponents"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Triage a vulnerability report
-         * @description Allowed status changes only (`422`); a duplicate names its original. Every change is logged with its note and audited.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        patch: operations["triageVulnerabilityReport"];
-        trace?: never;
-    };
-    "/global/security/engagements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Penetration tests and bug bounties
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        get: operations["listSecurityEngagements"];
-        put?: never;
-        /**
-         * Record a security engagement
-         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["recordSecurityEngagement"];
-        delete?: never;
-        options?: never;
-        head?: never;
         patch?: never;
         trace?: never;
     };
-    "/global/security/engagements/{engagementId}": {
+    "/global/status/components/{componentCode}/override": {
         parameters: {
             query?: never;
             header?: never;
@@ -9988,83 +9290,129 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Set or clear a component's status by hand
+         * @description `status: null` returns the component to its automated health.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        put: operations["overrideStatusComponent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/status/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status-page incidents
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listStatusIncidents"];
+        put?: never;
+        /**
+         * Open a status-page incident or maintenance
+         * @description A draft unless `publish`. Publishing e-mails the first update to confirmed subscribers of its components.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["openStatusIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/status/incidents/{incidentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A status-page incident with its updates and linked tickets
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getStatusIncident"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/status/incidents/{incidentId}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
-         * Update a security engagement
+         * Post an update
+         * @description Updates are never edited or deleted. A resolving status ends the incident.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["postStatusIncidentUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/status/incidents/{incidentId}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a draft incident
          * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
          */
-        patch: operations["updateSecurityEngagement"];
-        trace?: never;
-    };
-    "/global/security/engagements/{engagementId}/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Draft the public summary
-         * @description A redraft is unpublished until approved again.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["draftSecurityEngagementSummary"];
+        post: operations["publishStatusIncident"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/global/security/engagements/{engagementId}/summary/approve": {
+    "/global/status/subscribers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Approve the public summary
-         * @description By a super administrator other than its drafter, for a completed engagement only.
-         *
-         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
-         */
-        post: operations["approveSecurityEngagementSummary"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/global/security/engagements/{engagementId}/summary/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Withdraw the public summary
+         * How many people subscribe
          * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
          */
-        post: operations["withdrawSecurityEngagementSummary"];
+        get: operations["getStatusSubscriberCounts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/global/security/public-summaries": {
+    "/global/status/feed": {
         parameters: {
             query?: never;
             header?: never;
@@ -10072,13 +9420,321 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Summaries the website may show
-         * @description The website's build reads this (THYRON_WEB_ASSURANCE_SUMMARIES).
+         * Preview the status page
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["previewStatusFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The status page's content
+         * @description Public (no sign-in): the status page. Off unless the deployment sets `STATUS_PAGE_ENABLED` (where the page is hosted is the owner's decision, D-45); until then `404 status.not_enabled`.
+         */
+        get: operations["getStatusFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe to status updates by e-mail
+         * @description Public (no sign-in): the status page. Off unless the deployment sets `STATUS_PAGE_ENABLED` (where the page is hosted is the owner's decision, D-45); until then `404 status.not_enabled`. Double opt-in: a confirmation link is e-mailed. The answer is the same whether the address was new, already subscribed or tried too often, so it reveals nothing about anyone. Unconfirmed subscriptions are deleted after 7 days, ended ones 30 days after.
+         */
+        post: operations["subscribeToStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/subscriptions/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a subscription
+         * @description Public (no sign-in): the status page. Off unless the deployment sets `STATUS_PAGE_ENABLED` (where the page is hosted is the owner's decision, D-45); until then `404 status.not_enabled`. `404 status.link_invalid` for an unknown or expired link.
+         */
+        post: operations["confirmStatusSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/subscriptions/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsubscribe
+         * @description Public (no sign-in): the status page. Off unless the deployment sets `STATUS_PAGE_ENABLED` (where the page is hosted is the owner's decision, D-45); until then `404 status.not_enabled`. Always answers `unsubscribed`.
+         */
+        post: operations["cancelStatusSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support tickets I can follow
+         * @description Newest first: the tickets the caller opened, and for tenant owners and the workspace's client administrators every ticket of theirs.
+         */
+        get: operations["listSupportTickets"];
+        put?: never;
+        /**
+         * Open a support ticket
+         * @description THYRON support is notified at once. Response and update times follow the edition's service level.
+         */
+        post: operations["openSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A support ticket with its conversation */
+        get: operations["getSupportTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{ticketId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write to THYRON support on a ticket
+         * @description A ticket waiting for the customer reopens.
+         */
+        post: operations["addSupportTicketMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{ticketId}/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close my ticket */
+        post: operations["closeSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support tickets of every customer
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listSupportTicketsStaff"];
+        put?: never;
+        /**
+         * Open a ticket for a customer
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["openSupportTicketStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff a ticket can be assigned to
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["listSupportAssignees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A ticket with its conversation and internal notes
+         * @description THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        get: operations["getSupportTicketStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support/tickets/{ticketId}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a ticket's status, priority or assignee
+         * @description A priority change before the first response recomputes the response time. Every change is a ticket event and audited.
          *
          *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
          */
-        get: operations["getPublicSecuritySummaries"];
+        post: operations["changeSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support/tickets/{ticketId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
+        /**
+         * Answer the customer, or add an internal note
+         * @description The first answer to the customer stops the response timer and starts the update timer.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["addSupportTicketMessageStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support/tickets/{ticketId}/escalation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate a ticket
+         * @description Up to level 3; the super administrators are notified.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        post: operations["escalateSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global/support/tickets/{ticketId}/status-incident": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a ticket to a status-page incident
+         * @description `null` removes the link.
+         *
+         *     THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+         */
+        put: operations["linkSupportTicketIncident"];
         post?: never;
         delete?: never;
         options?: never;
@@ -20749,825 +20405,559 @@ export interface components {
             data: components["schemas"]["PartnerPortalOverview"];
             meta: components["schemas"]["Meta"];
         };
-        SecurityOverview: {
-            /** @description The country switched risk-based sign-in on (feature switch `risk_based_sign_in`). */
-            risk_based_sign_in: boolean;
-            /** @description Passkeys can be registered here: the country switched `passkeys` on and an identity provider is connected. */
-            passkeys_offered: boolean;
-            /** @enum {string|null} */
-            identity_provider: "keycloak" | "simulated" | null;
-            /** @description The deployment names an edge header that carries the caller's country. */
-            country_from_edge: boolean;
-            recording: boolean;
-            oversees_others: boolean;
+        /** @description The latest result of one recorded check: a restore test, chaos experiment, synthetic journey or canary analysis. */
+        ReliabilityCheck: {
+            /** @enum {string} */
+            kind: "restore_test" | "chaos" | "synthetic" | "canary";
+            check_name: string;
+            /** @enum {string} */
+            environment: "development" | "staging" | "production";
+            /** @enum {string} */
+            last_result: "passed" | "failed" | "aborted";
+            /** Format: date-time */
+            last_finished_at: string;
+            /** Format: date-time */
+            last_success_at?: string | null;
+            last_measurements?: {
+                [key: string]: unknown;
+            };
+            runs_30d: number;
+            passed_30d: number;
         };
-        /** @description A sign-in session as THYRON first saw it. */
-        SignInEvent: {
+        /** @description One recorded run. Append-only. Measurements are numbers under short names (seconds, counts, ratios), never a person or content. */
+        ReliabilityRun: {
             /** Format: uuid */
             readonly id: string;
-            /** Format: uuid */
-            user_id: string;
-            user_name?: string | null;
-            /** Format: uuid */
-            device_id: string;
-            /** @description A coarse name such as "Firefox on Linux". */
-            device?: string;
-            /** @description From the deployment's edge header only; no geolocation service and no IP address is used or stored. */
-            country?: string | null;
-            methods?: string[];
-            multi_factor?: boolean;
+            /** @enum {string} */
+            kind: "restore_test" | "chaos" | "synthetic" | "canary";
+            check_name: string;
+            /** @enum {string} */
+            environment: "development" | "staging" | "production";
+            deployment_code?: string | null;
+            /** @enum {string} */
+            result: "passed" | "failed" | "aborted";
             /** Format: date-time */
-            signed_in_at?: string | null;
+            started_at: string;
             /** Format: date-time */
-            seen_at: string;
-            risk: ("new_device" | "unusual_country")[];
-            step_up_required: boolean;
+            finished_at: string;
+            duration_ms?: number;
+            measurements?: {
+                [key: string]: unknown;
+            };
+            detail?: string | null;
+            source: string;
+            release?: string | null;
             /** Format: date-time */
-            step_up_satisfied_at?: string | null;
-            /** Format: date-time */
-            revoked_at: string | null;
-            revoke_reason?: string | null;
-            revocable_at_identity_provider?: boolean;
+            readonly recorded_at?: string;
         };
-        /** @description A device a person signed in from: the browser's own random identifier (header `X-Thyron-Device`) or, without one, its coarse name; stored as a hash. */
-        KnownDevice: {
+        /** @description A version of an edition's service level. Placeholders (specification 20) run THYRON's internal timers and are never shown to customers. */
+        EditionServiceLevel: {
             /** Format: uuid */
             readonly id: string;
+            /** @enum {string} */
+            edition: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
+            version: number;
+            availability_objective: number;
+            /** @description Minutes per ticket priority */
+            response_minutes?: {
+                sev1?: number;
+                sev2?: number;
+                sev3?: number;
+                sev4?: number;
+            };
+            update_minutes?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            support_coverage?: "business_hours" | "extended_hours" | "24x7";
+            /** @enum {string} */
+            status: "placeholder" | "proposed" | "approved" | "superseded" | "withdrawn";
+            note?: string | null;
             /** Format: uuid */
-            user_id: string;
-            user_name?: string | null;
-            label: string;
+            proposed_by?: string | null;
             /** Format: date-time */
-            first_seen_at: string;
-            /** Format: date-time */
-            last_seen_at: string;
-            /** Format: date-time */
-            trusted_at?: string | null;
-            /** Format: date-time */
-            revoked_at?: string | null;
-            revoke_reason?: string | null;
-            open_sessions: number;
-        };
-        RevocationResult: {
-            /** Format: uuid */
-            id?: string;
-            revoked: boolean;
-            sessions?: number;
-            /**
-             * @description Whether the identity provider's session was ended too. THYRON refuses the session either way.
-             * @enum {string}
-             */
-            identity_provider: "ended" | "none" | "not_configured" | "failed";
-        };
-        RevokeReason: {
-            reason: string;
-        };
-        /** @description Live sessions at the identity provider. No IP address is shown. */
-        BrokerSessions: {
-            available: boolean;
-            sessions: {
-                id: string;
-                /** Format: date-time */
-                started_at?: string | null;
-                /** Format: date-time */
-                last_access_at?: string | null;
-                clients?: string[];
-            }[];
-        };
-        BrokerSessionRevoke: {
-            session_id: string;
-            /** Format: uuid */
-            user_id?: string;
-            reason: string;
-        };
-        PasskeyRemoved: {
-            removed: boolean;
-        };
-        /** @description The caller's passkeys (WebAuthn). Registering one happens at the identity provider: the portal starts a sign-in with `kc_action=webauthn-register`. */
-        Passkeys: {
-            offered: boolean;
-            available?: boolean;
-            /** @enum {string|null} */
-            register_action: "webauthn-register" | null;
-            passkeys: {
-                id: string;
-                label?: string | null;
-                /** Format: date-time */
-                created_at?: string | null;
-                passwordless?: boolean;
-            }[];
-        };
-        SecurityOverviewEnvelope: {
-            data: components["schemas"]["SecurityOverview"];
-            meta: components["schemas"]["Meta"];
-        };
-        SignInEventListEnvelope: {
-            data: components["schemas"]["SignInEvent"][];
-            meta: components["schemas"]["Meta"];
-        };
-        KnownDeviceListEnvelope: {
-            data: components["schemas"]["KnownDevice"][];
-            meta: components["schemas"]["Meta"];
-        };
-        RevocationResultEnvelope: {
-            data: components["schemas"]["RevocationResult"];
-            meta: components["schemas"]["Meta"];
-        };
-        BrokerSessionsEnvelope: {
-            data: components["schemas"]["BrokerSessions"];
-            meta: components["schemas"]["Meta"];
-        };
-        PasskeysEnvelope: {
-            data: components["schemas"]["Passkeys"];
-            meta: components["schemas"]["Meta"];
-        };
-        PasskeyRemovedEnvelope: {
-            data: components["schemas"]["PasskeyRemoved"];
-            meta: components["schemas"]["Meta"];
-        };
-        /** @description Where a record is stored: read from the national environment's data region and the deployment, never assumed. */
-        RecordResidency: {
-            /** @enum {string|null} */
-            record_type?: "case" | "evidence" | "content_version" | "observation" | null;
-            /** Format: uuid */
-            record_id?: string | null;
-            /** @description The national environment names a data region. When false, nothing is claimed. */
-            placed: boolean;
-            region: string | null;
-            national_environment?: string | null;
-            deployment?: string | null;
-            deployment_mode?: string | null;
-            files?: {
-                store?: string;
-                region?: string | null;
-            } | null;
-            served_from_region?: string | null;
-        };
-        RecordResidencyEnvelope: {
-            data: components["schemas"]["RecordResidency"];
-            meta: components["schemas"]["Meta"];
-        };
-        /** @description Every field as text, exactly as hashed (tools/audit-chain-verifier/FORMAT.md). */
-        AuditChainEvent: {
-            chain_id?: string | null;
-            seq: string | null;
-            tenant_id?: string | null;
-            workspace_id?: string | null;
-            actor_type?: string | null;
-            actor_id?: string | null;
-            action?: string | null;
-            object_type?: string | null;
-            object_id?: string | null;
-            outcome?: string | null;
+            proposed_at?: string;
             reason?: string | null;
-            request_id?: string | null;
-            ip_address?: string | null;
-            details?: string | null;
-            occurred_at?: string | null;
-            prev_hash: string | null;
-            row_hash: string | null;
-        };
-        AuditChainExport: {
-            /** @enum {string} */
-            format: "thyron.audit-chain/1";
-            /** Format: uuid */
-            chain_id: string;
-            /** Format: date-time */
-            exported_at?: string;
-            segment: {
-                from_seq?: number;
-                to_seq?: number;
-                anchor_prev_hash?: string | null;
-                events?: number;
-            };
-            head: {
-                last_seq?: number | null;
-                last_hash?: string | null;
-            };
-            hash: {
-                /** @enum {string} */
-                algorithm?: "sha256";
-                /** @enum {string} */
-                encoding?: "utf-8";
-                /** @enum {string} */
-                separator?: "|";
-                /** @enum {string} */
-                nulls?: "omitted";
-                fields?: string[];
-            };
-            events: components["schemas"]["AuditChainEvent"][];
-            export_sha256: string;
-        };
-        AuditChainExportEnvelope: {
-            data: components["schemas"]["AuditChainExport"];
-            meta: components["schemas"]["Meta"];
-        };
-        /** @description Why an alert fired: the rule (through the indicator it raised, never by code alone), the matched terms and the source. Only rows the reader may see. */
-        AlertExplanation: {
-            /** Format: uuid */
-            alert_id: string;
-            generated_by?: string;
-            severity?: string;
-            title?: string;
-            /** Format: date-time */
-            created_at?: string;
-            rule: {
-                [key: string]: unknown;
-            } | null;
-            matched: {
-                kind: string;
-                value?: string | null;
-                hidden?: boolean;
-            }[];
-            source: {
-                [key: string]: unknown;
-            } | null;
-        };
-        AlertExplanationEnvelope: {
-            data: components["schemas"]["AlertExplanation"];
-            meta: components["schemas"]["Meta"];
-        };
-        /** @description A plain-language reading of a problem code, in every language the applications support. An unknown code is answered as unknown, never guessed. */
-        ProblemExplanation: {
-            code: string;
-            known: boolean;
-            plain?: {
-                en: string;
-                fr: string;
-                ar: string;
-            };
-            rule?: {
-                en: string;
-                fr: string;
-                ar: string;
-            };
-            next?: {
-                en: string;
-                fr: string;
-                ar: string;
-            };
-            reference?: string;
-            /** @enum {string} */
-            who?: "you" | "administrator" | "compliance" | "thyron" | "nobody";
-            languages?: string[];
-        };
-        ProblemExplanationEnvelope: {
-            data: components["schemas"]["ProblemExplanation"];
-            meta: components["schemas"]["Meta"];
-        };
-        EthicsReview: {
-            /** Format: uuid */
-            readonly id: string;
-            /** @enum {string} */
-            use_case: "coordinated_activity" | "forensic_web_capture" | "individual_watchlists" | "guest_access";
-            purpose?: string;
-            safeguards?: string;
-            reviewers?: string[];
-            /** Format: uuid */
-            requested_by?: string;
-            requested_by_name?: string | null;
-            /** Format: date-time */
-            requested_at?: string;
-            /** Format: date */
-            valid_until?: string | null;
-            /** @enum {string} */
-            status: "in_review" | "approved" | "rejected" | "withdrawn";
-            conditions?: string | null;
-            /** Format: date-time */
-            decided_at?: string | null;
-            /** Format: date-time */
-            withdrawn_at?: string | null;
-            withdraw_reason?: string | null;
-            decisions?: {
-                [key: string]: unknown;
-            }[];
-            in_force?: boolean;
-        };
-        EthicsReviews: {
-            settings: {
-                [key: string]: unknown;
-            };
-            use_cases?: string[];
-            reviews: components["schemas"]["EthicsReview"][];
-        };
-        EthicsReviewCreate: {
-            /** @enum {string} */
-            use_case: "coordinated_activity" | "forensic_web_capture" | "individual_watchlists" | "guest_access";
-            purpose: string;
-            safeguards: string;
-            reviewers: string[];
-            /** Format: date */
-            valid_until?: string;
-        };
-        EthicsReviewDecision: {
-            /** @enum {string} */
-            decision: "approve" | "reject";
-            comment: string;
-            conditions?: string;
-        };
-        EthicsReviewStatus: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            status: "in_review" | "approved" | "rejected" | "withdrawn";
-        };
-        EthicsReviewsEnvelope: {
-            data: components["schemas"]["EthicsReviews"];
-            meta: components["schemas"]["Meta"];
-        };
-        EthicsReviewEnvelope: {
-            data: components["schemas"]["EthicsReview"];
-            meta: components["schemas"]["Meta"];
-        };
-        EthicsReviewStatusEnvelope: {
-            data: components["schemas"]["EthicsReviewStatus"];
-            meta: components["schemas"]["Meta"];
-        };
-        TransparencyReport: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date */
-            period_start: string;
-            /** Format: date */
-            period_end: string;
-            /** Format: uuid */
-            environment_id?: string | null;
-            environment_name?: string | null;
-            figures: {
-                [key: string]: unknown;
-            };
-            records: number;
-            /** Format: date-time */
-            published_at?: string;
-        };
-        TransparencyReports: {
-            publishing: boolean;
-            cadence?: string | null;
-            reports: components["schemas"]["TransparencyReport"][];
-        };
-        TransparencyReportsEnvelope: {
-            data: components["schemas"]["TransparencyReports"];
-            meta: components["schemas"]["Meta"];
-        };
-        /** @description A plain-language summary beside the legal text; the legal text prevails. */
-        PolicyInForce: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            policy_kind: "privacy" | "acceptable_use" | "ai_use";
-            /** @description BCP 47 language tag */
-            language: string;
-            version: number;
-            legal_text: string;
-            summary: string;
-            legal_text_sha256?: string;
-            /** Format: date */
-            effective_from?: string;
-            /** Format: date-time */
-            approved_at?: string;
-            country_specific?: boolean;
-        };
-        PolicyInForceListEnvelope: {
-            data: components["schemas"]["PolicyInForce"][];
-            meta: components["schemas"]["Meta"];
-        };
-        TransparencyState: {
-            settings?: {
-                [key: string]: unknown;
-            } | null;
-            requests: {
-                [key: string]: unknown;
-            }[];
-            reports: components["schemas"]["TransparencyReport"][];
-        };
-        TransparencyRequestCreate: {
-            /** Format: uuid */
-            environment_id: string;
-            /** Format: date */
-            received_on: string;
-            /** @enum {string} */
-            authority_kind: "court" | "law_enforcement" | "intelligence_service" | "regulator" | "government_body" | "other";
-            /** @enum {string} */
-            request_type: "customer_data" | "content_removal" | "account_restriction" | "disclosure_of_staff_access" | "other";
-            legal_basis_cited: boolean;
-            /** @description Never published. */
-            internal_reference: string;
-        };
-        TransparencyRequestRecorded: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            outcome: "pending";
-            /** @enum {string} */
-            publication: "not_decided";
-        };
-        TransparencyOutcome: {
-            /** @enum {string} */
-            outcome: "complied" | "partially_complied" | "refused" | "withdrawn";
-            /** @enum {string} */
-            refusal_ground?: "no_legal_basis" | "overbroad" | "not_held" | "outside_jurisdiction" | "customer_rights" | "other";
-            customer_notified?: boolean;
-        };
-        TransparencyPublication: {
-            approve: boolean;
-            note: string;
-        };
-        TransparencyPublishing: {
-            enabled: boolean;
-            /** @enum {string} */
-            cadence?: "quarterly" | "half_yearly" | "yearly";
-            reason: string;
-        };
-        TransparencyReportCreate: {
-            /** Format: date */
-            period_start: string;
-            /** Format: date */
-            period_end: string;
-            /** Format: uuid */
-            environment_id?: string;
-        };
-        PolicyDocument: {
-            /** Format: uuid */
-            id: string;
-            policy_kind: string;
-            language: string;
-            /** Format: uuid */
-            environment_id?: string | null;
-            version: number;
-            summary?: string;
-            legal_text_sha256?: string;
-            /** Format: date */
-            effective_from?: string;
-            /** Format: uuid */
-            written_by?: string;
             /** Format: uuid */
             approved_by?: string | null;
             /** Format: date-time */
             approved_at?: string | null;
         };
-        PolicyDocumentCreate: {
+        EditionServiceLevelProposal: {
             /** @enum {string} */
-            policy_kind: "privacy" | "acceptable_use" | "ai_use";
-            /** @description BCP 47 language tag */
-            language: string;
-            /** Format: uuid */
-            environment_id?: string;
-            legal_text: string;
-            summary: string;
-            /** Format: date */
-            effective_from: string;
-        };
-        TransparencyStateEnvelope: {
-            data: components["schemas"]["TransparencyState"];
-            meta: components["schemas"]["Meta"];
-        };
-        TransparencyRequestRecordedEnvelope: {
-            data: components["schemas"]["TransparencyRequestRecorded"];
-            meta: components["schemas"]["Meta"];
-        };
-        TransparencyReportEnvelope: {
-            data: components["schemas"]["TransparencyReport"];
-            meta: components["schemas"]["Meta"];
-        };
-        PolicyDocumentListEnvelope: {
-            data: components["schemas"]["PolicyDocument"][];
-            meta: components["schemas"]["Meta"];
-        };
-        PolicyDocumentEnvelope: {
-            data: components["schemas"]["PolicyDocument"];
-            meta: components["schemas"]["Meta"];
-        };
-        /** @description A change to the tenant's key protection: asked by a tenant owner, approved by another tenant owner or the compliance officer, then carried out by the key service. Every step is in the tenant's audit chain. */
-        KeyOperation: {
-            /** Format: uuid */
-            readonly id: string;
-            /** @enum {string} */
-            operation: "enable" | "rotate" | "revoke" | "restore";
-            /** @enum {string} */
-            status: "requested" | "approved" | "refused" | "cancelled" | "expired" | "completed" | "failed";
-            key_service?: string | null;
-            key_name?: string | null;
-            reason?: string;
-            /** Format: uuid */
-            requested_by: string;
-            /** Format: date-time */
-            readonly requested_at: string;
-            /** Format: uuid */
-            decided_by?: string | null;
-            /** Format: date-time */
-            decided_at?: string | null;
-            decision_reason?: string | null;
-            /** Format: date-time */
-            completed_at?: string | null;
-            failure_code?: string | null;
-            kek_version_after?: number | null;
-        };
-        KeyOperationRequest: {
-            /** @enum {string} */
-            operation: "enable" | "rotate" | "revoke" | "restore";
-            reason: string;
-            /** @description For enable: the name of the key in the key service (the customer's key). Typed again to confirm a revocation or restore. */
-            key_name?: string;
-        };
-        KeyOperationDecision: {
-            /** @enum {string} */
-            decision: "approve" | "refuse";
-            reason: string;
-            /** @description For revoke and restore: the key's name, typed exactly. */
-            confirmation?: string;
-        };
-        KeyProtection: {
-            /** @description Whether the national environment allows customer-managed keys (feature switch `customer_managed_keys`) */
-            switched_on: boolean;
-            key_service_configured: boolean;
-            key_service?: string | null;
-            /** @enum {string} */
-            status: "off" | "active" | "revoked";
-            /** @description Key name, key version, when it was enabled, rotated, revoked or restored, and how many data keys it wraps */
-            key?: {
-                [key: string]: unknown;
-            } | null;
-            open_operation?: components["schemas"]["KeyOperation"] | null;
-            /** @description What becomes unreadable while the key is revoked */
-            protects: string[];
-            /** @description What stays readable while the key is revoked (it is not protected by the key) */
-            stays_readable: string[];
-        };
-        KeyProtectionEnvelope: {
-            data: components["schemas"]["KeyProtection"];
-            meta: components["schemas"]["Meta"];
-        };
-        KeyOperationListEnvelope: {
-            data: components["schemas"]["KeyOperation"][];
-            meta: components["schemas"]["Meta"];
-        };
-        KeyOperationEnvelope: {
-            data: components["schemas"]["KeyOperation"];
-            meta: components["schemas"]["Meta"];
-        };
-        ControlMechanismStatus: {
-            /** @enum {string} */
-            code: "rls_tests" | "audit_chain" | "backups" | "restore_tests" | "access_reviews" | "change_approvals" | "vulnerability_scans" | "policy_checks" | "training_records" | "key_management";
-            name: string;
-            description?: string;
-            source_kind: string;
-            max_age_hours: number;
-            /** Format: date-time */
-            collected_at?: string | null;
-            /** @enum {string|null} */
-            status?: "collected" | "attention" | "missing" | null;
-            stale: boolean;
-            sha256?: string | null;
-        };
-        ControlStatus: {
-            /** @enum {string} */
-            framework: "iso27001_2022" | "soc2_tsc";
-            control_id: string;
-            title: string;
-            mechanisms: ("rls_tests" | "audit_chain" | "backups" | "restore_tests" | "access_reviews" | "change_approvals" | "vulnerability_scans" | "policy_checks" | "training_records" | "key_management")[];
-            /** @enum {string} */
-            evidence_status: "collected" | "attention" | "missing";
-        };
-        ControlOverview: {
-            /** @description Evidence for controls, not a certification */
-            statement: string;
-            chain_intact: boolean;
-            mechanisms: components["schemas"]["ControlMechanismStatus"][];
-            controls: components["schemas"]["ControlStatus"][];
-        };
-        /** @description One evidence item: timestamped, hashed and chained to the previous one. */
-        ControlEvidence: {
-            /** Format: uuid */
-            readonly id: string;
-            seq: number;
-            /** @enum {string} */
-            mechanism: "rls_tests" | "audit_chain" | "backups" | "restore_tests" | "access_reviews" | "change_approvals" | "vulnerability_scans" | "policy_checks" | "training_records" | "key_management";
-            /** Format: date-time */
-            collected_at: string;
-            /** @enum {string} */
-            status: "collected" | "attention" | "missing";
-            source?: string;
-            summary?: {
-                [key: string]: unknown;
+            edition: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
+            availability_objective: number;
+            /** @description Minutes per ticket priority */
+            response_minutes: {
+                sev1: number;
+                sev2: number;
+                sev3: number;
+                sev4: number;
             };
-            /** Format: uuid */
-            collected_by?: string | null;
-            prev_sha256?: string;
-            sha256: string;
-        };
-        ControlEvidenceCollect: {
-            mechanisms?: ("rls_tests" | "audit_chain" | "backups" | "restore_tests" | "access_reviews" | "change_approvals" | "vulnerability_scans" | "policy_checks" | "training_records" | "key_management")[];
-        };
-        AccessReview: {
-            /** Format: uuid */
-            readonly id?: string;
+            /** @description Minutes per ticket priority */
+            update_minutes?: {
+                sev1?: number;
+                sev2?: number;
+                sev3?: number;
+                sev4?: number;
+            };
             /** @enum {string} */
-            scope: "platform_operators" | "national_admins" | "commercial_admins" | "service_accounts" | "infrastructure";
-            /** Format: date */
-            reviewed_on: string;
-            /** Format: uuid */
-            readonly reviewer?: string;
-            accounts_reviewed: number;
-            changes_made: number;
-            notes: string;
-            /** Format: date-time */
-            readonly recorded_at?: string;
+            support_coverage: "business_hours" | "extended_hours" | "24x7";
+            note?: string;
+            reason: string;
         };
-        AccessReviewCreate: {
-            /** @enum {string} */
-            scope: "platform_operators" | "national_admins" | "commercial_admins" | "service_accounts" | "infrastructure";
-            /** Format: date */
-            reviewed_on: string;
-            accounts_reviewed: number;
-            changes_made: number;
-            notes: string;
+        EditionServiceLevelDecision: {
+            approve: boolean;
+            reason: string;
         };
-        TrainingRecord: {
-            /** Format: uuid */
-            readonly id?: string;
-            /** Format: uuid */
-            operator_id: string;
-            course: string;
-            /** Format: date */
-            completed_on: string;
-            evidence_note: string;
-            /** Format: uuid */
-            readonly recorded_by?: string;
-            /** Format: date-time */
-            readonly recorded_at?: string;
-        };
-        TrainingRecordCreate: {
-            /** Format: uuid */
-            operator_id: string;
-            course: string;
-            /** Format: date */
-            completed_on: string;
-            evidence_note: string;
-        };
-        ControlOverviewEnvelope: {
-            data: components["schemas"]["ControlOverview"];
-            meta: components["schemas"]["Meta"];
-        };
-        ControlEvidenceListEnvelope: {
-            data: components["schemas"]["ControlEvidence"][];
-            meta: components["schemas"]["Meta"];
-        };
-        AccessReviewListEnvelope: {
-            data: components["schemas"]["AccessReview"][];
-            meta: components["schemas"]["Meta"];
-        };
-        AccessReviewEnvelope: {
-            data: components["schemas"]["AccessReview"];
-            meta: components["schemas"]["Meta"];
-        };
-        TrainingRecordListEnvelope: {
-            data: components["schemas"]["TrainingRecord"][];
-            meta: components["schemas"]["Meta"];
-        };
-        TrainingRecordEnvelope: {
-            data: components["schemas"]["TrainingRecord"];
-            meta: components["schemas"]["Meta"];
-        };
-        VulnerabilityReport: {
+        ServiceLevelReportStaff: {
             /** Format: uuid */
             readonly id: string;
-            readonly reference: string;
+            /** Format: uuid */
+            tenant_id: string;
+            tenant_name?: string;
+            /** Format: date */
+            period_start: string;
+            /** @enum {string} */
+            edition: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
+            /** Format: uuid */
+            service_level_id?: string | null;
+            /** @enum {string} */
+            objective_status: "placeholder" | "approved";
+            availability_objective?: number | null;
+            published_objective?: number | null;
+            measured_availability?: number | null;
+            /** @enum {string} */
+            measurement_basis: "synthetic_journeys" | "synthetic_and_api" | "none";
+            synthetic_runs?: number;
+            api_availability?: number | null;
+            tickets_opened?: number;
+            tickets_responded?: number;
+            tickets_response_met?: number;
+            status_incidents?: number;
             /** Format: date-time */
-            received_at: string;
+            generated_at?: string;
+        };
+        /** @description A past month's measured service level for the customer. */
+        ServiceLevelReport: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            period_start: string;
             /** @enum {string} */
-            channel: "security_contact" | "support" | "partner" | "researcher_platform" | "other";
-            title: string;
-            summary?: string;
-            affected_component?: string | null;
+            edition: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
             /** @enum {string} */
-            severity: "unrated" | "informational" | "low" | "medium" | "high" | "critical";
+            objective_status: "placeholder" | "approved";
+            /** @description Only once the owner approved the edition's level; null for a placeholder */
+            published_objective?: number | null;
+            measured_availability?: number | null;
             /** @enum {string} */
-            status: "received" | "triaging" | "confirmed" | "not_applicable" | "duplicate" | "fixed" | "disclosed" | "closed";
-            /** @description Personal data: erased when the report is closed */
-            reporter_contact?: string | null;
+            measurement_basis: "synthetic_journeys" | "synthetic_and_api" | "none";
+            synthetic_runs?: number;
+            api_availability?: number | null;
+            tickets_opened?: number;
+            tickets_responded?: number;
+            tickets_response_met?: number;
+            status_incidents?: number;
+            /** Format: date-time */
+            generated_at?: string;
+        };
+        ReliabilityCheckListEnvelope: {
+            data: components["schemas"]["ReliabilityCheck"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ReliabilityRunListEnvelope: {
+            data: components["schemas"]["ReliabilityRun"][];
+            meta: components["schemas"]["Meta"];
+        };
+        EditionServiceLevelListEnvelope: {
+            data: components["schemas"]["EditionServiceLevel"][];
+            meta: components["schemas"]["Meta"];
+        };
+        EditionServiceLevelEnvelope: {
+            data: components["schemas"]["EditionServiceLevel"];
+            meta: components["schemas"]["Meta"];
+        };
+        ServiceLevelReportStaffListEnvelope: {
+            data: components["schemas"]["ServiceLevelReportStaff"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ServiceLevelReportListEnvelope: {
+            data: components["schemas"]["ServiceLevelReport"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description A component of the status page: its health from the synthetic journeys, and a staff override. */
+        StatusComponent: {
+            /** @enum {string} */
+            code: "web_application" | "api" | "alerts" | "incidents" | "cases" | "publishing" | "website";
+            display_order?: number;
+            journeys?: string[];
+            /** @enum {string} */
+            automated_status: "operational" | "degraded" | "outage" | "unknown";
+            /** Format: date-time */
+            automated_at?: string | null;
+            /** @enum {string|null} */
+            override_status?: "operational" | "degraded" | "outage" | "maintenance" | null;
+            override_reason?: string | null;
+            /** Format: date-time */
+            override_at?: string | null;
+        };
+        StatusComponentOverride: {
+            /** @enum {string|null} */
+            status: "operational" | "degraded" | "outage" | "maintenance" | null;
+            reason: string;
+        };
+        StatusIncident: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @example THY-00012 */
+            reference: string;
+            /** @enum {string} */
+            impact: "none" | "minor" | "major" | "critical" | "maintenance";
+            /** @enum {string} */
+            status: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed";
+            components: ("web_application" | "api" | "alerts" | "incidents" | "cases" | "publishing" | "website")[];
+            /** @description The text in one or more of the status page's languages (en, fr, ar); there is no default language. */
+            title: {
+                en?: string;
+                fr?: string;
+                ar?: string;
+            };
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            resolved_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Null while a draft
+             */
+            published_at?: string | null;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+            updates?: {
+                /** Format: uuid */
+                id: string;
+                status: string;
+                /** @description The text in one or more of the status page's languages (en, fr, ar); there is no default language. */
+                message: {
+                    en?: string;
+                    fr?: string;
+                    ar?: string;
+                };
+                /** Format: uuid */
+                created_by?: string;
+                /** Format: date-time */
+                created_at?: string;
+            }[];
+            tickets?: {
+                /** Format: uuid */
+                id: string;
+                reference: string;
+                /** Format: uuid */
+                tenant_id?: string;
+                /** @enum {string} */
+                priority?: "sev1" | "sev2" | "sev3" | "sev4";
+                /** @enum {string} */
+                status?: "new" | "open" | "pending_customer" | "resolved" | "closed";
+            }[];
+        };
+        StatusIncidentCreate: {
+            /** @enum {string} */
+            impact: "none" | "minor" | "major" | "critical" | "maintenance";
+            /** @enum {string} */
+            status: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed";
+            components: ("web_application" | "api" | "alerts" | "incidents" | "cases" | "publishing" | "website")[];
+            /** @description The text in one or more of the status page's languages (en, fr, ar); there is no default language. */
+            title: {
+                en?: string;
+                fr?: string;
+                ar?: string;
+            };
+            /** @description The text in one or more of the status page's languages (en, fr, ar); there is no default language. */
+            message: {
+                en?: string;
+                fr?: string;
+                ar?: string;
+            };
+            /** @default false */
+            publish: boolean;
+        };
+        StatusIncidentUpdate: {
+            /** @enum {string} */
+            status: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed";
+            /** @description The text in one or more of the status page's languages (en, fr, ar); there is no default language. */
+            message: {
+                en?: string;
+                fr?: string;
+                ar?: string;
+            };
+        };
+        /** @description How many people subscribe; never who. */
+        StatusSubscriberCounts: {
+            confirmed: number;
+            pending: number;
+            emails_pending: number;
+            emails_failed_24h: number;
+        };
+        /** @description The status page's content: every component's status and the published incidents of the last 90 days with their updates. */
+        StatusFeed: {
+            /** Format: date-time */
+            generated_at: string;
+            components: {
+                [key: string]: unknown;
+            }[];
+            incidents: {
+                [key: string]: unknown;
+            }[];
+        };
+        StatusSubscription: {
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            language: "en" | "fr" | "ar";
+            /** @description Only these components; null or absent: all */
+            components?: ("web_application" | "api" | "alerts" | "incidents" | "cases" | "publishing" | "website")[] | null;
+        };
+        StatusSubscriptionLink: {
+            /** @description The secret from the e-mailed link */
+            token: string;
+        };
+        StatusSubscriptionResult: {
+            /** @enum {string} */
+            status: "confirmation_sent" | "confirmed" | "unsubscribed";
+        };
+        StatusComponentListEnvelope: {
+            data: components["schemas"]["StatusComponent"][];
+            meta: components["schemas"]["Meta"];
+        };
+        StatusComponentEnvelope: {
+            data: components["schemas"]["StatusComponent"];
+            meta: components["schemas"]["Meta"];
+        };
+        StatusIncidentListEnvelope: {
+            data: components["schemas"]["StatusIncident"][];
+            meta: components["schemas"]["Meta"];
+        };
+        StatusIncidentEnvelope: {
+            data: components["schemas"]["StatusIncident"];
+            meta: components["schemas"]["Meta"];
+        };
+        StatusSubscriberCountsEnvelope: {
+            data: components["schemas"]["StatusSubscriberCounts"];
+            meta: components["schemas"]["Meta"];
+        };
+        StatusFeedEnvelope: {
+            data: components["schemas"]["StatusFeed"];
+            meta: components["schemas"]["Meta"];
+        };
+        StatusSubscriptionResultEnvelope: {
+            data: components["schemas"]["StatusSubscriptionResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description A support ticket as the customer sees it: never THYRON's internal notes, the assignee, or due times from a placeholder level. */
+        SupportTicket: {
+            /** Format: uuid */
+            readonly id: string;
+            number?: number;
+            /** @example TKT-000042 */
+            reference: string;
+            /** Format: uuid */
+            workspace_id?: string | null;
+            subject: string;
+            description?: string;
+            /** @enum {string} */
+            priority: "sev1" | "sev2" | "sev3" | "sev4";
+            /** @enum {string} */
+            status: "new" | "open" | "pending_customer" | "resolved" | "closed";
+            /** @enum {string} */
+            category: "outage" | "defect" | "question" | "access" | "data_request" | "security";
+            /** @enum {string} */
+            channel?: "portal" | "staff";
+            /** Format: uuid */
+            opened_by_user?: string | null;
             contains_personal_data?: boolean;
-            reporter_credit?: string | null;
-            /** Format: uuid */
-            duplicate_of?: string | null;
-            /** Format: uuid */
-            recorded_by?: string | null;
+            /** @enum {string} */
+            edition?: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
+            /** @enum {string} */
+            service_level_status?: "placeholder" | "approved";
             /** Format: date-time */
-            readonly recorded_at?: string;
+            first_response_at?: string | null;
+            escalation_level?: number;
+            /** Format: uuid */
+            status_incident_id?: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
             /** Format: date-time */
             readonly updated_at?: string;
             /** Format: date-time */
+            resolved_at?: string | null;
+            /** Format: date-time */
             closed_at?: string | null;
-            /** @description Every change, with its note (one report only) */
+            /**
+             * Format: date-time
+             * @description Only once the edition's service level is approved
+             */
+            response_due_at?: string | null;
+            /** Format: date-time */
+            next_update_due_at?: string | null;
+            response_breached?: boolean | null;
+            events?: {
+                /** Format: uuid */
+                id: string;
+                kind: string;
+                body?: string | null;
+                from_value?: string | null;
+                to_value?: string | null;
+                actor_type?: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        } & {
+            [key: string]: unknown;
+        };
+        SupportTicketStaff: {
+            /** Format: uuid */
+            readonly id: string;
+            number?: number;
+            /** @example TKT-000042 */
+            reference: string;
+            /** Format: uuid */
+            workspace_id?: string | null;
+            subject?: string;
+            description?: string;
+            /** @enum {string} */
+            priority: "sev1" | "sev2" | "sev3" | "sev4";
+            /** @enum {string} */
+            status: "new" | "open" | "pending_customer" | "resolved" | "closed";
+            /** @enum {string} */
+            category?: "outage" | "defect" | "question" | "access" | "data_request" | "security";
+            /** @enum {string} */
+            channel?: "portal" | "staff";
+            /** Format: uuid */
+            opened_by_user?: string | null;
+            contains_personal_data?: boolean;
+            /** @enum {string} */
+            edition?: "institutional" | "enterprise" | "agency" | "national" | "sovereign";
+            /** @enum {string} */
+            service_level_status?: "placeholder" | "approved";
+            /** Format: date-time */
+            first_response_at?: string | null;
+            escalation_level?: number;
+            /** Format: uuid */
+            status_incident_id?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+            /** Format: date-time */
+            resolved_at?: string | null;
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: uuid */
+            tenant_id: string;
+            tenant_name?: string;
+            /** Format: uuid */
+            opened_by_operator?: string | null;
+            /** Format: uuid */
+            service_level_id?: string | null;
+            /** Format: date-time */
+            response_due_at?: string | null;
+            /** Format: date-time */
+            next_update_due_at?: string | null;
+            /** Format: date-time */
+            response_breached_at?: string | null;
+            /** Format: date-time */
+            update_breached_at?: string | null;
+            /** Format: uuid */
+            assigned_to?: string | null;
+            /** @enum {string} */
+            sla_state: "response_running" | "response_breached" | "update_running" | "update_breached" | "met" | "stopped";
             events?: {
                 [key: string]: unknown;
             }[];
-        };
-        VulnerabilityReportCreate: {
-            /** Format: date-time */
-            received_at: string;
-            /** @enum {string} */
-            channel: "security_contact" | "support" | "partner" | "researcher_platform" | "other";
-            title: string;
-            summary: string;
-            affected_component?: string;
-            /** @enum {string} */
-            severity?: "unrated" | "informational" | "low" | "medium" | "high" | "critical";
-            reporter_contact?: string;
-            reporter_credit?: string;
-        };
-        VulnerabilityReportUpdate: {
-            /** @enum {string} */
-            status?: "received" | "triaging" | "confirmed" | "not_applicable" | "duplicate" | "fixed" | "disclosed" | "closed";
-            /** @enum {string} */
-            severity?: "unrated" | "informational" | "low" | "medium" | "high" | "critical";
-            /** Format: uuid */
-            duplicate_of?: string;
-            affected_component?: string;
-            reporter_credit?: string;
-            note: string;
-        };
-        /** @description An independent security engagement. Its public summary is shown on the website only once completed and approved by a second super administrator. */
-        SecurityEngagement: {
-            /** Format: uuid */
-            readonly id: string;
-            /** @enum {string} */
-            kind: "penetration_test" | "bug_bounty" | "other_assessment";
-            provider_name: string;
-            scope: string;
-            /** Format: date */
-            starts_on: string;
-            /** Format: date */
-            ends_on?: string | null;
-            /** @enum {string} */
-            status: "planned" | "in_progress" | "completed" | "cancelled";
-            findings_register?: string | null;
-            public_summary?: string | null;
-            summary_language?: string | null;
-            /** @enum {string} */
-            summary_status: "none" | "draft" | "approved" | "withdrawn";
-            /** Format: uuid */
-            summary_drafted_by?: string | null;
-            /** Format: uuid */
-            summary_approved_by?: string | null;
-            /** Format: date-time */
-            summary_approved_at?: string | null;
-            /** Format: uuid */
-            recorded_by?: string | null;
-            /** Format: date-time */
-            readonly recorded_at?: string;
-            /** Format: date-time */
-            readonly updated_at?: string;
-        };
-        SecurityEngagementCreate: {
-            /** @enum {string} */
-            kind: "penetration_test" | "bug_bounty" | "other_assessment";
-            provider_name: string;
-            scope: string;
-            /** Format: date */
-            starts_on: string;
-            /** Format: date */
-            ends_on?: string;
-            findings_register?: string;
-        };
-        SecurityEngagementUpdate: {
-            /** @enum {string} */
-            status?: "in_progress" | "completed" | "cancelled";
-            /** Format: date */
-            ends_on?: string;
-            scope?: string;
-            findings_register?: string;
-            reason: string;
-        };
-        SecurityEngagementSummary: {
-            public_summary: string;
-            summary_language: string;
-        };
-        /** @description What the website may show: approved summaries of completed engagements; empty until there are any. */
-        PublicSecuritySummaries: {
-            /** @enum {string} */
-            format: "thyron.assurance-summaries/1";
-            summaries: {
+            notes?: {
                 [key: string]: unknown;
             }[];
+        } & {
+            [key: string]: unknown;
         };
-        VulnerabilityReportListEnvelope: {
-            data: components["schemas"]["VulnerabilityReport"][];
+        SupportTicketCreate: {
+            subject: string;
+            description: string;
+            /** @enum {string} */
+            priority: "sev1" | "sev2" | "sev3" | "sev4";
+            /** @enum {string} */
+            category?: "outage" | "defect" | "question" | "access" | "data_request" | "security";
+            /** @default false */
+            contains_personal_data: boolean;
+        };
+        SupportTicketCreateStaff: {
+            subject: string;
+            description: string;
+            /** @enum {string} */
+            priority: "sev1" | "sev2" | "sev3" | "sev4";
+            /** @enum {string} */
+            category?: "outage" | "defect" | "question" | "access" | "data_request" | "security";
+            /** @default false */
+            contains_personal_data: boolean;
+            /** Format: uuid */
+            tenant_id: string;
+        };
+        SupportMessage: {
+            body: string;
+        };
+        SupportMessageStaff: {
+            body: string;
+            /**
+             * @description An internal note: never shown to the customer, nor exported with its data
+             * @default false
+             */
+            internal: boolean;
+        };
+        /** @description At least one of the three */
+        SupportTicketChange: {
+            /** @enum {string} */
+            status?: "new" | "open" | "pending_customer" | "resolved" | "closed";
+            /** @enum {string} */
+            priority?: "sev1" | "sev2" | "sev3" | "sev4";
+            /** Format: uuid */
+            assigned_to?: string | null;
+        };
+        SupportEscalation: {
+            reason: string;
+        };
+        SupportIncidentLink: {
+            /** Format: uuid */
+            status_incident_id: string | null;
+        };
+        SupportAssignee: {
+            /** Format: uuid */
+            operator_id: string;
+            display_name: string;
+            role_code?: string;
+        };
+        SupportTicketListEnvelope: {
+            data: components["schemas"]["SupportTicket"][];
             meta: components["schemas"]["Meta"];
         };
-        VulnerabilityReportEnvelope: {
-            data: components["schemas"]["VulnerabilityReport"];
+        SupportTicketEnvelope: {
+            data: components["schemas"]["SupportTicket"];
             meta: components["schemas"]["Meta"];
         };
-        SecurityEngagementListEnvelope: {
-            data: components["schemas"]["SecurityEngagement"][];
+        SupportTicketStaffListEnvelope: {
+            data: components["schemas"]["SupportTicketStaff"][];
             meta: components["schemas"]["Meta"];
         };
-        SecurityEngagementEnvelope: {
-            data: components["schemas"]["SecurityEngagement"];
+        SupportTicketStaffEnvelope: {
+            data: components["schemas"]["SupportTicketStaff"];
             meta: components["schemas"]["Meta"];
         };
-        PublicSecuritySummariesEnvelope: {
-            data: components["schemas"]["PublicSecuritySummaries"];
+        SupportAssigneeListEnvelope: {
+            data: components["schemas"]["SupportAssignee"][];
             meta: components["schemas"]["Meta"];
         };
         /** @description A version as a structured, sanitised document: never HTML. Control characters and bidirectional overrides are removed; links are https or mailto only. */
@@ -44438,7 +43828,7 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    getSecurityOverview: {
+    getReliabilitySummary: {
         parameters: {
             query?: never;
             header?: {
@@ -44460,7 +43850,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecurityOverviewEnvelope"];
+                    "application/json": components["schemas"]["ReliabilityCheckListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44470,13 +43860,18 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    listSignIns: {
+    listReliabilityRuns: {
         parameters: {
             query?: {
-                /** @description Someone the caller oversees (tenant owner: anyone in the tenant; client admin: people of the workspaces they administer). Default: the caller. */
-                user_id?: string;
-                /** @description `all`: everyone the caller oversees, and the caller */
-                people?: "all";
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this kind */
+                kind?: "restore_test" | "chaos" | "synthetic" | "canary";
+                /** @description Only this check */
+                check?: string;
+                /** @description Only this result */
+                result?: "passed" | "failed" | "aborted";
             };
             header?: {
                 /** @description Correlation id */
@@ -44497,7 +43892,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SignInEventListEnvelope"];
+                    "application/json": components["schemas"]["ReliabilityRunListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44507,14 +43902,9 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    listKnownDevices: {
+    listEditionServiceLevels: {
         parameters: {
-            query?: {
-                /** @description Someone the caller oversees (tenant owner: anyone in the tenant; client admin: people of the workspaces they administer). Default: the caller. */
-                user_id?: string;
-                /** @description `all`: everyone the caller oversees, and the caller */
-                people?: "all";
-            };
+            query?: never;
             header?: {
                 /** @description Correlation id */
                 "X-Request-Id"?: components["parameters"]["RequestId"];
@@ -44534,7 +43924,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnownDeviceListEnvelope"];
+                    "application/json": components["schemas"]["EditionServiceLevelListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44544,7 +43934,46 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    revokeSignIn: {
+    proposeEditionServiceLevel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionServiceLevelProposal"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionServiceLevelEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    decideEditionServiceLevel: {
         parameters: {
             query?: never;
             header?: {
@@ -44552,13 +43981,13 @@ export interface operations {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
             path: {
-                signInId: string;
+                levelId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RevokeReason"];
+                "application/json": components["schemas"]["EditionServiceLevelDecision"];
             };
         };
         responses: {
@@ -44572,7 +44001,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RevocationResultEnvelope"];
+                    "application/json": components["schemas"]["EditionServiceLevelEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44584,51 +44013,16 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    revokeKnownDevice: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                deviceId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RevokeReason"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RevocationResultEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listBrokerSessions: {
+    listServiceLevelReportsStaff: {
         parameters: {
             query?: {
-                /** @description Someone the caller oversees (tenant owner: anyone in the tenant; client admin: people of the workspaces they administer). Default: the caller. */
-                user_id?: string;
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this customer */
+                tenant_id?: string;
+                /** @description Only this month (YYYY-MM) */
+                period?: string;
             };
             header?: {
                 /** @description Correlation id */
@@ -44649,7 +44043,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BrokerSessionsEnvelope"];
+                    "application/json": components["schemas"]["ServiceLevelReportStaffListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44659,9 +44053,13 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    revokeBrokerSession: {
+    listServiceLevelReports: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
             header?: {
                 /** @description Correlation id */
                 "X-Request-Id"?: components["parameters"]["RequestId"];
@@ -44669,11 +44067,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BrokerSessionRevoke"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -44685,19 +44079,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RevocationResultEnvelope"];
+                    "application/json": components["schemas"]["ServiceLevelReportListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };
-    listPasskeys: {
+    listStatusComponents: {
         parameters: {
             query?: never;
             header?: {
@@ -44719,7 +44111,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PasskeysEnvelope"];
+                    "application/json": components["schemas"]["StatusComponentListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44729,7 +44121,7 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    removePasskey: {
+    overrideStatusComponent: {
         parameters: {
             query?: never;
             header?: {
@@ -44737,13 +44129,13 @@ export interface operations {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
             path: {
-                passkeyId: string;
+                componentCode: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RevokeReason"];
+                "application/json": components["schemas"]["StatusComponentOverride"];
             };
         };
         responses: {
@@ -44757,7 +44149,83 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PasskeyRemovedEnvelope"];
+                    "application/json": components["schemas"]["StatusComponentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listStatusIncidents: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Drafts, published and open, or ended */
+                state?: "draft" | "open" | "ended";
+            };
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusIncidentListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    openStatusIncident: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusIncidentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusIncidentEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44769,13 +44237,325 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    getRecordResidency: {
+    getStatusIncident: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                incidentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusIncidentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postStatusIncidentUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                incidentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusIncidentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusIncidentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    publishStatusIncident: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                incidentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusIncidentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getStatusSubscriberCounts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusSubscriberCountsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    previewStatusFeed: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusFeedEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getStatusFeed: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusFeedEnvelope"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    subscribeToStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusSubscription"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusSubscriptionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    confirmStatusSubscription: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusSubscriptionLink"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusSubscriptionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    cancelStatusSubscription: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusSubscriptionLink"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusSubscriptionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSupportTickets: {
         parameters: {
             query?: {
-                /** @description The kind of record */
-                record_type?: "case" | "evidence" | "content_version" | "observation";
-                /** @description The record (with record_type) */
-                record_id?: string;
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this status */
+                status?: "new" | "open" | "pending_customer" | "resolved" | "closed";
             };
             header?: {
                 /** @description Correlation id */
@@ -44798,7 +44578,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RecordResidencyEnvelope"];
+                    "application/json": components["schemas"]["SupportTicketListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44808,80 +44588,48 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    getComplianceReport: {
+    openSupportTicket: {
         parameters: {
-            query?: {
-                /** @description csv, or html for the printable page (required) */
-                format?: "csv" | "html";
-                /** @description The printable page's language (required with html) */
-                language?: "en" | "fr" | "ar";
-            };
+            query?: never;
             header?: {
                 /** @description Correlation id */
                 "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                reportCode: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description CSV, or the printable HTML page with `format=html` */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    exportAuditChain: {
-        parameters: {
-            query?: {
-                /** @description First sequence number (default: 10 000 before to_seq) */
-                from_seq?: number;
-                /** @description Last sequence number (default: the head) */
-                to_seq?: number;
-            };
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
             };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTicketCreate"];
+            };
+        };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     "X-Request-Id": components["headers"]["X-Request-Id"];
                     "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
                     "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
                     "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuditChainExportEnvelope"];
+                    "application/json": components["schemas"]["SupportTicketEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };
-    explainAlert: {
+    getSupportTicket: {
         parameters: {
             query?: never;
             header?: {
@@ -44891,7 +44639,7 @@ export interface operations {
                 "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
             };
             path: {
-                alertId: string;
+                ticketId: string;
             };
             cookie?: never;
         };
@@ -44907,7 +44655,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlertExplanationEnvelope"];
+                    "application/json": components["schemas"]["SupportTicketEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -44917,300 +44665,23 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    explainProblem: {
-        parameters: {
-            query?: {
-                /** @description The problem code (required) */
-                code?: string;
-            };
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProblemExplanationEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listEthicsReviews: {
+    addSupportTicketMessage: {
         parameters: {
             query?: never;
             header?: {
                 /** @description Correlation id */
                 "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EthicsReviewsEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    requestEthicsReview: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EthicsReviewCreate"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EthicsReviewEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    decideEthicsReview: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
             };
             path: {
-                reviewId: string;
+                ticketId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EthicsReviewDecision"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EthicsReviewStatusEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    withdrawEthicsReview: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                reviewId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RevokeReason"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EthicsReviewStatusEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listTransparencyReports: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransparencyReportsEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listPoliciesInForce: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PolicyInForceListEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    getTransparencyStaff: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransparencyStateEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    recordTransparencyRequest: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransparencyRequestCreate"];
+                "application/json": components["schemas"]["SupportMessage"];
             };
         };
         responses: {
@@ -45225,7 +44696,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransparencyRequestRecordedEnvelope"];
+                    "application/json": components["schemas"]["SupportTicketEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -45237,25 +44708,23 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    recordTransparencyOutcome: {
+    closeSupportTicket: {
         parameters: {
             query?: never;
             header?: {
                 /** @description Correlation id */
                 "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description Workspace for workspace-scoped operations; omitted by tenant-scoped roles */
+                "X-Workspace-Id"?: components["parameters"]["WorkspaceId"];
             };
             path: {
-                requestId: string;
+                ticketId: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransparencyOutcome"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Done */
+            /** @description OK */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["X-Request-Id"];
@@ -45264,36 +44733,43 @@ export interface operations {
                     "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SupportTicketEnvelope"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };
-    decideTransparencyPublication: {
+    listSupportTicketsStaff: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `active`: not resolved or closed */
+                status?: "active" | "new" | "open" | "pending_customer" | "resolved" | "closed";
+                /** @description Only this priority */
+                priority?: "sev1" | "sev2" | "sev3" | "sev4";
+                /** @description Only this customer */
+                tenant_id?: string;
+                /** @description Only assigned to this staff member */
+                assigned_to?: string;
+            };
             header?: {
                 /** @description Correlation id */
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
-            path: {
-                requestId: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransparencyPublication"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Done */
+            /** @description OK */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["X-Request-Id"];
@@ -45302,18 +44778,18 @@ export interface operations {
                     "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SupportTicketStaffListEnvelope"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };
-    setTransparencyPublishing: {
+    openSupportTicketStaff: {
         parameters: {
             query?: never;
             header?: {
@@ -45325,43 +44801,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TransparencyPublishing"];
-            };
-        };
-        responses: {
-            /** @description Done */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    publishTransparencyReport: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransparencyReportCreate"];
+                "application/json": components["schemas"]["SupportTicketCreateStaff"];
             };
         };
         responses: {
@@ -45376,7 +44816,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransparencyReportEnvelope"];
+                    "application/json": components["schemas"]["SupportTicketStaffEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -45388,7 +44828,7 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    listPolicyDocuments: {
+    listSupportAssignees: {
         parameters: {
             query?: never;
             header?: {
@@ -45410,7 +44850,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PolicyDocumentListEnvelope"];
+                    "application/json": components["schemas"]["SupportAssigneeListEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -45420,19 +44860,95 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    writePolicyDocument: {
+    getSupportTicketStaff: {
         parameters: {
             query?: never;
             header?: {
                 /** @description Correlation id */
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
-            path?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketStaffEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    changeSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                ticketId: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PolicyDocumentCreate"];
+                "application/json": components["schemas"]["SupportTicketChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketStaffEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    addSupportTicketMessageStaff: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportMessageStaff"];
             };
         };
         responses: {
@@ -45447,7 +44963,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PolicyDocumentEnvelope"];
+                    "application/json": components["schemas"]["SupportTicketStaffEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -45459,7 +44975,7 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    approvePolicyDocument: {
+    escalateSupportTicket: {
         parameters: {
             query?: never;
             header?: {
@@ -45467,110 +44983,13 @@ export interface operations {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
             path: {
-                documentId: string;
+                ticketId: string;
             };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PolicyDocumentEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    getKeyProtection: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KeyProtectionEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listKeyOperations: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KeyOperationListEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    requestKeyOperation: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["KeyOperationRequest"];
+                "application/json": components["schemas"]["SupportEscalation"];
             };
         };
         responses: {
@@ -45584,18 +45003,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KeyOperationEnvelope"];
+                    "application/json": components["schemas"]["SupportTicketStaffEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };
-    decideKeyOperation: {
+    linkSupportTicketIncident: {
         parameters: {
             query?: never;
             header?: {
@@ -45603,13 +45023,13 @@ export interface operations {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
             path: {
-                operationId: string;
+                ticketId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["KeyOperationDecision"];
+                "application/json": components["schemas"]["SupportIncidentLink"];
             };
         };
         responses: {
@@ -45623,507 +45043,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KeyOperationEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    retryKeyOperation: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                operationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KeyOperationEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    cancelKeyOperation: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                operationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonOnly"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KeyOperationEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    getControlOverview: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ControlOverviewEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listControlEvidence: {
-        parameters: {
-            query?: {
-                /** @description Filter */
-                mechanism?: "rls_tests" | "audit_chain" | "backups" | "restore_tests" | "access_reviews" | "change_approvals" | "vulnerability_scans" | "policy_checks" | "training_records" | "key_management";
-            };
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ControlEvidenceListEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    collectControlEvidence: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ControlEvidenceCollect"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ControlEvidenceListEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    exportControlEvidence: {
-        parameters: {
-            query?: {
-                /** @description The period, in days (default 90) */
-                days?: number;
-            };
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The export */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/zip": string;
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listAccessReviews: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccessReviewListEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    recordAccessReview: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccessReviewCreate"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccessReviewEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listTrainingRecords: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingRecordListEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    recordTraining: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrainingRecordCreate"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listVulnerabilityReports: {
-        parameters: {
-            query?: {
-                /** @description Filter */
-                status?: "received" | "triaging" | "confirmed" | "not_applicable" | "duplicate" | "fixed" | "disclosed" | "closed";
-            };
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VulnerabilityReportListEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    recordVulnerabilityReport: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VulnerabilityReportCreate"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VulnerabilityReportEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    getVulnerabilityReport: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                reportId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VulnerabilityReportEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    triageVulnerabilityReport: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                reportId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VulnerabilityReportUpdate"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VulnerabilityReportEnvelope"];
+                    "application/json": components["schemas"]["SupportTicketStaffEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -46131,267 +45051,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listSecurityEngagements: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityEngagementListEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    recordSecurityEngagement: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SecurityEngagementCreate"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityEngagementEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    updateSecurityEngagement: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                engagementId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SecurityEngagementUpdate"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityEngagementEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    draftSecurityEngagementSummary: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                engagementId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SecurityEngagementSummary"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityEngagementEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    approveSecurityEngagementSummary: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                engagementId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonOnly"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityEngagementEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    withdrawSecurityEngagementSummary: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path: {
-                engagementId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonOnly"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityEngagementEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    getPublicSecuritySummaries: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Correlation id */
-                "X-Request-Id"?: components["parameters"]["RequestId"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["X-Request-Id"];
-                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicSecuritySummariesEnvelope"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };

@@ -30,6 +30,8 @@ migration_objects() {
       if (match(line, /^[ \t]*create[ \t]+(or[ \t]+replace[ \t]+)?(table|view|materialized[ \t]+view|function)([ \t]+if[ \t]+not[ \t]+exists)?[ \t]+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*/)) {
         s = substr(line, RSTART, RLENGTH); n = split(s, w, /[ \t]+/); name = w[n]
         kind = (s ~ /function/) ? "f" : "r"
+        # A helper a migration creates in pg_temp lasts only for its session: never part of the level (M22).
+        if (name ~ /^pg_temp\./) next
         if (!((kind, name) in first)) { first[kind, name] = level; order[++count] = kind SUBSEP name }
         dropped[kind, name] = 0
       } else if (match(line, /^[ \t]*drop[ \t]+(table|view|materialized[ \t]+view|function)([ \t]+if[ \t]+exists)?[ \t]+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*/)) {

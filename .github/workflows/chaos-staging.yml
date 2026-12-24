@@ -1,0 +1,77 @@
+name: chaos (staging)
+
+# M22: scheduled chaos experiments against staging only (infra/tools/chaos.py):
+# pod loss daily, node loss and zone loss weekly, a database primary failover
+# monthly. Nothing runs until the repository variable THYRON_CHAOS_CONTEXT
+# names the staging cluster's kubectl context; the kubeconfig
+# (THYRON_CHAOS_KUBECONFIG) and the recording database
+# (THYRON_RELIABILITY_DATABASE_URL) are secrets of the chaos-staging
+# environment. The environment is always staging here: this workflow cannot
+# target production (chaos.py needs --allow-production and
+# THYRON_CHAOS_ALLOW_PRODUCTION, which it never sets), and the database
+# failover is refused in production in every case.
+on:
+  schedule:
+    - cron: '41 9 * * 1-5'     # pod loss, working days
+    - cron: '13 10 * * 2'      # node loss, Tuesdays
+    - cron: '13 10 * * 4'      # zone loss, Thursdays
+    - cron: '29 10 1-7 * 3'    # database failover, the first Wednesday of the month
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: The experiment
+        type: choice
+        options: [pod_loss, node_loss, zone_loss, database_failover]
+        default: pod_loss
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chaos-staging
+  cancel-in-progress: false
+
+jobs:
+  experiment:
+    if: vars.THYRON_CHAOS_CONTEXT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: chaos-staging
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Which experiment
+        id: pick
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          CHOSEN: ${{ inputs.experiment }}
+        run: |
+          case "$SCHEDULE" in
+            '41 9 * * 1-5') e=pod_loss ;;
+            '13 10 * * 2') e=node_loss ;;
+            '13 10 * * 4') e=zone_loss ;;
+            '29 10 1-7 * 3') e=database_failover ;;
+            *) e="${CHOSEN:-pod_loss}" ;;
+          esac
+          # The first-week cron also fires on other weekdays of that week: only Wednesday runs the failover.
+          if [ "$e" = database_failover ] && [ -n "$SCHEDULE" ] && [ "$(date -u +%u)" != 3 ]; then e=none; fi
+          echo "experiment=$e" >> "$GITHUB_OUTPUT"
+      - name: Install the clients
+        if: steps.pick.outputs.experiment != 'none'
+        run: sudo apt-get install -y postgresql-client python3-yaml
+      - name: Run the experiment (staging)
+        if: steps.pick.outputs.experiment != 'none'
+        env:
+          KUBECONFIG_DATA: ${{ secrets.THYRON_CHAOS_KUBECONFIG }}
+          THYRON_RELIABILITY_DATABASE_URL: ${{ secrets.THYRON_RELIABILITY_DATABASE_URL }}
+          THYRON_CHAOS_DB_FAILOVER_COMMAND: ${{ vars.THYRON_CHAOS_DB_FAILOVER_COMMAND }}
+          CONTEXT: ${{ vars.THYRON_CHAOS_CONTEXT }}
+          PROBE_URL: ${{ vars.THYRON_CHAOS_PROBE_URL }}
+          EXPERIMENT: ${{ steps.pick.outputs.experiment }}
+          DEPLOYMENT_CODE: ${{ vars.THYRON_DEPLOYMENT_CODE }}
+        run: |
+          set -euo pipefail
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          umask 077
+          printf '%s' "$KUBECONFIG_DATA" > "$KUBECONFIG"
+          python3 -I infra/tools/chaos.py "$EXPERIMENT" --environment staging --expect-context "$CONTEXT" \
+            ${PROBE_URL:+--probe-url "$PROBE_URL"} ${DEPLOYMENT_CODE:+--deployment-code "$DEPLOYMENT_CODE"}

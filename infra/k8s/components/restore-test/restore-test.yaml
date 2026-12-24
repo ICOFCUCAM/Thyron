@@ -1,0 +1,150 @@
+# The restore test runs in the migrate image (psql, pg_restore, the restore
+# check scripts and infra/migrate/restore-test.sh). It reads the backups from
+# a read-only volume and restores them into the scratch cluster named by its
+# own credentials: never the production database (its PG* settings name the
+# scratch cluster; the reliability login only records results).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: restore-test
+  namespace: thyron
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restore-test
+  namespace: thyron
+  labels:
+    app.kubernetes.io/name: restore-test
+    app.kubernetes.io/part-of: thyron
+    thyron.io/phase: app
+spec:
+  schedule: "17 3 * * *"
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 14400
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: restore-test
+            app.kubernetes.io/part-of: thyron
+        spec:
+          serviceAccountName: restore-test
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: restore-test
+              image: registry.example.invalid/thyron/migrate:0.1.0
+              imagePullPolicy: IfNotPresent
+              command: ["/opt/thyron/restore-test.sh"]
+              env:
+                - name: RESTORE_DUMP_DIR
+                  value: /var/lib/thyron/backups
+                - name: RESTORE_ENVIRONMENT
+                  valueFrom:
+                    configMapKeyRef: { name: restore-test-config, key: RESTORE_ENVIRONMENT }
+                - name: PGSSLMODE
+                  value: verify-full
+                - name: PGSSLROOTCERT
+                  value: /etc/thyron/database-ca/ca.pem
+                - name: PGAPPNAME
+                  value: thyron-restore-test
+              envFrom:
+                # PGHOST, PGPORT, PGUSER, PGPASSWORD of the scratch cluster, and THYRON_RELIABILITY_DATABASE_URL.
+                - secretRef:
+                    name: restore-test-secrets
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                privileged: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests: { cpu: 250m, memory: 512Mi }
+                limits: { cpu: "2", memory: 2Gi }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+                - { name: backups, mountPath: /var/lib/thyron/backups, readOnly: true }
+                - { name: database-ca, mountPath: /etc/thyron/database-ca, readOnly: true }
+          volumes:
+            - name: tmp
+              emptyDir: { sizeLimit: 20Gi }
+            - name: backups
+              persistentVolumeClaim:
+                claimName: restore-test-backups
+                readOnly: true
+            - name: database-ca
+              secret:
+                secretName: database-ca
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: restore-test-config
+  namespace: thyron
+data:
+  # development | staging | production: the environment whose backups are tested (the overlay sets it).
+  RESTORE_ENVIRONMENT: staging
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: restore-test-backups
+  namespace: thyron
+spec:
+  # The backup volume (or a read-only replica of the backup bucket's newest dumps), provided by the deployment.
+  accessModes: [ReadOnlyMany]
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: restore-test
+  namespace: thyron
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: thyron
+  target:
+    name: restore-test-secrets
+    creationPolicy: Owner
+  dataFrom:
+    # PGHOST, PGPORT, PGUSER, PGPASSWORD (the scratch cluster's superuser) and THYRON_RELIABILITY_DATABASE_URL.
+    - extract: { key: thyron/restore-test }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-restore-test-database
+  namespace: thyron
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: restore-test
+  policyTypes: [Egress]
+  egress:
+    # The scratch cluster and the database that records the result (the overlay sets the ranges).
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.0/24
+      ports:
+        - { protocol: TCP, port: 5432 }

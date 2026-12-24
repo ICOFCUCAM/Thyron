@@ -112,8 +112,8 @@ install; the name is that exporter's).
 | `thyron_intelligence_authorisation_threshold_exceeded_total` | counter | `module`, `deployment_id`, `region`, `national_environment` | to be emitted | Monitoring worker, when the maintenance round raises ALR-09 (migration 0020) |
 | `thyron_backup_runs_total` | counter | `backup_kind` (`wal_archive`, `full`, `vault_snapshot`), `result` (`succeeded`, `failed`), `deployment_id`, `region` | to be emitted | Backup monitor (provider events or the backup job) |
 | `thyron_backup_last_success_timestamp_seconds` | gauge | `backup_kind`, `deployment_id`, `region` | to be emitted | Backup monitor; for WAL archiving, the time of the newest archived segment (or the database's latest restorable time) |
-| `thyron_restore_check_last_result` | gauge | `check` (`sample_restore`, `verify_restore`), `deployment_id`, `region` | to be emitted | Scheduled restore verification (`verify-restore.sh`): 1 passed, 0 failed |
-| `thyron_restore_check_last_success_timestamp_seconds` | gauge | `check`, `deployment_id`, `region` | to be emitted | As above |
+| `thyron_restore_check_last_result` | gauge | `check` (`sample_restore`, `verify_restore`, `scheduled_restore`), `environment`, `deployment_id`, `region` | emitted | Scheduled restore verification (`verify-restore.sh`): 1 passed, 0 failed. `scheduled_restore` (M22) is the daily restore test into a scratch database (`infra/migrate/restore-test.sh`, recorded in `operations.reliability_runs`), exported by the core API's reliability worker |
+| `thyron_restore_check_last_success_timestamp_seconds` | gauge | `check`, `environment`, `deployment_id`, `region` | emitted | As above |
 | `thyron_deployment_registered_location_info` | gauge | `kind` (`data_storage`, `processing`, `backup`, `access`, `ai_processing`), `location`, `deployment_id`, `national_environment` | to be emitted | Commercial exporter over active `commercial.deployment_registrations`, value 1 |
 | `thyron_observed_resource_location_info` | gauge | `kind`, `location`, `resource_type`, `deployment_id` | to be emitted | Cloud inventory exporter (not built): where the deployment's storage, compute and backups actually are, value 1 |
 | `thyron_ai_gateway_requests_total` | counter | `provider`, `provider_region`, `outcome` (`allowed`, `blocked_residency`, `error`), `result` (`served`, `outage`, `failed`, `refused`, `not_permitted`), `deployment_id`, `region`, `national_environment` | emitted | AI worker (M19), one per provider of the chain asked or passed over for each model call (`services/core-api/src/ai/providers-config.ts`): `allowed` sent and served, `error` sent and not served, `blocked_residency` never sent because the provider's region is not permitted for the country and registration; `result` says why (THY-MON-13, THY-MON-48) |
@@ -233,7 +233,6 @@ Emitted by core-api's collector worker (`src/intelligence/collectors/collector.s
 
 Emitted by core-api (metrics port). Page-speed series come from THYRON's own beacon (`POST /api/rum/beacon`, off unless `RUM_ENABLED`; never with Do Not Track or Global Privacy Control): `app` is one of the four applications, `country` an ISO 3166-1 alpha-2 code from the edge's header named by `RUM_COUNTRY_HEADER` or `unknown`, never derived from an address. No series names a person, a page, a tenant or an address. Broker series exist only where `EVENT_BROKER` is not `none`.
 
-| Metric | Type | Labels | Status | Source and notes |
 |---|---|---|---|---|
 | `thyron_rum_timing_seconds` | histogram | `app`, `country`, `timing` (`ttfb`, `fcp`, `lcp`, `load`, `inp`, `route`), `nav` (`load`, `route`), `deployment_id`, `region` | emitted | Page speed in real browsers (THY-MON-64); `route` is a screen change inside the application |
 | `thyron_rum_layout_shift` | histogram | `app`, `country`, `deployment_id`, `region` | emitted | Cumulative layout shift of a page load |
@@ -245,6 +244,34 @@ Emitted by core-api (metrics port). Page-speed series come from THYRON's own bea
 | `thyron_broker_publish_seconds` | histogram | `broker` (`nats`), `deployment_id`, `region` | emitted | Time from publishing one event to the broker's acknowledgement |
 | `thyron_broker_publish_lag_seconds` | histogram | `broker`, `deployment_id`, `region` | emitted | Outbox commit to the broker's acknowledgement (THY-MON-65) |
 | `thyron_broker_publish_failures_total` | counter | `broker`, `deployment_id`, `region` | emitted | Publications refused or not acknowledged; the relay retries them (THY-MON-65) |
+### Reliability and operations (M22)
+
+Emitted by the core API's reliability worker (`services/core-api/src/reliability/reliability.runner.ts`)
+from `operations.reliability_runs` (migration 0066), the support tickets
+(0068) and the status page (0067). `deployment_id` and `region` come from the
+collector's external labels of the deployment whose database holds the
+runs; `environment` is the environment the run tested (`development`,
+`staging`, `production`), as recorded by the tool that ran it. No label
+carries customer content: values are check names, priorities, editions and
+outcomes.
+
+|---|---|---|---|---|
+| `thyron_chaos_test_last_result` | gauge | `experiment` (`pod_loss`, `node_loss`, `zone_loss`, `database_failover`), `environment`, `deployment_id`, `region` | emitted | `infra/tools/chaos.py`: 1 the service stayed within its steady state, 0 it did not |
+| `thyron_chaos_test_last_success_timestamp_seconds` | gauge | `experiment`, `environment`, `deployment_id`, `region` | emitted | As above |
+| `thyron_synthetic_journey_last_result` | gauge | `journey` (`sign_in`, `dashboard`, `alert`, `incident`, `case`, `publish_approval`, `website`), `environment`, `deployment_id`, `region` | emitted | `tests/e2e/synthetic/journeys.mjs`: 1 passed, 0 failed |
+| `thyron_synthetic_journey_last_success_timestamp_seconds` | gauge | `journey`, `environment`, `deployment_id`, `region` | emitted | As above |
+| `thyron_synthetic_journey_last_run_timestamp_seconds` | gauge | `journey`, `environment`, `deployment_id`, `region` | emitted | When the journey last finished, whatever its result (THY-MON-66 staleness) |
+| `thyron_synthetic_journey_runs_30d` | gauge | `journey`, `environment`, `deployment_id`, `region` | emitted | Runs in 30 days, aborted runs excluded (the synthetic-journeys SLO) |
+| `thyron_synthetic_journey_passed_30d` | gauge | `journey`, `environment`, `deployment_id`, `region` | emitted | Passed runs in 30 days |
+| `thyron_canary_analysis_last_result` | gauge | `analysis` (`canary_analysis`, `post_promotion`), `environment`, `deployment_id`, `region` | emitted | `infra/tools/canary.py`: 1 promoted, 0 rolled back |
+| `thyron_canary_analysis_last_success_timestamp_seconds` | gauge | `analysis`, `environment`, `deployment_id`, `region` | emitted | As above |
+| `thyron_support_tickets_open` | gauge | `priority` (`sev1`..`sev4`), `deployment_id`, `region` | emitted | Open support tickets |
+| `thyron_support_tickets_response_overdue` | gauge | `priority`, `deployment_id`, `region` | emitted | Open tickets past their first-response time |
+| `thyron_support_tickets_breached_30d` | gauge | `priority`, `deployment_id`, `region` | emitted | Tickets that breached a response or update time in 30 days |
+| `thyron_edition_availability_objective` | gauge | `edition`, `status` (`placeholder`, `approved`), `deployment_id`, `region` | emitted | The availability objective in force per edition; a placeholder is never published |
+| `thyron_status_emails_total` | counter | `outcome` (`sent`, `failed`), `deployment_id`, `region` | emitted | Status-page e-mails handed to the e-mail adapter |
+| `thyron_status_publications_total` | counter | `outcome` (`published`, `failed`), `deployment_id`, `region` | emitted | Publications of the status feed to its host |
+| `thyron_status_page_last_published_timestamp_seconds` | gauge | `deployment_id`, `region` | emitted | When the status feed was last published |
 
 ### Hybrid link
 

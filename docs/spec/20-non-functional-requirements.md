@@ -262,6 +262,13 @@ Severity definitions are in [23](23-operations.md), section 5.
 |---|---|---|---|---|
 | NFR-SU-05 | Response times met | Tickets meeting response target, monthly | ≥ 95% | Support report |
 | NFR-SU-06 | No unlimited service promises (source E §8) | Contracts promising unlimited analysis, investigations or human support | 0 | Commercial approval checklist |
+| NFR-SU-07 | Support response and update timers are measured per ticket (M22) | Tickets with a response timer from the edition's approved level; breaches recorded | 100% of tickets; placeholders internal only | `database/tests/54_support_tickets.sql`; monthly service-level report |
+| NFR-SU-08 | Customers can see service status without signing in (M22) | Public status page with automated health and published incidents, en/fr/ar | Available when hosting is configured | `apps/status` tests; staff console, Status page |
+
+### M22 verification notes
+
+- NFR-AV-05: the synthetic journeys (`tests/e2e/synthetic/journeys.mjs`) measure it as SLO `synthetic-journeys` (0.999 over 30 days, `infra/monitoring/rules/slos.yaml`); the scheduled workflow runs every 15 minutes, not every 5, to stay within hosted-runner limits; a deployment that needs 5 minutes runs the same script from its own scheduler.
+- Restore and failover are tested on a schedule (spec 23 §11): restore tests daily into a scratch database; chaos tests in staging only (pod loss on working days, node and zone loss weekly, a database failover monthly).
 
 ---
 

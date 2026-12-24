@@ -395,5 +395,15 @@
   "ui.status.fixed": "Fixed",
   "ui.status.missing": "Missing",
   "ui.status.off": "Off",
-  "ui.status.triaging": "Triaging"
+  "ui.status.triaging": "Triaging",
+  "ui.status.aborted": "Aborted",
+  "ui.status.operational": "Operational",
+  "ui.status.outage": "Outage",
+  "ui.status.unknown": "Unknown",
+  "ui.status.pending_customer": "Waiting for the customer",
+  "ui.status.identified": "Identified",
+  "ui.status.monitoring": "Monitoring",
+  "ui.status.placeholder": "Placeholder",
+  "ui.status.confirmation_sent": "Confirmation sent",
+  "ui.status.unsubscribed": "Unsubscribed"
 }

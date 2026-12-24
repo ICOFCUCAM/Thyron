@@ -395,5 +395,15 @@
   "ui.status.fixed": "Corrigé",
   "ui.status.missing": "Manquant",
   "ui.status.off": "Désactivé",
-  "ui.status.triaging": "En cours de tri"
+  "ui.status.triaging": "En cours de tri",
+  "ui.status.aborted": "Interrompu",
+  "ui.status.operational": "Opérationnel",
+  "ui.status.outage": "Panne",
+  "ui.status.unknown": "Inconnu",
+  "ui.status.pending_customer": "En attente du client",
+  "ui.status.identified": "Identifié",
+  "ui.status.monitoring": "Sous surveillance",
+  "ui.status.placeholder": "Provisoire",
+  "ui.status.confirmation_sent": "Confirmation envoyée",
+  "ui.status.unsubscribed": "Désabonné"
 }

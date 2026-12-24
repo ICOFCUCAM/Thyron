@@ -30,7 +30,10 @@ describe('the API, the database and the monitoring name the same things', () => 
   it('the SLOs a commitment links to are the platform SLOs of slos.yaml, with their objectives and windows', () => {
     const yaml = parse(readFileSync(join(root, 'infra/monitoring/slos/slos.yaml'), 'utf8')) as { slos: { id: string; objective: number; window: string }[] };
     const block = /INSERT INTO global\.service_level_objectives \(code, objective, window_days\) VALUES([\s\S]*?);/.exec(m0035)![1]!;
-    const db = [...block.matchAll(/\('([a-z0-9-]+)', ([0-9.]+), ([0-9]+)\)/g)].map((x) => ({ id: x[1], objective: Number(x[2]), days: Number(x[3]) }));
+    // Later migrations add SLOs with their own INSERT (M22: synthetic-journeys in 0066).
+    const later = readFileSync(join(root, 'database/migrations/0066_reliability_operations.sql'), 'utf8');
+    const added = [...later.matchAll(/INSERT INTO global\.service_level_objectives \(code, objective, window_days\) VALUES([\s\S]*?);/g)].map((x) => x[1]!).join(',');
+    const db = [...(block + ',' + added).matchAll(/\('([a-z0-9-]+)', ([0-9.]+), ([0-9]+)\)/g)].map((x) => ({ id: x[1], objective: Number(x[2]), days: Number(x[3]) }));
     const want = yaml.slos.map((s) => ({ id: s.id, objective: Number(s.objective), days: Number(/^(\d+)d$/.exec(s.window)![1]) }));
     expect(db.sort((a, b) => a.id!.localeCompare(b.id!))).toEqual(want.sort((a, b) => a.id.localeCompare(b.id)));
   });

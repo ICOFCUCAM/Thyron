@@ -110,6 +110,15 @@ jobs:
         run: python3 -I infra/tools/test_check_policies.py
       - name: Control-plane failover tool (M16)
         run: python3 -I infra/tools/test_control_plane_failover.py
+      - name: Zero-downtime migrations, canary, chaos and restore test (M22)
+        run: |
+          python3 -I infra/tools/check_migrations.py
+          python3 -I infra/tools/test_check_migrations.py
+          python3 -I infra/tools/test_canary.py
+          python3 -I infra/tools/test_chaos.py
+          python3 -I infra/tools/test_regions.py
+          python3 -I infra/tools/regions.py check
+          bash -n infra/migrate/restore-test.sh infra/tools/rollout.sh
       - name: Contabo object-lock check and second boot stage tests (M19)
         run: |
           python3 -I infra/tools/test_check_object_lock.py

@@ -67,6 +67,8 @@ groups:
           min by (deployment_id, region, check) (thyron_restore_check_last_result) == 0
           or
           (time() - max by (deployment_id, region, check) (thyron_restore_check_last_success_timestamp_seconds{check="sample_restore"})) > 3024000
+          or
+          (time() - max by (deployment_id, region, check) (thyron_restore_check_last_success_timestamp_seconds{check="scheduled_restore"})) > 2 * 86400
         for: 0m
         labels:
           severity: sev2
@@ -75,7 +77,7 @@ groups:
           alert_id: THY-MON-11
         annotations:
           summary: "Restore check {{ $labels.check }} failed or is overdue in {{ $labels.deployment_id }}"
-          description: "The last restore verification failed, or no sample restore has passed for 35 days (specification 23 §7 monthly sample restore; NFR-RL-07; S-009). Backups that cannot be shown to restore are not a recovery point."
+          description: "The last restore verification failed, or no sample restore has passed for 35 days (specification 23 §7 monthly sample restore; NFR-RL-07; S-009), or no scheduled restore test into a scratch database (infra/migrate/restore-test.sh, daily, M22) has passed for 2 days. Backups that cannot be shown to restore are not a recovery point."
           runbook_url: docs/runbooks/restore-check-failed.md
 
       - alert: ThyronResidencyDataLocation

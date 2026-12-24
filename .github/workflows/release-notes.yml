@@ -1,0 +1,55 @@
+name: release notes
+
+# M22: release notes generated from changelog fragments (changelog.d) and
+# commit subjects by tools/release-notes/generate.py, in en, fr and ar. On a
+# release tag the notes are built and kept as an artifact for review; French
+# and Arabic text is "translation pending" unless a fragment carries reviewed
+# text, or the AI gateway is configured for release notes (repository
+# variable THYRON_RELEASE_NOTES_AI_URL, secret THYRON_RELEASE_NOTES_AI_TOKEN),
+# whose translations are marked machine-assisted and await review.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['changelog.d/**', 'tools/release-notes/**', '.github/workflows/release-notes.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (for example 1.4.0)
+        required: true
+      from:
+        description: The previous release's tag or commit
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Generator tests and fragments
+        run: |
+          python3 -I tools/release-notes/test_generate.py
+          python3 -I tools/release-notes/generate.py --version 0.0.0 --from HEAD~1 --check > /dev/null
+      - name: Build the notes
+        if: github.event_name != 'pull_request'
+        env:
+          REF: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_FROM: ${{ inputs.from }}
+          THYRON_RELEASE_NOTES_AI_URL: ${{ vars.THYRON_RELEASE_NOTES_AI_URL }}
+          THYRON_RELEASE_NOTES_AI_TOKEN: ${{ secrets.THYRON_RELEASE_NOTES_AI_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_VERSION:-}" ]; then version="$INPUT_VERSION"; from="$INPUT_FROM"
+          else version="${REF#v}"; from="$(git describe --tags --abbrev=0 "${REF}^" 2>/dev/null || git rev-list --max-parents=0 HEAD)"; fi
+          python3 -I tools/release-notes/generate.py --version "$version" --from "$from" --to HEAD --out release-notes
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: release-notes
+          path: release-notes/
