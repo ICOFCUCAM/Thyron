@@ -34,6 +34,7 @@ import { CampaignDetailScreen, CampaignsScreen } from '../screens/Campaigns.js';
 import { InboxScreen } from '../screens/Inbox.js';
 import { MediaLibraryScreen } from '../screens/MediaLibrary.js';
 import { TemplatesScreen } from '../screens/Templates.js';
+import { SupportScreen, SupportTicketScreen } from '../screens/Support.js';
 import { SettingsScreen } from '../screens/Settings.js';
 import { GuestCaseScreen, GuestCasesScreen } from '../screens/integrations/Guest.js';
 import { IntegrationsScreen } from '../screens/integrations/Integrations.js';
@@ -141,6 +142,8 @@ function SignedInRoutes() {
       <Route path="/intelligence/settings" element={<FeaturesScreen />} />
       <Route path="/search" element={<SearchScreen />} />
       <Route path="/compliance" element={<ComplianceScreen />} />
+      <Route path="/support" element={<SupportScreen />} />
+      <Route path="/support/:ticketId" element={<SupportTicketScreen />} />
       <Route path="/settings" element={<SettingsScreen />} />
       <Route path="/settings/alerts" element={<PersonalAlertsScreen />} />
       <Route path="/settings/integrations" element={<IntegrationsScreen />} />

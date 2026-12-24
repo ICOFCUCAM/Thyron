@@ -30,6 +30,7 @@ export const SECTIONS: readonly Section[] = [
   { href: '/compliance', key: 'app.nav.compliance', op: 'listComplianceCases', match: (p) => p.startsWith('/compliance'), icon: 'compliance', shortcut: 'c', group: 'protection' },
   { href: '/ai', key: 'app.nav.ai', op: 'getAiStatus', match: (p) => p === '/ai', icon: 'ai', shortcut: 'g', group: 'account' },
   { href: '/guest', key: 'app.nav.guest', op: 'listGuestCases', match: (p) => p.startsWith('/guest'), icon: 'compliance', shortcut: 'u', group: 'protection' },
+  { href: '/support', key: 'app.nav.support', op: 'listSupportTickets', match: (p) => p.startsWith('/support'), icon: 'people', shortcut: 'h', group: 'account' },
   { href: '/settings', key: 'app.nav.settings', op: 'getMe', match: (p) => p.startsWith('/settings'), icon: 'settings', shortcut: 's', group: 'account' },
 ];
 
