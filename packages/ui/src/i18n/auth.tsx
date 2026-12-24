@@ -15,3 +15,8 @@ export function useAuth(): { auth: Auth; state: AuthState } {
   const state = useSyncExternalStore(auth.subscribe, auth.getState, auth.getState);
   return { auth, state };
 }
+
+/** The sign-in store, or null outside an AuthProvider (the shell offers sign-out only where there is a sign-in). */
+export function useOptionalAuth(): Auth | null {
+  return useContext(AuthContext);
+}

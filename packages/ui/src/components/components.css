@@ -87,73 +87,12 @@
 }
 .thy-skip-link:focus { transform: none; }
 
-.thy-shell { min-block-size: 100vh; min-block-size: 100dvh; display: flex; flex-direction: column; }
-.thy-shell__header { background: var(--thy-color-surface-raised); border-block-end: 1px solid var(--thy-color-border-subtle); box-shadow: var(--thy-shadow-1); padding-block-start: var(--thy-safe-block-start); }
-.thy-shell__bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-4);
-  max-inline-size: var(--thy-shell-inline-max); margin-inline: auto;
-  padding-block: var(--thy-space-3); padding-inline: max(var(--thy-gutter), var(--thy-safe-inline));
-}
-.thy-shell__brand { display: inline-flex; align-items: center; color: var(--thy-color-text); text-decoration: none; font-weight: var(--thy-font-weight-strong); border-radius: var(--thy-radius-1); }
 /* The logo lockup that stands for the name (Wordmark): sized by the text around it. */
 .thy-wordmark { block-size: 1.75em; inline-size: auto; }
-/* Wide screens: the panel is not a box of its own; navigation and actions sit in the bar. */
-.thy-shell__panel { display: contents; }
-.thy-shell__menu-toggle { display: none; }
-.thy-shell__nav { flex: 1 1 auto; }
-.thy-shell__nav-list { display: flex; flex-wrap: wrap; gap: var(--thy-space-1); margin: 0; padding: 0; list-style: none; }
-.thy-shell__nav-link {
-  display: inline-block; padding: var(--thy-space-2) var(--thy-space-3); border-radius: var(--thy-radius-control);
-  color: var(--thy-color-text-muted); text-decoration: none; font-weight: var(--thy-font-weight-medium);
-  transition: color var(--thy-motion-duration-fast) var(--thy-motion-easing), background-color var(--thy-motion-duration-fast) var(--thy-motion-easing);
-}
-.thy-shell__nav-link:hover { color: var(--thy-color-text); background: var(--thy-color-surface); }
-/* The active item is marked in Aurum (BRAND.md §3). */
-.thy-shell__nav-link--current { color: var(--thy-color-text); font-weight: var(--thy-font-weight-strong); box-shadow: inset 0 -2px 0 var(--thy-color-brand); }
-.thy-shell__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-2); margin-inline-start: auto; }
-.thy-shell__main {
-  flex: 1; inline-size: 100%; max-inline-size: var(--thy-shell-inline-max); margin-inline: auto; min-inline-size: 0;
-  padding-block: var(--thy-gutter); padding-inline: max(var(--thy-gutter), var(--thy-safe-inline));
-}
-.thy-shell__main:focus { outline: none; }
-.thy-shell__footer {
-  padding-block: var(--thy-space-4) calc(var(--thy-space-4) + var(--thy-safe-block-end));
-  padding-inline: max(var(--thy-gutter), var(--thy-safe-inline));
-  border-block-start: 1px solid var(--thy-color-border-subtle); color: var(--thy-color-text-muted);
-}
-
-/* Narrow screens (phones; tablets in portrait below 48rem; any window zoomed to 400 %): the menu button folds navigation and actions. */
+/* The shell itself (side navigation, top bar, palette) is in shell.css (M20). */
 @media (max-width: 47.99rem) {
-  .thy-shell__bar { gap: var(--thy-space-2); justify-content: space-between; }
-  .thy-shell__menu-toggle {
-    display: inline-flex; align-items: center; gap: var(--thy-space-2);
-    min-block-size: var(--thy-control-block-size); min-inline-size: var(--thy-control-block-size);
-    padding-block: var(--thy-space-2); padding-inline: var(--thy-space-3);
-    border: 1px solid var(--thy-color-border); border-radius: var(--thy-radius-control);
-    background: var(--thy-color-surface-raised); color: var(--thy-color-text);
-    font: inherit; font-weight: var(--thy-font-weight-strong); cursor: pointer;
-  }
-  .thy-shell__menu-toggle[aria-expanded="true"] { border-color: var(--thy-color-accent); }
-  .thy-shell__panel { display: none; }
-  .thy-shell__panel--open {
-    display: grid; gap: var(--thy-space-4); flex: 1 0 100%; inline-size: 100%;
-    padding-block: var(--thy-space-3) var(--thy-space-2); border-block-start: 1px solid var(--thy-color-border-subtle);
-  }
-  .thy-shell__nav-list { flex-direction: column; gap: 0; }
-  .thy-shell__nav-link {
-    display: flex; align-items: center; min-block-size: var(--thy-control-block-size);
-    padding-block: var(--thy-space-2); padding-inline: var(--thy-space-3);
-  }
-  .thy-shell__nav-link--current { box-shadow: none; border-inline-start: 3px solid var(--thy-color-brand); background: var(--thy-color-surface); }
   .thy-card { padding: var(--thy-space-4); }
-  .thy-shell__actions { margin-inline-start: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--thy-space-3); }
 }
-/* The menu icon: three bars drawn with borders, no image. */
-.thy-shell__menu-icon { position: relative; display: inline-block; inline-size: 1.125rem; block-size: 0.875rem; border-block: 2px solid currentColor; }
-.thy-shell__menu-icon > span { position: absolute; inset-inline: 0; inset-block-start: calc(50% - 1px); block-size: 2px; background: currentColor; }
-.thy-shell__menu-icon--open { border-block-color: transparent; }
-.thy-shell__menu-icon--open > span { transform: rotate(45deg); }
-.thy-shell__menu-icon--open::after { content: ""; position: absolute; inset-inline: 0; inset-block-start: calc(50% - 1px); block-size: 2px; background: currentColor; transform: rotate(-45deg); }
 
 /* ---------------------------------------------------------------- buttons and links */
 .thy-button {
@@ -420,14 +359,6 @@
 }
 
 /* Notification centre (M18) */
-.thy-notices__count {
-  margin-inline-start: var(--thy-space-2);
-  padding: 0 var(--thy-space-2);
-  border-radius: var(--thy-radius-pill);
-  background: var(--thy-color-surface-raised);
-  color: var(--thy-color-text);
-  font-variant-numeric: tabular-nums;
-}
 .thy-notices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--thy-space-3); }
 .thy-notice {
   padding: var(--thy-space-3);

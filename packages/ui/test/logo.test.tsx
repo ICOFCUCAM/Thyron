@@ -55,9 +55,11 @@ describe('logo components', () => {
     expect(svgs[0]!.getAttribute('class')).toContain('thy-logo--auto');
   });
 
-  it('the shell header and Wordmark show the lockup, and the brand link is named THYRON', async () => {
+  it('the shell header shows the logo mark and wordmark, and the brand link is named THYRON', async () => {
     renderIn('ar', <AppShell navigation={[{ href: '/', label: 'x', current: true }]}><p>y</p></AppShell>);
-    expect(screen.getByRole('link', { name: 'THYRON' }).querySelector('svg.thy-logo--lockup')).toBeTruthy();
+    const brand = screen.getByRole('link', { name: 'THYRON' });
+    expect(brand.querySelector('svg.thy-logo--mark')).toBeTruthy();
+    expect(brand.querySelector('svg.thy-logo--wordmark[aria-hidden="true"]')).toBeTruthy();
     expect(await axeViolations()).toEqual([]);
   });
 

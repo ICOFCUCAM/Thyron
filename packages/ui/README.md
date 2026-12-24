@@ -17,11 +17,42 @@ import { AppShell, ThyronProvider, AuthProvider, SignInButton } from '@thyron/ui
 
 `ThyronProvider` sets `lang` and `dir` on the document. Components take already-translated labels from the application and use the design system's catalogue (`src/messages/*.json`, keys `ui.*`) for their own words; applications merge their catalogues over it.
 
-Components: `LogoMark`, `LogoWordmark`, `LogoLockup` (see below), `Icon` and `ModuleIcon`, `AppShell` (skip link, banner, navigation that folds behind a Menu button on narrow screens, main), `Button`, `Link`, `TextField`, `TextArea`, `Select`, `Checkbox`, `RadioGroup`, `Switch`, `DateField` (order and digits of the locale), `Form` with `ErrorSummary` and `useFormErrors` (problem-detail field errors bound to fields), `Table` with sorting, `useCursorPagination` and cards on narrow screens (`TableReflowProvider`), `EmptyState`, `Badge`, `StatusTag` (every status value of the contract has a label), `Dialog`, `ToastProvider`/`useToast`, `Tabs`, `Breadcrumbs`, `Card`, `Spinner`, `Skeleton`, `ErrorBoundary` (shows the problem's code and request id), `ConfirmAction` (asks for a reason of at least 5 characters), `SignInButton`, `SignOutButton`.
+Components: `LogoMark`, `LogoWordmark`, `LogoLockup` (see below), `Icon` and `ModuleIcon`, `AppShell` (the command-centre shell, below), `Button`, `Link`, `TextField`, `TextArea`, `Select`, `Checkbox`, `RadioGroup`, `Switch`, `DateField` (order and digits of the locale), `Form` with `ErrorSummary` and `useFormErrors` (problem-detail field errors bound to fields), `Table` with sorting, `useCursorPagination` and cards on narrow screens (`TableReflowProvider`), `EmptyState`, `Badge`, `StatusTag` (every status value of the contract has a label), `Dialog`, `ToastProvider`/`useToast`, `Tabs`, `Breadcrumbs`, `Card`, `Spinner`, `Skeleton`, `ErrorBoundary` (shows the problem's code and request id), `ConfirmAction` (asks for a reason of at least 5 characters), `SignInButton`, `SignOutButton`.
+
+## Application shell (M20)
+
+```tsx
+<AppShell
+  product={t('app.brand.product')}            // the wordmark's second word (ShellBrand)
+  sections={[{ id: 'home', items: [{ href: '/', label: t('app.nav.dashboard'), current: true, icon: 'dashboard', shortcut: 'd' }] },
+             { id: 'comms', label: t('app.nav.group.communications'), items: [...] }]}
+  navigationLabel={t('app.nav.label')}
+  workspace={<WorkspaceSwitcher label={…} value={id} options={…} onChange={…} description={…} />}
+  notifications={<NotificationCenter … />}
+  user={{ name, role: t(`app.role.${role}`), detail: workspaceName }}
+  languages={{ value, options, onChange }}
+  preferences={createPreferenceStore({ app: 'client-portal', subject })}  // @thyron/web-core
+  commands={[{ id: 'new', label: t('app.content.new'), group: 'action', href: '/content/new' }]}
+  onNavigate={(href) => navigate(href)}
+>…</AppShell>
+```
+
+- **Side navigation** (`SideNav`): the brand (`ShellBrand`: the THYRON logo), the workspace switcher, section groups of links with a module icon (`ShellIcon`, names in `SHELL_ICONS`, lucide-react, decorative) and an accent inset bar on `aria-current="page"`. The foot button collapses it to icons (link names stay as accessible names and tooltips). The choice is remembered per person.
+- **Top bar**: search (opens the palette; shows `Ctrl K` or `⌘ K`), the bell (`NotificationCenter`, unchanged behaviour, a badge with the unread count), and the **user menu** (`UserMenu`): name, role, language, theme (system / light / dark: sets `data-theme` on `<html>`, removed for system), density (comfortable / compact: sets `data-density`), keyboard shortcuts and sign out.
+- **Preferences**: `useShellPreferences(store)` keeps `shell.nav`, `shell.theme`, `shell.density` (and the checklists) in the app's `PreferenceStore` from `@thyron/web-core` (`thyron.<app>.display.<subject>`; in memory when there is no subject or storage is refused). The design system itself never touches browser storage.
+- **Command palette** (`CommandPalette`, Ctrl/⌘-K): the pages of the navigation (so only what the person may open), the app's `commands`, and safe actions (theme, density, language, shortcuts, sign out). ARIA combobox and listbox, grouped options, arrows / Page Up / Page Down / Ctrl+Home / Ctrl+End, Enter opens, Escape closes; focus is trapped and returns where it was; a live region announces the number of results. It searches pages and actions only: **records search arrives later** (there is no server-side search in the API yet).
+- **Keyboard shortcuts** (`useShellShortcuts`, `ShortcutsSheet`): `g` then a navigation item's `shortcut` letter goes to that page (within 1.5 s), `?` shows the sheet, `/` opens search, Ctrl/⌘-K opens the palette. Single keys never fire while typing in a field, with a modifier, or while a modal dialog is open.
+- **`PageHeader`**: breadcrumbs (from two crumbs), the page's one `h1` (focusable for route focus; `titleProps` for app hooks such as `data-page-title`), description, a primary action and other actions.
+- **`readableCode` / `CodeLabel`**: an infrastructure code in plain language (`af-shared-1` → "Africa shared 1"), with the code itself in monospace and as the tooltip. Parts come from `ui.code.part.*`; an unknown code is shown as itself.
+- **`FirstRunChecklist`**: a dismissible first-run checklist; each app passes the steps of the person's role (text in the app catalogue). Steps without a data source are ticked by the person; both the ticks and the dismissal are kept in the preference store.
+- **`EmptyState`** takes an optional `icon` (a `ShellIconName`, or `false`); existing callers are unchanged.
+- **`useFocusTrap(ref, active, { onEscape })`** is the trap the drawer and the palette use.
+- New custom properties (each used with a fallback): `--thy-shell-nav-size` (16.5rem), `--thy-shell-nav-size-collapsed` (4.5rem), `--thy-shell-topbar-size` (4rem), `--thy-shell-elevation`. Styles: `src/components/shell.css` (logical properties only; right to left puts the navigation on the right and mirrors `thy-icon--directional` icons).
+- The legacy props `navigation` (a flat list) and `actions` still work (the gallery uses them).
 
 ## Phones and tablets (mobile access, M15)
 
-- `AppShell` folds its navigation and actions behind a **Menu** button below 48rem (phones, portrait tablets, or a window zoomed to 400 %). The button is a disclosure (`aria-expanded`, `aria-controls`); Escape closes the menu and returns focus to the button, and following a link or a change of current page closes it. On wider screens the panel is `display: contents`, so the bar is laid out as before.
+- `AppShell` turns its side navigation into a **drawer** below 48rem (phones, portrait tablets, or a window zoomed to 400 %), opened by the **Menu** button of the top bar (`aria-expanded`, `aria-controls`). The open drawer is a modal dialog: focus is trapped in it, the rest of the page is inert, Escape or the close button closes it and returns focus to the Menu button, and following a link, a change of current page or a wider window closes it.
 - `Table` takes `reflow="scroll" | "cards"` (default `scroll`, or the nearest `TableReflowProvider`). `scroll` keeps the columns in a keyboard-scrollable region that never widens the page. `cards` turns each row into a card when the table itself is narrower than 36rem (a container query): each cell shows its column's name (from `data-label`, generated by the style sheet and kept out of the cell's text and the accessibility tree), sortable headers stay as buttons, and the table keeps explicit table roles for screen readers. A column whose header is not text can give `cardLabel`.
 - Tokens: `--thy-safe-inline`, `--thy-safe-block-start` and `--thy-safe-block-end` (safe-area insets; the inline one is the same on both sides, so it is right in both directions), and `--thy-gutter`. On touch screens (`pointer: coarse`) controls, small buttons included, are 2.75rem high. Dialogs and toasts keep clear of the safe areas, and dialog buttons are full width on phones. Text is never enlarged by the browser on its own (`text-size-adjust`), and nothing disables zoom or fixes the orientation.
 - `brand/`: the install settings (`pwa.mjs`: name THYRON, colours from the THYRON theme, the favicon; checked by `test/pwa.test.ts`) and the icons drawn from `docs/brand/logo` (`make-icons.mjs`: `icon.svg` and `favicon.svg` are the brand files, the PNG files at 192, 512, maskable 512 and Apple 180 are rendered from them by Chromium).

@@ -1,25 +1,33 @@
-import { AppShell, NotificationCenter, Select, SignOutButton, TableReflowProvider, useI18n, type NavItem, type Notice } from '@thyron/ui';
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  AppShell, NotificationCenter, Select, TableReflowProvider, useAuth, useI18n, WorkspaceSwitcher, type NavItem, type NavSection, type Notice, type PaletteCommand, type ShellIconName,
+} from '@thyron/ui';
+import { createPreferenceStore } from '@thyron/web-core';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { OperationId } from '../generated/operation-rules.js';
 import { NavigationCount } from './components.js';
 import { useLocaleControl } from './LocaleRoot.js';
-import { INTEL_OPS } from '../screens/intelligence/common.js';
+import { INTEL_OPS, INTEL_PARTS, oversightRole } from '../screens/intelligence/common.js';
 import { useSession } from './session.js';
 
-interface Section { href: string; key: string; op: OperationId | readonly OperationId[]; match: (path: string) => boolean }
+interface Section { href: string; key: string; op: OperationId | readonly OperationId[]; match: (path: string) => boolean; icon: ShellIconName; shortcut: string; group: string }
 
 /** The main sections, each shown when the member may read what it shows (the API still decides on each call). */
 export const SECTIONS: readonly Section[] = [
-  { href: '/', key: 'app.nav.dashboard', op: 'getMe', match: (p) => p === '/' },
-  { href: '/content', key: 'app.nav.editorial', op: 'listContent', match: (p) => p.startsWith('/content') },
-  { href: '/publishing', key: 'app.nav.publishing', op: 'listPublishingJobs', match: (p) => p.startsWith('/publishing') },
-  { href: '/accounts', key: 'app.nav.accounts', op: 'listAccounts', match: (p) => p.startsWith('/accounts') },
-  { href: '/analytics', key: 'app.nav.analytics', op: 'getAnalyticsOverview', match: (p) => p.startsWith('/analytics') },
-  { href: '/incidents', key: 'app.nav.incidents', op: 'listIncidents', match: (p) => p.startsWith('/incidents') },
-  { href: '/intelligence', key: 'app.nav.intelligence', op: INTEL_OPS, match: (p) => p.startsWith('/intelligence') },
-  { href: '/compliance', key: 'app.nav.compliance', op: 'listComplianceCases', match: (p) => p.startsWith('/compliance') },
-  { href: '/settings', key: 'app.nav.settings', op: 'getMe', match: (p) => p.startsWith('/settings') },
+  { href: '/', key: 'app.nav.dashboard', op: 'getMe', match: (p) => p === '/', icon: 'dashboard', shortcut: 'd', group: 'home' },
+  { href: '/content', key: 'app.nav.editorial', op: 'listContent', match: (p) => p.startsWith('/content'), icon: 'content', shortcut: 'e', group: 'communications' },
+  { href: '/publishing', key: 'app.nav.publishing', op: 'listPublishingJobs', match: (p) => p.startsWith('/publishing'), icon: 'publishing', shortcut: 'p', group: 'communications' },
+  { href: '/accounts', key: 'app.nav.accounts', op: 'listAccounts', match: (p) => p.startsWith('/accounts'), icon: 'accounts', shortcut: 'a', group: 'communications' },
+  { href: '/analytics', key: 'app.nav.analytics', op: 'getAnalyticsOverview', match: (p) => p.startsWith('/analytics'), icon: 'analytics', shortcut: 'n', group: 'communications' },
+  { href: '/incidents', key: 'app.nav.incidents', op: 'listIncidents', match: (p) => p.startsWith('/incidents'), icon: 'incidents', shortcut: 'i', group: 'protection' },
+  { href: '/intelligence', key: 'app.nav.intelligence', op: INTEL_OPS, match: (p) => p.startsWith('/intelligence'), icon: 'intelligence', shortcut: 't', group: 'protection' },
+  { href: '/compliance', key: 'app.nav.compliance', op: 'listComplianceCases', match: (p) => p.startsWith('/compliance'), icon: 'compliance', shortcut: 'c', group: 'protection' },
+  { href: '/settings', key: 'app.nav.settings', op: 'getMe', match: (p) => p.startsWith('/settings'), icon: 'settings', shortcut: 's', group: 'account' },
+];
+
+/** The groups of the side navigation, in order; a group without a label key has no heading. */
+const GROUPS: readonly { id: string; labelKey?: string }[] = [
+  { id: 'home' }, { id: 'communications', labelKey: 'app.nav.group.communications' }, { id: 'protection', labelKey: 'app.nav.group.protection' }, { id: 'account', labelKey: 'app.nav.group.account' },
 ];
 
 /** Same-origin links of the shell (the design system renders plain anchors) go through the router: a reload would end the in-memory session. */
@@ -79,25 +87,28 @@ function Notifications() {
   );
 }
 
-function WorkspaceSwitcher() {
+function Workspaces() {
   const { t } = useI18n();
-  const { workspaces, workspaceId, switchWorkspace } = useSession();
+  const { workspaces, workspaceId, switchWorkspace, me } = useSession();
   if (workspaces.length < 2) return null;
   return (
-    <Select
-      className="cp-switcher"
+    <WorkspaceSwitcher
       label={t('app.shell.workspace')}
       value={workspaceId ?? ''}
-      onChange={(e) => switchWorkspace(e.target.value)}
+      onChange={switchWorkspace}
+      description={t(`app.tenantType.${me.tenant_type}`)}
       options={workspaces.map((w) => ({ value: w.id, label: w.name, disabled: w.status !== 'active' }))}
     />
   );
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
+  const { t, translator } = useI18n();
   const { me, can, workspace } = useSession();
+  const { state } = useAuth();
+  const { locale, setLanguage } = useLocaleControl();
   const location = useLocation();
+  const navigate = useNavigate();
   const onClick = useInternalLinks();
   const [navigations, setNavigations] = useState(0);
   const first = useRef(true);
@@ -106,24 +117,37 @@ export function Shell({ children }: { children: ReactNode }) {
     setNavigations((n) => n + 1);
   }, [location.pathname]);
 
-  const nav: NavItem[] = SECTIONS.filter((s) => (typeof s.op === 'string' ? can(s.op) : s.op.some((op) => can(op)))).map((s) => ({ href: s.href, label: t(s.key), current: s.match(location.pathname) }));
+  const subject = state.user?.subject ?? null;
+  const preferences = useMemo(() => createPreferenceStore({ app: 'client-portal', subject }), [subject]);
+  const allowed = SECTIONS.filter((s) => (typeof s.op === 'string' ? can(s.op) : s.op.some((op) => can(op))));
+  const item = (s: Section): NavItem => ({ href: s.href, label: t(s.key), current: s.match(location.pathname), icon: s.icon, shortcut: s.shortcut });
+  const sections: NavSection[] = GROUPS.map((g) => ({ id: g.id, ...(g.labelKey ? { label: t(g.labelKey) } : {}), items: allowed.filter((s) => s.group === g.id).map(item) }))
+    .filter((g) => g.items.length > 0);
+  // The palette also reaches the intelligence workspace's parts and the new-draft page, each only where the member may open it.
+  const intelligence = t('app.nav.intelligence');
+  const commands: PaletteCommand[] = [
+    ...INTEL_PARTS.filter((p) => can(p.op) && (p.href !== '/intelligence/oversight' || oversightRole(me.roles)))
+      .map((p): PaletteCommand => ({ id: p.href, group: 'page', label: t(p.key), href: p.href, hint: intelligence, icon: 'intelligence' })),
+    ...(can('createContent') ? [{ id: 'new-draft', group: 'action' as const, label: t('app.editorial.createDraft'), href: '/content/new', icon: 'content' as const }] : []),
+  ];
+  const role = me.roles.map((r) => (translator.has(`app.role.${r}`) ? t(`app.role.${r}`) : r))[0];
+  const languages = locale.languages.length < 2 ? undefined : {
+    value: locale.language, label: t('app.shell.language'), onChange: setLanguage,
+    options: locale.languages.map((l) => ({ value: l.code, lang: l.code, dir: l.direction, label: l.beta ? t('app.shell.languageBeta', { name: l.name }) : l.name })),
+  };
+
   return (
     <div className="cp-root" onClick={onClick}>
       <AppShell
-        navigation={nav}
+        sections={sections}
         navigationLabel={t('app.shell.navigation')}
-        actions={
-          <div className="cp-shell-actions">
-            <WorkspaceSwitcher />
-            <Notifications />
-            <LanguageSwitcher />
-            <span className="cp-user">
-              <span className="cp-user__name">{me.user.display_name}</span>
-              {workspace && <span className="cp-user__workspace">{workspace.name}</span>}
-            </span>
-            <SignOutButton size="small" />
-          </div>
-        }
+        workspace={<Workspaces />}
+        notifications={<Notifications />}
+        user={{ name: me.user.display_name, ...(role ? { role } : {}), ...(workspace ? { detail: workspace.name } : {}) }}
+        languages={languages}
+        preferences={preferences}
+        commands={commands}
+        onNavigate={(href) => { void navigate(href); }}
       >
         {/* On a phone, tables become cards (mobile access). */}
         <TableReflowProvider value="cards">

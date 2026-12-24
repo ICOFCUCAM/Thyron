@@ -5,7 +5,7 @@
 .cp-root { min-block-size: 100vh; }
 
 .cp-page { display: grid; gap: var(--thy-space-5); }
-.cp-page__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--thy-space-3); }
+.cp-page__header { margin-block-end: 0; }
 .cp-page__title { margin: 0; font-size: var(--thy-font-size-5); line-height: var(--thy-line-height-tight); }
 .cp-page__title:focus { outline: none; }
 .cp-page__title:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); outline-offset: var(--thy-focus-offset); }
@@ -72,11 +72,7 @@
 .cp-metric dt { color: var(--thy-color-text-muted); font-size: var(--thy-font-size-1); }
 .cp-metric dd { margin: 0; font-size: var(--thy-font-size-4); font-weight: var(--thy-font-weight-strong); font-variant-numeric: tabular-nums; }
 
-.cp-shell-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--thy-space-3); }
 .cp-switcher { min-inline-size: 9rem; }
-.cp-user { display: grid; font-size: var(--thy-font-size-1); }
-.cp-user__name { font-weight: var(--thy-font-weight-strong); }
-.cp-user__workspace { color: var(--thy-color-text-muted); }
 
 .cp-standalone { min-block-size: 100vh; display: grid; grid-template-rows: auto 1fr; }
 .cp-standalone__header { display: flex; justify-content: space-between; align-items: end; gap: var(--thy-space-3); padding: var(--thy-space-3) var(--thy-space-5); border-block-end: 1px solid var(--thy-color-border-subtle); }
@@ -89,7 +85,6 @@
 .cp-standalone__main { padding-inline: max(var(--thy-gutter), var(--thy-safe-inline)); padding-block-end: calc(var(--thy-space-6) + var(--thy-safe-block-end)); }
 @media (max-width: 47.99rem) {
   /* In the folded menu, the switchers and the user stack in one column, full width. */
-  .cp-shell-actions { flex-direction: column; align-items: stretch; }
   .cp-switcher, .cp-switcher .thy-input { inline-size: 100%; max-inline-size: none; }
   .cp-filters > * { flex: 1 1 12rem; min-inline-size: 0; }
 }

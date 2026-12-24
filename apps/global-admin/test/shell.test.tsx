@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp, roleRoutes } from './support/fake.js';
 import { DEPLOYMENT, GH_COUNTRY, GH_ENV, GH_TENANT, MONITORING } from './support/fixtures.js';
@@ -32,7 +33,9 @@ describe('shell', () => {
   it('commercial administrators see customers, finance, the price catalogue and registrations, not countries', async () => {
     renderApp({ routes: { ...roleRoutes('commercial_admin'), ...overviewData } });
     const nav = await screen.findByRole('navigation', { name: 'Staff console' });
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Customers', 'Finance', 'Price catalogue', 'Deployment registrations', 'Renewals', 'Approvers', 'Partners']);
+    // In the side navigation's groups: platform, customers and partners, commercial.
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Customers', 'Approvers', 'Partners', 'Finance', 'Price catalogue', 'Deployment registrations', 'Renewals']);
+    expect(within(nav).getByRole('list', { name: 'Commercial' })).toBeTruthy();
   });
 
   it('tells a signed-in person who is not staff', async () => {
@@ -65,5 +68,40 @@ describe('overview', () => {
       'GET /global/tenants': { status: 500, problem: { code: 'server.error', title: 'Server error', detail: 'Database unavailable' } } } });
     expect(await screen.findByText('server.error')).toBeTruthy();
     expect(screen.getAllByText('req-test-1').length).toBeGreaterThan(0);
+  });
+});
+
+// M20 application shell in the staff console.
+describe('application shell (M20)', () => {
+  it('the deployments table reads codes in plain language, with the code in monospace and on hover', async () => {
+    const { container } = renderApp({ routes: { ...roleRoutes('platform_super_admin', { environments: [GH_ENV] }), ...overviewData, 'GET /global/monitoring/deployments': MONITORING } });
+    await expect.poll(() => container.querySelector('[data-synthetic="dashboard-ready"]')).not.toBeNull();
+    const table = screen.getByRole('table', { name: /Deployments and their heartbeat/ });
+    const code = within(table).getAllByText('af-shared-1')[0]!;
+    expect(code.tagName).toBe('CODE');
+    expect(code.closest('.thy-code-label')!.getAttribute('title')).toBe('af-shared-1');
+    expect(within(table).getAllByText('Africa shared 1').length).toBeGreaterThan(0);
+  });
+
+  it('the palette and the checklist offer only what the staff role may open', async () => {
+    const user = userEvent.setup();
+    renderApp({ routes: { ...roleRoutes('national_admin', { environments: [GH_ENV] }), ...overviewData } });
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    const list = screen.getByRole('region', { name: 'Get started' });
+    expect(within(list).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/countries', '/partners']);
+    await user.keyboard('{Control>}k{/Control}');
+    const labels = within(screen.getByRole('dialog', { name: 'Command palette' })).getAllByRole('option').map((o) => o.querySelector('.thy-palette__label')!.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['Overview', 'Countries', 'Partners']));
+    for (const hidden of ['Customers', 'Finance', 'Registries', 'Platform controls']) expect(labels).not.toContain(hidden);
+  });
+
+  it('the user menu shows the staff role and offers the language', async () => {
+    const user = userEvent.setup();
+    renderApp({ routes: { ...roleRoutes('commercial_admin'), ...overviewData } });
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    await user.click(screen.getByRole('button', { name: /Account menu/ }));
+    const menu = screen.getByRole('group', { name: 'Your account' });
+    expect(within(menu).getByText('Commercial administrator')).toBeTruthy();
+    expect(within(menu).getByLabelText('Language')).toBeTruthy();
   });
 });

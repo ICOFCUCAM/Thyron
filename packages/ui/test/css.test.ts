@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(__dirname, '..');
-const SHEETS = ['src/tokens/tokens.css', 'src/themes/thyron.css', 'src/fonts.css', 'src/components/components.css', 'gallery/gallery.css'];
+const SHEETS = ['src/tokens/tokens.css', 'src/themes/thyron.css', 'src/fonts.css', 'src/components/components.css', 'src/components/shell.css', 'gallery/gallery.css'];
 
 /** Declarations that depend on left and right, so would not mirror right to left. */
 export function physicalDeclarations(css: string): string[] {
@@ -39,8 +39,10 @@ describe('style sheets use logical properties only', () => {
   }
 
   it('components read colours only from theme properties', () => {
-    const css = readFileSync(join(ROOT, 'src/components/components.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(css.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi) ?? []).toEqual([]);
+    for (const sheet of ['src/components/components.css', 'src/components/shell.css']) {
+      const css = readFileSync(join(ROOT, sheet), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(css.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi) ?? [], sheet).toEqual([]);
+    }
   });
 
   it('the html of the gallery has no inline style or script (the CSP forbids them)', () => {

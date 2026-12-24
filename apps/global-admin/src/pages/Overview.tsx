@@ -1,8 +1,9 @@
-import { Card, Link, StatusTag, Table, useI18n } from '@thyron/ui';
+import { Card, CodeLabel, Link, StatusTag, Table, useI18n } from '@thyron/ui';
+import { FirstRun } from '../app/FirstRun.js';
 import { useEffect } from 'react';
 import { can } from '../app/access.js';
 import { useSession } from '../app/session.js';
-import { Code, Loading, PageHeader } from '../components/Layout.js';
+import { Loading, PageHeader } from '../components/Layout.js';
 import { LoadError } from '../components/Problem.js';
 import { endingSoon, graceEnds, licenceStanding } from '../lib/licence.js';
 import { all, todayIn, useLoad } from '../lib/load.js';
@@ -70,6 +71,7 @@ export function Overview() {
   return (
     <div className="ga-page" data-synthetic={loaded.data ? 'dashboard-ready' : undefined} aria-busy={loaded.loading}>
       <PageHeader title={t('ga.overview.title')} intro={t(`ga.overview.intro.${role}`)} />
+      <FirstRun />
       {loaded.loading && <Loading />}
       {loaded.error !== null && <LoadError error={loaded.error} onRetry={loaded.reload} />}
       {d && (
@@ -83,8 +85,9 @@ export function Overview() {
                 rowKey={(r) => r.deployment_id}
                 empty={t('ga.overview.none')}
                 columns={[
-                  { key: 'code', header: t('ga.field.code'), rowHeader: true, cell: (r) => <Code>{r.code}</Code> },
-                  { key: 'region', header: t('ga.field.region'), cell: (r) => <Code>{r.region ?? ''}</Code> },
+                  // Plain language first, the code under it in monospace (and on hover).
+                  { key: 'code', header: t('ga.field.code'), rowHeader: true, cell: (r) => <CodeLabel code={r.code} /> },
+                  { key: 'region', header: t('ga.field.region'), cell: (r) => <CodeLabel code={r.region} /> },
                   { key: 'mode', header: t('ga.field.mode'), cell: (r) => (r.deployment_mode ? t(`ga.mode.${r.deployment_mode}`) : '—') },
                   { key: 'status', header: t('ga.field.status'), cell: (r) => (r.deployment_status ? <StatusTag status={r.deployment_status} /> : '—') },
                   { key: 'health', header: t('ga.field.heartbeat'), cell: (r) => <StatusTag status={r.health} tone={r.health === 'stale' ? 'warning' : undefined} /> },

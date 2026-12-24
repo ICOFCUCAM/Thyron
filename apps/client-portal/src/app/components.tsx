@@ -1,5 +1,5 @@
 import { isApiError } from '@thyron/web-core';
-import { Card, EmptyState, ProblemReference, Skeleton, Spinner, useI18n, useProblemMessage, type HeadingLevel } from '@thyron/ui';
+import { Card, EmptyState, PageHeader, ProblemReference, Skeleton, Spinner, useI18n, useProblemMessage, type Crumb, type HeadingLevel } from '@thyron/ui';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Link as RouterLink, type LinkProps as RouterLinkProps } from 'react-router';
 import type { Access } from '../lib/permissions.js';
@@ -8,11 +8,12 @@ import type { Access } from '../lib/permissions.js';
 export const NavigationCount = createContext<number>(0);
 
 /**
- * A screen: sets the document title and the page's one h1. After a route
- * change the heading takes focus, so screen-reader and keyboard users start
- * at the new content (WCAG 2.4.3).
+ * A screen: sets the document title and the page's one h1, in the shared
+ * page header of the design system (breadcrumbs, title, description,
+ * actions at the end). After a route change the heading takes focus, so
+ * screen-reader and keyboard users start at the new content (WCAG 2.4.3).
  */
-export function Page({ title, intro, actions, children, ready }: { title: string; intro?: ReactNode; actions?: ReactNode; children: ReactNode; ready?: boolean }) {
+export function Page({ title, intro, actions, crumbs, children, ready }: { title: string; intro?: ReactNode; actions?: ReactNode; crumbs?: readonly Crumb[]; children: ReactNode; ready?: boolean }) {
   const { t } = useI18n();
   const navigations = useContext(NavigationCount);
   const ref = useRef<HTMLHeadingElement>(null);
@@ -20,11 +21,7 @@ export function Page({ title, intro, actions, children, ready }: { title: string
   useEffect(() => { if (navigations > 0) ref.current?.focus(); }, [navigations]);
   return (
     <div className="cp-page" data-ready={ready === undefined ? undefined : String(ready)}>
-      <div className="cp-page__header">
-        <h1 ref={ref} tabIndex={-1} className="cp-page__title">{title}</h1>
-        {actions && <div className="cp-page__actions">{actions}</div>}
-      </div>
-      {intro && <p className="cp-page__intro">{intro}</p>}
+      <PageHeader title={title} description={intro} actions={actions} crumbs={crumbs} titleRef={ref} titleProps={{ className: 'cp-page__title' }} className="cp-page__header" />
       {children}
     </div>
   );

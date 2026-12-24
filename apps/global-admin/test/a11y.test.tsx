@@ -32,6 +32,8 @@ describe('accessibility', () => {
     const user = userEvent.setup();
     const { container } = renderApp({ routes, path: '/' });
     await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    // The language choice is in the user menu of the top bar (M20 shell).
+    await user.click(screen.getByRole('button', { name: /Account menu/ }));
     await user.selectOptions(screen.getByLabelText('Language'), 'ar');
     await screen.findByRole('heading', { level: 1, name: 'نظرة عامة' });
     expect(document.documentElement.getAttribute('dir')).toBe('rtl');
