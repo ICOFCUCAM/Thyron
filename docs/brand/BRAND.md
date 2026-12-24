@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed, awaiting the owner's approval |
+| Status | Approved (owner decision D-41, 2026-12-24); interim until a brand designer's refinement, if any |
 | Date | 2026-12-24 |
 | Milestone | M20, brand and experience (D-40) |
 | Author | THYRON engineering. The owner chose an interim identity first; a brand designer may refine it later |
@@ -91,7 +91,7 @@ The icon set is **Lucide** (ISC licence): about 1,500 icons in one stroke style,
 
 ![Product preview, dark theme, example data](product-preview-dark.png)
 
-This is the M20 application shell, using the identity on example data. Building it is the next M20 workstream, after the owner approves this identity. It shows:
+This is the M20 application shell, using the identity on example data. Building it is the next M20 workstream. It shows:
 - a side navigation with module icons, and the active item marked in Aurum;
 - a workspace switcher;
 - global search with Ctrl K;
