@@ -87,4 +87,19 @@ VALUES ('a0000000-0000-0000-0000-00000000c101', 'a0000000-0000-0000-0000-0000000
 INSERT INTO content.assets (id, tenant_id, workspace_id, content_type, responsible_organisation_id)
 VALUES ('b0000000-0000-0000-0000-00000000c001', 'b0000000-0000-0000-0000-000000000000', 'b0000000-0000-0000-0000-00000000b001',
         'press_release', 'b0000000-0000-0000-0000-0000000000b1');
+-- Invoicing in Testland (migration 0071): an approved country configuration,
+-- recorded and approved by two different people, so that invoices can be issued.
+INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code, status) VALUES
+  ('99999999-0000-0000-0000-00000000f071', 'staff|fixture-finance-recorder', 'Fixture finance recorder', 'human', 'commercial_admin', 'active'),
+  ('99999999-0000-0000-0000-00000000f072', 'staff|fixture-finance-approver', 'Fixture finance approver', 'human', 'commercial_admin', 'active');
+DO $$ BEGIN PERFORM set_config('app.actor_id', '99999999-0000-0000-0000-00000000f071', true); END $$;
+INSERT INTO global.invoice_country_configs (id, country_code, version, legal_entity, tax_identifiers, tax_rules, invoice_language, invoice_wording,
+    currencies, number_prefix, number_padding)
+VALUES ('f0710000-0000-0000-0000-000000000001', 'ZZ', 1, '{"name": "THYRON Testland Ltd", "address": "1 Test Street, Testland"}',
+        '[{"scheme": "TTIN", "value": "ZZ-000000"}]', '[]', 'en', '{"title": "Invoice", "lines": ["Testland fixture wording"]}', '{USD,EUR}', 'INV', 6);
+DO $$ BEGIN PERFORM set_config('app.actor_id', '99999999-0000-0000-0000-00000000f072', true); END $$;
+UPDATE global.invoice_country_configs SET status = 'approved', counsel_confirmed_by = 'Fixture counsel', accountant_confirmed_by = 'Fixture accountant'
+ WHERE id = 'f0710000-0000-0000-0000-000000000001';
+DO $$ BEGIN PERFORM set_config('app.actor_id', '', true); END $$;
+
 COMMIT;
