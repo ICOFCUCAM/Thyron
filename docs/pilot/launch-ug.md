@@ -57,7 +57,7 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 
 ## 6. Release
 
-- [ ] 6.0 The launch rehearsal in the invented country XT passed its gate on the test site ([rehearsal-country.md §3](rehearsal-country.md#3-the-gate)) before Uganda's staging starts. **Eng.** On 2026-12-24 the automated items passed: 47 passed, 0 failed, 4 skipped for the reasons the gate allows ([results](rehearsal-results/2026-12-24-R2612242014-c439b7.md)). The manual items are still open. Evidence: `docs/pilot/rehearsal-results/<date>.md` and the manual items' evidence.
+- [ ] 6.0 The launch rehearsal in the invented country XT passed its gate on the test site ([rehearsal-country.md §3](rehearsal-country.md#3-the-gate)) before Uganda's staging starts. **Eng.** On 2026-12-24 the automated items passed: 47 passed, 0 failed, 4 skipped for the reasons the gate allows ([results](rehearsal-results/2026-12-24-R2612242014-c439b7.md)). The manual items were done the same day: ten of eleven pass; CFG-07 is partial because dates show in UTC, not the environment's time zone (gap G-1), so the gate is not yet met ([rehearsal-country.md §4](rehearsal-country.md#4-what-the-rehearsals-found)). Evidence: `docs/pilot/rehearsal-results/<date>.md` and the manual items' evidence.
 - [ ] 6.1 Release scope placed at `release-evidence/<release>/scope.json`, from [`scope-ug.example.json`](../../tools/release-gates/templates/scope-ug.example.json) (Uganda alone) or with further countries, platforms per country from the country files. **Eng.**
 - [ ] 6.2 `python3 -I tools/release-gates/release_gates.py --release <version> --scope release-evidence/<version>/scope.json --run all` reports **ready**: every gate passed for `UG`, none with missing evidence. Release-wide evidence (G-01, G-03 including the external penetration test, G-07, G-08) is shared with any other launch jurisdiction. **Eng.** Evidence: `report/release-readiness.json` and `.md`; **gate G-12**.
 - [ ] 6.3 Report and evidence in the signed release bundle; `bundle verify` passes ([`packages/release-tools`](../../packages/release-tools/README.md)). **Eng.**
@@ -80,4 +80,4 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 | Monitoring (3) | No country-specific change needed; G-10 for `UG` missing evidence |
 | Platforms (4) | Facebook unavailable; others unverified; G-04 for `UG` missing evidence |
 | Environment (5) | Not created; `en-UG` pack added (migration 0039); `ug.json` provisioned end to end in the integration test (`us-pilot.test.ts`) |
-| Release (6) | XT rehearsal: automated items passed on 2026-12-24, manual items open (6.0); runner reports `UG` gates as missing evidence (`test_release_gates.py`) |
+| Release (6) | XT rehearsal: automated items passed on 2026-12-24; manual items 10 of 11 pass, CFG-07 partial until gap G-1 (time zone) is closed (6.0); runner reports `UG` gates as missing evidence (`test_release_gates.py`) |

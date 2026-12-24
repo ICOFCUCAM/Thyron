@@ -1,0 +1,38 @@
+{
+  "format": "thyron.rehearsal-results/1",
+  "date": "2026-12-24",
+  "run_tag": "R2612242203-22d320",
+  "started_at": "2026-12-24T22:03:02.408Z",
+  "commit": "fb69468",
+  "target": {
+    "api": "https://thyron-api.deploypro.us",
+    "sign_in": "keycloak",
+    "client": "https://thyron-client.deploypro.us",
+    "admin": "https://thyron-admin.deploypro.us"
+  },
+  "finished_at": "2026-12-24T22:03:12.412Z",
+  "counts": {
+    "pass": 1,
+    "fail": 0,
+    "skip": 0,
+    "total": 1
+  },
+  "results": [
+    {
+      "id": "AI-04",
+      "area": "AI",
+      "title": "Exceed a hard budget: the next task is refused",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "refused_at": "creation",
+        "status": 409,
+        "code": "ai.budget_exhausted",
+        "budgets_before": 1,
+        "restored": "soft 500000 tokens",
+        "seconds": 10
+      },
+      "at": "2026-12-24T22:03:12.371Z"
+    }
+  ]
+}

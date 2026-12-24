@@ -1,0 +1,12 @@
+CON-06, 2026-12-24: the writer (xt-editor) and the editorial manager (xt-approver) co-edit one French draft in two browsers. Videos: CON-06-editor.webm, CON-06-approver.webm.
+
+editor: editor open, blocks=1
+approver: editor open, blocks=1
+presence seen by editor: Also editing: Rehearsal Approver
+presence seen by approver: Also editing: Rehearsal Editor
+approver sees the editor's typing: true
+editor sees the approver's typing: true
+approver selection hint: On the selected text: “réservoir”
+approver after adding: Also editing: Rehearsal Editor
+editor sees the suggestion without reloading: true
+editor accepted; approver text has it: true

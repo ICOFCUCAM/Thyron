@@ -1,0 +1,39 @@
+{
+  "format": "thyron.rehearsal-results/1",
+  "date": "2026-12-24",
+  "run_tag": "R2612242203-e6ff65",
+  "started_at": "2026-12-24T22:03:49.125Z",
+  "commit": "fb69468",
+  "target": {
+    "api": "https://thyron-api.deploypro.us",
+    "sign_in": "keycloak",
+    "client": "https://thyron-client.deploypro.us",
+    "admin": "https://thyron-admin.deploypro.us"
+  },
+  "finished_at": "2026-12-24T22:03:59.749Z",
+  "counts": {
+    "pass": 1,
+    "fail": 0,
+    "skip": 0,
+    "total": 1
+  },
+  "results": [
+    {
+      "id": "TRU-06",
+      "area": "Trust",
+      "title": "Guest access on (behind its approved review); forensic web capture refused",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "guest_access_enabled": true,
+        "guest_max_days": 30,
+        "capture_policy_permitted": false,
+        "capture_status": 403,
+        "capture_code": "intelligence.web_capture_not_permitted",
+        "case_id": "69087dfa-780d-4923-a0db-05e4f0d81d14",
+        "seconds": 10.6
+      },
+      "at": "2026-12-24T22:03:59.724Z"
+    }
+  ]
+}

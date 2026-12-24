@@ -1,0 +1,31 @@
+CFG-06, 2026-12-24. core-api (dist/main.js, built from this branch) started with an otherwise-valid production
+configuration (dummy, non-secret values; database unreachable on purpose). Control first, then each simulator setting alone.
+
+## control: production, no simulator setting
+"msg":"Starting Nest application..."
+"msg":"AppModule dependencies initialized"
+exit=124 (124 = still running when stopped after 15 s: configuration accepted)
+
+## production + KEY_SERVICE=simulator
+core-api failed to start: invalid configuration: KEY_SERVICE: the simulator is for development and tests only, never production
+exit=1
+
+## production + KEY_SERVICE_SIMULATOR_KEYS=xt-rehearsal-kek
+core-api failed to start: invalid configuration: KEY_SERVICE_SIMULATOR_KEYS: only for the simulator key service; KEY_SERVICE_SIMULATOR_KEYS: is for development and tests only, never production
+exit=1
+
+## production + KEY_SERVICE_SIMULATOR_STATE_FILE=/tmp/kss.json
+core-api failed to start: invalid configuration: KEY_SERVICE_SIMULATOR_STATE_FILE: only for the simulator key service; KEY_SERVICE_SIMULATOR_STATE_FILE: is for development and tests only, never production
+exit=1
+
+## production + KEY_SERVICE=simulator KEY_SERVICE_SIMULATOR_KEYS=xt-rehearsal-kek
+core-api failed to start: invalid configuration: KEY_SERVICE: the simulator is for development and tests only, never production; KEY_SERVICE_SIMULATOR_KEYS: is for development and tests only, never production
+exit=1
+
+## not production: KEY_SERVICE_SIMULATOR_KEYS without KEY_SERVICE=simulator
+core-api failed to start: invalid configuration: KEY_SERVICE_SIMULATOR_KEYS: only for the simulator key service
+exit=1
+
+## core-api unit tests (the whole unit project ran, keys-evidence and config included)
+Test Suites: 36 passed, 36 total
+Tests:       2799 passed, 2799 total

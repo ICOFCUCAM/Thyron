@@ -1,0 +1,31 @@
+OPS-03, 2026-12-24: infra/migrate/restore-test.sh on a backup of a local copy of the test site's database.
+The test site's own database runs inside its core container (local socket only, no backups taken), so it cannot be copied from outside.
+The copy was built as the test site builds its database: every migration in order, the same fixtures (database/tests/fixtures helpers and seed, the e2e extra, agency-portal and staff fixtures), then tests/rehearsal/fixtures/xt.sql.
+Backup: pg_dump -Fc --create, fingerprint with database/scripts/db-fingerprint.sh.
+
+fingerprint lines: 1627; XT rows in the fingerprinted tables are included (national.environments: Ghana, Rehearsal Republic, Testland)
+
+$ RESTORE_DUMP_DIR=<backups> RESTORE_ENVIRONMENT=development infra/migrate/restore-test.sh
+ok       schema (normalised schema-only dump) (1 items match)
+ok       migration level 0071, as in the backup
+ok       the audit chain verifier compliance.verify_audit_chain is present
+ok       the custody chain verifier intelligence.verify_custody_chain is present
+ok       0 of 0 audit chains verify (0 events)
+ok       0 of 0 evidence custody chains verify (0 events)
+ok       no custody events without an evidence item
+ok       203 of 203 tenant tables have row-level security enabled and forced; 589 policies
+ok       audit_events_chain on compliance.audit_events is enabled
+ok       audit_events_append_only on compliance.audit_events is enabled
+ok       audit_events_no_truncate on compliance.audit_events is enabled
+ok       custody_events_chain on intelligence.custody_events is enabled
+ok       custody_events_append_only on intelligence.custody_events is enabled
+ok       role thyron_owner exists and does not bypass row-level security
+ok       role thyron_app exists and does not bypass row-level security
+ok       role thyron_worker exists and does not bypass row-level security
+ok       role thyron_auditor exists and does not bypass row-level security
+ok       role thyron_relay exists and does not bypass row-level security
+
+RESTORE VERIFIED: the restore matches the backup and its audit and custody chains verify
+restore test: passed (backup thyron-xt-20261224T220734Z.dump restored and verified)
+{"recorded": false, "reason": "THYRON_RELIABILITY_DATABASE_URL is not set"}
+exit=0

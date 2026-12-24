@@ -1,0 +1,42 @@
+SIG-06, 2026-12-24: a risky sign-in whose second factor is not fresh is refused until the person signs in again.
+
+## database/tests/47_trust_centre_sign_in.sql (fresh database, all migrations)
+ok   nobody writes a sign-in directly [42501 permission denied for table sign_in_events]
+ok   the session is recorded as its hash only [23514 session and device are SHA-256 hashes]
+ok   a first sign-in is recorded as the baseline
+ok   the same session is recorded once
+ok   an unknown-country marker counts as no country
+ok   risk-based sign-in is off by default: a new device needs no step-up
+ok   and no notice is sent
+ok   both devices are now known
+ok   a new device from a country not seen before needs a step-up
+ok   the person is notified
+ok   the device is not trusted before the step-up
+ok   a fresh multi-factor sign-in satisfies it
+ok   and the device becomes trusted
+ok   a known device from a known country needs nothing
+ok   a known device from an unusual country is flagged
+ok   and a sign-in that is already fresh and multi-factor satisfies it at once
+ok   another member sees none of a colleague's sign-ins
+ok   nor revokes them [P0002 no such session]
+ok   nor may list their sessions at the identity provider
+ok   a client admin sees the sign-ins of the people of the workspace they administer
+ok   and may list their sessions
+ok   but never a tenant owner's
+ok   a revocation gives its reason [23514 a revocation gives its reason (5 to 500 characters)]
+ok   the admin revokes it and learns which identity-provider session to end
+ok   the revoked session is refused from then on
+ok   the person revokes their own device, and its open sessions with it
+ok   a revoked device signing in again is a new device
+ok   the tenant owner sees the tenant's sign-ins
+ok   another customer's owner sees nothing
+ok   nor revokes across tenants [P0002 no such session]
+ok   nor reaches another tenant's people
+ok   the worker has no access to sign-ins [42501 permission denied for table sign_in_events]
+
+all database tests passed
+
+## core-api integration test: test/integration/trust-centre.test.ts (step-up cases)
+    ✓ off: a new device from a new country needs no step-up (72 ms)
+    ✓ on: a new device needs a recent multi-factor sign-in (the existing step-up), and the person is told (69 ms)
+Tests:       18 skipped, 2 passed, 20 total

@@ -1,0 +1,18 @@
+SIG-07 part 1, 2026-12-24: the analyst changes their password with Keycloak's update-password action (the account page's Update button).
+No password appears here; the new one is kept only in the private credentials file.
+
+sign-in with the current password: otp asked
+after the update: https://thyron-id.deploypro.us/realms/thyron/account/
+old password: error: Invalid username or password.
+new password: otp asked
+landed: https://thyron-id.deploypro.us/realms/thyron/account/ (signed in)
+
+SIG-07 part 2, 2026-12-24: the owner resets one persona's one-time code.
+  python3 -I tests/rehearsal/personas.py ... --personas <the auditor alone> --reset-otp
+  -> thyron xt-auditor auditor authenticator removed; one-time code to set up at first sign-in
+  The other 11 customer personas and 4 staff personas kept their authenticators.
+Next sign-in (runner item SIG-01, every persona):
+  -> xt-auditor: authenticator set up (secret kept in the credentials file)
+  -> pass SIG-01: every persona signs in with password and one-time code; the token proves both (amr pwd + otp)
+
+Result: pass. New password works, the old one is refused; a new authenticator is set up at the next sign-in.
