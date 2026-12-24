@@ -1,0 +1,222 @@
+{
+ "palette": {
+  "ink": {
+   "950": "#070B14",
+   "900": "#0C1322",
+   "800": "#141D30",
+   "700": "#1F2A40",
+   "600": "#2E3B55"
+  },
+  "neutral": {
+   "0": "#FFFFFF",
+   "25": "#F7F8FA",
+   "50": "#F0F2F5",
+   "100": "#E3E7ED",
+   "200": "#CBD2DC",
+   "400": "#8A94A6",
+   "500": "#6B7588",
+   "600": "#535D70",
+   "700": "#3E4757",
+   "text-on-dark": "#EEF1F6",
+   "muted-on-dark": "#A9B3C4"
+  },
+  "aurum": {
+   "200": "#F6DDA8",
+   "300": "#F0C46E",
+   "400": "#E0A43A",
+   "600": "#A8711A",
+   "700": "#7E540F"
+  },
+  "meridian": {
+   "300": "#9DBBFF",
+   "400": "#6E98FF",
+   "600": "#2F5FD0",
+   "700": "#234AA6"
+  },
+  "success": {
+   "300": "#6FD3A0",
+   "600": "#1F7A4D"
+  },
+  "warning": {
+   "300": "#F2B860",
+   "600": "#8F5400"
+  },
+  "danger": {
+   "300": "#F59E95",
+   "600": "#B42318"
+  }
+ },
+ "contrast": [
+  {
+   "use": "light: text on background",
+   "fg": "#0C1322",
+   "bg": "#FFFFFF",
+   "ratio": 18.55,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "light: muted text on surface",
+   "fg": "#535D70",
+   "bg": "#F7F8FA",
+   "ratio": 6.24,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "light: link on background",
+   "fg": "#2F5FD0",
+   "bg": "#FFFFFF",
+   "ratio": 5.72,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "light: primary button text (white on ink 900)",
+   "fg": "#FFFFFF",
+   "bg": "#0C1322",
+   "ratio": 18.55,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "light: brand gold line on background (non-text)",
+   "fg": "#A8711A",
+   "bg": "#FFFFFF",
+   "ratio": 4.17,
+   "min": 3.0,
+   "pass": true
+  },
+  {
+   "use": "light: success text",
+   "fg": "#1F7A4D",
+   "bg": "#FFFFFF",
+   "ratio": 5.32,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "light: warning text",
+   "fg": "#8F5400",
+   "bg": "#FFFFFF",
+   "ratio": 6.11,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "light: danger text",
+   "fg": "#B42318",
+   "bg": "#FFFFFF",
+   "ratio": 6.57,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "light: input border on background (non-text)",
+   "fg": "#8A94A6",
+   "bg": "#FFFFFF",
+   "ratio": 3.06,
+   "min": 3.0,
+   "pass": true
+  },
+  {
+   "use": "dark: text on background",
+   "fg": "#EEF1F6",
+   "bg": "#070B14",
+   "ratio": 17.38,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "dark: text on raised surface",
+   "fg": "#EEF1F6",
+   "bg": "#141D30",
+   "ratio": 14.86,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "dark: muted text on surface",
+   "fg": "#A9B3C4",
+   "bg": "#0C1322",
+   "ratio": 8.77,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "dark: link on background",
+   "fg": "#9DBBFF",
+   "bg": "#070B14",
+   "ratio": 10.3,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "dark: primary button text (ink on gold 400)",
+   "fg": "#0C1322",
+   "bg": "#E0A43A",
+   "ratio": 8.43,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "dark: success text",
+   "fg": "#6FD3A0",
+   "bg": "#0C1322",
+   "ratio": 10.16,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "dark: warning text",
+   "fg": "#F2B860",
+   "bg": "#0C1322",
+   "ratio": 10.43,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "dark: danger text",
+   "fg": "#F59E95",
+   "bg": "#0C1322",
+   "ratio": 9.02,
+   "min": 4.5,
+   "pass": true
+  },
+  {
+   "use": "dark: input border on surface (non-text)",
+   "fg": "#6B7588",
+   "bg": "#0C1322",
+   "ratio": 4.0,
+   "min": 3.0,
+   "pass": true
+  }
+ ],
+ "chart": {
+  "light": [
+   "#2F5FD0",
+   "#A8711A",
+   "#D91275",
+   "#791515",
+   "#2D206F",
+   "#1FA2AD",
+   "#6B13E7",
+   "#6F2041"
+  ],
+  "dark": [
+   "#6E98FF",
+   "#E0A43A",
+   "#DD3C71",
+   "#6C2BEE",
+   "#CDE3A0",
+   "#71F4E9",
+   "#CB4DAC",
+   "#EEDE2B"
+  ],
+  "min_delta_e_with_cvd": {
+   "light": 18.5,
+   "dark": 22.4
+  }
+ },
+ "all_pass": true
+}
