@@ -211,7 +211,7 @@ export class StudioRunner implements OnModuleDestroy {
     }
     const ref = await this.vault.put(`accounts/${r.account_id}/${randomBytes(8).toString('hex')}`, {
       access_token: fresh.accessToken, ...(fresh.refreshToken ? { refresh_token: fresh.refreshToken } : { refresh_token: refreshToken }),
-    });
+    }, { tenantId: r.tenant_id });
     try {
       await this.tx(ctx, async (c) => {
         const expires = fresh.expiresIn ? new Date(Date.now() + fresh.expiresIn * 1000).toISOString() : null;

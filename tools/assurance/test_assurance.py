@@ -91,6 +91,16 @@ class MappingTest(unittest.TestCase):
         for want in ("CC9.3 is not a SOC 2", "CC9.2 is not mapped", "status 'Met'", "provided by 'vendor'", "control C-99 is not in"):
             self.assertTrue(any(want in p for p in probs), (want, probs))
 
+    def test_control_evidence_catalogue_names_mapped_controls(self):
+        self.assertEqual(cm.run(REPO)["catalogue_rows"], 28)
+        self.repo.copy(cm.CATALOGUE_MIGRATION)
+        self.assertEqual(self.repo.problems(), [])
+        self.repo.edit(cm.CATALOGUE_MIGRATION, "('iso27001_2022', 'A.8.15', 'Logging', 'audit_chain')", "('iso27001_2022', 'A.8.99', 'Logging', 'audit_chain')")
+        self.repo.edit(cm.CATALOGUE_MIGRATION, "('soc2_tsc', 'CC8.1', 'Change management',", "('soc2_tsc', 'CC8.1', 'Changes',")
+        probs = self.repo.problems()
+        self.assertTrue(any("A.8.99 is not mapped in" in p for p in probs), probs)
+        self.assertTrue(any("CC8.1 title 'Changes' differs" in p for p in probs), probs)
+
     def test_control_ranges_are_expanded(self):
         self.assertEqual(cm.cited_controls("C-01–C-03, C-08"), ["C-01", "C-02", "C-03", "C-08"])
 

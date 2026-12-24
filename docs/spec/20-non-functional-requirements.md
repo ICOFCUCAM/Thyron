@@ -154,6 +154,9 @@ Latency is measured server-side at the API gateway, excluding client network tim
 | NFR-SE-10 | Session security | Idle timeout / absolute timeout | 30 min idle; 12 h absolute; 15 min idle for administrators | Configuration test |
 | NFR-SE-11 | API rate limiting protects the platform | Requests per tenant per minute before throttling | Default 1,200 a minute per tenant, 120 a minute per user for writes; configurable per contract | Load test |
 | NFR-SE-12 | AI kill switch | Time from activation to all agent execution stopped | ≤ 60 s platform-wide; ≤ 10 s per tenant (source C, F) | Drill each quarter |
+| NFR-SE-13 | A revoked customer key makes protected data unreadable to everyone, THYRON staff included (M22) | Protected objects readable while the tenant's key is revoked; key operations without a second person | 0 and 0; readable again only after the customer restores the key and a restore is approved; unwrapped data keys cached ≤ `KEY_CACHE_TTL_SECONDS` | Integration test `keys-assurance.test.ts`; database test 49 |
+| NFR-SE-14 | Control evidence is current (M22) | Mechanisms whose latest evidence is older than its `max_age_hours`, or never collected | 0 outside an explained gap; THY-MON-63 after 1 hour | Control evidence runner; alert THY-MON-63 |
+| NFR-SE-15 | The key service of customer-managed keys answers (M22) | Minutes with `thyron_key_service_up` = 0 | Alert after 5 minutes (THY-MON-62, SEV2) | Key service health check every `KEY_SERVICE_HEALTH_INTERVAL_MS` |
 
 ---
 

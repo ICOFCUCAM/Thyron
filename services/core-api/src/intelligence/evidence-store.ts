@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Request } from 'express';
 import { ApiProblem } from '../http/problem';
+import { plainCodec, type ObjectCodec } from '../keys/keyring';
 
 export const EVIDENCE_STORE = Symbol('EVIDENCE_STORE');
 export const EVIDENCE_SETTINGS = Symbol('EVIDENCE_SETTINGS');
@@ -52,7 +53,11 @@ export class EvidenceStoreError extends Error {}
  * court or data export (it is never sent to an AI provider).
  *
  * Backends: `fs` (development and tests: read-only files) and `s3` (object
- * storage with object lock in compliance mode, s3-evidence-store.ts).
+ * storage with object lock in compliance mode, s3-evidence-store.ts). Both
+ * take an ObjectCodec (M22): where the customer uses its own key, the bytes
+ * are kept sealed with it (keys/keyring.ts) and opened on every read; the
+ * name stays the SHA-256 of the plain bytes. `head` reports the size as
+ * stored (sealed objects carry 37 bytes of envelope).
  */
 export interface EvidenceStore {
   readonly backend: 'fs' | 's3';
@@ -89,7 +94,7 @@ export async function readObject(store: EvidenceStore, tenantId: string, ref: st
 
 export class FilesystemEvidenceStore implements EvidenceStore {
   readonly backend = 'fs' as const;
-  constructor(private readonly dir: string) {}
+  constructor(private readonly dir: string, private readonly codec: ObjectCodec = plainCodec) {}
 
   async put(tenantId: string, bytes: Buffer, _opts: PutOptions = {}): Promise<StoredObject> {
     const hash = sha256(bytes);
@@ -97,13 +102,20 @@ export class FilesystemEvidenceStore implements EvidenceStore {
     await mkdir(folder, { recursive: true, mode: 0o700 });
     const file = join(folder, hash);
     try {
-      await writeFile(file, bytes, { flag: 'wx', mode: 0o400 });
-      await chmod(file, 0o400);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      await stat(file);
       // Already stored: the name is the hash, so the bytes are the same unless the object was altered.
-      const seen = sha256(await readFile(file));
+      const seen = sha256(await this.codec.decode(tenantId, hash, await readFile(file)));
       if (seen !== hash) throw new EvidenceIntegrityError(refOf(tenantId, hash), seen);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+      try {
+        await writeFile(file, await this.codec.encode(tenantId, hash, bytes), { flag: 'wx', mode: 0o400 });
+        await chmod(file, 0o400);
+      } catch (w) {
+        if ((w as NodeJS.ErrnoException).code !== 'EEXIST') throw w;
+        const seen = sha256(await this.codec.decode(tenantId, hash, await readFile(file)));
+        if (seen !== hash) throw new EvidenceIntegrityError(refOf(tenantId, hash), seen);
+      }
     }
     return { ref: refOf(tenantId, hash), sha256: hash, size: bytes.length, versionId: null, retainUntil: null, retentionMode: null, legalHold: false };
   }
@@ -111,13 +123,14 @@ export class FilesystemEvidenceStore implements EvidenceStore {
   async get(tenantId: string, ref: string): Promise<Buffer | null> {
     const hash = parseRef(tenantId, ref);
     if (!hash) return null;
-    let bytes: Buffer;
+    let stored: Buffer;
     try {
-      bytes = await readFile(join(this.dir, tenantId, hash));
+      stored = await readFile(join(this.dir, tenantId, hash));
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw e;
     }
+    const bytes = await this.codec.decode(tenantId, hash, stored);
     const seen = sha256(bytes);
     if (seen !== hash) throw new EvidenceIntegrityError(ref, seen);
     return bytes;
@@ -136,8 +149,8 @@ export class FilesystemEvidenceStore implements EvidenceStore {
   }
 }
 
-export function filesystemStore(dir: string | undefined): EvidenceStore {
-  return new FilesystemEvidenceStore(dir ?? join(tmpdir(), 'thyron-evidence'));
+export function filesystemStore(dir: string | undefined, codec: ObjectCodec = plainCodec): EvidenceStore {
+  return new FilesystemEvidenceStore(dir ?? join(tmpdir(), 'thyron-evidence'), codec);
 }
 
 /**

@@ -55,6 +55,7 @@ export const PAGE_IDS = [
   'use-case-public-safety',
   'use-case-evidence',
   'glossary',
+  'vulnerability-disclosure',
 ] as const;
 
 export type PageId = (typeof PAGE_IDS)[number];
@@ -90,6 +91,7 @@ export const PAGE_PATHS: Record<PageId, string> = {
   'use-case-public-safety': 'use-cases/public-safety-information/',
   'use-case-evidence': 'use-cases/evidence-for-proceedings/',
   glossary: 'glossary/',
+  'vulnerability-disclosure': 'trust-centre/vulnerability-disclosure/',
 };
 
 /** The language used when none of the visitor's preferred languages is a site language: the reference version. */
@@ -103,6 +105,7 @@ export const PARENT: Partial<Record<PageId, PageId>> = {
   trust: 'trust-centre',
   'responsible-use': 'trust-centre',
   governance: 'trust-centre',
+  'vulnerability-disclosure': 'trust-centre',
   'sector-government': 'sectors',
   'sector-regulators': 'sectors',
   'sector-enterprise': 'sectors',
@@ -152,10 +155,11 @@ export const RELATED: Record<PageId, readonly PageId[]> = {
   'use-case-public-safety': ['use-case-crisis-communications', 'sector-government', 'capabilities'],
   'use-case-evidence': ['governance', 'sector-regulators', 'trust'],
   glossary: ['platform', 'deployment', 'responsible-use'],
+  'vulnerability-disclosure': ['trust', 'trust-centre', 'contact'],
 };
 
 /** Pages whose text is a draft awaiting legal review: they carry a visible draft banner. */
-export const DRAFT_PAGES: ReadonlySet<PageId> = new Set<PageId>(['privacy', 'terms', 'accessibility', 'cookies']);
+export const DRAFT_PAGES: ReadonlySet<PageId> = new Set<PageId>(['privacy', 'terms', 'accessibility', 'cookies', 'vulnerability-disclosure']);
 
 /** Main navigation, in order. */
 export const MAIN_NAV: readonly PageId[] = ['platform', 'capabilities', 'sectors', 'use-cases', 'editions', 'deployment', 'trust-centre', 'procurement'];
@@ -169,13 +173,16 @@ export const FOOTER_NAV: readonly { group: FooterGroup; pages: readonly PageId[]
   { group: 'platform', pages: ['platform', 'capabilities', 'editions', 'deployment', 'glossary'] },
   { group: 'sectors', pages: ['sectors', 'sector-government', 'sector-regulators', 'sector-enterprise', 'sector-agencies'] },
   { group: 'useCases', pages: ['use-cases', 'use-case-disinformation', 'use-case-crisis-communications', 'use-case-staff-threats', 'use-case-public-safety', 'use-case-evidence'] },
-  { group: 'trust', pages: ['trust-centre', 'trust', 'responsible-use', 'governance'] },
+  { group: 'trust', pages: ['trust-centre', 'trust', 'responsible-use', 'governance', 'vulnerability-disclosure'] },
   { group: 'company', pages: ['about', 'partners', 'procurement', 'contact'] },
   { group: 'legal', pages: ['privacy', 'terms', 'accessibility', 'cookies'] },
 ];
 
 /** The date of the current text of the draft legal pages (a calendar date, ISO 8601). */
 export const LEGAL_DRAFT_DATE = '2026-12-23';
+
+/** Draft pages whose text is dated otherwise (M22: the vulnerability disclosure policy). */
+export const DRAFT_DATES: Partial<Record<PageId, string>> = { 'vulnerability-disclosure': '2026-12-24' };
 
 export function pageHref(locale: string, page: PageId): string {
   return `/${locale}/${PAGE_PATHS[page]}`;

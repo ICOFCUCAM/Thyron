@@ -140,6 +140,8 @@ Hybrid deployment does not by itself establish legal data residency or sovereign
 
 Cryptographic erasure (destroying a tenant's data keys) is used to make backups of deleted tenants unreadable before backup expiry.
 
+**Customer-managed keys per tenant (M22 B, D-45).** Off by default; available where the national environment's `customer_managed_keys` switch is on and the deployment configures a key service (`KEY_SERVICE`; Vault Transit first, a simulator for tests, no default). A tenant enables it by two people. A data key per tenant, wrapped by the customer's key, seals evidence objects, media files, collected content, data export files and connection secrets. Rotation re-wraps the data key; nothing is re-encrypted. Revocation makes those stores unreadable to everyone until the customer restores its key; identifiers, timestamps, hashes, sizes, statuses, the audit chain, commercial records, people and roles, and text kept in database tables (content drafts, case notes, AI knowledge documents) stay readable, encrypted at rest by THYRON's keys. The full list and the reason is in [08 §8](08-security.md#8-customer-managed-keys-control-evidence-and-vulnerability-disclosure-m22-b).
+
 ---
 
 ## 8. AI data use

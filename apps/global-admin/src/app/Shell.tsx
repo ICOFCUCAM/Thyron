@@ -25,9 +25,12 @@ export function navigationFor(role: StaffRole): NavEntry[] {
   const operations: NavEntry = { href: '/operations', labelKey: 'ga.nav.operations', match: /^\/operations/, icon: 'operations', shortcut: 'h', group: 'operations' };
   const controls: NavEntry = { href: '/controls', labelKey: 'ga.nav.controls', match: /^\/controls/, icon: 'controls', shortcut: 'k', group: 'operations' };
   const ai: NavEntry = { href: '/ai', labelKey: 'ga.nav.ai', match: /^\/ai(\/|$)/, icon: 'ai', shortcut: 'i', group: 'operations' };
+  // M22: control evidence (ISO/IEC 27001, SOC 2) and vulnerability disclosure.
+  const assurance: NavEntry = { href: '/assurance', labelKey: 'ga.nav.assurance', match: /^\/assurance/, icon: 'compliance', shortcut: 'v', group: 'operations' };
+  const security: NavEntry = { href: '/security', labelKey: 'ga.nav.security', match: /^\/security/, icon: 'incidents', shortcut: 'y', group: 'operations' };
   switch (role) {
-    case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers, identityProviders, operations, controls, ai];
-    case 'platform_operator': return [overview, countries, registries, tenants, partners, identityProviders, operations, controls, ai];
+    case 'platform_super_admin': return [overview, countries, registries, tenants, partners, approvers, identityProviders, operations, controls, ai, assurance, security];
+    case 'platform_operator': return [overview, countries, registries, tenants, partners, identityProviders, operations, controls, ai, assurance, security];
     case 'national_admin': return [overview, countries, partners];
     case 'commercial_admin': return [overview, tenants, finance, catalogue, registrations, renewals, approvers, partners];
   }

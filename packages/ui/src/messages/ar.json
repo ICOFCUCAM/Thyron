@@ -388,5 +388,12 @@
   "ui.status.answered": "تم الرد",
   "ui.status.assigned": "مُسند",
   "ui.status.new": "جديد",
-  "ui.status.processing": "قيد المعالجة"
+  "ui.status.processing": "قيد المعالجة",
+  "ui.status.attention": "يحتاج إلى مراجعة",
+  "ui.status.disclosed": "مُفصح عنه",
+  "ui.status.duplicate": "مكرر",
+  "ui.status.fixed": "مُصلَح",
+  "ui.status.missing": "مفقود",
+  "ui.status.off": "متوقف",
+  "ui.status.triaging": "قيد الفرز"
 }

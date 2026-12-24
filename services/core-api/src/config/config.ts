@@ -107,6 +107,34 @@ const schema = z.object({
   VAULT_ADDR: z.string().url().optional(),
   VAULT_TOKEN: z.string().min(1).optional(),
   VAULT_KV_MOUNT: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/).default('thyron'),
+  /**
+   * Customer-managed keys (M22, migration 0060; specification 08 §8.2). The
+   * key service holding customers' key-encryption keys: 'vault_transit'
+   * (HashiCorp Vault's Transit engine at KEY_SERVICE_ADDR, mount
+   * KEY_SERVICE_TRANSIT_MOUNT, with its own token) or 'simulator'
+   * (development and tests only). No default: unset, no customer can enable
+   * its own key, whatever its country's switch says. Which key services each
+   * country accepts is an owner decision (D-45).
+   */
+  KEY_SERVICE: z.enum(['vault_transit', 'simulator']).optional(),
+  KEY_SERVICE_ADDR: z.string().url().optional(),
+  KEY_SERVICE_TOKEN: z.string().min(1).optional(),
+  KEY_SERVICE_TRANSIT_MOUNT: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/).optional(),
+  // How long an unwrapped data key stays in memory: a revocation made in the customer's key service takes effect within this time.
+  KEY_CACHE_TTL_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
+  // How often the key service's reachability is checked (THY-MON-62); 0 disables the check.
+  KEY_SERVICE_HEALTH_INTERVAL_MS: z.coerce.number().int().min(0).max(3600000).default(60000),
+  /**
+   * Control evidence (M22, migration 0061): the login of the scheduled
+   * collectors on the control plane (a member of thyron_platform_admin), how
+   * often they run, and the folder of CI and operations artefacts they read
+   * (the release-evidence layout: <release>/suites/*.json, <release>/security/,
+   * operations/backup-report.json). No default folder: unset, artefact
+   * evidence is recorded as missing, never invented.
+   */
+  CONTROL_EVIDENCE_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
+  CONTROL_EVIDENCE_INTERVAL_MS: z.coerce.number().int().min(60000).max(604800000).default(21600000),
+  CONTROL_EVIDENCE_ARTEFACTS_DIR: z.string().min(1).optional(),
   // Exact addresses a platform may send the consent result back to (the web application's callback pages).
   OAUTH_REDIRECT_URIS: z.string().default('')
     .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
@@ -487,6 +515,11 @@ const schema = z.object({
   if (c.THYRON_PLANE !== 'control' && c.CONTROL_PLANE_REGIONS.length > 0) {
     ctx.addIssue({ code: 'custom', path: ['CONTROL_PLANE_REGIONS'], message: 'only the control plane runs in several regions; a data plane stays in its own region' });
   }
+  if (c.KEY_SERVICE === 'vault_transit') {
+    for (const k of ['KEY_SERVICE_ADDR', 'KEY_SERVICE_TOKEN', 'KEY_SERVICE_TRANSIT_MOUNT'] as const) {
+      if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the vault_transit key service' });
+    }
+  }
   if (c.CREDENTIAL_VAULT === 'kv') {
     for (const k of ['VAULT_ADDR', 'VAULT_TOKEN'] as const) if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the kv credential vault' });
   }
@@ -614,6 +647,8 @@ const schema = z.object({
   }
   if (c.NODE_ENV === 'production') {
     if (c.CREDENTIAL_VAULT !== 'kv') ctx.addIssue({ code: 'custom', path: ['CREDENTIAL_VAULT'], message: 'must be kv in production' });
+    if (c.KEY_SERVICE === 'simulator') ctx.addIssue({ code: 'custom', path: ['KEY_SERVICE'], message: 'the simulator is for development and tests only, never production' });
+    if (c.KEY_SERVICE_ADDR !== undefined && !c.KEY_SERVICE_ADDR.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['KEY_SERVICE_ADDR'], message: 'must use https in production' });
     if (c.VAULT_ADDR !== undefined && !c.VAULT_ADDR.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['VAULT_ADDR'], message: 'must use https in production' });
     for (const k of ['PLATFORM_OIDC_ISSUER', 'PLATFORM_OIDC_JWKS_URI'] as const) {
       const v = c[k];

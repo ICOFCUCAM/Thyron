@@ -89,3 +89,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Platform token refresh failing](token-refresh-failing.md) | `ThyronTokenRefreshFailing` | THY-MON-55 | SEV3 | platform-on-call |
 | [Webhook deliveries falling behind](webhook-backlog.md) | `ThyronWebhookBacklog` | THY-MON-58 | SEV3 | platform-on-call |
 | [Single sign-on or SCIM changes failing](identity-federation-failing.md) | `ThyronIdentityFederationFailing` | THY-MON-59 | SEV3 | platform-on-call |
+| [Key service of customer-managed keys not answering](key-service-unreachable.md) | `ThyronKeyServiceUnreachable` | THY-MON-62 | SEV2 | platform-on-call |
+| [Control evidence stale](control-evidence-stale.md) | `ThyronControlEvidenceStale` | THY-MON-63 | SEV3 | compliance |

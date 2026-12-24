@@ -55,6 +55,7 @@ export const PAGE_ICON: Record<PageId, IconName> = {
   'use-case-public-safety': 'Siren',
   'use-case-evidence': 'FileCheck2',
   glossary: 'BookOpen',
+  'vulnerability-disclosure': 'ShieldAlert',
 };
 
 /** One icon per capability, keyed by the capability's section id on the capabilities page (BRAND.md §5 module icons). */

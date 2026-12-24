@@ -39,7 +39,8 @@
       "use-case-staff-threats": "Threats to staff",
       "use-case-public-safety": "Public-safety information",
       "use-case-evidence": "Evidence for proceedings",
-      "glossary": "Glossary"
+      "glossary": "Glossary",
+      "vulnerability-disclosure": "Vulnerability disclosure"
     },
     "footerGroups": {
       "platform": "Platform",
@@ -57,6 +58,17 @@
     "translationNote": "English is the reference version of this site. The French and Arabic versions are translations awaiting professional review.",
     "draftBanner": "Draft pending legal review. This text is not yet in force and may change.",
     "draftDated": "Draft dated {date}.",
+    "engagements": {
+      "heading": "Independent security assessments",
+      "intro": "Summaries of completed independent assessments, published once approved. Each is shown in the language it was written in.",
+      "byline": "{provider}, {from} to {to}",
+      "bylineOngoing": "{provider}, from {from}",
+      "kinds": {
+        "penetration_test": "Penetration test",
+        "bug_bounty": "Bug bounty",
+        "other_assessment": "Independent assessment"
+      }
+    },
     "copyright": "© {year} THYRON.",
     "proprietaryNote": "THYRON is proprietary software. This website sets no cookies and loads nothing from third parties.",
     "notFound": {
@@ -1109,6 +1121,10 @@
           },
           "links": [
             {
+              "page": "vulnerability-disclosure",
+              "label": "Vulnerability disclosure policy"
+            },
+            {
               "page": "contact",
               "label": "Contact"
             }
@@ -1935,6 +1951,10 @@
           ],
           "links": [
             {
+              "page": "vulnerability-disclosure",
+              "label": "Vulnerability disclosure policy"
+            },
+            {
               "page": "trust",
               "hash": "disclosure",
               "label": "How to report a vulnerability"
@@ -2746,6 +2766,119 @@
               "term": "Write-once storage",
               "definition": "Object storage that can be written once and read many times, used for evidence."
             }
+          ]
+        }
+      ]
+    },
+    "vulnerability-disclosure": {
+      "meta": {
+        "title": "Vulnerability disclosure policy",
+        "description": "How to report a suspected security vulnerability in THYRON, what we ask of researchers and what they can expect from us."
+      },
+      "hero": {
+        "eyebrow": "Trust centre",
+        "heading": "Vulnerability disclosure policy",
+        "lead": "How to report a suspected security vulnerability in THYRON, what we ask of you while you look for one, and what you can expect from us."
+      },
+      "sections": [
+        {
+          "id": "report",
+          "heading": "How to report",
+          "dynamic": {
+            "setting": "securityContact",
+            "set": [
+              "Report suspected vulnerabilities to {value}. The same address is published in /.well-known/security.txt (RFC 9116)."
+            ],
+            "unset": [
+              "This build of the site publishes no security contact. The public site always names one here and in /.well-known/security.txt. Until you can reach it, use the contact page and mark your message “Security”."
+            ]
+          },
+          "links": [
+            {
+              "page": "contact",
+              "label": "Contact"
+            }
+          ]
+        },
+        {
+          "id": "include",
+          "heading": "What to include",
+          "lists": [
+            {
+              "heading": "A useful report gives",
+              "items": [
+                "what the issue is and what an attacker could do with it",
+                "the affected part of THYRON: an address, a screen, an API operation or a version",
+                "the steps to reproduce it, with any proof of concept",
+                "how we can reach you, if you want updates (optional)",
+                "whether, and how, you would like to be credited"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "scope",
+          "heading": "Scope",
+          "lists": [
+            {
+              "heading": "In scope",
+              "items": [
+                "THYRON’s own software and services: this website, the API, the client portal, the staff console, the mobile app and the published software development kits"
+              ]
+            },
+            {
+              "heading": "Out of scope",
+              "items": [
+                "systems and accounts that belong to THYRON customers (report those to the customer)",
+                "third-party platforms THYRON connects to (report those to their owners)",
+                "social engineering of THYRON staff or customers, and physical attacks",
+                "denial-of-service testing, and automated scanning that degrades the service"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "good-faith",
+          "heading": "What we ask of you",
+          "paragraphs": [
+            "THYRON is used by institutions that handle sensitive information. Please research in a way that cannot harm them or the people their data concerns."
+          ],
+          "lists": [
+            {
+              "heading": "While you research",
+              "items": [
+                "test only with your own account, or a test environment we give you",
+                "never access, change, copy or keep other people’s data; if you reach any, stop and tell us",
+                "do not degrade or interrupt the service",
+                "give us reasonable time to fix the issue before you make it public, and agree the date with us",
+                "do not ask for payment in exchange for a report"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "commitments",
+          "heading": "What you can expect from us",
+          "lists": [
+            {
+              "heading": "For every report",
+              "items": [
+                "we acknowledge it, record it and triage it with a stated severity",
+                "we keep you informed of progress and tell you when the issue is fixed",
+                "we credit you when the fix is disclosed, if you wish",
+                "your contact details are kept only while the report is open, and erased when it is closed"
+              ]
+            }
+          ],
+          "paragraphs": [
+            "THYRON will not pursue legal action against research carried out in good faith within this policy."
+          ]
+        },
+        {
+          "id": "rewards",
+          "heading": "Rewards",
+          "paragraphs": [
+            "THYRON runs no bug bounty programme today and pays no rewards for reports. If that changes, this page will say so."
           ]
         }
       ]

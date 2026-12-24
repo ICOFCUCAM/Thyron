@@ -63,7 +63,7 @@ export class FederationController {
 
   private async storeSecret(tenantId: string, secret: string | undefined): Promise<string | null> {
     if (!secret) return null;
-    return this.vault.put(`tenants/${tenantId}/identity/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, { secret });
+    return this.vault.put(`tenants/${tenantId}/identity/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, { secret }, { tenantId });
   }
 
   @Get('organisation/identity-providers')

@@ -30,7 +30,9 @@ All optional, none with a default (`src/config.ts`):
 | `THYRON_WEB_SITE_URL` | Public origin (`https://…`). Enables canonical addresses, absolute language alternates, Open Graph addresses and `sitemap.xml`. |
 | `THYRON_WEB_INDEXING` | `allow` lets search engines index the site (needs the site URL). Otherwise every page says `noindex` and `robots.txt` disallows everything. **Owner decision:** the name is not yet cleared (`docs/NAME-CLEARANCE.md`, RSK-026). |
 | `THYRON_WEB_ENQUIRY_EMAIL` | The institutional enquiry address on the contact page. Unset: the page says enquiries go through the THYRON team and shows no address. |
-| `THYRON_WEB_SECURITY_CONTACT` | `mailto:` or `https:` address for vulnerability reports. Set: `/.well-known/security.txt` (RFC 9116) is published and the trust page names it. |
+| `THYRON_WEB_SECURITY_CONTACT` | `mailto:` or `https:` address for vulnerability reports. Set, in a production build: `/.well-known/security.txt` (RFC 9116, with `Policy:` pointing to the vulnerability disclosure page) is published and the trust and vulnerability disclosure pages name it. |
+| `THYRON_WEB_DEPLOYMENT` | `production` or `development` (M22). A production build needs `THYRON_WEB_SECURITY_CONTACT` and stops without it. Any other build publishes no `security.txt` and names no contact, even when one is set: a contact is never invented. |
+| `THYRON_WEB_ASSURANCE_SUMMARIES` | A file with the approved public summaries of independent security engagements (`thyron.assurance-summaries/1`, from `GET /api/v1/global/security/public-summaries`). Unset or empty: the vulnerability disclosure page shows no engagement at all. A malformed file stops the build. |
 | `SOURCE_DATE_EPOCH` | Build time for reproducible builds (copyright year, `security.txt` expiry). |
 
 ## Commands
@@ -42,7 +44,7 @@ npm run typecheck -w @thyron/web
 npm run preview -w @thyron/web      # serves dist/ with nginx/nginx.conf on a free port
 
 # Server headers, locally and in the image
-THYRON_WEB_SITE_URL=http://127.0.0.1:18080 THYRON_WEB_SECURITY_CONTACT=mailto:security@thyron.example npm run build -w @thyron/web
+THYRON_WEB_SITE_URL=http://127.0.0.1:18080 THYRON_WEB_DEPLOYMENT=production THYRON_WEB_SECURITY_CONTACT=mailto:security@thyron.example npm run build -w @thyron/web
 python3 -I apps/web/test/test_nginx.py
 docker build -f apps/web/Dockerfile -t thyron/web:test .
 THYRON_WEB_IMAGE=thyron/web:test python3 -I apps/web/test/test_nginx.py

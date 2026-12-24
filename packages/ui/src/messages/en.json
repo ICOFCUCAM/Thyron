@@ -388,5 +388,12 @@
   "ui.status.answered": "Answered",
   "ui.status.assigned": "Assigned",
   "ui.status.new": "New",
-  "ui.status.processing": "Processing"
+  "ui.status.processing": "Processing",
+  "ui.status.attention": "Needs attention",
+  "ui.status.disclosed": "Disclosed",
+  "ui.status.duplicate": "Duplicate",
+  "ui.status.fixed": "Fixed",
+  "ui.status.missing": "Missing",
+  "ui.status.off": "Off",
+  "ui.status.triaging": "Triaging"
 }

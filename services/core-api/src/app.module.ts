@@ -99,6 +99,13 @@ import { INTEGRATIONS_SETTINGS, IntegrationsRunner, PUSH_SENDER, pushSenderFromE
 import type { WebPushSender } from './integrations/webpush';
 import { WebhooksSubscriber } from './integrations/webhooks';
 import { WORKPLACE_CONNECTORS, workplaceFromEnv, type WorkplaceRegistry } from './integrations/workplace';
+import { AssuranceController } from './assurance/assurance.controller';
+import { CONTROL_EVIDENCE_POOL, CONTROL_EVIDENCE_SETTINGS, ControlEvidenceRunner } from './assurance/control-evidence.runner';
+import { SecurityDisclosureController } from './assurance/security.controller';
+import { KeyServiceHealth } from './keys/key-health';
+import { KEY_SERVICE, SimulatorKeyService, VaultTransitKeyService, type KeyService } from './keys/key-service';
+import { keyringCodec, poolKeyMaterial, ProtectedVault, TENANT_KEYRING, TenantKeyring } from './keys/keyring';
+import { KeyProtectionController } from './keys/keys.controller';
 
 export interface AppDeps {
   config: AppConfig;
@@ -140,6 +147,10 @@ export interface AppDeps {
   liveChannel?: LiveChannel;
   /** The partner portal's verifier (the partner identity provider). Default: from PARTNER_OIDC_*; null: the portal answers 404. */
   partnerVerifier?: TokenVerifier | null;
+  /** Customer-managed keys (M22): the key service. Default: the one KEY_SERVICE names, or none. */
+  keyService?: KeyService | null;
+  /** The control-evidence collectors' own login (M22; a member of thyron_platform_admin). Without it, no scheduled collection here. */
+  controlEvidencePool?: Pool | null;
 }
 
 /**
@@ -152,6 +163,9 @@ export class AppModule {
   static register(deps: AppDeps): DynamicModule {
     const emailAdapter = deps.emailAdapter !== undefined ? deps.emailAdapter : emailFromConfig(deps.config);
     const metrics = deps.metrics ?? new MetricsRegistry();
+    // Customer-managed keys (M22): one key ring per process, used by the evidence store and the credential vault.
+    const keyService = deps.keyService !== undefined ? deps.keyService : keyServiceFromConfig(deps.config);
+    const keyring = new TenantKeyring(poolKeyMaterial(deps.pool), keyService, { cacheTtlMs: deps.config.KEY_CACHE_TTL_SECONDS * 1000 });
     return {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
@@ -165,7 +179,7 @@ export class AppModule {
         DraftController, CommentsController, StudioController, TemplatesController, StyleGuidesController, VariantsController, MediaController,
         MediaDeliveryController, CampaignPlannerController, BestTimesController, InboxController, PendingApprovalsController,
         CollaborationController, PersonalController, ExternalAccessController, IntegrationsController, FederationController, ScimController, PublicApiController,
-        ExchangeController, PartnerPortalController],
+        ExchangeController, PartnerPortalController, KeyProtectionController, AssuranceController, SecurityDisclosureController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -173,10 +187,16 @@ export class AppModule {
         { provide: TOKEN_VERIFIER, useValue: deps.verifier },
         { provide: STAFF_POOL, useValue: deps.staffPool },
         { provide: STAFF_VERIFIER, useValue: deps.staffVerifier },
-        { provide: CREDENTIAL_VAULT, useValue: deps.vault ?? vaultFromConfig(deps.config) },
+        { provide: CREDENTIAL_VAULT, useValue: new ProtectedVault(deps.vault ?? vaultFromConfig(deps.config), keyring) },
+        { provide: KEY_SERVICE, useValue: keyService },
+        { provide: TENANT_KEYRING, useValue: keyring },
+        KeyServiceHealth,
+        { provide: CONTROL_EVIDENCE_POOL, useValue: deps.controlEvidencePool ?? null },
+        { provide: CONTROL_EVIDENCE_SETTINGS, useValue: { artefactsDir: deps.config.CONTROL_EVIDENCE_ARTEFACTS_DIR ?? null } },
+        ControlEvidenceRunner,
         { provide: CONNECTORS, useValue: deps.connectors ?? connectorsFromEnv(process.env, deps.config.NODE_ENV === 'production') },
         { provide: WORKER_POOL, useValue: deps.workerPool ?? null },
-        { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config) },
+        { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config, keyringCodec(keyring)) },
         { provide: EVIDENCE_SETTINGS, useValue: { maxBytes: deps.config.EVIDENCE_MAX_BYTES, exportMaxBytes: deps.config.EVIDENCE_EXPORT_MAX_BYTES } },
         { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : aiResolverFromConfig(deps.config, process.env, deps.logger) },
         // Public media for speech and image text extraction (M21): fetched under the collectors' egress rules, only where the deployment allows hosts.
@@ -268,6 +288,13 @@ function collectorSettings(c: AppConfig) {
 /** E-mail only where the deployment configured a provider, on a process with the workers' login (which sends and records it). */
 function emailFromConfig(c: AppConfig): EmailAdapter | null {
   return c.NOTIFICATION_EMAIL_PROVIDER === 'flyttmail' ? flyttmailFromConfig(c) : null;
+}
+
+/** The key service KEY_SERVICE names; none by default (customer-managed keys then cannot be enabled). */
+function keyServiceFromConfig(c: AppConfig): KeyService | null {
+  if (c.KEY_SERVICE === 'vault_transit') return new VaultTransitKeyService(c.KEY_SERVICE_ADDR!, c.KEY_SERVICE_TOKEN!, c.KEY_SERVICE_TRANSIT_MOUNT!);
+  if (c.KEY_SERVICE === 'simulator') return new SimulatorKeyService();
+  return null;
 }
 
 function vaultFromConfig(c: AppConfig): CredentialVault {

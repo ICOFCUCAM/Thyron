@@ -3,6 +3,7 @@ import {
   EvidenceIntegrityError, EvidenceStoreError, parseRef, refOf, sha256,
   type EvidenceStore, type ObjectState, type PutOptions, type StoredObject, type StorePurpose,
 } from './evidence-store';
+import { plainCodec, type ObjectCodec } from '../keys/keyring';
 
 export interface S3EvidenceSettings {
   bucket: string;
@@ -49,15 +50,16 @@ const nameOf = (e: unknown) => (e as { name?: string })?.name;
 export class S3EvidenceStore implements EvidenceStore {
   readonly backend = 's3' as const;
 
-  constructor(private readonly s3: S3Client, private readonly s: S3EvidenceSettings, private readonly now: () => Date = () => new Date()) {}
+  constructor(private readonly s3: S3Client, private readonly s: S3EvidenceSettings, private readonly now: () => Date = () => new Date(),
+              private readonly codec: ObjectCodec = plainCodec) {}
 
-  static create(s: S3EvidenceSettings, extra: Partial<S3ClientConfig> = {}): S3EvidenceStore {
+  static create(s: S3EvidenceSettings, extra: Partial<S3ClientConfig> = {}, codec: ObjectCodec = plainCodec): S3EvidenceStore {
     const client = new S3Client({
       region: s.region, endpoint: s.endpoint, forcePathStyle: s.forcePathStyle,
       // We send the SHA-256 ourselves and re-hash every read; no other checksum is added to requests or expected in responses.
       requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED', ...extra,
     });
-    return new S3EvidenceStore(client, s);
+    return new S3EvidenceStore(client, s, undefined, codec);
   }
 
   private key(tenantId: string, ref: string): string | null {
@@ -91,14 +93,15 @@ export class S3EvidenceStore implements EvidenceStore {
   async get(tenantId: string, ref: string, opts: { versionId?: string | null } = {}): Promise<Buffer | null> {
     const key = this.key(tenantId, ref);
     if (!key) return null;
-    let bytes: Buffer;
+    let stored: Buffer;
     try {
       const o = await this.s3.send(new GetObjectCommand({ Bucket: this.s.bucket, Key: key, VersionId: opts.versionId ?? undefined }));
-      bytes = Buffer.from(await o.Body!.transformToByteArray());
+      stored = Buffer.from(await o.Body!.transformToByteArray());
     } catch (e) {
       if (statusOf(e) === 404 || nameOf(e) === 'NoSuchKey' || nameOf(e) === 'NoSuchVersion' || nameOf(e) === 'NotFound') return null;
       throw e;
     }
+    const bytes = await this.codec.decode(tenantId, key.slice(37), stored);
     const seen = sha256(bytes);
     if (seen !== key.slice(37)) throw new EvidenceIntegrityError(ref, seen);
     return bytes;
@@ -115,15 +118,18 @@ export class S3EvidenceStore implements EvidenceStore {
     const days = this.s.retentionDays[purpose];
     if (days === undefined) throw new EvidenceStoreError(`no retention is configured for ${purpose} objects`);
     const retainUntil = new Date(this.now().getTime() + days * DAY);
+    // What is written: the plain bytes, or the bytes sealed with the customer's own key (M22). The store checks the written bytes' SHA-256.
+    const body = await this.codec.encode(tenantId, hash, bytes);
+    const bodyHash = body === bytes ? hash : sha256(body);
     let versionId: string | undefined;
     try {
       const out = await this.s3.send(new PutObjectCommand({
-        Bucket: this.s.bucket, Key: key, Body: bytes, ContentLength: bytes.length, ContentType: 'application/octet-stream',
-        ChecksumSHA256: b64(hash), IfNoneMatch: '*',
+        Bucket: this.s.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream',
+        ChecksumSHA256: b64(bodyHash), IfNoneMatch: '*',
         ObjectLockMode: 'COMPLIANCE', ObjectLockRetainUntilDate: retainUntil, ObjectLockLegalHoldStatus: opts.legalHold ? 'ON' : undefined,
         ServerSideEncryption: this.s.kmsKeyId ? 'aws:kms' : undefined, SSEKMSKeyId: this.s.kmsKeyId,
       }));
-      if (out.ChecksumSHA256 && out.ChecksumSHA256 !== b64(hash)) throw new EvidenceStoreError('the store recorded a different checksum for the evidence object');
+      if (out.ChecksumSHA256 && out.ChecksumSHA256 !== b64(bodyHash)) throw new EvidenceStoreError('the store recorded a different checksum for the evidence object');
       versionId = out.VersionId;
     } catch (e) {
       // Written meanwhile by another request: the same bytes, so the same object.
@@ -139,23 +145,23 @@ export class S3EvidenceStore implements EvidenceStore {
     if (!after) throw new EvidenceStoreError('the evidence object is not readable after it was written');
     const { state: stored, checksum } = after;
     if (checksum !== null) {
-      if (checksum !== b64(hash)) throw new EvidenceStoreError('the stored evidence object does not match its SHA-256');
+      if (checksum !== b64(bodyHash)) throw new EvidenceStoreError('the stored evidence object does not match its SHA-256');
     } else {
       // The store keeps no checksum: read the bytes back.
       await this.get(tenantId, ref, { versionId });
     }
-    if (stored.size !== bytes.length) throw new EvidenceStoreError('the stored evidence object has the wrong size');
+    if (stored.size !== body.length) throw new EvidenceStoreError('the stored evidence object has the wrong size');
     if (stored.retentionMode !== 'COMPLIANCE' || !stored.retainUntil || Date.parse(stored.retainUntil) < retainUntil.getTime() - 1000) {
       throw new EvidenceStoreError('the evidence object was stored without its compliance-mode retention: check the bucket\'s object lock');
     }
     if (opts.legalHold && !stored.legalHold) throw new EvidenceStoreError('the evidence object was stored without its legal hold');
-    return this.state(stored);
+    return { ...this.state(stored), size: bytes.length };
   }
 
   /** An object already stored under this hash: its bytes must still match. */
   private async existing(tenantId: string, ref: string, s: ObjectState): Promise<StoredObject> {
-    await this.get(tenantId, ref, { versionId: s.versionId });
-    return this.state(s);
+    const plain = await this.get(tenantId, ref, { versionId: s.versionId });
+    return { ...this.state(s), size: plain?.length ?? s.size };
   }
 
   private state(s: ObjectState): StoredObject {

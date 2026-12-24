@@ -1,0 +1,84 @@
+{
+  "deployment": null,
+  "edition": "a7df4a4d7a359441",
+  "files": {
+    "diagrams/air-gapped.svg": "75af2b2b8ef3a589b9ba39f3edddcd7ba43f3322fc5d2ab51771f89419b019d6",
+    "diagrams/data-flows.svg": "4337ccd7a4d324b1f863f8253ca6181b40237cc3c3679466fb7119398bb1fba9",
+    "diagrams/dedicated.svg": "4689cb5d2edf32477492ccc958abdf3d61964097d13125cfbe38a9fdc24d8e3a",
+    "diagrams/shared-regional.svg": "8e93ec6f5da3bf4e3bb1ad63d50cc238e05af1167d289fc292caa713cf9f0303",
+    "diagrams/sovereign-national.svg": "6386c5678aef3b1f8660e2a839bfe350b86fc31feed13074eac79395d9bf6c8a",
+    "security-and-privacy-pack.html": "69d31a02a24fe4f4c2af2094bcbe5a75d389a9596863740e31bde9cd2ee5ad5a",
+    "security-and-privacy-pack.md": "3740741a69df3a8332eb69a8aa716426243fb65eb01d7d5d24826e6cccee7bd1"
+  },
+  "format": "thyron.security-pack/1",
+  "pdf": {
+    "file": "security-and-privacy-pack.pdf",
+    "from": "security-and-privacy-pack.html",
+    "how": "node tools/assurance/render_pack_pdf.mjs; not byte-reproducible (the PDF carries its print date), so check compares the HTML it is printed from"
+  },
+  "sources": {
+    "apps/client-portal/src/messages/en.json": {
+      "key protection wording": "e53fad5d75b2c1cb0f6da14e57894ccdc9f73e628772d0c599bdc10077cbd2c6"
+    },
+    "database/migrations/0061_control_evidence.sql": {
+      "control catalogue": "807e46af2b492b0cbbd8544f8f554a95a5299d1ff5714c629d1f9e754598f5d3",
+      "control mechanisms": "7e4a37b9ff0e79a3b5db1096db9ad0a6be37de144b5fd240d8a8f1f3b19abe3d"
+    },
+    "docs/brand/logo/thyron-lockup-on-dark.svg": {
+      "logo": "37922c31c071ebddaebc31159fa0e223019ce02b67282dfc45bbd6ce9676c06c"
+    },
+    "docs/brand/palette.json": {
+      "palette": "61fcda6cdfbac8ecfefbc2bb613937935d9cb7e1da6af52577c0ecfe9b2af0be"
+    },
+    "docs/spec/20-non-functional-requirements.md": {
+      "security NFRs": "ff6b686fb32d941355dd8abf96d74f0457c24889c188a8860af3ed8c0791a2e7"
+    },
+    "infra/README.md": {
+      "location kinds": "f480c511f4b2d5dc0d6e5b4353a58e00958a929f3f7621a342827f8f218bc949",
+      "technical modes": "9cf9a6238c3e5862eb78a96fb32ec9f76c2880206217305d0c056680b4773af5"
+    },
+    "infra/k8s/components/self-hosted-inference": {
+      "exists": "yes"
+    },
+    "infra/k8s/overlays/dedicated-cloud": {
+      "exists": "yes"
+    },
+    "infra/k8s/overlays/hybrid-plane-b": {
+      "exists": "yes"
+    },
+    "infra/k8s/overlays/on-premises": {
+      "exists": "yes"
+    },
+    "infra/k8s/overlays/private": {
+      "exists": "yes"
+    },
+    "infra/k8s/overlays/shared-cloud-prod": {
+      "exists": "yes"
+    },
+    "infra/monitoring/rules": {
+      "security and continuity alerts": "fe7d4359ce5c70695607659ba3b666872bdfe5b6bf1400e449d638f1c4a870ea"
+    },
+    "infra/terraform/deployments/dedicated_cloud": {
+      "exists": "yes"
+    },
+    "infra/terraform/deployments/hybrid": {
+      "exists": "yes"
+    },
+    "infra/terraform/deployments/private": {
+      "exists": "yes"
+    },
+    "infra/terraform/deployments/shared_cloud": {
+      "exists": "yes"
+    },
+    "infra/terraform/national_data_plane": {
+      "exists": "yes"
+    },
+    "services/core-api/src/keys/keys.controller.ts": {
+      "key protection scope": "555528fb5b32a9dd8514a4dad32559708eaf4ae0e866519938994c1bd0be2a07"
+    },
+    "tools/sovereign-install/sovereign_install.py": {
+      "exists": "yes"
+    }
+  },
+  "statement": "Describes how THYRON is built and run. Not a certification; evidence is evidence for a control."
+}

@@ -197,3 +197,47 @@ Record:
 Audit records must be tamper-evident, access-controlled and retained according to applicable policies. F's initial `compliance.audit_events` table carries actor, action, resource, correlation ID and event data; tamper evidence is implemented: each tenant's audit records form a hash chain (migration 0007), verified by the database tests and by the restore check ([ADR-0035](adr/0035-hybrid-infrastructure-and-sovereign-delivery.md)), meeting F's note that "complete audit controls" are needed before deployment.
 
 Administrative access to customer data must be controlled, logged and restricted to authorised purposes (source E, §10.4).
+
+---
+
+## 8. Customer-managed keys, control evidence and vulnerability disclosure (M22 B)
+
+### 8.1 Switches (D-45: every feature off by default)
+
+| Switch | Where | Effect |
+|---|---|---|
+| `customer_managed_keys` | National environment configuration (`configuration.feature_switches.customer_managed_keys`) | A tenant in the environment may ask to use its own key |
+| Per-tenant enable | Compliance → Your own key (client portal); two people | The tenant's data key is created and wrapped by the customer's key |
+| `KEY_SERVICE` (`vault_transit`, `simulator`; unset = none), `KEY_SERVICE_ADDR`, `KEY_SERVICE_TOKEN`, `KEY_SERVICE_TRANSIT_MOUNT`, `KEY_CACHE_TTL_SECONDS`, `KEY_SERVICE_HEALTH_INTERVAL_MS` | core-api deployment configuration | Which key service holds customers' keys; production refuses the simulator |
+| `CONTROL_EVIDENCE_DATABASE_URL`, `CONTROL_EVIDENCE_ARTEFACTS_DIR`, `CONTROL_EVIDENCE_INTERVAL_MS` | core-api, control plane only | Scheduled control evidence collection |
+| `THYRON_WEB_DEPLOYMENT` (`production`, `development`; unset = development), `THYRON_WEB_SECURITY_CONTACT`, `THYRON_WEB_ASSURANCE_SUMMARIES` | Website build | security.txt (production needs a contact, development publishes none); approved engagement summaries |
+
+### 8.2 Customer-managed keys (review item 204)
+
+- [x] Envelope encryption: a data key per tenant (AES-256-GCM, sealed format `THYK`, bound to tenant, purpose and key version) wraps evidence objects, media files, collected content, data export files and connection secrets (`services/core-api/src/keys`, migration 0060). Object names stay the SHA-256 of the plaintext, so integrity checks need no key.
+- [x] The key-encryption key sits in a key service behind an interface: Vault Transit first, a simulator for tests; no cloud vendor's service is a default.
+- [x] Rotation re-wraps the data key with the new key version; no data is re-encrypted.
+- [x] Revocation deletes the key in the customer's key service: protected stores answer 423 and nothing new is written unprotected. Reversible only by restoring the key from the customer's backup; THYRON verifies the restored key unwraps the data key before the tenant is active again.
+- [x] Two-person approval (requester cannot approve; 24-hour expiry), typed confirmation of the key name for revoke and restore, every step audited (`keys.operation.requested`, `approved`, `refused`, `self_approval_refused`, `confirmation_mismatch`, `expired`, `cancelled`, `completed`, `failed`).
+- [x] Proven: with the key revoked, a THYRON staff keyring cannot open a protected object (unit and integration tests); database test 49.
+- [x] The portal and this specification say exactly what becomes unreadable (the five stores above) and what stays readable: identifiers and timestamps, hashes and sizes, statuses and workflow, the audit chain, commercial records, people and roles, and text kept in database tables (content drafts, case notes, AI knowledge documents), which is encrypted at rest by THYRON's keys. Protecting database text with the customer's key would remove in-database search; that is an open owner decision.
+- [x] THY-MON-62 when the key service does not answer (runbook `key-service-unreachable.md`).
+
+### 8.3 Automatic control evidence (review items 206, 207)
+
+- [x] A catalogue of ISO/IEC 27001:2022 Annex A controls and SOC 2 criteria, each mapped to a real mechanism (migration 0061; checked against `docs/certification` by `tools/assurance/check_mappings.py`).
+- [x] Scheduled collectors from database records and release artefacts; each item timestamped, hashed and chained (`global.control_evidence`, `verify_control_evidence`).
+- [x] Staff console: Control evidence (status per mechanism and control, chain status, access reviews, training records); auditor export (zip with `INDEX.md`, `index.json`, each item as hashed, `VERIFY.txt`, `SHA256SUMS`). Wording is "evidence for", never "certified".
+- [x] THY-MON-63 when evidence is stale (runbook `control-evidence-stale.md`).
+
+### 8.4 Vulnerability disclosure (review item 208)
+
+- [x] Policy page on the website (Trust centre → Vulnerability disclosure) in English, French and Arabic; draft until counsel and the owner approve it.
+- [x] `security.txt` generated from deployment configuration with a `Policy:` line; a production build fails without a contact; development publishes none; no contact is invented.
+- [x] Staff console intake with triage statuses (received, triaging, confirmed, fixed, disclosed, closed, not applicable, duplicate), allowed transitions, notes and audit.
+- [x] Penetration test, bug bounty and assessment records with a public summary that a second super administrator approves; the website shows nothing until one is approved. No engagement and no bug bounty exist today.
+
+### 8.5 Procurement pack (review item 209)
+
+- [x] `tools/assurance/security_pack.py` builds `docs/security-pack` (Markdown, HTML, PDF on the M20 brand, SVG diagrams) from the specifications and configuration, with four reference architectures (shared regional, dedicated, sovereign national, air-gapped); `check` proves it reproducible. Sub-processors only as a deployment configures them.
+

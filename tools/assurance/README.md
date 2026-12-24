@@ -50,3 +50,38 @@ provided by people (see `FOR-PEOPLE.md`).
 ```sh
 python3 -I tools/assurance/test_assurance.py
 ```
+
+## Security and privacy pack (M22)
+
+```sh
+python3 -I tools/assurance/security_pack.py build [--out DIR] [--deployment deployment.json]
+python3 -I tools/assurance/security_pack.py check [--pack DIR] [--deployment deployment.json]
+node tools/assurance/render_pack_pdf.mjs [DIR]
+python3 -I tools/assurance/test_security_pack.py
+```
+
+Writes the procurement pack ([`docs/security-pack`](../../docs/security-pack/security-and-privacy-pack.md)):
+architecture, data flows, sub-processors as configured, encryption and
+customer-managed keys (what a revoked key makes unreadable, what stays
+readable), access control, residency, incident response and vulnerability
+disclosure, business continuity, AI controls, the control evidence catalogue,
+and four reference architectures (shared regional, dedicated, sovereign
+national, air-gapped) with SVG diagrams, as Markdown and as HTML on the M20
+brand. Every table is read from its source (infra/README.md, migration 0061,
+the key protection lists of core-api and their customer wording, the alert
+rules, specification 20), and each overlay and stack a reference architecture
+names must exist. `MANIFEST.json` (`thyron.security-pack/1`) holds the SHA-256
+of every file and of every fragment read. The build is byte-reproducible:
+`check` builds again and fails when the committed pack differs.
+
+`--deployment` takes a `thyron.security-pack-deployment/1` file (`name`,
+`model` one of shared_regional, dedicated, sovereign_national, air_gapped,
+`subprocessors` [{name, purpose, locations?, data?}], `security_contact`
+mailto: or https:). Without one, the general edition names no sub-processor
+and no contact. The pack never claims a certification, names no customer and
+gives no figure that is not in the repository.
+
+The PDF is printed from the HTML with Playwright's Chromium and the IBM Plex
+fonts of `@fontsource`; it carries its print date, so `check` compares the
+HTML it is printed from, not the PDF.
+

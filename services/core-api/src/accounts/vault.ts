@@ -6,9 +6,12 @@ import { ApiProblem } from '../http/problem';
  * `vault://` references. Secrets never leave the server, never reach a log
  * and are never given to an AI prompt.
  */
+/** The customer the secret belongs to, where there is one: with a customer-managed key (M22) it is sealed with that customer's key. */
+export interface VaultPutOptions { tenantId?: string }
+
 export interface CredentialVault {
   /** Stores a secret at `path` (lower-case letters, digits, `/`, `_`, `-`) and returns its `vault://` reference. */
-  put(path: string, secret: Record<string, string>): Promise<string>;
+  put(path: string, secret: Record<string, string>, opts?: VaultPutOptions): Promise<string>;
   /** The secret, or null if it was destroyed or never existed. */
   get(reference: string): Promise<Record<string, string> | null>;
   /** Destroys every version of the secret. Idempotent. */
@@ -35,7 +38,7 @@ const vaultUnavailable = () => new ApiProblem(503, 'accounts.vault_unavailable',
 /** For tests and local development only: start-up refuses it in production. */
 export class MemoryVault implements CredentialVault {
   private readonly store = new Map<string, Record<string, string>>();
-  async put(path: string, secret: Record<string, string>) {
+  async put(path: string, secret: Record<string, string>, _opts?: VaultPutOptions) {
     const ref = vaultReference(path);
     this.store.set(ref, { ...secret });
     return ref;
@@ -51,6 +54,8 @@ export class MemoryVault implements CredentialVault {
   }
   /** Test helper: how many secrets are held. */
   size() { return this.store.size; }
+  /** Test helper: the secret exactly as stored (sealed where the customer uses its own key). */
+  raw(reference: string) { return this.store.get(reference); }
 }
 
 /**
@@ -78,7 +83,7 @@ export class KvVault implements CredentialVault {
     }
   }
 
-  async put(path: string, secret: Record<string, string>) {
+  async put(path: string, secret: Record<string, string>, _opts?: VaultPutOptions) {
     const ref = vaultReference(path);
     const r = await this.call('POST', this.url('data', path), { data: secret });
     if (!r.ok) throw vaultUnavailable();
