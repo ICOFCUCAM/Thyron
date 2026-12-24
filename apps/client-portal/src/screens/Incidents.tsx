@@ -1,10 +1,11 @@
 import { Badge, Button, Form, Select, StatusTag, Table, TextArea, TextField, useCursorPagination, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
 import { isApiError } from '@thyron/web-core';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AccessNotice, AppLink, DataCard, Facts, Id, Loading, Page, ProblemNotice, useLabel } from '../app/components.js';
 import { useSession } from '../app/session.js';
 import { collect, useQuery } from '../lib/async.js';
+import { filterFrom } from '../lib/list.js';
 import type { Incident } from '../lib/types.js';
 import { INCIDENT_ACTION_TYPES, INCIDENT_CATEGORIES, INCIDENT_STATUSES, SEVERITIES } from '../lib/vocabulary.js';
 import { NotFoundScreenBody } from './NotFound.js';
@@ -29,8 +30,9 @@ export function IncidentsScreen() {
   const { t } = useI18n();
   const label = useLabel();
   const { api, can, access } = useSession();
-  const [status, setStatus] = useState<IncidentStatus | ''>('');
-  const [severity, setSeverity] = useState<Severity | ''>('');
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState<IncidentStatus | ''>(() => filterFrom(params, 'status', INCIDENT_STATUSES, ''));
+  const [severity, setSeverity] = useState<Severity | ''>(() => filterFrom(params, 'severity', SEVERITIES, ''));
   const [declaring, setDeclaring] = useState(false);
   const list = useCursorPagination((cursor) => api.page('/intelligence/incidents', { query: { limit: 20, ...(cursor ? { cursor } : {}), ...(status ? { status } : {}), ...(severity ? { severity } : {}) } }), [status, severity]);
   if (!can('listIncidents')) return <Page title={t('app.incidents.title')}><AccessNotice access={access('listIncidents')} /></Page>;

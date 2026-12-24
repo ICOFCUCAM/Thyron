@@ -1,0 +1,191 @@
+/*
+ * THYRON chart layer (M20). Every colour comes from a theme property:
+ * --thy-chart-1..8 (the categorical palettes of docs/brand/palette.json, light
+ * and dark, defined by the theme) and the semantic --thy-* tokens, which are
+ * the fallbacks until the theme defines the chart properties.
+ * --thy-chart-sequential (default: --thy-chart-1) is the one hue of
+ * magnitude scales (heatmap, choropleth). Status tones are reserved for
+ * status series and always come with a word.
+ * Geometry is drawn with SVG attributes; nothing here needs an inline style.
+ */
+
+.thy-chart-c1 { --thy-series: var(--thy-chart-1, var(--thy-color-accent)); }
+.thy-chart-c2 { --thy-series: var(--thy-chart-2, var(--thy-tone-warning-fg)); }
+.thy-chart-c3 { --thy-series: var(--thy-chart-3, var(--thy-color-danger)); }
+.thy-chart-c4 { --thy-series: var(--thy-chart-4, var(--thy-tone-success-fg)); }
+.thy-chart-c5 { --thy-series: var(--thy-chart-5, var(--thy-tone-info-fg)); }
+.thy-chart-c6 { --thy-series: var(--thy-chart-6, var(--thy-color-link)); }
+.thy-chart-c7 { --thy-series: var(--thy-chart-7, var(--thy-color-text-muted)); }
+.thy-chart-c8 { --thy-series: var(--thy-chart-8, var(--thy-color-text)); }
+.thy-chart-tone-success { --thy-series: var(--thy-tone-success-fg); }
+.thy-chart-tone-warning { --thy-series: var(--thy-tone-warning-fg); }
+.thy-chart-tone-danger { --thy-series: var(--thy-tone-danger-fg); }
+.thy-chart-tone-info { --thy-series: var(--thy-chart-1, var(--thy-tone-info-fg)); }
+.thy-chart-tone-neutral { --thy-series: var(--thy-color-text-muted); }
+
+/* Frame */
+.thy-chart { min-inline-size: 0; }
+.thy-chart__description { margin: 0 0 var(--thy-space-3); color: var(--thy-color-text-muted); }
+.thy-chart__plot { position: relative; }
+.thy-chart__measure { inline-size: 100%; min-inline-size: 0; overflow: hidden; }
+.thy-chart__svg { display: block; max-inline-size: 100%; overflow: visible; font-family: var(--thy-font-family); }
+.thy-chart__svg:focus-visible { outline: var(--thy-focus-width) solid var(--thy-color-focus); outline-offset: var(--thy-focus-offset); border-radius: var(--thy-radius-1); }
+.thy-chart__svg[data-clickable="true"] { cursor: pointer; }
+.thy-chart__loading { display: grid; gap: var(--thy-space-2); }
+.thy-chart__error { padding: var(--thy-space-3); border-inline-start: 4px solid var(--thy-color-danger); background: var(--thy-tone-danger-bg); color: var(--thy-tone-danger-fg); border-radius: var(--thy-radius-1); }
+.thy-chart__error p { margin: 0 0 var(--thy-space-2); }
+.thy-chart__error-title { font-weight: var(--thy-font-weight-strong); }
+.thy-chart__readout { display: flex; flex-wrap: wrap; gap: var(--thy-space-1) var(--thy-space-3); align-items: baseline; min-block-size: 1.5em; margin: var(--thy-space-2) 0 0; font-size: var(--thy-font-size-1); color: var(--thy-color-text); font-variant-numeric: tabular-nums; }
+.thy-chart__readout-item { color: var(--thy-color-text-muted); }
+.thy-chart__readout-item--active { color: var(--thy-color-text); font-weight: var(--thy-font-weight-strong); }
+.thy-chart__hint { color: var(--thy-color-text-muted); }
+.thy-chart__muted { color: var(--thy-color-text-muted); font-size: var(--thy-font-size-1); }
+.thy-chart__table { margin-block-start: var(--thy-space-3); }
+
+/* Legend */
+.thy-chart__legend { display: flex; flex-wrap: wrap; gap: var(--thy-space-2) var(--thy-space-4); margin: var(--thy-space-2) 0 0; padding: 0; list-style: none; font-size: var(--thy-font-size-1); color: var(--thy-color-text); }
+.thy-chart__legend-item { display: inline-flex; align-items: center; gap: var(--thy-space-2); }
+.thy-chart__legend-item--active { font-weight: var(--thy-font-weight-strong); }
+.thy-chart__swatch { flex: none; overflow: visible; }
+
+/* Marks: thin lines, 4 px rounded data ends, a surface gap between fills */
+.thy-chart__line { fill: none; stroke: var(--thy-series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.thy-chart-dash-1 { stroke-dasharray: 7 4; }
+.thy-chart-dash-2 { stroke-dasharray: 2 4; }
+.thy-chart-dash-3 { stroke-dasharray: 10 4 2 4; }
+.thy-chart__area { fill: var(--thy-series); fill-opacity: 0.22; stroke: none; }
+.thy-chart__block, .thy-chart__bar { fill: var(--thy-series); }
+.thy-chart__bar { stroke: var(--thy-color-surface-raised); stroke-width: 2; paint-order: stroke; transition: opacity var(--thy-motion-duration) var(--thy-motion-easing); }
+.thy-chart__bar--active { stroke: var(--thy-color-text); stroke-width: 2; }
+.thy-chart__texture { stroke: none; pointer-events: none; }
+.thy-chart__hatch { stroke: var(--thy-color-surface-raised); stroke-width: 2; stroke-opacity: 0.75; }
+.thy-chart__dim { opacity: 0.45; }
+.thy-chart__band { fill: var(--thy-color-surface); }
+.thy-chart__dot { fill: var(--thy-series); stroke: var(--thy-color-surface-raised); stroke-width: 2; }
+.thy-chart__dot--active { stroke: var(--thy-color-text); }
+.thy-chart__grid { stroke: var(--thy-color-border-subtle); stroke-width: 1; }
+.thy-chart__grid--zero { stroke: var(--thy-color-border); }
+.thy-chart__axis-text { fill: var(--thy-color-text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.thy-chart__axis-text--strong { fill: var(--thy-color-text); }
+.thy-chart__direct-label { fill: var(--thy-color-text); font-size: 12px; font-weight: var(--thy-font-weight-strong); }
+.thy-chart__bar-label { fill: var(--thy-color-text); font-size: 11px; font-weight: var(--thy-font-weight-strong); stroke: var(--thy-color-surface-raised); stroke-width: 3; paint-order: stroke; font-variant-numeric: tabular-nums; pointer-events: none; }
+.thy-chart__cursor line { stroke: var(--thy-color-border); stroke-width: 1; }
+.thy-chart__annotation line { stroke: var(--thy-chart-2, var(--thy-color-text-muted)); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.thy-chart__annotation text { fill: var(--thy-color-text); font-size: 12px; }
+
+/* KPI tiles */
+.thy-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--thy-space-4); margin: 0 0 var(--thy-space-5); padding: 0; list-style: none; }
+.thy-kpi { display: flex; flex-direction: column; gap: var(--thy-space-2); padding: var(--thy-space-4) var(--thy-space-5); background: var(--thy-color-surface-raised); border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-2); min-inline-size: 0; }
+.thy-kpi__label { margin: 0; color: var(--thy-color-text-muted); font-size: var(--thy-font-size-2); }
+.thy-kpi__value { margin: 0; font-size: var(--thy-font-size-5); font-weight: var(--thy-font-weight-strong); line-height: var(--thy-line-height-tight); font-variant-numeric: tabular-nums; }
+.thy-kpi__foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--thy-space-2) var(--thy-space-3); margin-block-start: auto; }
+.thy-kpi__text { flex: 1 1 9rem; min-inline-size: 0; }
+.thy-kpi__text p { margin: 0; }
+.thy-kpi__detail, .thy-kpi__delta { font-size: var(--thy-font-size-1); color: var(--thy-color-text-muted); }
+.thy-kpi__detail--error { color: var(--thy-color-error-text); }
+.thy-kpi__delta--good { color: var(--thy-tone-success-fg); }
+.thy-kpi__delta--bad { color: var(--thy-tone-danger-fg); }
+.thy-kpi__arrow { font-size: 0.75em; }
+.thy-kpi__action { font-size: var(--thy-font-size-1); }
+.thy-sparkline { flex: none; overflow: visible; }
+
+/* Donut and meters */
+.thy-donut { display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-5); }
+.thy-donut__svg { flex: none; }
+.thy-donut__total { fill: var(--thy-color-text); font-size: 26px; font-weight: var(--thy-font-weight-strong); font-variant-numeric: tabular-nums; }
+.thy-donut__total-label { fill: var(--thy-color-text-muted); font-size: 12px; }
+.thy-donut__labels { display: grid; gap: var(--thy-space-2); margin: 0; padding: 0; list-style: none; font-size: var(--thy-font-size-2); }
+.thy-donut__value { font-weight: var(--thy-font-weight-strong); font-variant-numeric: tabular-nums; }
+.thy-meters { display: grid; gap: var(--thy-space-4); margin: 0; padding: 0; list-style: none; }
+.thy-meter__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--thy-space-2); margin-block-end: var(--thy-space-1); font-size: var(--thy-font-size-2); }
+.thy-meter__label { font-weight: var(--thy-font-weight-strong); }
+.thy-meter__value { color: var(--thy-color-text-muted); font-variant-numeric: tabular-nums; }
+.thy-meter__svg { display: block; inline-size: 100%; block-size: 0.5rem; }
+[dir="rtl"] .thy-meter__svg { transform: scaleX(-1); }
+.thy-meter__rail { fill: var(--thy-color-surface); stroke: var(--thy-color-border-subtle); stroke-width: 0.5; }
+.thy-meter__fill { fill: var(--thy-chart-1, var(--thy-color-accent)); }
+.thy-meter--alert .thy-meter__fill { fill: var(--thy-tone-warning-fg); }
+.thy-meter--reached .thy-meter__fill { fill: var(--thy-tone-danger-fg); }
+.thy-meter__threshold { stroke: var(--thy-color-text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.thy-meter__state { margin: var(--thy-space-1) 0 0; font-size: var(--thy-font-size-1); color: var(--thy-tone-warning-fg); }
+.thy-meter--reached .thy-meter__state { color: var(--thy-tone-danger-fg); }
+
+/* Heatmap and choropleth: one hue, light to dark */
+.thy-heatmap__cell { stroke: none; }
+.thy-heatmap__none { fill: var(--thy-color-surface); }
+.thy-heatmap__q0 { fill: var(--thy-color-surface); }
+.thy-heatmap__q1 { fill: color-mix(in oklab, var(--thy-chart-sequential, var(--thy-chart-1, var(--thy-color-accent))) 18%, var(--thy-color-surface-raised)); }
+.thy-heatmap__q2 { fill: color-mix(in oklab, var(--thy-chart-sequential, var(--thy-chart-1, var(--thy-color-accent))) 36%, var(--thy-color-surface-raised)); }
+.thy-heatmap__q3 { fill: color-mix(in oklab, var(--thy-chart-sequential, var(--thy-chart-1, var(--thy-color-accent))) 56%, var(--thy-color-surface-raised)); }
+.thy-heatmap__q4 { fill: color-mix(in oklab, var(--thy-chart-sequential, var(--thy-chart-1, var(--thy-color-accent))) 78%, var(--thy-color-surface-raised)); }
+.thy-heatmap__q5 { fill: var(--thy-chart-sequential, var(--thy-chart-1, var(--thy-color-accent))); }
+.thy-heatmap__cell--active { stroke: var(--thy-color-text); stroke-width: 2; }
+.thy-heatmap__scale { display: flex; flex-wrap: wrap; align-items: center; gap: var(--thy-space-1); margin-block-start: var(--thy-space-2); font-size: var(--thy-font-size-1); color: var(--thy-color-text-muted); }
+
+/* Map */
+.thy-map__sea { fill: var(--thy-color-surface-raised); }
+.thy-map__region { stroke: var(--thy-color-border-subtle); }
+.thy-map__region:not([class*="thy-heatmap__q"]) { fill: var(--thy-color-surface); }
+.thy-map__region--data { stroke: var(--thy-color-border); }
+.thy-map__region--active { stroke: var(--thy-color-text); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.thy-map__point path { fill: var(--thy-series); stroke: var(--thy-color-surface-raised); stroke-width: 2; }
+.thy-map__point--active path { stroke: var(--thy-color-text); }
+.thy-map__count { fill: var(--thy-color-surface-raised); font-size: 10px; font-weight: var(--thy-font-weight-strong); }
+.thy-map__legend { display: grid; gap: var(--thy-space-1); }
+.thy-map__source { font-size: var(--thy-font-size-0); }
+
+/* Timeline */
+.thy-timeline { margin: 0; padding: 0; list-style: none; container-type: inline-size; }
+.thy-timeline__item { display: grid; grid-template-columns: auto 1fr auto; gap: var(--thy-space-3); padding-block: var(--thy-space-3); border-block-end: 1px solid var(--thy-color-border-subtle); position: relative; }
+.thy-timeline__item:last-child { border-block-end: 0; }
+.thy-timeline__marker { display: inline-grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: var(--thy-radius-pill); color: var(--thy-series); background: var(--thy-color-surface); border: 2px solid var(--thy-series); }
+.thy-timeline__marker svg { inline-size: 1rem; block-size: 1rem; }
+.thy-timeline__dot { inline-size: 0.5rem; block-size: 0.5rem; border-radius: var(--thy-radius-pill); background: var(--thy-series); }
+.thy-timeline__item--success { --thy-series: var(--thy-tone-success-fg); }
+.thy-timeline__item--warning { --thy-series: var(--thy-tone-warning-fg); }
+.thy-timeline__item--danger { --thy-series: var(--thy-tone-danger-fg); }
+.thy-timeline__item--info { --thy-series: var(--thy-chart-1, var(--thy-tone-info-fg)); }
+.thy-timeline__item--neutral { --thy-series: var(--thy-color-text-muted); }
+.thy-timeline__body p { margin: 0; }
+.thy-timeline__title { font-weight: var(--thy-font-weight-strong); }
+.thy-timeline__detail, .thy-timeline__action { color: var(--thy-color-text-muted); font-size: var(--thy-font-size-1); }
+.thy-timeline__time { color: var(--thy-color-text-muted); font-family: var(--thy-font-family-mono); font-size: var(--thy-font-size-1); white-space: nowrap; }
+/* In a narrow card the time goes under the event instead of beside it. */
+@container (inline-size < 30rem) {
+  .thy-timeline__item { grid-template-columns: auto 1fr; }
+  .thy-timeline__time { grid-column: 2; white-space: normal; }
+}
+
+/* Calendar month */
+.thy-calendar { overflow-x: auto; }
+.thy-calendar__nav { display: flex; gap: var(--thy-space-1); }
+.thy-calendar__grid { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--thy-font-size-1); }
+.thy-calendar__month { text-align: start; font-weight: var(--thy-font-weight-strong); padding-block-end: var(--thy-space-2); }
+.thy-calendar__grid th { padding: var(--thy-space-1); color: var(--thy-color-text-muted); font-weight: var(--thy-font-weight-regular); text-align: start; }
+.thy-calendar__grid abbr { text-decoration: none; }
+.thy-calendar__day { vertical-align: top; block-size: 4.5rem; padding: var(--thy-space-1); border: 1px solid var(--thy-color-border-subtle); }
+.thy-calendar__day--outside { background: var(--thy-color-surface); }
+.thy-calendar__day--today { box-shadow: inset 0 0 0 2px var(--thy-color-accent); }
+.thy-calendar__date { display: block; color: var(--thy-color-text-muted); font-variant-numeric: tabular-nums; }
+.thy-calendar__day--today .thy-calendar__date { color: var(--thy-color-text); font-weight: var(--thy-font-weight-strong); }
+.thy-calendar__events { display: grid; gap: 2px; margin: var(--thy-space-1) 0 0; padding: 0; list-style: none; }
+.thy-calendar__event { padding: 1px var(--thy-space-1); border-inline-start: 3px solid var(--thy-series); background: var(--thy-color-surface); border-radius: var(--thy-radius-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thy-calendar__event--info { --thy-series: var(--thy-chart-1, var(--thy-tone-info-fg)); }
+.thy-calendar__event--success { --thy-series: var(--thy-tone-success-fg); }
+.thy-calendar__event--warning { --thy-series: var(--thy-tone-warning-fg); }
+.thy-calendar__event--danger { --thy-series: var(--thy-tone-danger-fg); }
+.thy-calendar__event--neutral { --thy-series: var(--thy-color-text-muted); }
+.thy-calendar__time { font-variant-numeric: tabular-nums; color: var(--thy-color-text-muted); }
+.thy-calendar__more { color: var(--thy-color-text-muted); }
+
+/* Forced colours: marks keep their shapes, textures and words. */
+@media (forced-colors: active) {
+  .thy-chart__line, .thy-chart__annotation line { stroke: CanvasText; }
+  .thy-chart__bar, .thy-chart__block, .thy-chart__dot, .thy-map__point path { fill: CanvasText; stroke: Canvas; }
+  .thy-chart__hatch { stroke: Canvas; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thy-chart__bar { transition: none; }
+}
+[data-motion="reduced"] .thy-chart__bar { transition: none; }

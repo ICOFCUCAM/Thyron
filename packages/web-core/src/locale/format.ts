@@ -25,6 +25,33 @@ export interface Formatters {
   list(items: readonly string[], type?: 'conjunction' | 'disjunction' | 'unit'): string;
   /** The name of a language, region or currency in the session's language. */
   displayName(code: string, type: 'language' | 'region' | 'currency'): string;
+  /**
+   * Only the chosen fields of a date ("24 Dec", "Dec 2026", "Tue", "14"), for
+   * chart axes and calendars, in the session's time zone. A calendar date
+   * (`YYYY-MM-DD`) is shown as that day, without shifting time zones.
+   */
+  dateParts(value: DateInput, fields: DateFields): string;
+  /** The calendar date (`YYYY-MM-DD`) on which an instant falls in the session's time zone (for grouping by day). */
+  dayKey(value: DateInput): string;
+  /** The hour (0–23) of an instant in the session's time zone. */
+  hourOf(value: DateInput): number;
+  /** The first day of the week in the session's language (1 = Monday … 7 = Sunday, as `Intl.Locale` week info). */
+  readonly firstDayOfWeek: number;
+}
+
+/** The date fields `dateParts` may show. */
+export type DateFields = Pick<Intl.DateTimeFormatOptions, 'weekday' | 'year' | 'month' | 'day' | 'hour' | 'minute'>;
+
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Week info of a language, where the runtime has it (ISO 8601's Monday otherwise, which is no country's default). */
+function firstDayOf(language: string): number {
+  try {
+    const l = new Intl.Locale(language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+    const info = l.getWeekInfo?.() ?? l.weekInfo;
+    if (info && info.firstDay >= 1 && info.firstDay <= 7) return info.firstDay;
+  } catch { /* an unknown tag: fall through */ }
+  return 1;
 }
 
 function toDate(v: DateInput): Date {
@@ -93,6 +120,26 @@ export function createFormatters(ctx: Pick<LocaleContext, 'language' | 'timeZone
     },
     list: (items, type = 'conjunction') => cached(`lf:${type}`, () => new Intl.ListFormat(language, { type, style: 'long' })).format(items),
     displayName: (code, type) => cached(`dn:${type}`, () => new Intl.DisplayNames(language, { type, fallback: 'code' })).of(code) ?? code,
+    dateParts(v, fields) {
+      if (typeof v === 'string') {
+        const m = CALENDAR_DATE.exec(v);
+        if (m) {
+          const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+          return cached(`dpc:${JSON.stringify(fields)}`, () => new Intl.DateTimeFormat(language, { ...fields, timeZone: 'UTC' })).format(d);
+        }
+      }
+      return dtf(fields).format(toDate(v));
+    },
+    dayKey(v) {
+      const parts = cached('day-key', () => new Intl.DateTimeFormat(language, { timeZone, numberingSystem: 'latn', calendar: 'gregory', year: 'numeric', month: '2-digit', day: '2-digit' })).formatToParts(toDate(v));
+      const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+      return `${get('year')}-${get('month')}-${get('day')}`;
+    },
+    hourOf(v) {
+      const parts = cached('hour-of', () => new Intl.DateTimeFormat(language, { timeZone, numberingSystem: 'latn', hour: '2-digit', hourCycle: 'h23' })).formatToParts(toDate(v));
+      return Number(parts.find((p) => p.type === 'hour')?.value ?? '0') % 24;
+    },
+    firstDayOfWeek: firstDayOf(language),
   };
 }
 

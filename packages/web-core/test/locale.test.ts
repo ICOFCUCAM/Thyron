@@ -85,6 +85,21 @@ describe('formatters', () => {
     expect(() => f.calendarDate('1 March')).toThrow();
   });
 
+  it('date parts for chart axes, day keys and hours follow the session time zone; calendar dates do not move', () => {
+    const paris = createFormatters({ language: 'fr', timeZone: 'Europe/Paris', currency: null });
+    const tokyo = createFormatters({ language: 'en', timeZone: 'Asia/Tokyo', currency: null });
+    expect(paris.dayKey(instant)).toBe('2027-01-16');
+    expect(createFormatters({ language: 'ar-EG', timeZone: 'America/Lima', currency: null }).dayKey(instant)).toBe('2027-01-15');
+    expect(paris.hourOf(instant)).toBe(0);
+    expect(tokyo.hourOf(instant)).toBe(8);
+    expect(paris.dateParts(instant, { day: 'numeric', month: 'short' })).toMatch(/16 janv/);
+    expect(tokyo.dateParts('2027-03-01', { day: 'numeric', month: 'long' })).toBe('March 1');
+    expect(createFormatters({ language: 'en', timeZone: 'Pacific/Kiritimati', currency: null }).dateParts('2027-03-01', { weekday: 'short' })).toBe('Mon');
+    expect(createFormatters({ language: 'ar-EG', timeZone: 'Africa/Cairo', currency: null }).dateParts('2027-03-01', { day: 'numeric' })).toMatch(/[\u0660-\u0669]/);
+    expect(paris.firstDayOfWeek).toBeGreaterThanOrEqual(1);
+    expect(paris.firstDayOfWeek).toBeLessThanOrEqual(7);
+  });
+
   it('numbers, percentages and lists in the language', () => {
     const nb = createFormatters({ language: 'nb', timeZone: 'Europe/Oslo', currency: 'NOK' });
     expect(nb.number(1234567.5)).toBe('1\u00a0234\u00a0567,5');

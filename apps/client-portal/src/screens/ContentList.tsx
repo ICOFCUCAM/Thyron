@@ -1,9 +1,10 @@
 import { Button, Select, StatusTag, Table, useCursorPagination, useI18n, type Column } from '@thyron/ui';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { AccessNotice, Page, ProblemNotice } from '../app/components.js';
 import { useSession } from '../app/session.js';
 import { withCurrentVersions } from '../lib/content.js';
+import { filterFrom } from '../lib/list.js';
 import type { ContentAsset, ContentStatus, ContentType } from '../lib/types.js';
 import { CONTENT_STATUSES, CONTENT_TYPES } from '../lib/vocabulary.js';
 import { ContentTitle, ContentTypeLabel, When } from './shared.js';
@@ -13,7 +14,8 @@ export function ContentListScreen() {
   const { t, fmt } = useI18n();
   const { api, can, access } = useSession();
   const navigate = useNavigate();
-  const [status, setStatus] = useState<ContentStatus | ''>('');
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState<ContentStatus | ''>(() => filterFrom(params, 'status', CONTENT_STATUSES, ''));
   const [type, setType] = useState<ContentType | ''>('');
   const list = useCursorPagination(
     async (cursor) => withCurrentVersions(api, await api.page('/content', { query: { limit: 20, ...(cursor ? { cursor } : {}), ...(status ? { status } : {}), ...(type ? { content_type: type } : {}) } })),

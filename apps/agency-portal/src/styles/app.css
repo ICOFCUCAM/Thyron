@@ -82,3 +82,7 @@
   .app-language__select { inline-size: 100%; max-inline-size: none; }
   .app-toolbar > * { flex: 1 1 12rem; min-inline-size: 0; }
 }
+
+/* Dashboard charts (M20). */
+.app-chart-card { display: grid; gap: var(--thy-space-3); min-inline-size: 0; }
+.app-chart-card--wide { grid-column: 1 / -1; }

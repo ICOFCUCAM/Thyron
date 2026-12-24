@@ -22,13 +22,41 @@ describe('the dashboard', () => {
     const attention = screen.getByRole('region', { name: 'Accounts needing attention' });
     expect(within(attention).getByText('Volta Health')).toBeTruthy();
     expect(within(attention).queryByText('Harmattan News')).toBeNull();
-    const upcoming = screen.getByRole('link', { name: /Harmattan News, Accra Newsroom/ });
-    expect(upcoming.getAttribute('href')).toBe(`/calendar/jobs/${W.WS_AGENCY}/${W.JOB}`);
+    // In the month calendar and in the list of the next ten, both to the job's page.
+    const upcoming = screen.getAllByRole('link', { name: /Harmattan News, Accra Newsroom/ });
+    expect(upcoming.length).toBeGreaterThan(0);
+    for (const l of upcoming) expect(l.getAttribute('href')).toBe(`/calendar/jobs/${W.WS_AGENCY}/${W.JOB}`);
     // Jobs are read only where the caller's roles allow it, with the workspace header; the API stays the authority.
     const jobReads = r.api.calls.filter((c) => c.path === '/publishing/jobs');
     expect(jobReads.map((c) => c.workspace)).toEqual([W.WS_AGENCY]);
     expect(screen.getByText(/Not shown for 1 workspace/)).toBeTruthy();
     expect(r.api.unhandled).toEqual([]);
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it('M20: key figures as tiles, publishing health as a stacked bar with its table, and the month of upcoming publications', async () => {
+    renderApp('/', ownerWorld());
+    await ready();
+    const kpis = screen.getByRole('list', { name: 'Summary' });
+    expect(within(kpis).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(kpis).getByRole('link', { name: 'Open the Campaign Calendar' }).getAttribute('href')).toBe('/calendar?status=queued');
+    // The health chart's table equivalent: a row per workspace whose jobs the roles show, a column per status and the total.
+    const health = screen.getByRole('table', { name: 'Publishing jobs by status in each workspace' });
+    expect(within(health).getByRole('rowheader', { name: 'Accra Newsroom' })).toBeTruthy();
+    expect(within(health).getByRole('columnheader', { name: 'Total' })).toBeTruthy();
+    // Enter on a bar opens the calendar filtered to that workspace and status.
+    screen.getByRole('img', { name: /Publishing health/ }).focus();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Campaign Calendar' })).toBeTruthy();
+  });
+
+  it('M20: the upcoming calendar lays out the month with the job linked on its day', async () => {
+    renderApp('/', ownerWorld());
+    await ready();
+    const region = screen.getByRole('region', { name: 'Upcoming scheduled publications' });
+    const grid = within(region).getAllByRole('table')[0]!;
+    expect(within(grid).getByRole('link', { name: /Harmattan News, Accra Newsroom/ }).getAttribute('href')).toBe(`/calendar/jobs/${W.WS_AGENCY}/${W.JOB}`);
+    expect(within(grid).getAllByRole('cell').some((c) => c.getAttribute('aria-current') === 'date')).toBe(true);
     expect(await axeViolations()).toEqual([]);
   });
 

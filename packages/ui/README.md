@@ -82,3 +82,63 @@ To change the theme: change the palette (an owner decision, BRAND.md) or the rol
 ## Rules the tests hold
 
 axe-core finds no violations in any component in English, French and Arabic; every component renders right to left with no inline style; style sheets use logical properties only; no hard-coded user-facing text; no country, currency, language, time zone or region in `src/`; every catalogue key exists in English, and in French (Arabic is beta: missing keys are reported).
+
+## Charts (M20)
+
+`src/charts/` is the chart layer every dashboard uses: `KpiTile`/`KpiRow` (with
+`Sparkline`), `LineChart` (several series, annotations), `AreaChart` (stacked or
+not), `BarChart` (grouped or stacked, vertical or horizontal), `Donut`, `Meter`,
+`Heatmap`, `Timeline`, `CalendarMonth` and `WorldMap`. The gallery shows them
+all with loading, empty and error states: `npm run gallery -w @thyron/ui`, then
+`?page=charts` (add `&lang=ar` for right to left, `&theme=dark`).
+
+**Why our own components.** Charts must be SVG, work under the console's CSP
+(`style-src 'self'`: no inline `style`, so geometry is in SVG attributes and
+colour in classes), mirror for right-to-left languages, take colour only from
+tokens, and make no third-party calls. Chart libraries we looked at either draw
+on canvas, set inline styles for layout and tooltips, or bring their own theme
+and formatting. The layer is small React components on dependency-free helpers
+(`scale.ts`: ticks, scales, bands, paths, stacking, arcs, counts per day) and
+adds no runtime dependency. Icons come from `lucide-react` (ISC licence). The
+chart code is ours, under the repository's licence.
+
+**Colour.** Series colours are the classes `thy-chart-c1` … `thy-chart-c8`,
+which read `--thy-chart-1` … `--thy-chart-8` (the foundation's palette, in fixed
+order, never cycled) with a fallback to existing tokens. Status tones
+(`success`, `warning`, `danger`, `info`, `neutral`) use the `--thy-tone-*`
+tokens and always come with a word. One new property: `--thy-chart-sequential`
+(the single hue of heatmaps and the map's shading; falls back to
+`--thy-chart-1`). `charts.css` holds no raw colour (a test checks it).
+
+**Never colour alone.** Lines after the first are dashed and named at their end
+when there is room; every second filled series carries a hatch texture; map
+points use a shape per status; there is a legend for two or more series; donut,
+meter and bar values are written out.
+
+**Accessibility.** Each chart is one tab stop (`role="img"`, described by an
+automatic text summary). Arrow keys move through points (Up/Down change series
+or rows), Home/End jump, Enter opens the records behind the point (the
+dashboards link to the same list with the same filter), Escape clears. The
+readout is an `aria-live` line, so tooltips do not need a pointer. Every chart
+has a table equivalent behind "View as table" (also read by screen readers when
+hidden). Motion follows `--thy-motion-duration` and `prefers-reduced-motion`;
+forced-colours mode is handled.
+
+**Locale.** Every number, date and month goes through the i18n formatters
+(`fmt.number`, `fmt.dateParts`, `fmt.dayKey`, `fmt.firstDayOfWeek`, …): there is
+no default language, time zone, calendar or currency. Days are counted in the
+reader's time zone.
+
+**Right to left.** Time and category axes run from the right and the value axis
+sits on the right; the arrow keys follow the reading direction; the meter fill
+and donut direction mirror. The map is never mirrored (geography is not text).
+
+**Map.** `WorldMap` draws Natural Earth 1:110m Admin 0 country boundaries
+(public domain, <https://www.naturalearthdata.com/about/terms-of-use/>), projected
+with Equal Earth into `src/charts/map/world-110m.json` by
+`scripts/make-world-map.py` from the `ne_110m_admin_0_countries` GeoJSON. Only
+ISO codes and paths are kept; country names come from `Intl.DisplayNames` in the
+reader's language. The file is loaded on demand as its own chunk. Countries too
+small for this scale are listed in words, never invented. No tile server or map
+service is used; street-level maps are out of scope (an open M20 decision), and
+the depiction of disputed boundaries follows Natural Earth (an owner decision).

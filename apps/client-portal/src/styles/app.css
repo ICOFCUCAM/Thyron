@@ -93,3 +93,16 @@
 .cp-hash { overflow-wrap: anywhere; font-size: var(--thy-font-size-1, 0.875rem); }
 .cp-pre { overflow-x: auto; max-block-size: 20rem; padding: var(--thy-space-3); background: var(--thy-color-surface-raised); border-radius: var(--thy-radius-1); }
 .cp-danger-zone { display: grid; gap: var(--thy-space-2); padding: var(--thy-space-3); border: 1px solid var(--thy-color-danger); border-radius: var(--thy-radius-2); }
+
+/* Dashboard (M20): charts in a grid; the trend chart spans it. */
+.cp-dashboard { display: grid; gap: var(--thy-space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; }
+.cp-dashboard > * { min-inline-size: 0; }
+.cp-dashboard__wide { grid-column: 1 / -1; }
+@media (min-width: 72rem) { .cp-dashboard__wide { grid-column: span 2; } }
+.cp-kpis--compact { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--thy-space-2); margin-block-end: var(--thy-space-2); }
+.cp-kpis--compact .thy-kpi { padding: var(--thy-space-3); }
+.cp-kpis--compact .thy-kpi__value { font-size: var(--thy-font-size-4); }
+/* Wallboard: the same parts, larger, on the whole screen when full screen is on. */
+.cp-wallboard { background: var(--thy-color-bg); }
+.cp-wallboard:fullscreen { overflow: auto; padding: var(--thy-space-5); }
+.cp-wallboard .thy-kpi__value { font-size: calc(var(--thy-font-size-5) * 1.4); }

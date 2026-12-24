@@ -8,6 +8,7 @@ import { EXAMPLE_ENVIRONMENTS, EXAMPLE_PACKS } from './examples.js';
 import ar from './messages/ar.json' with { type: 'json' };
 import en from './messages/en.json' with { type: 'json' };
 import fr from './messages/fr.json' with { type: 'json' };
+import { ChartsShowcase } from './ChartsShowcase.js';
 import { Showcase } from './Showcase.js';
 
 const catalogues = { en, fr, ar };
@@ -40,6 +41,8 @@ function Gallery() {
   const [theme, setTheme] = useState(params.get('theme') ?? 'light');
   const [contrast, setContrast] = useState(params.get('contrast') === 'more');
   const [density, setDensity] = useState(params.get('density') ?? 'comfortable');
+  // ?page=charts shows the chart layer.
+  const page = params.get('page') === 'charts' ? 'charts' : 'components';
   const environment = EXAMPLE_ENVIRONMENTS[env] ?? Object.values(EXAMPLE_ENVIRONMENTS)[0]!;
   const locale = useMemo(() => resolveLocale({ environment, languagePacks: EXAMPLE_PACKS, userLanguage: lang }), [environment, lang]);
 
@@ -48,17 +51,21 @@ function Gallery() {
     html.dataset.theme = theme;
     html.dataset.contrast = contrast ? 'more' : 'standard';
     html.dataset.density = density;
-    const q = new URLSearchParams({ env, theme, ...(lang ? { lang } : {}), ...(contrast ? { contrast: 'more' } : {}), ...(density !== 'comfortable' ? { density } : {}) });
+    const q = new URLSearchParams({ env, theme, ...(lang ? { lang } : {}), ...(contrast ? { contrast: 'more' } : {}), ...(density !== 'comfortable' ? { density } : {}), ...(page === 'charts' ? { page } : {}) });
     history.replaceState(null, '', `?${q}`);
-  }, [env, lang, theme, contrast, density]);
+  }, [env, lang, theme, contrast, density, page]);
 
   return (
     <ThyronProvider locale={locale} catalogues={catalogues}>
       <ToastProvider>
-        <Showcase
-          currency={environment.currency!}
-          toolbar={<Toolbar env={env} setEnv={setEnv} lang={locale.language} setLang={setLang} theme={theme} setTheme={setTheme} contrast={contrast} setContrast={setContrast} density={density} setDensity={setDensity} />}
-        />
+        {page === 'charts' ? (
+          <ChartsShowcase toolbar={<Toolbar env={env} setEnv={setEnv} lang={locale.language} setLang={setLang} theme={theme} setTheme={setTheme} contrast={contrast} setContrast={setContrast} density={density} setDensity={setDensity} />} />
+        ) : (
+          <Showcase
+            currency={environment.currency!}
+            toolbar={<Toolbar env={env} setEnv={setEnv} lang={locale.language} setLang={setLang} theme={theme} setTheme={setTheme} contrast={contrast} setContrast={setContrast} density={density} setDensity={setDensity} />}
+          />
+        )}
       </ToastProvider>
     </ThyronProvider>
   );

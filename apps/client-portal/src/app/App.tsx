@@ -10,7 +10,7 @@ import { ComplianceScreen } from '../screens/Compliance.js';
 import { ContentCreateScreen } from '../screens/ContentCreate.js';
 import { ContentDetailScreen } from '../screens/ContentDetail.js';
 import { ContentListScreen } from '../screens/ContentList.js';
-import { DashboardScreen } from '../screens/Dashboard.js';
+import { DashboardScreen, WallboardScreen } from '../screens/Dashboard.js';
 import { IncidentDetailScreen, IncidentsScreen } from '../screens/Incidents.js';
 import { AlertsScreen } from '../screens/intelligence/Alerts.js';
 import { AuthorisationsScreen } from '../screens/intelligence/Authorisations.js';
@@ -91,6 +91,7 @@ function SignedInRoutes() {
   return (
     <Routes>
       <Route path="/" element={<DashboardScreen />} />
+      <Route path="/wallboard" element={<WallboardScreen />} />
       <Route path="/content" element={<ContentListScreen />} />
       <Route path="/content/new" element={<ContentCreateScreen />} />
       <Route path="/content/:contentId" element={<ContentDetailScreen />} />

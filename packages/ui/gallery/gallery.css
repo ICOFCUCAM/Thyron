@@ -28,3 +28,7 @@
 .gallery-swatch--8 { background: var(--thy-chart-8); }
 .gallery-type { margin-block: var(--thy-space-2); }
 .gallery-type--display { font-size: var(--thy-font-size-6); font-weight: var(--thy-font-weight-strong); letter-spacing: var(--thy-letter-spacing-heading); line-height: var(--thy-line-height-tight); }
+/* The charts page (?page=charts). */
+.gallery-charts { padding: var(--thy-space-5); max-inline-size: 90rem; margin-inline: auto; }
+.gallery-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: var(--thy-space-4); }
+.gallery-wide { grid-column: 1 / -1; }

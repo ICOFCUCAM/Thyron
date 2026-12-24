@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
 const out = (p, text) => writeFileSync(new URL(`../dist/${p}`, import.meta.url), text);
 mkdirSync(new URL('../dist/themes/', import.meta.url), { recursive: true });
-const fonts = src('fonts.css'), tokens = src('tokens/tokens.css'), theme = src('themes/thyron.css'), components = src('components/components.css') + '\n' + src('components/shell.css');
+const fonts = src('fonts.css'), tokens = src('tokens/tokens.css'), theme = src('themes/thyron.css'), components = src('components/components.css') + '\n' + src('components/shell.css') + '\n' + src('charts/charts.css');
 out('styles.css', [fonts, tokens, theme, components].join('\n'));
 out('base.css', [tokens, components].join('\n'));
 out('fonts.css', fonts);

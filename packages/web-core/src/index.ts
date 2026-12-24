@@ -22,7 +22,7 @@ export type { Auth, AuthDeps, AuthError, AuthState, AuthStatus, AuthUser, SignIn
 export { directionOf, FALLBACK_LANGUAGE, isValidTimeZone, matchLanguage, resolveLocale, settingsFromPackage } from './locale/resolve.js';
 export type { LanguagePack, LocaleContext, LocaleInputs, NationalLocaleSettings, OfferedLanguage, TextDirection } from './locale/resolve.js';
 export { createFormatters, dateFieldOrder, normaliseDigits } from './locale/format.js';
-export type { DateInput, DateStyle, Formatters } from './locale/format.js';
+export type { DateFields, DateInput, DateStyle, Formatters } from './locale/format.js';
 export { compareCatalogues, createTranslator, mergeCatalogues } from './locale/messages.js';
 export type { Catalogue, CatalogueReport, Catalogues, MessageValues, Translator, TranslatorOptions } from './locale/messages.js';
 
