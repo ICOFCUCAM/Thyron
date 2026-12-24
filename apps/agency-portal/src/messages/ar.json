@@ -477,5 +477,14 @@
   "app.join.joined": "انضممت إلى المنظمة.",
   "app.nav.notifications": "خيارات الإشعارات",
   "app.notifications.title": "خيارات الإشعارات",
-  "app.notifications.description": "كيف تصلك الإشعارات حسب النوع. تظهر دائمًا إشعارات الحوادث الخطيرة وتعليق النشر."
+  "app.notifications.description": "كيف تصلك الإشعارات حسب النوع. تظهر دائمًا إشعارات الحوادث الخطيرة وتعليق النشر.",
+  "app.dashboard.kpiOfAll": "من {count} في اختيارك",
+  "app.dashboard.kpiNotVisible": "لا تُظهر أدوارك ارتباطات العملاء.",
+  "app.dashboard.kpiAccounts": "فتح مدير الحسابات",
+  "app.dashboard.kpiAttentionDetail": "مدرجة أدناه مع الأسباب",
+  "app.dashboard.kpiNext": "التالي {when}",
+  "app.dashboard.healthEmpty": "لا توجد مهام نشر في مساحات العمل المعروضة",
+  "app.dashboard.scheduledPerWorkspace": "المجدول مسبقًا لكل مساحة عمل: {list}.",
+  "app.dashboard.noUpcomingMonth": "لا شيء مجدول في هذا الشهر.",
+  "app.dashboard.nextTitle": "العشرة التالية"
 }

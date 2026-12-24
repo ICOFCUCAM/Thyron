@@ -30,7 +30,8 @@
     "gallery": "vite --config gallery/vite.config.ts"
   },
   "dependencies": {
-    "@thyron/web-core": "0.1.0"
+    "@thyron/web-core": "0.1.0",
+    "lucide-react": "^1.96.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",

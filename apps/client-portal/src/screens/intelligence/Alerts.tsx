@@ -1,7 +1,9 @@
 import { Badge, Button, Checkbox, Dialog, Form, RadioGroup, Select, StatusTag, Table, TextArea, TextField, useCursorPagination, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { AccessNotice, AppLink, Page, ProblemNotice, useLabel } from '../../app/components.js';
 import { useSession } from '../../app/session.js';
+import { filterFrom } from '../../lib/list.js';
 import type { Alert } from '../../lib/types.js';
 import { ALERT_SEVERITIES, ALERT_STATUSES, CASE_TYPES, INCIDENT_CATEGORIES, SEVERITIES } from '../../lib/vocabulary.js';
 import { When } from '../shared.js';
@@ -26,8 +28,9 @@ export function AlertsScreen() {
   const { t } = useI18n();
   const label = useLabel();
   const { api, can, access } = useSession();
-  const [status, setStatus] = useState<AlertStatus | ''>('open');
-  const [severity, setSeverity] = useState<AlertSeverity | ''>('');
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState<AlertStatus | ''>(() => filterFrom(params, 'status', ALERT_STATUSES, 'open'));
+  const [severity, setSeverity] = useState<AlertSeverity | ''>(() => filterFrom(params, 'severity', ALERT_SEVERITIES, ''));
   const [working, setWorking] = useState<{ alert: Alert; mode: 'dismiss' | 'escalate' } | null>(null);
   const toast = useToast();
   const act = useAction();

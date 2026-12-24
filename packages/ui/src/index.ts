@@ -45,3 +45,6 @@ export { VisuallyHidden } from './components/util.js';
 export { SignInButton, SignOutButton } from './components/SignIn.js';
 export { NotificationCenter, NotificationPreferences, useNoticeTitle } from './components/Notifications.js';
 export type { Notice, NoticePreference, NoticeSource, NoticeSummary, NotificationCenterProps } from './components/Notifications.js';
+
+// Charts and maps (M20): see README.md, "Charts".
+export * from './charts/index.js';

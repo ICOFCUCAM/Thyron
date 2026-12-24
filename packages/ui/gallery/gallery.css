@@ -6,3 +6,7 @@
 .gallery-formats { display: grid; grid-template-columns: max-content 1fr; gap: var(--thy-space-2) var(--thy-space-4); margin: 0; }
 .gallery-formats dt { font-weight: var(--thy-font-weight-strong); }
 .gallery-formats dd { margin: 0; }
+/* The charts page (?page=charts). */
+.gallery-charts { padding: var(--thy-space-5); max-inline-size: 90rem; margin-inline: auto; }
+.gallery-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: var(--thy-space-4); }
+.gallery-wide { grid-column: 1 / -1; }

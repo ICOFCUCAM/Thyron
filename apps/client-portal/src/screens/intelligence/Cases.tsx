@@ -1,10 +1,11 @@
 import { Badge, Button, Checkbox, ConfirmAction, Form, Select, StatusTag, Table, Tabs, TextArea, TextField, useCursorPagination, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
 import { isApiError } from '@thyron/web-core';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AccessNotice, AppLink, DataCard, Facts, Id, Loading, Page, ProblemNotice, useLabel } from '../../app/components.js';
 import { useSession } from '../../app/session.js';
 import { collect, useQuery } from '../../lib/async.js';
+import { filterFrom } from '../../lib/list.js';
 import type { Case, CaseAccessGrant, CaseExport, EvidenceItem, Finding } from '../../lib/types.js';
 import { ACCESS_LEVELS, CASE_STATUSES, CASE_TYPES, CLASSIFICATIONS, CONFIDENCE, CUSTODY_ACTIONS } from '../../lib/vocabulary.js';
 import { NotFoundScreenBody } from '../NotFound.js';
@@ -23,7 +24,8 @@ export function CasesScreen() {
   const { t } = useI18n();
   const label = useLabel();
   const { api, can, access } = useSession();
-  const [status, setStatus] = useState<(typeof CASE_STATUSES)[number] | ''>('open');
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState<(typeof CASE_STATUSES)[number] | ''>(() => filterFrom(params, 'status', CASE_STATUSES, 'open'));
   const [opening, setOpening] = useState(false);
   const list = useCursorPagination((cursor) => api.page('/intelligence/cases', { query: { limit: 20, ...(cursor ? { cursor } : {}), ...(status ? { status } : {}) } }), [status]);
   if (!can('listCases')) return <Page title={t('app.intel.cases.title')}><IntelNav /><AccessNotice access={access('listCases')} /></Page>;
