@@ -31,6 +31,9 @@ export const Problems = {
   mfaRequired: (maxAge?: number) => new ApiProblem(401, 'auth.mfa_required', 'Multi-factor sign-in required', undefined, undefined, { 'WWW-Authenticate': maxAge === undefined
     ? `${AUTH_REALM}, error="insufficient_user_authentication", error_description="multi-factor authentication required"`
     : `${AUTH_REALM}, error="insufficient_user_authentication", error_description="a more recent sign-in is required", max_age=${maxAge}` }),
+  // M22: a session revoked in the security centre (by the person or who oversees them) is refused at once.
+  sessionRevoked: () => new ApiProblem(401, 'auth.session_revoked', 'This sign-in session was revoked', 'Sign in again.', undefined,
+    { 'WWW-Authenticate': `${AUTH_REALM}, error="invalid_token", error_description="session revoked"` }),
   notProvisioned: () => new ApiProblem(403, 'identity.not_provisioned', 'No active membership', 'The signed-in identity has no active membership on this platform.'),
   tenantRequired: () => new ApiProblem(400, 'identity.tenant_required', 'Tenant not named', 'The identity belongs to several tenants; the token must carry the tenant claim.'),
   tenantNotPermitted: () => new ApiProblem(403, 'identity.tenant_not_permitted', 'Tenant not permitted'),

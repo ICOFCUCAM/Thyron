@@ -20,6 +20,8 @@ export interface VerifiedToken {
   verifiedEmail: string | null;
   /** The person's name, if the token carries one. */
   name: string | null;
+  /** The identity provider's session id (OIDC `sid`), if the token names one (M22: sign-in history and revocation). */
+  sessionId?: string | null;
   claims: JWTPayload;
 }
 
@@ -126,6 +128,7 @@ export class TokenVerifier {
       authTime,
       verifiedEmail: payload.email_verified === true && typeof payload.email === 'string' && payload.email.length <= 320 ? payload.email.toLowerCase() : null,
       name: typeof payload.name === 'string' ? payload.name.slice(0, 200) : null,
+      sessionId: typeof payload.sid === 'string' && /^[A-Za-z0-9._:-]{1,200}$/.test(payload.sid) ? payload.sid : null,
       claims: payload,
     };
   }

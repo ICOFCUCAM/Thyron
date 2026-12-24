@@ -367,6 +367,20 @@ const schema = z.object({
    */
   APPROVAL_STEP_UP_MAX_AGE_SECONDS: z.coerce.number().int().min(0).max(86400).default(900),
   /**
+   * The customer security centre (M22 workstream A). Sign-in sessions are
+   * recorded the first time core-api sees them (identity.record_sign_in) and
+   * re-checked every SIGN_IN_RECHECK_SECONDS, so a revoked session is
+   * refused within that time on every instance. SIGN_IN_COUNTRY_HEADER names
+   * the request header in which this deployment's edge puts the caller's
+   * country (ISO 3166-1 alpha-2); unset, no country is recorded and the
+   * unusual-country check is skipped. There is no default header and no
+   * geolocation service. Risk-based step-up itself is a per-country switch
+   * (feature_switches.risk_based_sign_in, off by default).
+   */
+  SIGN_IN_RECORDING: bool.default(true),
+  SIGN_IN_RECHECK_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
+  SIGN_IN_COUNTRY_HEADER: z.string().regex(/^[A-Za-z0-9-]{1,64}$/, 'must be an HTTP header name').transform((h) => h.toLowerCase()).optional(),
+  /**
    * Regions (M15, multi-region control plane). THYRON_PLANE says what this
    * process is: 'data' serves the tenants of the national environments whose
    * data region is THYRON_REGION (and, with THYRON_DEPLOYMENT_CODE, whose

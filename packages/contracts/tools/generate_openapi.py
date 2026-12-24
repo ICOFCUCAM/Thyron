@@ -3171,6 +3171,8 @@ op('get', '/compliance/staff-access-grants', 'listTenantStaffAccess', 'THYRON st
 # ---------------------------------------------------------------- M21 E: mobile, collaboration and integrations (a file of its own)
 import os as _os
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m21_integrations.py')).read(), 'openapi_m21_integrations.py', 'exec'))
+# M22 workstream A: the customer trust centre (a file of its own)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m22_trust.py')).read(), 'openapi_m22_trust.py', 'exec'))
 
 # ---------------------------------------------------------------- document
 

@@ -88,6 +88,10 @@ import { CollaborationController } from './integrations/collaboration.controller
 import { ExchangeController } from './integrations/exchange.controller';
 import { ExternalAccessController } from './integrations/external-access.controller';
 import { FederationController, ScimController } from './integrations/federation.controller';
+import { SecurityCentreController } from './trust/security-centre.controller';
+import { SignInRecorder } from './trust/sign-in';
+import { TransparencyStaffController } from './trust/transparency.controller';
+import { TrustController } from './trust/trust.controller';
 import { brokerFromEnv, IDENTITY_BROKER, SimulatedIdentityBroker, type IdentityBroker } from './integrations/identity-broker';
 import { IntegrationsController } from './integrations/integrations.controller';
 import { InProcessLiveChannel, LIVE_CHANNEL, type LiveChannel } from './integrations/live';
@@ -165,7 +169,7 @@ export class AppModule {
         DraftController, CommentsController, StudioController, TemplatesController, StyleGuidesController, VariantsController, MediaController,
         MediaDeliveryController, CampaignPlannerController, BestTimesController, InboxController, PendingApprovalsController,
         CollaborationController, PersonalController, ExternalAccessController, IntegrationsController, FederationController, ScimController, PublicApiController,
-        ExchangeController, PartnerPortalController],
+        ExchangeController, PartnerPortalController, SecurityCentreController, TrustController, TransparencyStaffController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -185,6 +189,7 @@ export class AppModule {
         { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST, shutdownGraceMs: deps.config.WORKER_SHUTDOWN_GRACE_MS } },
         { provide: METRICS, useValue: metrics },
         ResidencyGuard,
+        SignInRecorder,
         DbService,
         StaffDbService,
         AiRunner,

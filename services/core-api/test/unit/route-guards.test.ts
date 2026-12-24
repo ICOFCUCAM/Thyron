@@ -54,6 +54,21 @@ const ANY_MEMBER: Record<string, string> = {
   'POST /calendar-feeds': 'a calendar feed for the caller, listing only what their roles see',
   'POST /calendar-feeds/{feedId}/rotate': 'rotates one of the caller\'s own feed addresses',
   'DELETE /calendar-feeds/{feedId}': 'revokes one of the caller\'s own feeds',
+  'GET /security/overview': 'the security centre\'s switches for the caller (M22)',
+  'GET /security/sign-ins': 'the caller\'s own sign-ins, or those of people they oversee (RLS: identity.actor_oversees_user, M22)',
+  'GET /security/devices': 'the caller\'s own devices, or those of people they oversee (RLS, M22)',
+  'POST /security/sign-ins/{signInId}/revoke': 'ends one of the caller\'s own sessions, or of someone they oversee (identity.revoke_sign_in decides)',
+  'POST /security/devices/{deviceId}/revoke': 'revokes one of the caller\'s own devices, or of someone they oversee (identity.revoke_device decides)',
+  'GET /security/sessions': 'the caller\'s own live sessions at the identity provider, or of someone they oversee (identity.overseen_subject decides)',
+  'POST /security/sessions/revoke': 'ends a live session of the caller or of someone they oversee (identity.overseen_subject decides)',
+  'GET /security/passkeys': 'the caller\'s own passkeys',
+  'POST /security/passkeys/{passkeyId}/remove': 'removes one of the caller\'s own passkeys',
+  'GET /residency': 'where the caller\'s organisation\'s records are stored; a named record only if RLS lets the caller see it (M22)',
+  'GET /explanations/problem': 'the plain-language reading of a problem code: rules, never records (M22)',
+  'GET /compliance/ethics-reviews': 'the ethics reviews of sensitive use cases, open to every member (M22, responsible use)',
+  'POST /compliance/ethics-reviews/{reviewId}/decision': 'a named reviewer\'s decision; the database admits only the review\'s named reviewers in the configured roles',
+  'GET /transparency/reports': 'THYRON\'s published transparency reports, open to every member once publishing is on (M22)',
+  'GET /policies': 'the plain-language policy summaries in force, beside the legal text (M22)',
 };
 /**
  * Routes for a person signed in to the customer identity provider with no

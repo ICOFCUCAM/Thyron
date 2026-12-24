@@ -17,6 +17,13 @@ export interface BrokeredProvider {
 }
 export interface BrokeredUser { alias: string; userName: string; email: string; displayName: string | null; externalId: string | null }
 
+/** A person's live session at the identity provider (M22, security centre). No IP address is passed on. */
+export interface BrokerSession { id: string; startedAt: string | null; lastAccessAt: string | null; clients: string[] }
+/** A person's sign-in credential at the identity provider; only passkeys (WebAuthn) are listed to the security centre. */
+export interface BrokerCredential { id: string; type: string; label: string | null; createdAt: string | null }
+/** Keycloak's WebAuthn credential types: as a second factor, and passwordless. */
+export const PASSKEY_TYPES = ['webauthn', 'webauthn-passwordless'];
+
 export interface IdentityBroker {
   readonly kind: 'keycloak' | 'simulated';
   applyProvider(p: BrokeredProvider): Promise<void>;
@@ -24,6 +31,14 @@ export interface IdentityBroker {
   /** Creates (or finds) the person in THYRON's realm, linked to the customer's provider; returns their sign-in subject. */
   provisionUser(u: BrokeredUser): Promise<string>;
   setUserEnabled(subject: string, enabled: boolean): Promise<void>;
+  /** The person's live sessions (M22). */
+  listSessions(subject: string): Promise<BrokerSession[]>;
+  /** Ends one of the person's sessions; false when the person has no such session. */
+  endSession(subject: string, sessionId: string): Promise<boolean>;
+  /** The person's passkeys (WebAuthn credentials) (M22). */
+  listPasskeys(subject: string): Promise<BrokerCredential[]>;
+  /** Removes one of the person's passkeys; false when the person has no such passkey. */
+  removePasskey(subject: string, credentialId: string): Promise<boolean>;
 }
 
 export const IDENTITY_BROKER = Symbol('IDENTITY_BROKER');
@@ -52,6 +67,28 @@ export class SimulatedIdentityBroker implements IdentityBroker {
   async setUserEnabled(subject: string, enabled: boolean) {
     const u = this.users.get(subject);
     if (u) u.enabled = enabled;
+  }
+  /** Live sessions and credentials per subject, as a test seeds them. */
+  readonly sessions = new Map<string, BrokerSession[]>();
+  readonly credentials = new Map<string, BrokerCredential[]>();
+  async listSessions(subject: string) {
+    if (this.failNext) { this.failNext = false; throw new Error('simulated broker failure'); }
+    return [...(this.sessions.get(subject) ?? [])];
+  }
+  async endSession(subject: string, sessionId: string) {
+    const list = this.sessions.get(subject) ?? [];
+    const kept = list.filter((x) => x.id !== sessionId);
+    this.sessions.set(subject, kept);
+    return kept.length !== list.length;
+  }
+  async listPasskeys(subject: string) {
+    return (this.credentials.get(subject) ?? []).filter((c) => PASSKEY_TYPES.includes(c.type));
+  }
+  async removePasskey(subject: string, credentialId: string) {
+    const list = this.credentials.get(subject) ?? [];
+    const kept = list.filter((c) => !(c.id === credentialId && PASSKEY_TYPES.includes(c.type)));
+    this.credentials.set(subject, kept);
+    return kept.length !== list.length;
   }
 }
 
@@ -133,6 +170,33 @@ export class KeycloakIdentityBroker implements IdentityBroker {
 
   async setUserEnabled(subject: string, enabled: boolean) {
     await this.call('PUT', `/users/${encodeURIComponent(subject)}`, { enabled });
+  }
+
+  async listSessions(subject: string): Promise<BrokerSession[]> {
+    const rows = await (await this.call('GET', `/users/${encodeURIComponent(subject)}/sessions`)).json() as
+      { id: string; start?: number; lastAccess?: number; clients?: Record<string, string> }[];
+    const iso = (ms?: number) => (typeof ms === 'number' && Number.isFinite(ms) ? new Date(ms).toISOString() : null);
+    return rows.map((r) => ({ id: r.id, startedAt: iso(r.start), lastAccessAt: iso(r.lastAccess), clients: Object.values(r.clients ?? {}).slice(0, 20) }));
+  }
+
+  async endSession(subject: string, sessionId: string): Promise<boolean> {
+    // Only a session of this person: the admin API would end anyone's.
+    if (!(await this.listSessions(subject)).some((x) => x.id === sessionId)) return false;
+    await this.call('DELETE', `/sessions/${encodeURIComponent(sessionId)}`);
+    return true;
+  }
+
+  async listPasskeys(subject: string): Promise<BrokerCredential[]> {
+    const rows = await (await this.call('GET', `/users/${encodeURIComponent(subject)}/credentials`)).json() as
+      { id: string; type: string; userLabel?: string; createdDate?: number }[];
+    return rows.filter((r) => PASSKEY_TYPES.includes(r.type)).map((r) => ({ id: r.id, type: r.type, label: r.userLabel ?? null,
+      createdAt: typeof r.createdDate === 'number' ? new Date(r.createdDate).toISOString() : null }));
+  }
+
+  async removePasskey(subject: string, credentialId: string): Promise<boolean> {
+    if (!(await this.listPasskeys(subject)).some((c) => c.id === credentialId)) return false;
+    await this.call('DELETE', `/users/${encodeURIComponent(subject)}/credentials/${encodeURIComponent(credentialId)}`);
+    return true;
   }
 }
 

@@ -30213,6 +30213,1422 @@ paths:
       x-thyron-credential: partner_portal
       security:
       - partnerBearer: []
+  /security/overview:
+    get:
+      operationId: getSecurityOverview
+      summary: What the security centre offers here
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityOverviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/sign-ins:
+    get:
+      operationId: listSignIns
+      summary: Sign-in history
+      description: The caller's own, or of people they oversee (row-level security). The latest 200.
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: 'Someone the caller oversees (tenant owner: anyone in the tenant; client admin: people of the workspaces they administer).
+          Default: the caller.'
+      - name: people
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+        description: '`all`: everyone the caller oversees, and the caller'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInEventListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/devices:
+    get:
+      operationId: listKnownDevices
+      summary: Devices
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: 'Someone the caller oversees (tenant owner: anyone in the tenant; client admin: people of the workspaces they administer).
+          Default: the caller.'
+      - name: people
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+        description: '`all`: everyone the caller oversees, and the caller'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnownDeviceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/sign-ins/{signInId}/revoke:
+    post:
+      operationId: revokeSignIn
+      summary: End a sign-in session
+      description: THYRON refuses the session from then on (`401 auth.session_revoked`), and the identity provider's session is ended where it
+        is known. Audited.
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: signInId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevocationResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/devices/{deviceId}/revoke:
+    post:
+      operationId: revokeKnownDevice
+      summary: Revoke a device
+      description: Ends every session from the device; the device is no longer trusted, so a sign-in from it is treated as a new device. Audited.
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevocationResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/sessions:
+    get:
+      operationId: listBrokerSessions
+      summary: Live sessions at the identity provider
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: 'Someone the caller oversees (tenant owner: anyone in the tenant; client admin: people of the workspaces they administer).
+          Default: the caller.'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrokerSessionsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/sessions/revoke:
+    post:
+      operationId: revokeBrokerSession
+      summary: End a live session at the identity provider
+      description: '`409 security.identity_provider_unavailable` where none is connected.'
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrokerSessionRevoke'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevocationResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/passkeys:
+    get:
+      operationId: listPasskeys
+      summary: My passkeys
+      description: Offered only where the country switched `passkeys` on (an owner decision, off by default) and the realm allows them (`--customer-passkeys`).
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeysEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/passkeys/{passkeyId}/remove:
+    post:
+      operationId: removePasskey
+      summary: Remove one of my passkeys
+      tags:
+      - Identity
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: passkeyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRemovedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /residency:
+    get:
+      operationId: getRecordResidency
+      summary: Where a record is stored
+      description: Without a record, the organisation's placement. A record the caller cannot see is `404`.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: record_type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - case
+          - evidence
+          - content_version
+          - observation
+        description: The kind of record
+      - name: record_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: The record (with record_type)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResidencyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/reports/{reportCode}:
+    get:
+      operationId: getComplianceReport
+      summary: A compliance report
+      description: '`reportCode`: `data_subject_requests`, `retention` or `legal_holds`. Watermarked; the file''s hash is recorded. Audited.'
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      - auditor
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: reportCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z_]{1,40}$
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - csv
+          - html
+        description: csv, or html for the printable page (required)
+      - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - en
+          - fr
+          - ar
+        description: The printable page's language (required with html)
+      responses:
+        '200':
+          description: CSV, or the printable HTML page with `format=html`
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/audit-chain/export:
+    get:
+      operationId: exportAuditChain
+      summary: Export a verifiable segment of the audit chain
+      description: At most 50 000 events. Check it offline with `tools/audit-chain-verifier` (TypeScript or Python). The server checks it too;
+        a mismatch raises THY-MON-61.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - compliance_officer
+      - auditor
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: from_seq
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+        description: 'First sequence number (default: 10 000 before to_seq)'
+      - name: to_seq
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+        description: 'Last sequence number (default: the head)'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditChainExportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /intelligence/alerts/{alertId}/explanation:
+    get:
+      operationId: explainAlert
+      summary: Why this alert fired
+      tags:
+      - Intelligence
+      x-thyron-roles:
+      - analyst
+      - case_investigator
+      - incident_coordinator
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: alertId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertExplanationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /explanations/problem:
+    get:
+      operationId: explainProblem
+      summary: Why was this request refused?
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$
+        description: The problem code (required)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemExplanationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/ethics-reviews:
+    get:
+      operationId: listEthicsReviews
+      summary: Ethics reviews
+      description: An extra gate before a sensitive use case is switched on (coordinated-activity detection, forensic web capture, watchlists
+        of individuals, guest access); it never replaces the country's own rules. Without an approved review, switching on is `403 ethics.review_required`.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EthicsReviewsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: requestEthicsReview
+      summary: Ask for an ethics review
+      description: Named reviewers, in the configured reviewer roles (national configuration `ethics_review`), at least the configured number;
+        never the requester.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EthicsReviewCreate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EthicsReviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/ethics-reviews/{reviewId}/decision:
+    post:
+      operationId: decideEthicsReview
+      summary: Decide an ethics review
+      description: Named reviewers only. Every reviewer must approve; one rejection rejects.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: reviewId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EthicsReviewDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EthicsReviewStatusEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /compliance/ethics-reviews/{reviewId}/withdraw:
+    post:
+      operationId: withdrawEthicsReview
+      summary: Withdraw an ethics review
+      description: No new switch-on or use is admitted from then on; what is already on stays on until it is switched off.
+      tags:
+      - Compliance
+      x-thyron-roles:
+      - tenant_owner
+      - compliance_officer
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: reviewId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EthicsReviewStatusEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /transparency/reports:
+    get:
+      operationId: listTransparencyReports
+      summary: THYRON's transparency reports
+      description: Only records approved for publication are counted; nothing is shown until publishing is switched on.
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransparencyReportsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /policies:
+    get:
+      operationId: listPoliciesInForce
+      summary: Policies in force
+      tags:
+      - Organisation
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyInForceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/transparency:
+    get:
+      operationId: getTransparencyStaff
+      summary: Transparency records
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransparencyStateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/transparency/requests:
+    post:
+      operationId: recordTransparencyRequest
+      summary: Record a government request
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: |-
+        Unpublished until a second super administrator approves its publication.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransparencyRequestCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransparencyRequestRecordedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/transparency/requests/{requestId}/outcome:
+    post:
+      operationId: recordTransparencyOutcome
+      summary: Record the outcome of a government request
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransparencyOutcome'
+      responses:
+        '200':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/transparency/requests/{requestId}/publication:
+    post:
+      operationId: decideTransparencyPublication
+      summary: Approve or withhold publication
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: |-
+        Not by whoever recorded it.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransparencyPublication'
+      responses:
+        '200':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/transparency/settings:
+    post:
+      operationId: setTransparencyPublishing
+      summary: Switch publishing on or off
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: |-
+        Off until configured.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransparencyPublishing'
+      responses:
+        '200':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/transparency/reports:
+    post:
+      operationId: publishTransparencyReport
+      summary: Publish a transparency report
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: |-
+        For an ended period whose every request has a publication decision.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransparencyReportCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransparencyReportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/policy-documents:
+    get:
+      operationId: listPolicyDocuments
+      summary: Policy documents
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyDocumentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: writePolicyDocument
+      summary: Write a policy version
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyDocumentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyDocumentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/policy-documents/{documentId}/approve:
+    post:
+      operationId: approvePolicyDocument
+      summary: Approve a policy version
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22 A (migrations 0057-0059; review items 201-216)
+      security:
+      - staffBearer: []
+      description: |-
+        By someone other than its writer; the version is never changed afterwards.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyDocumentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /content/{contentId}/draft:
     get:
       operationId: getContentDraft
@@ -59455,6 +60871,1356 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/PartnerPortalOverview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SecurityOverview:
+      type: object
+      properties:
+        risk_based_sign_in:
+          type: boolean
+          description: The country switched risk-based sign-in on (feature switch `risk_based_sign_in`).
+        passkeys_offered:
+          type: boolean
+          description: 'Passkeys can be registered here: the country switched `passkeys` on and an identity provider is connected.'
+        identity_provider:
+          type:
+          - string
+          - 'null'
+          enum:
+          - keycloak
+          - simulated
+          - null
+        country_from_edge:
+          type: boolean
+          description: The deployment names an edge header that carries the caller's country.
+        recording:
+          type: boolean
+        oversees_others:
+          type: boolean
+      required:
+      - risk_based_sign_in
+      - passkeys_offered
+      - identity_provider
+      - country_from_edge
+      - recording
+      - oversees_others
+      additionalProperties: false
+    SignInEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user_id:
+          type: string
+          format: uuid
+        user_name:
+          type:
+          - string
+          - 'null'
+        device_id:
+          type: string
+          format: uuid
+        device:
+          type: string
+          description: A coarse name such as "Firefox on Linux".
+        country:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{2}$
+          description: From the deployment's edge header only; no geolocation service and no IP address is used or stored.
+        methods:
+          type: array
+          items:
+            type: string
+        multi_factor:
+          type: boolean
+        signed_in_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        seen_at:
+          type: string
+          format: date-time
+        risk:
+          type: array
+          items:
+            type: string
+            enum:
+            - new_device
+            - unusual_country
+        step_up_required:
+          type: boolean
+        step_up_satisfied_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        revocable_at_identity_provider:
+          type: boolean
+      required:
+      - id
+      - user_id
+      - device_id
+      - seen_at
+      - risk
+      - step_up_required
+      - revoked_at
+      description: A sign-in session as THYRON first saw it.
+      additionalProperties: false
+    KnownDevice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user_id:
+          type: string
+          format: uuid
+        user_name:
+          type:
+          - string
+          - 'null'
+        label:
+          type: string
+        first_seen_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        trusted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoke_reason:
+          type:
+          - string
+          - 'null'
+        open_sessions:
+          type: integer
+      required:
+      - id
+      - user_id
+      - label
+      - first_seen_at
+      - last_seen_at
+      - open_sessions
+      description: 'A device a person signed in from: the browser''s own random identifier (header `X-Thyron-Device`) or, without one, its coarse
+        name; stored as a hash.'
+      additionalProperties: false
+    RevocationResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        revoked:
+          type: boolean
+        sessions:
+          type: integer
+        identity_provider:
+          type: string
+          enum:
+          - ended
+          - none
+          - not_configured
+          - failed
+          description: Whether the identity provider's session was ended too. THYRON refuses the session either way.
+      required:
+      - revoked
+      - identity_provider
+      additionalProperties: false
+    RevokeReason:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    BrokerSessions:
+      type: object
+      properties:
+        available:
+          type: boolean
+        sessions:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              started_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              last_access_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              clients:
+                type: array
+                items:
+                  type: string
+            required:
+            - id
+            additionalProperties: false
+      required:
+      - available
+      - sessions
+      description: Live sessions at the identity provider. No IP address is shown.
+      additionalProperties: false
+    BrokerSessionRevoke:
+      type: object
+      properties:
+        session_id:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,200}$
+        user_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - session_id
+      - reason
+      additionalProperties: false
+    PasskeyRemoved:
+      type: object
+      properties:
+        removed:
+          type: boolean
+      required:
+      - removed
+      additionalProperties: false
+    Passkeys:
+      type: object
+      properties:
+        offered:
+          type: boolean
+        available:
+          type: boolean
+        register_action:
+          type:
+          - string
+          - 'null'
+          enum:
+          - webauthn-register
+          - null
+        passkeys:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              label:
+                type:
+                - string
+                - 'null'
+              created_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              passwordless:
+                type: boolean
+            required:
+            - id
+            additionalProperties: false
+      required:
+      - offered
+      - register_action
+      - passkeys
+      description: 'The caller''s passkeys (WebAuthn). Registering one happens at the identity provider: the portal starts a sign-in with `kc_action=webauthn-register`.'
+      additionalProperties: false
+    SecurityOverviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SecurityOverview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SignInEventListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SignInEvent'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    KnownDeviceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnownDevice'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RevocationResultEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RevocationResult'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    BrokerSessionsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BrokerSessions'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PasskeysEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Passkeys'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PasskeyRemovedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PasskeyRemoved'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    RecordResidency:
+      type: object
+      properties:
+        record_type:
+          type:
+          - string
+          - 'null'
+          enum:
+          - case
+          - evidence
+          - content_version
+          - observation
+          - null
+        record_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        placed:
+          type: boolean
+          description: The national environment names a data region. When false, nothing is claimed.
+        region:
+          type:
+          - string
+          - 'null'
+        national_environment:
+          type:
+          - string
+          - 'null'
+        deployment:
+          type:
+          - string
+          - 'null'
+        deployment_mode:
+          type:
+          - string
+          - 'null'
+        files:
+          type:
+          - object
+          - 'null'
+          properties:
+            store:
+              type: string
+            region:
+              type:
+              - string
+              - 'null'
+          additionalProperties: false
+        served_from_region:
+          type:
+          - string
+          - 'null'
+      required:
+      - placed
+      - region
+      description: 'Where a record is stored: read from the national environment''s data region and the deployment, never assumed.'
+      additionalProperties: false
+    RecordResidencyEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RecordResidency'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AuditChainEvent:
+      type: object
+      properties:
+        chain_id:
+          type:
+          - string
+          - 'null'
+        seq:
+          type:
+          - string
+          - 'null'
+        tenant_id:
+          type:
+          - string
+          - 'null'
+        workspace_id:
+          type:
+          - string
+          - 'null'
+        actor_type:
+          type:
+          - string
+          - 'null'
+        actor_id:
+          type:
+          - string
+          - 'null'
+        action:
+          type:
+          - string
+          - 'null'
+        object_type:
+          type:
+          - string
+          - 'null'
+        object_id:
+          type:
+          - string
+          - 'null'
+        outcome:
+          type:
+          - string
+          - 'null'
+        reason:
+          type:
+          - string
+          - 'null'
+        request_id:
+          type:
+          - string
+          - 'null'
+        ip_address:
+          type:
+          - string
+          - 'null'
+        details:
+          type:
+          - string
+          - 'null'
+        occurred_at:
+          type:
+          - string
+          - 'null'
+        prev_hash:
+          type:
+          - string
+          - 'null'
+        row_hash:
+          type:
+          - string
+          - 'null'
+      required:
+      - seq
+      - prev_hash
+      - row_hash
+      description: Every field as text, exactly as hashed (tools/audit-chain-verifier/FORMAT.md).
+      additionalProperties: false
+    AuditChainExport:
+      type: object
+      properties:
+        format:
+          type: string
+          enum:
+          - thyron.audit-chain/1
+        chain_id:
+          type: string
+          format: uuid
+        exported_at:
+          type: string
+          format: date-time
+        segment:
+          type: object
+          properties:
+            from_seq:
+              type: integer
+            to_seq:
+              type: integer
+            anchor_prev_hash:
+              type:
+              - string
+              - 'null'
+              pattern: ^[0-9a-f]{64}$
+            events:
+              type: integer
+          additionalProperties: false
+        head:
+          type: object
+          properties:
+            last_seq:
+              type:
+              - integer
+              - 'null'
+            last_hash:
+              type:
+              - string
+              - 'null'
+              pattern: ^[0-9a-f]{64}$
+          additionalProperties: false
+        hash:
+          type: object
+          properties:
+            algorithm:
+              type: string
+              enum:
+              - sha256
+            encoding:
+              type: string
+              enum:
+              - utf-8
+            separator:
+              type: string
+              enum:
+              - '|'
+            nulls:
+              type: string
+              enum:
+              - omitted
+            fields:
+              type: array
+              items:
+                type: string
+          additionalProperties: false
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditChainEvent'
+        export_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - format
+      - chain_id
+      - segment
+      - head
+      - hash
+      - events
+      - export_sha256
+      additionalProperties: false
+    AuditChainExportEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AuditChainExport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AlertExplanation:
+      type: object
+      properties:
+        alert_id:
+          type: string
+          format: uuid
+        generated_by:
+          type: string
+        severity:
+          type: string
+        title:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        rule:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        matched:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+              value:
+                type:
+                - string
+                - 'null'
+              hidden:
+                type: boolean
+            required:
+            - kind
+            additionalProperties: false
+        source:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+      required:
+      - alert_id
+      - rule
+      - matched
+      - source
+      description: 'Why an alert fired: the rule (through the indicator it raised, never by code alone), the matched terms and the source. Only
+        rows the reader may see.'
+      additionalProperties: false
+    AlertExplanationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AlertExplanation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ProblemExplanation:
+      type: object
+      properties:
+        code:
+          type: string
+        known:
+          type: boolean
+        plain:
+          type: object
+          properties:
+            en:
+              type: string
+            fr:
+              type: string
+            ar:
+              type: string
+          required:
+          - en
+          - fr
+          - ar
+          additionalProperties: false
+        rule:
+          type: object
+          properties:
+            en:
+              type: string
+            fr:
+              type: string
+            ar:
+              type: string
+          required:
+          - en
+          - fr
+          - ar
+          additionalProperties: false
+        next:
+          type: object
+          properties:
+            en:
+              type: string
+            fr:
+              type: string
+            ar:
+              type: string
+          required:
+          - en
+          - fr
+          - ar
+          additionalProperties: false
+        reference:
+          type: string
+        who:
+          type: string
+          enum:
+          - you
+          - administrator
+          - compliance
+          - thyron
+          - nobody
+        languages:
+          type: array
+          items:
+            type: string
+      required:
+      - code
+      - known
+      description: A plain-language reading of a problem code, in every language the applications support. An unknown code is answered as unknown,
+        never guessed.
+      additionalProperties: false
+    ProblemExplanationEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ProblemExplanation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    EthicsReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        use_case:
+          type: string
+          enum:
+          - coordinated_activity
+          - forensic_web_capture
+          - individual_watchlists
+          - guest_access
+        purpose:
+          type: string
+        safeguards:
+          type: string
+        reviewers:
+          type: array
+          items:
+            type: string
+            format: uuid
+        requested_by:
+          type: string
+          format: uuid
+        requested_by_name:
+          type:
+          - string
+          - 'null'
+        requested_at:
+          type: string
+          format: date-time
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date
+        status:
+          type: string
+          enum:
+          - in_review
+          - approved
+          - rejected
+          - withdrawn
+        conditions:
+          type:
+          - string
+          - 'null'
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        withdrawn_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        withdraw_reason:
+          type:
+          - string
+          - 'null'
+        decisions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        in_force:
+          type: boolean
+      required:
+      - id
+      - use_case
+      - status
+      additionalProperties: false
+    EthicsReviews:
+      type: object
+      properties:
+        settings:
+          type: object
+          additionalProperties: true
+        use_cases:
+          type: array
+          items:
+            type: string
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/EthicsReview'
+      required:
+      - settings
+      - reviews
+      additionalProperties: false
+    EthicsReviewCreate:
+      type: object
+      properties:
+        use_case:
+          type: string
+          enum:
+          - coordinated_activity
+          - forensic_web_capture
+          - individual_watchlists
+          - guest_access
+        purpose:
+          type: string
+          minLength: 20
+          maxLength: 4000
+        safeguards:
+          type: string
+          minLength: 20
+          maxLength: 4000
+        reviewers:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            type: string
+            format: uuid
+        valid_until:
+          type: string
+          format: date
+      required:
+      - use_case
+      - purpose
+      - safeguards
+      - reviewers
+      additionalProperties: false
+    EthicsReviewDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - reject
+        comment:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        conditions:
+          type: string
+          minLength: 5
+          maxLength: 2000
+      required:
+      - decision
+      - comment
+      additionalProperties: false
+    EthicsReviewStatus:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - in_review
+          - approved
+          - rejected
+          - withdrawn
+      required:
+      - id
+      - status
+      additionalProperties: false
+    EthicsReviewsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EthicsReviews'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    EthicsReviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EthicsReview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    EthicsReviewStatusEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EthicsReviewStatus'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TransparencyReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        environment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        environment_name:
+          type:
+          - string
+          - 'null'
+        figures:
+          type: object
+          additionalProperties: true
+        records:
+          type: integer
+        published_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - period_start
+      - period_end
+      - figures
+      - records
+      additionalProperties: false
+    TransparencyReports:
+      type: object
+      properties:
+        publishing:
+          type: boolean
+        cadence:
+          type:
+          - string
+          - 'null'
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransparencyReport'
+      required:
+      - publishing
+      - reports
+      additionalProperties: false
+    TransparencyReportsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TransparencyReports'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PolicyInForce:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        policy_kind:
+          type: string
+          enum:
+          - privacy
+          - acceptable_use
+          - ai_use
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        version:
+          type: integer
+        legal_text:
+          type: string
+        summary:
+          type: string
+        legal_text_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        effective_from:
+          type: string
+          format: date
+        approved_at:
+          type: string
+          format: date-time
+        country_specific:
+          type: boolean
+      required:
+      - id
+      - policy_kind
+      - language
+      - version
+      - legal_text
+      - summary
+      description: A plain-language summary beside the legal text; the legal text prevails.
+      additionalProperties: false
+    PolicyInForceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyInForce'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TransparencyState:
+      type: object
+      properties:
+        settings:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        requests:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransparencyReport'
+      required:
+      - requests
+      - reports
+      additionalProperties: false
+    TransparencyRequestCreate:
+      type: object
+      properties:
+        environment_id:
+          type: string
+          format: uuid
+        received_on:
+          type: string
+          format: date
+        authority_kind:
+          type: string
+          enum:
+          - court
+          - law_enforcement
+          - intelligence_service
+          - regulator
+          - government_body
+          - other
+        request_type:
+          type: string
+          enum:
+          - customer_data
+          - content_removal
+          - account_restriction
+          - disclosure_of_staff_access
+          - other
+        legal_basis_cited:
+          type: boolean
+        internal_reference:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: Never published.
+      required:
+      - environment_id
+      - received_on
+      - authority_kind
+      - request_type
+      - legal_basis_cited
+      - internal_reference
+      additionalProperties: false
+    TransparencyRequestRecorded:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - pending
+        publication:
+          type: string
+          enum:
+          - not_decided
+      required:
+      - id
+      - outcome
+      - publication
+      additionalProperties: false
+    TransparencyOutcome:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - complied
+          - partially_complied
+          - refused
+          - withdrawn
+        refusal_ground:
+          type: string
+          enum:
+          - no_legal_basis
+          - overbroad
+          - not_held
+          - outside_jurisdiction
+          - customer_rights
+          - other
+        customer_notified:
+          type: boolean
+      required:
+      - outcome
+      additionalProperties: false
+    TransparencyPublication:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        note:
+          type: string
+          minLength: 5
+          maxLength: 1000
+      required:
+      - approve
+      - note
+      additionalProperties: false
+    TransparencyPublishing:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        cadence:
+          type: string
+          enum:
+          - quarterly
+          - half_yearly
+          - yearly
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 1000
+      required:
+      - enabled
+      - reason
+      additionalProperties: false
+    TransparencyReportCreate:
+      type: object
+      properties:
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        environment_id:
+          type: string
+          format: uuid
+      required:
+      - period_start
+      - period_end
+      additionalProperties: false
+    PolicyDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        policy_kind:
+          type: string
+        language:
+          type: string
+        environment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        version:
+          type: integer
+        summary:
+          type: string
+        legal_text_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        effective_from:
+          type: string
+          format: date
+        written_by:
+          type: string
+          format: uuid
+        approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - policy_kind
+      - language
+      - version
+      additionalProperties: false
+    PolicyDocumentCreate:
+      type: object
+      properties:
+        policy_kind:
+          type: string
+          enum:
+          - privacy
+          - acceptable_use
+          - ai_use
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        environment_id:
+          type: string
+          format: uuid
+        legal_text:
+          type: string
+          minLength: 50
+          maxLength: 200000
+        summary:
+          type: string
+          minLength: 20
+          maxLength: 8000
+        effective_from:
+          type: string
+          format: date
+      required:
+      - policy_kind
+      - language
+      - legal_text
+      - summary
+      - effective_from
+      additionalProperties: false
+    TransparencyStateEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TransparencyState'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TransparencyRequestRecordedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TransparencyRequestRecorded'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TransparencyReportEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TransparencyReport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PolicyDocumentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyDocument'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PolicyDocumentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PolicyDocument'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

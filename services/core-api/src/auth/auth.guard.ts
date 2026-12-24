@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Inject, Injectable, Optional } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { recordAudit } from '@thyron/audit-sdk';
 import type { Logger } from '@thyron/observability';
@@ -14,6 +14,7 @@ import { selectContext, type PrincipalRow } from './principal';
 import { secretHash, secretKind } from '../integrations/secrets';
 import type { StaffRow } from './staff';
 import { bearerToken, claimedIssuer, TokenVerifier } from './token-verifier';
+import { SignInRecorder } from '../trust/sign-in';
 
 export const TOKEN_VERIFIER = Symbol('TOKEN_VERIFIER');
 export const STAFF_VERIFIER = Symbol('STAFF_VERIFIER');
@@ -39,6 +40,7 @@ export class AuthGuard implements CanActivate {
     private readonly db: DbService,
     private readonly staffDb: StaffDbService,
     private readonly residency: ResidencyGuard,
+    @Optional() private readonly signIns: SignInRecorder | null = null,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -129,6 +131,8 @@ export class AuthGuard implements CanActivate {
       throw e;
     }
     req.principal = { ...principal, signIn: { mfa: verified.mfa, authTime: verified.authTime } };
+    // The security centre (M22): sign-in history, revoked sessions refused, risk-based step-up.
+    if (this.signIns) await this.signIns.observe(req, req.principal, verified);
     return true;
   }
 
