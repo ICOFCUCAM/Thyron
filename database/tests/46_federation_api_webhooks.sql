@@ -120,6 +120,8 @@ SELECT test.fails($$UPDATE identity.scim_groups SET role_code = 'external_counse
 SELECT test.fails($$UPDATE identity.scim_groups SET role_code = 'analyst' WHERE id = current_setting('test.grp')::uuid$$, '23514', 'a workspace role names its workspace');
 SELECT test.succeeds($$UPDATE identity.scim_groups SET role_code = 'analyst', workspace_id = 'a0000000-0000-0000-0000-00000000a002' WHERE id = current_setting('test.grp')::uuid$$,
   'the owner maps Analysts to the analyst role in the investigations workspace');
+SELECT test.ok(current_setting('app.scope') = 'tenant' AND current_setting('app.tenant_id') = 'a0000000-0000-0000-0000-000000000000',
+  'and the owner''s own context is intact after the members are reconciled');
 RESET ROLE;
 SELECT test.ok((SELECT count(*) = 1 AND bool_and(m.role_code = 'analyst' AND m.status = 'active' AND m.provisioned_by = 'scim')
                   FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id WHERE u.external_identity_id = 'broker|amara'),
@@ -144,6 +146,11 @@ SELECT test.ok(NOT EXISTS (SELECT 1 FROM identity.memberships m JOIN identity.us
                  WHERE u.external_identity_id = 'broker|amara' AND m.status = 'active'), 'and the membership ends');
 SELECT test.as_actor('thyron_app', NULL, NULL, NULL);
 SELECT test.ok((SELECT total = 1 FROM identity.scim_list_users(encode(sha256('scim-a'), 'hex'), 'AMARA@ministry.example.test', 1, 10)), 'SCIM filters users by userName');
+SELECT test.ok((SELECT user_name = 'amara@ministry.example.test' FROM identity.scim_get_user(encode(sha256('scim-a'), 'hex'), current_setting('test.su')::uuid)),
+               'SCIM reads one user by id');
+SELECT test.ok(EXISTS (SELECT 1 FROM identity.scim_get_group(encode(sha256('scim-a'), 'hex'), current_setting('test.grp')::uuid)), 'and one group by id');
+SELECT test.fails($$SELECT * FROM identity.scim_get_user(encode(sha256('scim-b'), 'hex'), '00000000-0000-0000-0000-000000000001')$$, '42501',
+                  'an unknown token reads nothing');
 RESET ROLE;
 -- Invitation memberships are never touched by SCIM.
 SELECT test.ok((SELECT status = 'active' FROM identity.memberships WHERE user_id = '11111111-0000-0000-0000-000000004604'), 'invited members are untouched');

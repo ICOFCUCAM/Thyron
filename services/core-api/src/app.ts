@@ -19,6 +19,8 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
   // The e-mail provider's delivery reports are signed over their exact bytes: keep them, unparsed, for that route only.
   app.use(EMAIL_EVENTS_PATH, rawBody(EMAIL_EVENTS_MAX_BYTES));
   app.useBodyParser('json', { limit: '1mb' });
+  // SCIM clients send application/scim+json (RFC 7644 §3.1, M21).
+  app.useBodyParser('json', { limit: '1mb', type: 'application/scim+json' });
   app.enableShutdownHooks();
 
   // Request id and one access-log line per request. Never logs headers, the

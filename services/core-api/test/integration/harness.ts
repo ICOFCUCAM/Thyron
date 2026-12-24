@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { createLogger } from '@thyron/observability';
 import type { EmailAdapter } from '../../src/notifications/notifications';
+import type { AppDeps } from '../../src/app.module';
 import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from 'jose';
 import { Client, Pool } from 'pg';
 import { createApp } from '../../src/app';
@@ -70,6 +71,7 @@ END $$;
 -- As in production: no privileges of its own; each transaction takes one of the two roles (SET LOCAL ROLE).
 ALTER ROLE ${STAFF_LOGIN_ROLE} NOINHERIT;
 GRANT thyron_platform_admin, thyron_national_admin, thyron_commercial_admin TO ${STAFF_LOGIN_ROLE} WITH INHERIT FALSE, SET TRUE;
+GRANT thyron_partner_portal TO ${STAFF_LOGIN_ROLE} WITH INHERIT FALSE, SET TRUE;
 -- THYRON staff (global control plane, M2) and a vetted political organisation for the add-on switch.
 INSERT INTO global.platform_operators (id, external_identity_id, display_name, kind, role_code, status) VALUES
   ('99999999-0000-0000-0000-000000000001', 'staff|admin',    'Staff Admin',    'human',   'platform_super_admin', 'active'),
@@ -109,6 +111,8 @@ export interface HarnessOptions {
   relay?: boolean;
   /** A notification e-mail adapter (M18). */
   emailAdapter?: EmailAdapter;
+  /** Further dependencies (M21: identity broker, push sender, webhook transport, partner verifier). */
+  deps?: Partial<AppDeps>;
 }
 
 export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> {
@@ -153,7 +157,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   const app = await createApp({ config, logger, pool, verifier: new TokenVerifier(config), workerPool, partnerExpiryPool, commercialLifecyclePool, relayPool,
     emailAdapter: opts.emailAdapter ?? null, llm: opts.llm ?? null,
     staffPool, staffVerifier: opts.staff ? new TokenVerifier(staffVerifierConfig(config)) : null,
-    vault: opts.vault ?? new MemoryVault(), connectors: opts.connectors ?? new ConnectorRegistry(new Map()) });
+    vault: opts.vault ?? new MemoryVault(), connectors: opts.connectors ?? new ConnectorRegistry(new Map()), ...opts.deps });
   await app.init();
 
   const issued: string[] = [];

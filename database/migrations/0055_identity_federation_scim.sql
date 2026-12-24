@@ -434,6 +434,7 @@ REVOKE ALL ON FUNCTION identity.scim_begin(text) FROM PUBLIC;
 CREATE OR REPLACE FUNCTION identity.scim_reconcile(p_tenant uuid, p_scim_user uuid) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE su record; d record; n integer := 0; previous text := current_setting('app.tenant_id', true);
+        previous_scope text := current_setting('app.scope', true);
 BEGIN
   IF current_setting('thyron.scim', true) IS DISTINCT FROM p_tenant::text THEN
     RAISE EXCEPTION 'SCIM service only' USING ERRCODE = 'insufficient_privilege', HINT = 'scim.unauthorized';
@@ -462,8 +463,9 @@ BEGIN
       n := n + 1;
     END LOOP;
   END IF;
+  -- The caller's own context again (the owner's mapping request goes on in it).
   PERFORM set_config('app.tenant_id', COALESCE(previous, ''), true);
-  PERFORM set_config('app.scope', '', true);
+  PERFORM set_config('app.scope', COALESCE(previous_scope, ''), true);
   RETURN n;
 END
 $$;
@@ -632,6 +634,33 @@ BEGIN
 END
 $$;
 
+-- One resource by id (GET, PUT and PATCH read it first), whatever its place in the list.
+CREATE OR REPLACE FUNCTION identity.scim_get_user(p_token_sha256 text, p_id uuid)
+RETURNS TABLE (id uuid, user_id uuid, user_name text, external_id text, display_name text, email text, active boolean, created_at timestamptz,
+               updated_at timestamptz, version integer, groups uuid[])
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+DECLARE t uuid := identity.scim_begin(p_token_sha256);
+BEGIN
+  RETURN QUERY SELECT u.id, u.user_id, u.user_name, u.external_id, u.display_name, u.email, u.active, u.created_at, u.updated_at, u.version,
+                      ARRAY(SELECT gm.group_id FROM identity.scim_group_members gm WHERE gm.scim_user_id = u.id ORDER BY gm.group_id)
+                 FROM identity.scim_users u WHERE u.tenant_id = t AND u.id = p_id;
+END
+$$;
+CREATE OR REPLACE FUNCTION identity.scim_get_group(p_token_sha256 text, p_id uuid)
+RETURNS TABLE (id uuid, display_name text, external_id text, role_code text, workspace_id uuid, members uuid[], created_at timestamptz,
+               updated_at timestamptz, version integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+DECLARE t uuid := identity.scim_begin(p_token_sha256);
+BEGIN
+  RETURN QUERY SELECT g.id, g.display_name, g.external_id, g.role_code, g.workspace_id,
+                      ARRAY(SELECT gm.scim_user_id FROM identity.scim_group_members gm WHERE gm.group_id = g.id ORDER BY gm.scim_user_id),
+                      g.created_at, g.updated_at, g.version
+                 FROM identity.scim_groups g WHERE g.tenant_id = t AND g.id = p_id AND g.display_name NOT LIKE '(deleted) %';
+END
+$$;
+
 CREATE POLICY scim_lookup ON identity.memberships FOR ALL TO thyron_owner
   USING (COALESCE(current_setting('thyron.scim', true), '') = tenant_id::text) WITH CHECK (COALESCE(current_setting('thyron.scim', true), '') = tenant_id::text);
 CREATE POLICY scim_lookup ON organisation.tenants FOR SELECT TO thyron_owner USING (COALESCE(current_setting('thyron.scim', true), '') = id::text);
@@ -639,10 +668,12 @@ CREATE POLICY scim_lookup ON identity.identity_providers FOR SELECT TO thyron_ow
 
 REVOKE ALL ON FUNCTION identity.resolve_scim_token(text), identity.scim_put_user(text, uuid, text, text, text, text, text, boolean),
   identity.scim_set_active(text, uuid, boolean), identity.scim_put_group(text, uuid, text, text, uuid[]), identity.scim_delete_group(text, uuid),
-  identity.scim_list_users(text, text, integer, integer), identity.scim_list_groups(text, text, integer, integer), identity.scim_group_remapped() FROM PUBLIC;
+  identity.scim_list_users(text, text, integer, integer), identity.scim_list_groups(text, text, integer, integer), identity.scim_get_user(text, uuid),
+  identity.scim_get_group(text, uuid), identity.scim_group_remapped() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION identity.resolve_scim_token(text), identity.scim_put_user(text, uuid, text, text, text, text, text, boolean),
   identity.scim_set_active(text, uuid, boolean), identity.scim_put_group(text, uuid, text, text, uuid[]), identity.scim_delete_group(text, uuid),
-  identity.scim_list_users(text, text, integer, integer), identity.scim_list_groups(text, text, integer, integer) TO thyron_app;
+  identity.scim_list_users(text, text, integer, integer), identity.scim_list_groups(text, text, integer, integer), identity.scim_get_user(text, uuid),
+  identity.scim_get_group(text, uuid) TO thyron_app;
 
 RESET ROLE;
 

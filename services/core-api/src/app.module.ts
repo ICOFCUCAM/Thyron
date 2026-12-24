@@ -65,6 +65,21 @@ import { EMAIL_ADAPTER, NotificationsSubscriber, type EmailAdapter } from './not
 import { NotificationsController, StaffNotificationsController } from './notifications/notifications.controller';
 import { EmailEventsController } from './notifications/email-events.controller';
 import { flyttmailFromConfig } from './notifications/flyttmail';
+import { CollaborationController } from './integrations/collaboration.controller';
+import { ExchangeController } from './integrations/exchange.controller';
+import { ExternalAccessController } from './integrations/external-access.controller';
+import { FederationController, ScimController } from './integrations/federation.controller';
+import { brokerFromEnv, IDENTITY_BROKER, SimulatedIdentityBroker, type IdentityBroker } from './integrations/identity-broker';
+import { IntegrationsController } from './integrations/integrations.controller';
+import { InProcessLiveChannel, LIVE_CHANNEL, type LiveChannel } from './integrations/live';
+import { SafeHttpsTransport, type OutboundTransport } from './integrations/outbound';
+import { PARTNER_VERIFIER, PartnerPortalController, partnerVerifierFromConfig } from './integrations/partner-portal.controller';
+import { PersonalController } from './integrations/personal.controller';
+import { PublicApiController } from './integrations/public-api.controller';
+import { INTEGRATIONS_SETTINGS, IntegrationsRunner, PUSH_SENDER, pushSenderFromEnv, WEBHOOK_TRANSPORT } from './integrations/runner';
+import type { WebPushSender } from './integrations/webpush';
+import { WebhooksSubscriber } from './integrations/webhooks';
+import { WORKPLACE_CONNECTORS, workplaceFromEnv, type WorkplaceRegistry } from './integrations/workplace';
 
 export interface AppDeps {
   config: AppConfig;
@@ -96,6 +111,14 @@ export interface AppDeps {
   eventSubscribers?: EventSubscriber[];
   /** Notification e-mail (M18). Default: the adapter NOTIFICATION_EMAIL_PROVIDER names (M19: flyttmail), or none: then no e-mail is queued or sent. */
   emailAdapter?: EmailAdapter | null;
+  /** M21 integrations. Defaults: from the deployment's variables (identity broker, VAPID keys, workplace connectors), a safe HTTPS transport, an in-process live channel. */
+  identityBroker?: IdentityBroker | null;
+  pushSender?: WebPushSender | null;
+  webhookTransport?: OutboundTransport;
+  workplace?: WorkplaceRegistry;
+  liveChannel?: LiveChannel;
+  /** The partner portal's verifier (the partner identity provider). Default: from PARTNER_OIDC_*; null: the portal answers 404. */
+  partnerVerifier?: TokenVerifier | null;
 }
 
 /**
@@ -114,7 +137,9 @@ export class AppModule {
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
         TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController,
         ContractLifecycleController, CommercialLifecycleController, OwnMentionController, NotificationsController, StaffNotificationsController,
-        PlatformOperationsController, ComplianceOperationsController, EmailEventsController],
+        PlatformOperationsController, ComplianceOperationsController, EmailEventsController,
+        CollaborationController, PersonalController, ExternalAccessController, IntegrationsController, FederationController, ScimController, PublicApiController,
+        ExchangeController, PartnerPortalController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -157,8 +182,18 @@ export class AppModule {
         { provide: RELAY_SETTINGS, useValue: { batch: deps.config.RELAY_BATCH, maxAttempts: deps.config.RELAY_MAX_ATTEMPTS, backoffSeconds: deps.config.RELAY_BACKOFF_SECONDS } },
         { provide: EVENT_SUBSCRIBERS, useValue: [
           ...(deps.workerPool ? [new NotificationsSubscriber(deps.workerPool, emailAdapter !== null, deps.logger)] : []),
+          ...(deps.workerPool ? [new WebhooksSubscriber(deps.workerPool)] : []),
           ...(deps.eventSubscribers ?? []),
         ] },
+        { provide: LIVE_CHANNEL, useValue: deps.liveChannel ?? new InProcessLiveChannel() },
+        { provide: IDENTITY_BROKER, useValue: deps.identityBroker !== undefined ? deps.identityBroker
+          : brokerFromEnv(process.env) ?? (deps.config.NODE_ENV === 'production' ? null : new SimulatedIdentityBroker()) },
+        { provide: WORKPLACE_CONNECTORS, useValue: deps.workplace ?? workplaceFromEnv(process.env, deps.config.NODE_ENV === 'production') },
+        { provide: PUSH_SENDER, useValue: deps.pushSender !== undefined ? deps.pushSender : pushSenderFromEnv(process.env) },
+        { provide: WEBHOOK_TRANSPORT, useValue: deps.webhookTransport ?? new SafeHttpsTransport(undefined, 'THYRON-Webhooks/1') },
+        { provide: INTEGRATIONS_SETTINGS, useValue: { intervalMs: deps.config.INTEGRATIONS_INTERVAL_MS, batch: deps.config.INTEGRATIONS_BATCH } },
+        { provide: PARTNER_VERIFIER, useValue: deps.partnerVerifier !== undefined ? deps.partnerVerifier : partnerVerifierFromConfig(deps.config) },
+        IntegrationsRunner,
         OutboxRelay,
         { provide: OPERATIONS_SETTINGS, useValue: { expiryIntervalMs: deps.config.AUTHORISATION_EXPIRY_INTERVAL_MS, retentionIntervalMs: deps.config.RETENTION_INTERVAL_MS,
           retentionBatch: deps.config.RETENTION_BATCH, emailIntervalMs: deps.config.NOTIFICATION_EMAIL_INTERVAL_MS } },

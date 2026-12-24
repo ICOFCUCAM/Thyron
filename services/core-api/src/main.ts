@@ -10,6 +10,7 @@ import { PartnerExpiryRunner } from './global/partner-expiry.runner';
 import { CommercialLifecycleRunner } from './global/commercial-lifecycle.runner';
 import { OutboxRelay } from './events/relay';
 import { OperationsRunner } from './compliance/operations.runner';
+import { IntegrationsRunner } from './integrations/runner';
 import { createApp } from './app';
 import { staffVerifierConfig, TokenVerifier } from './auth/token-verifier';
 import { isControlPlane, loadConfig, platformEnabled } from './config/config';
@@ -78,13 +79,16 @@ async function main() {
   relay.start(config.RELAY_INTERVAL_MS);
   const operations = app.get(OperationsRunner);
   operations.start();
+  // Web Push, signed webhooks and the guest-access expiry (M21): where the workers have their login.
+  const integrations = app.get(IntegrationsRunner);
+  integrations.start();
   const partnerExpiry = app.get(PartnerExpiryRunner);
   partnerExpiry.start(config.PARTNER_EXPIRY_INTERVAL_MS);
   const lifecycle = app.get(CommercialLifecycleRunner);
   lifecycle.start(config.COMMERCIAL_LIFECYCLE_INTERVAL_MS);
   logger.info({ port: config.PORT, plane: config.THYRON_PLANE ?? null, region: config.THYRON_REGION ?? null, global_control_plane: staff,
     ai_worker: runner.enabled, workers: workerPool !== null, partner_expiry: partnerExpiry.enabled, commercial_lifecycle: lifecycle.enabled, outbox_relay: relay.enabled,
-    scheduled_operations: operations.enabled, notification_email: operations.emailEnabled, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
+    scheduled_operations: operations.enabled, notification_email: operations.emailEnabled, integrations: integrations.enabled, web_push: integrations.pushEnabled, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
   const stop = async () => {
     draining.set(1);
     // The sampler uses the workers' pool, which the AI runner ends at shutdown: stop it first.

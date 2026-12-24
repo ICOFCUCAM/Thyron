@@ -54,6 +54,28 @@ export class StaffDbService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * One read for the partner portal (M21): the narrow role
+   * thyron_partner_portal, which can only resolve an engineer and read their
+   * partner's overview (migration 0056). The login must be a member of it.
+   */
+  async partnerPortal<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    if (!this.pool) throw new Error('the global control plane is not configured');
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN READ ONLY');
+      await client.query('SET LOCAL ROLE thyron_partner_portal');
+      const out = await fn(client);
+      await client.query('COMMIT');
+      return out;
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
   async onModuleDestroy() {
     await this.pool?.end();
   }
