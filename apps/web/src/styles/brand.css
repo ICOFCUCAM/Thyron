@@ -1,0 +1,56 @@
+/*
+ * THYRON brand palette (docs/brand/palette.json, approved D-41), as CSS custom
+ * properties. This file is the only place the website writes a colour value;
+ * every other rule uses these properties or the site's roles defined from them
+ * in site.css. test/contrast.test.ts checks that the values equal palette.json
+ * and that every text pairing meets WCAG 2.2 AA.
+ */
+:root {
+  --brand-ink-950: #070b14;
+  --brand-ink-900: #0c1322;
+  --brand-ink-800: #141d30;
+  --brand-ink-700: #1f2a40;
+  --brand-ink-600: #2e3b55;
+  --brand-neutral-0: #ffffff;
+  --brand-neutral-25: #f7f8fa;
+  --brand-neutral-50: #f0f2f5;
+  --brand-neutral-100: #e3e7ed;
+  --brand-neutral-200: #cbd2dc;
+  --brand-neutral-400: #8a94a6;
+  --brand-neutral-500: #6b7588;
+  --brand-neutral-600: #535d70;
+  --brand-neutral-700: #3e4757;
+  --brand-neutral-text-on-dark: #eef1f6;
+  --brand-neutral-muted-on-dark: #a9b3c4;
+  --brand-aurum-200: #f6dda8;
+  --brand-aurum-300: #f0c46e;
+  --brand-aurum-400: #e0a43a;
+  --brand-aurum-600: #a8711a;
+  --brand-aurum-700: #7e540f;
+  --brand-meridian-300: #9dbbff;
+  --brand-meridian-400: #6e98ff;
+  --brand-meridian-600: #2f5fd0;
+  --brand-meridian-700: #234aa6;
+  --brand-success-300: #6fd3a0;
+  --brand-success-600: #1f7a4d;
+  --brand-warning-300: #f2b860;
+  --brand-warning-600: #8f5400;
+  --brand-danger-300: #f59e95;
+  --brand-danger-600: #b42318;
+  --brand-chart-light-1: #2f5fd0;
+  --brand-chart-light-2: #a8711a;
+  --brand-chart-light-3: #d91275;
+  --brand-chart-light-4: #791515;
+  --brand-chart-light-5: #2d206f;
+  --brand-chart-light-6: #1fa2ad;
+  --brand-chart-light-7: #6b13e7;
+  --brand-chart-light-8: #6f2041;
+  --brand-chart-dark-1: #6e98ff;
+  --brand-chart-dark-2: #e0a43a;
+  --brand-chart-dark-3: #dd3c71;
+  --brand-chart-dark-4: #6c2bee;
+  --brand-chart-dark-5: #cde3a0;
+  --brand-chart-dark-6: #71f4e9;
+  --brand-chart-dark-7: #cb4dac;
+  --brand-chart-dark-8: #eede2b;
+}

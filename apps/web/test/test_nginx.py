@@ -125,7 +125,7 @@ class SiteServer(unittest.TestCase):
     def test_every_kind_of_response_carries_every_security_header(self):
         css = find("site.")
         paths = {
-            "/": 200, "/en/": 200, "/ar/legal/privacy/": 200, css: 200, find("inter-latin."): 200,
+            "/": 302, "/en/": 200, "/ar/legal/privacy/": 200, css: 200, find("inter-latin."): 200,
             "/robots.txt": 200, "/sitemap.xml": 200, "/favicon.svg": 200, "/healthz": 200,
             "/fr/platform": 301, "/nope": 404, "/en/nope/": 404, "/.git/config": 404, "/assets/missing.css": 404,
         }
@@ -152,7 +152,7 @@ class SiteServer(unittest.TestCase):
         self.assertEqual(fetch(self.base + "/robots.txt")[1]["cache-control"], "public, max-age=3600")
 
     def test_content_types_and_no_fallback_to_the_home_page(self):
-        home = fetch(self.base + "/")[2]
+        home = fetch(self.base + "/en/")[2]
         code, h, body = fetch(self.base + "/robots.txt")
         self.assertTrue(h["content-type"].startswith("text/plain"))
         self.assertTrue(body.startswith(b"User-agent: *"))
@@ -168,6 +168,18 @@ class SiteServer(unittest.TestCase):
             self.assertEqual(code, 404, path)
             self.assertNotEqual(body, home, path)
             self.assertIn(b"Page not found", body)
+
+    def test_root_redirects_to_the_preferred_language(self):
+        cases = {
+            "": "/en/", "fr-CA,fr;q=0.9,en;q=0.8": "/fr/", "AR-EG": "/ar/", "de-DE,de;q=0.9,ar;q=0.4": "/ar/",
+            "fr;q=0,en;q=0.5": "/en/", "de": "/en/", "*": "/en/",
+        }
+        for header, location in cases.items():
+            code, h, _ = fetch(self.base + "/", headers={"Accept-Language": header} if header else {})
+            self.assertEqual((code, h.get("location")), (302, location), header)
+            self.assertIn("Accept-Language", h.get("vary", ""), header)
+            self.assertEqual(h.get("cache-control"), "no-cache", header)
+            self.assert_headers("/ " + header, h)
 
     def test_redirects_are_relative(self):
         code, h, _ = fetch(self.base + "/fr/platform")

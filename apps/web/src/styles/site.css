@@ -1,10 +1,11 @@
 /*
  * THYRON public website. One style sheet, no scripts.
  *
- * The brand palette and typography are open decisions (docs/BRAND.md). This
- * theme is provisional: a calm institutional graphite and porcelain with a
- * single blue accent, in line with packages/ui/src/themes/provisional.css.
- * Every text colour pair below meets WCAG 2.2 AA contrast (checked by the
+ * Colours come from the THYRON brand palette (docs/brand/BRAND.md, D-41)
+ * through the custom properties of styles/brand.css; the roles below name
+ * them. Page-system and component styles (M20) are in styles/pages.css. The
+ * build joins brand.css, site.css and pages.css into one style sheet. Every
+ * text colour pair meets WCAG 2.2 AA contrast (test/contrast.test.ts and the
  * browser accessibility tests). Layout uses logical properties only, so the
  * same rules serve left-to-right and right-to-left languages.
  *
@@ -43,30 +44,35 @@
   --font: "Inter Variable", system-ui, -apple-system, "Segoe UI", "Noto Sans", Arial, sans-serif;
   --font-arabic: "Noto Sans Arabic Variable", "Inter Variable", system-ui, "Segoe UI", Tahoma, sans-serif;
 
-  --ink: #11161d;
-  --ink-2: #19202a;
-  --ink-line: #2c3542;
-  --on-ink: #eef1f5;
-  --on-ink-muted: #b9c2cf;
-  --on-ink-accent: #a9c7f2;
+  /* Colour roles, from the brand palette (styles/brand.css; docs/brand/palette.json). */
+  --ink: var(--brand-ink-950);
+  --ink-2: var(--brand-ink-900);
+  --ink-3: var(--brand-ink-800);
+  --ink-line: var(--brand-ink-700);
+  --on-ink: var(--brand-neutral-text-on-dark);
+  --on-ink-muted: var(--brand-neutral-muted-on-dark);
+  --on-ink-accent: var(--brand-meridian-300);
+  --gold: var(--brand-aurum-400);
+  --gold-soft: var(--brand-aurum-300);
+  --glow: color-mix(in srgb, var(--brand-meridian-600) 20%, transparent);
 
-  --paper: #f6f5f1;
-  --surface: #ffffff;
-  --text: #161b22;
-  --muted: #464e5b;
-  --line: #d6d9df;
-  --accent: #1f4f8f;
-  --accent-hover: #163d70;
-  --on-accent: #ffffff;
-  --focus: #0b4fc4;
-  --focus-on-ink: #8fbaff;
+  --paper: var(--brand-neutral-25);
+  --surface: var(--brand-neutral-0);
+  --text: var(--brand-ink-900);
+  --muted: var(--brand-neutral-600);
+  --line: var(--brand-neutral-200);
+  --accent: var(--brand-meridian-600);
+  --accent-hover: var(--brand-meridian-700);
+  --on-accent: var(--brand-neutral-0);
+  --focus: var(--brand-meridian-600);
+  --focus-on-ink: var(--brand-meridian-300);
 
-  --dev-bg: #e3ecf8;
-  --dev-fg: #1d4477;
-  --planned-bg: #fbf0d9;
-  --planned-fg: #6b4a00;
-  --draft-bg: #fff4d6;
-  --draft-line: #8a6a00;
+  --dev-bg: var(--brand-neutral-50);
+  --dev-fg: var(--brand-meridian-700);
+  --planned-bg: var(--brand-neutral-50);
+  --planned-fg: var(--brand-warning-600);
+  --draft-bg: var(--brand-neutral-50);
+  --draft-line: var(--brand-aurum-600);
 
   --container: 74rem;
   --radius: 4px;
@@ -114,7 +120,7 @@ main:focus { outline: none; }
 .skip-link:focus { inset-block-start: 1rem; }
 
 /* Header */
-.utility-bar { border-block-end: 1px solid var(--ink-line); background: #0c1015; }
+.utility-bar { border-block-end: 1px solid var(--ink-line); background: var(--ink); }
 .utility-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.5rem; flex-wrap: wrap; }
 .utility-positioning { font-size: 0.8125rem; color: var(--on-ink-muted); letter-spacing: 0.04em; }
 @media (max-width: 40rem) { .utility-positioning { display: none; } .utility-row { justify-content: flex-end; } }
@@ -149,13 +155,13 @@ main:focus { outline: none; }
 /* Hero */
 .hero {
   background:
-    radial-gradient(60rem 30rem at 85% -10%, rgb(47 111 190 / 0.22), transparent 60%),
+    radial-gradient(60rem 30rem at 85% -10%, var(--glow), transparent 60%),
     linear-gradient(180deg, var(--ink) 0%, var(--ink-2) 100%);
   color: var(--on-ink);
   padding-block: clamp(2.5rem, 6vw, 4.5rem) clamp(2.5rem, 6vw, 4rem);
   position: relative;
 }
-.hero::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: 0; height: 1px; background: linear-gradient(90deg, transparent, rgb(169 199 242 / 0.45) 30%, rgb(169 199 242 / 0.45) 70%, transparent); }
+.hero::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--on-ink-accent) 45%, transparent) 30%, color-mix(in srgb, var(--on-ink-accent) 45%, transparent) 70%, transparent); }
 .hero-home { padding-block: clamp(3.5rem, 10vw, 7.5rem) clamp(3rem, 8vw, 6rem); }
 .hero h1 { font-size: clamp(2rem, 4.6vw, 3.25rem); max-width: 22ch; }
 .hero-home h1 { font-size: clamp(2.5rem, 7vw, 4.75rem); letter-spacing: -0.03em; }
@@ -181,9 +187,9 @@ main:focus { outline: none; }
 .button-secondary { border-color: var(--accent); color: var(--accent); background: transparent; }
 .button-secondary:hover { background: var(--surface); color: var(--accent-hover); text-decoration: none; }
 .hero .button-primary, .tone-dark .button-primary, .chooser .button-primary { background: var(--on-ink); color: var(--ink); }
-.hero .button-primary:hover, .tone-dark .button-primary:hover, .chooser .button-primary:hover { background: #ffffff; color: var(--ink); }
+.hero .button-primary:hover, .tone-dark .button-primary:hover, .chooser .button-primary:hover { background: var(--surface); color: var(--ink); }
 .hero .button-secondary, .tone-dark .button-secondary { border-color: var(--on-ink-muted); color: var(--on-ink); }
-.hero .button-secondary:hover, .tone-dark .button-secondary:hover { background: rgb(255 255 255 / 0.08); color: var(--on-ink); }
+.hero .button-secondary:hover, .tone-dark .button-secondary:hover { background: color-mix(in srgb, var(--on-ink) 8%, transparent); color: var(--on-ink); }
 
 /* Notices */
 .status-notice { background: var(--surface); border-block-end: 1px solid var(--line); }
@@ -272,7 +278,7 @@ tbody tr:last-child > * { border-block-end: 0; }
 .footer-notes p { margin: 0 0 0.5rem; }
 
 /* Language chooser and 404 */
-.chooser { min-height: 100vh; display: grid; align-items: center; background: radial-gradient(60rem 30rem at 85% -10%, rgb(47 111 190 / 0.22), transparent 60%), var(--ink); color: var(--on-ink); padding-block: 4rem; }
+.chooser { min-height: 100vh; display: grid; align-items: center; background: radial-gradient(60rem 30rem at 85% -10%, var(--glow), transparent 60%), var(--ink); color: var(--on-ink); padding-block: 4rem; }
 .chooser-mark { font-weight: 700; letter-spacing: 0.3em; font-size: clamp(2rem, 6vw, 3.5rem); margin-block-end: 0.5rem; }
 .chooser-tagline { font-size: clamp(1.125rem, 2vw, 1.5rem); color: var(--on-ink-muted); margin-block-end: 2.5rem; }
 .chooser-list { list-style: none; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
@@ -288,6 +294,6 @@ tbody tr:last-child > * { border-block-end: 0; }
 
 @media print {
   .site-header nav, .nav-narrow, .skip-link, .toc { display: none; }
-  .hero, .tone-dark, .site-footer { background: none; color: #000; }
-  .hero .lead, .tone-dark .prose { color: #000; }
+  .hero, .tone-dark, .site-footer { background: none; color: var(--text); }
+  .hero .lead, .tone-dark .prose { color: var(--text); }
 }

@@ -50,7 +50,11 @@ describe('content rules', () => {
   it('renders HTML without scripts, inline styles, event handlers or third-party addresses', () => {
     for (const { file, body } of renderSite(settings(), ASSETS)) {
       if (!file.endsWith('.html')) continue;
-      expect(body, file).not.toMatch(/<script/i);
+      // The only script element is structured data (a JSON-LD data block, never run by the browser).
+      const scripts = body.match(/<script[^>]*>/gi) ?? [];
+      for (const tag of scripts) expect(tag, file).toBe('<script type="application/ld+json">');
+      expect(body.match(/<script type="application\/ld\+json">[^<]*<\/script>/g)?.length ?? 0, file).toBe(scripts.length);
+      expect(body, file).not.toMatch(/<form/i);
       expect(body, file).not.toMatch(/\sstyle=/i);
       expect(body, file).not.toMatch(/\son[a-z]+=/i);
       expect(body, file).not.toMatch(/(src|href)="(https?:)?\/\//i);

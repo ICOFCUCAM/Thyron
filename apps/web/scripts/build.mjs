@@ -57,9 +57,10 @@ for (const [pkg, name] of [['@fontsource-variable/inter', 'Inter-OFL.txt'], ['@f
   cpSync(join(dirname(require.resolve(`${pkg}/package.json`)), 'LICENSE'), join(dist, 'assets', 'licenses', name));
 }
 
-let css = readFileSync(join(root, 'src', 'styles', 'site.css'), 'utf8');
+// One style sheet: the brand palette, the base styles (with the fonts), then the page system.
+let css = ['brand.css', 'site.css', 'pages.css'].map((f) => readFileSync(join(root, 'src', 'styles', f), 'utf8')).join('\n');
 for (const [key, url] of Object.entries(fonts)) css = css.replaceAll(`__FONT_${key}__`, url);
-if (/__FONT_\w+__/.test(css)) throw new Error('build: an unknown font placeholder is left in site.css');
+if (/__FONT_\w+__/.test(css)) throw new Error('build: an unknown font placeholder is left in the style sheets');
 // Light minification: comments and surplus whitespace.
 css = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '\n').replace(/\n+/g, '\n').trim() + '\n';
 

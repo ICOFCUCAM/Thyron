@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
+import palette from '../../../../docs/brand/palette.json';
 import type { SiteSettings } from '../config';
 import { format, type Messages } from '../i18n';
-import { FOOTER_NAV, LOCALES, MAIN_NAV, PAGE_PATHS, pageHref, type Locale, type PageId } from '../site';
+import { FOOTER_NAV, HEADER_CTA, LOCALES, MAIN_NAV, PAGE_PATHS, PARENT, pageHref, type Locale, type PageId } from '../site';
+import { Icon } from './icons';
+import { SiteBrand } from './SiteBrand';
 
 export interface Assets {
   css: string;
@@ -22,6 +25,17 @@ export function absolute(settings: SiteSettings, path: string): string | undefin
   return settings.siteUrl ? `${settings.siteUrl}${path}` : undefined;
 }
 
+/**
+ * Structured data (JSON-LD). A data block, not a script: browsers never run it,
+ * so the site's script-src 'none' policy is unchanged. "<" is escaped so the
+ * text can never close the element.
+ */
+function JsonLd({ data }: { data: unknown[] }) {
+  const json = JSON.stringify(data.length === 1 ? data[0] : { '@context': 'https://schema.org', '@graph': data })
+    .replace(/</g, '\\u003c');
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
+}
+
 /** The document head shared by every page. `path` is the page's own path; `alternates` maps hreflang to path. */
 export function Head(props: {
   ctx: Pick<PageContext, 'settings' | 'assets'>;
@@ -31,6 +45,9 @@ export function Head(props: {
   alternates?: { hreflang: string; path: string }[];
   preload: 'latin' | 'arabic' | 'both';
   index?: boolean;
+  structuredData?: unknown[];
+  /** Extra head elements (the static root's redirect). */
+  extra?: ReactNode;
 }) {
   const { settings, assets } = props.ctx;
   const canonical = absolute(settings, props.path);
@@ -41,11 +58,12 @@ export function Head(props: {
     <head>
       <meta charSet="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
+      {props.extra}
       <title>{props.title}</title>
       <meta name="description" content={props.description} />
       <meta name="robots" content={indexable ? 'index, follow' : 'noindex, nofollow'} />
       <meta name="color-scheme" content="light" />
-      <meta name="theme-color" content="#11161d" />
+      <meta name="theme-color" content={palette.palette.ink['950']} />
       {canonical && <link rel="canonical" href={canonical} />}
       {props.alternates?.map((a) => (
         <link key={a.hreflang} rel="alternate" hrefLang={a.hreflang} href={absolute(settings, a.path) ?? a.path} />
@@ -60,9 +78,12 @@ export function Head(props: {
       {ogImage && <meta property="og:image:height" content="630" />}
       {ogImage && <meta property="og:image:alt" content="THYRON — Intelligence Before Impact" />}
       <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+      <meta name="twitter:title" content={props.title} />
+      <meta name="twitter:description" content={props.description} />
       {fonts.map((f) => <link key={f} rel="preload" href={f} as="font" type="font/woff2" crossOrigin="anonymous" />)}
       <link rel="stylesheet" href={assets.css} />
       <link rel="icon" href={assets.favicon} type="image/svg+xml" />
+      {props.structuredData && props.structuredData.length > 0 && <JsonLd data={props.structuredData} />}
     </head>
   );
 }
@@ -72,23 +93,15 @@ export function taglineLang(ctx: PageContext): string | undefined {
   return ctx.locale.code === 'en' ? undefined : 'en';
 }
 
-function Wordmark({ ctx, href }: { ctx: PageContext; href: string }) {
+/** Main navigation. The current page is marked "page"; the section a sub-page belongs to is marked "true". */
+function NavLinks({ ctx, current }: { ctx: PageContext; current: PageId }) {
   const c = ctx.messages.common;
-  return (
-    <a className="wordmark" href={href}>
-      <span className="wordmark-name">THYRON</span>
-      <span className="wordmark-tagline" lang={taglineLang(ctx)}>{c.tagline}</span>
-    </a>
-  );
-}
-
-function NavLinks({ ctx, current }: { ctx: PageContext; current: PageId | null }) {
-  const c = ctx.messages.common;
+  const section = PARENT[current];
   return (
     <ul>
       {MAIN_NAV.map((p) => (
         <li key={p}>
-          <a href={pageHref(ctx.locale.code, p)} aria-current={p === current ? 'page' : undefined}>{c.nav[p]}</a>
+          <a href={pageHref(ctx.locale.code, p)} aria-current={p === current ? 'page' : p === section ? 'true' : undefined}>{c.nav[p]}</a>
         </li>
       ))}
     </ul>
@@ -98,6 +111,7 @@ function NavLinks({ ctx, current }: { ctx: PageContext; current: PageId | null }
 function LanguageChooser({ ctx, current }: { ctx: PageContext; current: PageId }) {
   return (
     <nav className="languages" aria-label={ctx.messages.common.languageLabel}>
+      <Icon name="Globe" size={16} />
       <ul>
         {LOCALES.map((l) => (
           <li key={l.code}>
@@ -116,6 +130,14 @@ function LanguageChooser({ ctx, current }: { ctx: PageContext; current: PageId }
   );
 }
 
+function HeaderCta({ ctx }: { ctx: PageContext }) {
+  return (
+    <a className="button button-gold header-cta" href={`${pageHref(ctx.locale.code, HEADER_CTA.page)}#${HEADER_CTA.hash}`}>
+      {ctx.messages.common.cta}
+    </a>
+  );
+}
+
 export function SiteHeader({ ctx, current }: { ctx: PageContext; current: PageId }) {
   const c = ctx.messages.common;
   return (
@@ -127,18 +149,31 @@ export function SiteHeader({ ctx, current }: { ctx: PageContext; current: PageId
         </div>
       </div>
       <div className="container header-row">
-        <Wordmark ctx={ctx} href={pageHref(ctx.locale.code, 'home')} />
+        <SiteBrand href={pageHref(ctx.locale.code, 'home')} tagline={c.tagline} taglineLang={taglineLang(ctx)} />
         <nav className="nav-wide" aria-label={c.mainNavLabel}>
           <NavLinks ctx={ctx} current={current} />
         </nav>
+        <HeaderCta ctx={ctx} />
         <details className="nav-narrow">
           <summary>{c.menu}</summary>
           <nav aria-label={c.mainNavLabel}>
             <NavLinks ctx={ctx} current={current} />
+            <p className="nav-cta"><HeaderCta ctx={ctx} /></p>
           </nav>
         </details>
       </div>
     </header>
+  );
+}
+
+/** The development-status line: discreet, always visible, and the same truthful text everywhere. */
+export function StatusLine({ ctx, tone }: { ctx: PageContext; tone: 'dark' | 'light' }) {
+  const c = ctx.messages.common;
+  return (
+    <p className={`status-line status-line-${tone}`} role="note">
+      <span className="status-line-label"><span className="status-dot" aria-hidden="true" />{c.statusLabel}</span>
+      <span className="status-line-text">{c.developmentNotice}</span>
+    </p>
   );
 }
 
@@ -148,25 +183,27 @@ export function SiteFooter({ ctx }: { ctx: PageContext }) {
   return (
     <footer className="site-footer">
       <div className="container">
-        <div className="footer-brand">
-          <p className="footer-name">THYRON</p>
-          <p className="footer-tagline" lang={taglineLang(ctx)}>{c.tagline}</p>
-          <p className="footer-positioning">{c.positioning}</p>
+        <div className="footer-top">
+          <div className="footer-brand">
+            <SiteBrand variant="footer" tagline={c.tagline} taglineLang={taglineLang(ctx)} />
+            <p className="footer-positioning">{c.positioning}</p>
+            <p className="footer-cta"><HeaderCta ctx={ctx} /></p>
+          </div>
+          <nav className="footer-nav" aria-label={c.footerNavLabel}>
+            {FOOTER_NAV.map((g) => (
+              <div key={g.group} className="footer-group">
+                <h2 className="footer-heading">{c.footerGroups[g.group]}</h2>
+                <ul>
+                  {g.pages.map((p) => (
+                    <li key={p}><a href={pageHref(ctx.locale.code, p)}>{c.nav[p]}</a></li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
         </div>
-        <nav className="footer-nav" aria-label={c.footerNavLabel}>
-          {FOOTER_NAV.map((g) => (
-            <div key={g.group} className="footer-group">
-              <h2 className="footer-heading">{c.footerGroups[g.group]}</h2>
-              <ul>
-                {g.pages.map((p) => (
-                  <li key={p}><a href={pageHref(ctx.locale.code, p)}>{c.nav[p]}</a></li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
         <div className="footer-notes">
-          <p>{c.developmentNotice}</p>
+          <StatusLine ctx={ctx} tone="dark" />
           <p>{c.translationNote}</p>
           <p>{format(c.copyright, { year })} {c.proprietaryNote}</p>
         </div>

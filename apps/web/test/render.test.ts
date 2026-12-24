@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SettingsError } from '../src/config';
-import { renderPage, renderSite, robotsTxt, securityTxt } from '../src/render';
+import { LOCALES, PAGE_IDS, renderPage, renderSite, robotsTxt, securityTxt } from '../src/render';
 import { ASSETS, settings } from './helpers';
 
 const file = (files: { file: string; body: string }[], name: string) => files.find((f) => f.file === name)?.body;
@@ -54,7 +54,7 @@ describe('pages', () => {
       expect(body, f).toMatch(/<meta name="description" content="[^"]{40,}"/);
       titles.add(`${f.split('/')[0]}|${t}`);
     }
-    expect(titles.size).toBe(2 + 3 * 16);
+    expect(titles.size).toBe(2 + LOCALES.length * PAGE_IDS.length);
   });
 
   it('shows the enquiry address only when it is configured', () => {
