@@ -4,6 +4,11 @@
 -- exports to customers' systems, the case assistant's need-to-know, briefing
 -- notes through editorial approval, and renewals of legal authorisations.
 BEGIN;
+-- Migration 0058 (M22): the sensitive use cases of M21 also need an approved ethics review; these tests are about each capability's own rules.
+INSERT INTO compliance.ethics_reviews (tenant_id, use_case, purpose, safeguards, reviewers, requested_by, status, decided_at)
+SELECT 'a0000000-0000-0000-0000-000000000000', u, 'Approved before this test file runs (fixture)', 'Recorded by the fixture of this test file',
+       '{11111111-0000-0000-0000-000000000002}', '11111111-0000-0000-0000-000000000001', 'approved', now()
+  FROM unnest(ARRAY['coordinated_activity', 'forensic_web_capture', 'individual_watchlists', 'guest_access']) u;
 INSERT INTO identity.users (id, external_identity_id, email, display_name) VALUES
   ('11111111-0000-0000-0000-000000004001', 'idp|analyst40',  'analyst40@a.test',  'Analyst 40'),
   ('11111111-0000-0000-0000-000000004002', 'idp|outsider40', 'outsider40@a.test', 'Outsider 40'),

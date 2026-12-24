@@ -5,6 +5,11 @@
 -- switches that keep coordination signals and translation off by default.
 -- Every new table: cross-tenant and cross-workspace denial.
 BEGIN;
+-- Migration 0058 (M22): the sensitive use cases of M21 also need an approved ethics review; these tests are about each capability's own rules.
+INSERT INTO compliance.ethics_reviews (tenant_id, use_case, purpose, safeguards, reviewers, requested_by, status, decided_at)
+SELECT 'a0000000-0000-0000-0000-000000000000', u, 'Approved before this test file runs (fixture)', 'Recorded by the fixture of this test file',
+       '{11111111-0000-0000-0000-000000000002}', '11111111-0000-0000-0000-000000000001', 'approved', now()
+  FROM unnest(ARRAY['coordinated_activity', 'forensic_web_capture', 'individual_watchlists', 'guest_access']) u;
 INSERT INTO identity.users (id, external_identity_id, email, display_name) VALUES
   ('11111111-0000-0000-0000-0000000036a1', 'idp|m21-analyst',  'm21-an@a.test', 'Analyst A (Intelligence)'),
   ('11111111-0000-0000-0000-0000000036a2', 'idp|m21-owner',    'm21-ow@a.test', 'Tenant owner A'),
