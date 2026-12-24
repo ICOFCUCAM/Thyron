@@ -7,6 +7,7 @@ import { AppModule, type AppDeps } from './app.module';
 import { browserSecurity } from './http/browser';
 import { EMAIL_EVENTS_MAX_BYTES, EMAIL_EVENTS_PATH } from './notifications/email-events.controller';
 import { NestLoggerAdapter } from './logger.provider';
+import { RUM_BEACON_MAX_BYTES, RUM_BEACON_PATH } from './metrics/rum.controller';
 
 /** Builds the HTTP application. main.ts and the integration tests both use it. */
 export async function createApp(deps: AppDeps): Promise<NestExpressApplication> {
@@ -18,6 +19,8 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
   app.set('trust proxy', 'loopback');
   // The e-mail provider's delivery reports are signed over their exact bytes: keep them, unparsed, for that route only.
   app.use(EMAIL_EVENTS_PATH, rawBody(EMAIL_EVENTS_MAX_BYTES));
+  // Page-speed beacons (M22) arrive as text/plain (no preflight, no credentials): read as bytes, parsed by the route.
+  app.use(RUM_BEACON_PATH, rawBody(RUM_BEACON_MAX_BYTES));
   app.useBodyParser('json', { limit: '1mb' });
   // SCIM clients send application/scim+json (RFC 7644 §3.1, M21).
   app.useBodyParser('json', { limit: '1mb', type: 'application/scim+json' });

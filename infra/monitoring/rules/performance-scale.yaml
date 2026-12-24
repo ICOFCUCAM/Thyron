@@ -1,0 +1,44 @@
+# THYRON performance and scale (M22 workstream C): page speed measured in real
+# browsers by THYRON's own beacon (off unless RUM_ENABLED; packages/web-core/src/rum,
+# services/core-api/src/metrics/rum.controller.ts), and the outbox relay's
+# publishing to a message broker (off unless EVENT_BROKER=nats;
+# services/core-api/src/events/nats.ts). Specification 20 §15; budgets in
+# tools/perf/budgets.json. Both alerts stay silent where their switch is off.
+groups:
+  - name: thyron-performance-scale-alerts
+    rules:
+      - alert: ThyronPageLoadAboveBudget
+        expr: |
+          histogram_quantile(0.75, sum by (deployment_id, region, app, country, le) (rate(thyron_rum_timing_seconds_bucket{timing="fcp", nav="load"}[30m]))) > 2
+          and on (deployment_id, region, app, country)
+          sum by (deployment_id, region, app, country) (increase(thyron_rum_timing_seconds_count{timing="fcp", nav="load"}[30m])) >= 50
+        for: 30m
+        labels:
+          severity: notice
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-64
+        annotations:
+          summary: "Pages of {{ $labels.app }} load slowly in {{ $labels.country }} ({{ $labels.deployment_id }})"
+          description: "Real browsers report that one in four page loads of {{ $labels.app }} in {{ $labels.country }} or more paint their first content later than the 2 second budget of NFR-PF-11 (first contentful paint, 75th percentile over 30 minutes, at least 50 page loads). The application works; it is slow for these visitors."
+          runbook_url: docs/runbooks/page-load-above-budget.md
+
+      - alert: ThyronBrokerPublishLag
+        expr: |
+          (
+            histogram_quantile(0.95, sum by (deployment_id, region, broker, le) (rate(thyron_broker_publish_lag_seconds_bucket[10m]))) > 10
+          )
+          or
+          (
+            sum by (deployment_id, region, broker) (increase(thyron_broker_publish_failures_total[10m])) > 10
+          )
+        for: 10m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-65
+        annotations:
+          summary: "Outbox events reach the message broker late in {{ $labels.deployment_id }} ({{ $labels.region }})"
+          description: "The outbox relay publishes events to the {{ $labels.broker }} broker late: the 95th percentile from commit to the broker's acknowledgement is over 10 seconds (NFR-PF-10: 2 seconds), or more than ten publications were refused or unanswered in ten minutes. Events stay in the outbox and are retried; consumers of the broker see them late."
+          runbook_url: docs/runbooks/broker-publish-lag.md

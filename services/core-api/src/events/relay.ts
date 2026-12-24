@@ -7,7 +7,7 @@ import { METRICS, MetricsRegistry } from '../metrics/registry';
 /** The relay's own login (migration 0001's thyron_relay; RELAY_DATABASE_URL): it reads the outbox and records deliveries, nothing else. */
 export const RELAY_POOL = Symbol('RELAY_POOL');
 export const RELAY_SETTINGS = Symbol('RELAY_SETTINGS');
-/** The subscribers the relay delivers to, in the order given (in-process now; a broker adapter later). */
+/** The subscribers the relay delivers to, in the order given (in-process; and a broker adapter where the deployment configures one, M22). */
 export const EVENT_SUBSCRIBERS = Symbol('EVENT_SUBSCRIBERS');
 
 export interface RelaySettings {
@@ -49,16 +49,21 @@ export interface EventSubscriber {
   readonly name: string;
   accepts(eventType: string): boolean;
   deliver(event: RelayedEvent): Promise<void>;
+  /** Releases connections at shutdown (a broker's). */
+  close?(): Promise<void>;
 }
 
 /**
- * An external message broker. None is built in: a deployment that needs one
- * supplies an adapter (AppDeps.eventSubscribers with brokerSubscriber()). The
- * envelope is the event catalogue's (packages/contracts/events/catalogue.md).
+ * An external message broker (M22: NATS JetStream, src/events/nats.ts, where
+ * EVENT_BROKER=nats; none by default). publish resolves only once the broker
+ * has stored the message; messageId (the event id) lets the broker keep one
+ * copy of an event the relay delivers again. The envelope is the event
+ * catalogue's (packages/contracts/events/catalogue.md).
  */
 export interface BrokerAdapter {
   readonly name: string;
   publish(subject: string, envelope: Record<string, unknown>, messageId: string): Promise<void>;
+  close?(): Promise<void>;
 }
 
 /** The catalogue envelope of an event (specification 05 §4). */
@@ -68,9 +73,31 @@ export function eventEnvelope(e: RelayedEvent): Record<string, unknown> {
     actor: { type: e.actorType, id: e.actorId }, payload: e.payload };
 }
 
-/** Wraps a broker adapter as a subscriber of every event (subject = event type; message id = event id, for the broker's de-duplication). */
-export function brokerSubscriber(adapter: BrokerAdapter, accepts: (eventType: string) => boolean = () => true): EventSubscriber {
-  return { name: `broker_${adapter.name}`, accepts, deliver: (e) => adapter.publish(e.eventType, eventEnvelope(e), e.id) };
+const PUBLISH_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+
+/**
+ * Wraps a broker adapter as a subscriber of every event (subject = event type; message id = event id, for the
+ * broker's de-duplication). With metrics: the publish time, the lag from the event's commit to the broker's
+ * acknowledgement (THY-MON-65) and failed publishes.
+ */
+export function brokerSubscriber(adapter: BrokerAdapter, accepts: (eventType: string) => boolean = () => true, metrics: MetricsRegistry | null = null): EventSubscriber {
+  return {
+    name: `broker_${adapter.name}`, accepts,
+    close: adapter.close ? () => adapter.close!() : undefined,
+    deliver: async (e) => {
+      const started = process.hrtime.bigint();
+      try {
+        await adapter.publish(e.eventType, eventEnvelope(e), e.id);
+      } catch (err) {
+        metrics?.counter('thyron_broker_publish_failures_total', 'Events the message broker did not acknowledge (the relay retries them)', { broker: adapter.name }).inc();
+        throw err;
+      }
+      metrics?.histogram('thyron_broker_publish_seconds', 'Time to publish one event to the message broker until it acknowledged', PUBLISH_BUCKETS,
+        { broker: adapter.name }).observe(Number(process.hrtime.bigint() - started) / 1e9);
+      metrics?.histogram('thyron_broker_publish_lag_seconds', 'Outbox commit to the message broker\'s acknowledgement (THY-MON-65)', LAG_BUCKETS,
+        { broker: adapter.name }).observe(Math.max(0, (Date.now() - e.occurredAt.getTime()) / 1000));
+    },
+  };
 }
 
 interface ClaimRow {
@@ -122,6 +149,7 @@ export class OutboxRelay implements OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     await this.chain.catch(() => undefined);
+    for (const s of this.subscribers) await s.close?.().catch(() => undefined);
     await this.pool?.end().catch(() => undefined);
   }
 

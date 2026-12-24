@@ -5,10 +5,10 @@ name: web
 # and applications that do not exist yet are skipped.
 on:
   push:
-    paths: ['apps/**', 'packages/ui/**', 'packages/web-core/**', 'tests/e2e/**', 'tools/dev-idp/**', 'infra/web/**',
+    paths: ['apps/**', 'packages/ui/**', 'packages/web-core/**', 'tests/e2e/**', 'tools/dev-idp/**', 'infra/web/**', 'tools/perf/**',
             'services/core-api/src/**', 'package.json', 'package-lock.json', '.github/workflows/web.yml']
   pull_request:
-    paths: ['apps/**', 'packages/ui/**', 'packages/web-core/**', 'tests/e2e/**', 'tools/dev-idp/**', 'infra/web/**',
+    paths: ['apps/**', 'packages/ui/**', 'packages/web-core/**', 'tests/e2e/**', 'tools/dev-idp/**', 'infra/web/**', 'tools/perf/**',
             'services/core-api/src/**', 'package.json', 'package-lock.json', '.github/workflows/web.yml']
 
 permissions:
@@ -65,6 +65,11 @@ jobs:
       - name: Build web packages and applications
         if: steps.present.outputs.workspaces != ''
         run: npm run build ${{ steps.present.outputs.workspaces }} --if-present
+      - name: Bundle-size budgets of the applications (M22; tools/perf/budgets.json)
+        if: steps.present.outputs.workspaces != ''
+        run: |
+          node --test tools/perf/check-bundles.test.mjs
+          node tools/perf/check-bundles.mjs
       - name: Public website server and image (apps/web; headers on every response, caching, real 404s)
         if: hashFiles('apps/web/package.json') != ''
         env:
@@ -86,6 +91,9 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+      - name: Page-load timing budgets, throttled (M22; built applications served by infra/web)
+        if: steps.present.outputs.workspaces != ''
+        run: node tools/perf/page-timing.mjs --runs 3 client-portal agency-portal global-admin partner-portal
       - name: Type-check the e2e suite
         run: npx tsc -p tests/e2e/tsconfig.json
       - name: End-to-end tests (PostgreSQL, dev sign-in provider, core API, nginx with infra/web)

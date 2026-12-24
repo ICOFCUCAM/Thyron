@@ -1,0 +1,123 @@
+{
+  "$comment": "Performance budgets of the web applications (M22 workstream C; specification 20 \u00a715.1). Sizes are gzip kilobytes (1 kB = 1000 bytes) of the built application (apps/<app>/dist). 'initial' is what the first page needs: the entry script, its static imports and the style sheets named in index.html. Timings are milliseconds measured by page-timing.mjs in Chromium with the throttling below; 'cold' is a first visit (empty cache), 'warm' a repeat visit. Raise a budget only with the reason in the change and a measurement.",
+  "throttling": {
+    "$comment": "A good 4G connection and a mid-range phone: 9 Mbit/s down, 3 Mbit/s up, 60 ms round trip, CPU 4x slower than the CI machine.",
+    "downloadKbps": 9000,
+    "uploadKbps": 3000,
+    "latencyMs": 60,
+    "cpuSlowdown": 4
+  },
+  "apps": {
+    "client-portal": {
+      "size": {
+        "initialJs": 300,
+        "initialCss": 15,
+        "largestLazyChunk": 50
+      },
+      "timing": {
+        "cold": {
+          "fcp": 1500,
+          "ready": 1600
+        },
+        "warm": {
+          "fcp": 1000,
+          "ready": 1000
+        }
+      }
+    },
+    "agency-portal": {
+      "size": {
+        "initialJs": 190,
+        "initialCss": 15,
+        "largestLazyChunk": 25
+      },
+      "timing": {
+        "cold": {
+          "fcp": 1300,
+          "ready": 1500
+        },
+        "warm": {
+          "fcp": 1000,
+          "ready": 1000
+        }
+      }
+    },
+    "global-admin": {
+      "size": {
+        "initialJs": 240,
+        "initialCss": 15,
+        "largestLazyChunk": 50
+      },
+      "timing": {
+        "cold": {
+          "fcp": 1300,
+          "ready": 1500
+        },
+        "warm": {
+          "fcp": 1000,
+          "ready": 1000
+        }
+      }
+    },
+    "partner-portal": {
+      "size": {
+        "initialJs": 130,
+        "initialCss": 14,
+        "largestLazyChunk": 25
+      },
+      "timing": {
+        "cold": {
+          "fcp": 1200,
+          "ready": 1300
+        },
+        "warm": {
+          "fcp": 1000,
+          "ready": 1000
+        }
+      }
+    }
+  },
+  "measured": {
+    "$comment": "Measured on 2026-12-24 (M22), median of 5, with the throttling above, sign-in page (the first page every visitor sees). Before: the build without route-level code splitting.",
+    "client-portal": {
+      "initialJsBefore": 413.2,
+      "initialJsAfter": 290.9,
+      "coldFcpBefore": 1140,
+      "coldFcpAfter": 1040,
+      "coldTransferredKbBefore": 626,
+      "coldTransferredKbAfter": 469,
+      "warmFcpBefore": 316,
+      "warmFcpAfter": 348
+    },
+    "agency-portal": {
+      "initialJsBefore": 201.2,
+      "initialJsAfter": 179.5,
+      "coldFcpBefore": 968,
+      "coldFcpAfter": 880,
+      "coldTransferredKbBefore": 377,
+      "coldTransferredKbAfter": 349,
+      "warmFcpBefore": 404,
+      "warmFcpAfter": 392
+    },
+    "global-admin": {
+      "initialJsBefore": 296.8,
+      "initialJsAfter": 232.0,
+      "coldFcpBefore": 964,
+      "coldFcpAfter": 876,
+      "coldTransferredKbBefore": 455,
+      "coldTransferredKbAfter": 370,
+      "warmFcpBefore": 304,
+      "warmFcpAfter": 364
+    },
+    "partner-portal": {
+      "initialJsBefore": 123.2,
+      "initialJsAfter": 124.1,
+      "coldFcpBefore": 896,
+      "coldFcpAfter": 796,
+      "coldTransferredKbBefore": 279,
+      "coldTransferredKbAfter": 280,
+      "warmFcpBefore": 372,
+      "warmFcpAfter": 332
+    }
+  }
+}

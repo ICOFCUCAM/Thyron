@@ -21,6 +21,12 @@ export interface RuntimeConfig {
   scopes?: string[];
   /** `acr_values` asked for at sign-in, when the identity provider expresses multi-factor sign-in that way. */
   mfaAcrValues?: string;
+  /**
+   * Whether this application sends its anonymous page-speed beacon (M22,
+   * specification 20 §15.2). Off unless the national environment switched
+   * it on (THYRON_RUM_ENABLED of the web image).
+   */
+  rum?: boolean;
 }
 
 export class RuntimeConfigError extends Error {
@@ -59,6 +65,7 @@ export function parseRuntimeConfig(input: unknown): RuntimeConfig {
   for (const k of ['redirectUri', 'postLogoutRedirectUri'] as const) if (o[k] !== undefined) checkUrl(k, o[k], problems);
   if (o.audience !== undefined && typeof o.audience !== 'string') problems.push('audience must be a string');
   if (o.mfaAcrValues !== undefined && typeof o.mfaAcrValues !== 'string') problems.push('mfaAcrValues must be a string');
+  if (o.rum !== undefined && typeof o.rum !== 'boolean') problems.push('rum must be true or false');
   if (o.scopes !== undefined && !(Array.isArray(o.scopes) && o.scopes.every((s) => typeof s === 'string' && /^[\x21\x23-\x5B\x5D-\x7E]+$/.test(s)))) {
     problems.push('scopes must be a list of scope tokens');
   }
@@ -72,6 +79,7 @@ export function parseRuntimeConfig(input: unknown): RuntimeConfig {
   if (typeof o.postLogoutRedirectUri === 'string') cfg.postLogoutRedirectUri = o.postLogoutRedirectUri;
   if (Array.isArray(o.scopes)) cfg.scopes = o.scopes as string[];
   if (typeof o.mfaAcrValues === 'string') cfg.mfaAcrValues = o.mfaAcrValues;
+  if (o.rum === true) cfg.rum = true;
   return cfg;
 }
 

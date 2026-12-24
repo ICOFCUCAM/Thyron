@@ -31,6 +31,17 @@ http {
   gzip on;
   gzip_types text/css application/javascript application/json image/svg+xml text/plain;
   gzip_min_length 1024;
+  # Caches keep the compressed and plain copies apart (M22).
+  gzip_vary on;
+
+  # Content-hashed files are kept for a year only when they were found: a missing asset (an old
+  # release's chunk, a typo) must not be cached for a year by browsers and shared caches (M22).
+  map $status $thyron_asset_cache {
+    200     "public, max-age=31536000, immutable";
+    206     "public, max-age=31536000, immutable";
+    304     "public, max-age=31536000, immutable";
+    default "no-store";
+  }
 
   server {
     listen ${THYRON_WEB_PORT};
@@ -57,11 +68,13 @@ http {
       alias ${THYRON_RUNTIME_DIR}/config.json;
     }
 
-    # Content-hashed build output: cached for a year, never revalidated.
+    # Content-hashed build output: cached for a year, never revalidated (only when found, see the map
+    # above). The image ships a gzip copy of each text asset made at build time (Dockerfile), served as is.
     location /assets/ {
       limit_except GET { deny all; }
       include ${THYRON_RUNTIME_DIR}/security-headers.conf;
-      add_header Cache-Control "public, max-age=31536000, immutable" always;
+      add_header Cache-Control $thyron_asset_cache always;
+      gzip_static on;
       try_files $uri =404;
     }
 

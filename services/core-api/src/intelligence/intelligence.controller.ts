@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { CurrentPrincipal, Roles } from '../auth/decorators';
 import type { Principal } from '../auth/principal';
 import { DbService, type DbContext } from '../db/db.service';
+import { ReadDbService } from '../db/read-db.service';
+import { TenantCache } from '../db/tenant-cache';
 import { emitEvent } from '../events/outbox';
 import { envelope } from '../http/envelope';
 import { parseDateRange } from '../http/date-range';
@@ -111,7 +113,7 @@ async function one(c: PoolClient, sql: string, id: string) {
  */
 @Controller('api/v1/intelligence')
 export class IntelligenceController {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly read: ReadDbService, private readonly cache: TenantCache) {}
 
   // ---------------------------------------------------------------- legal authorisations
   @Post('legal-authorisations')
@@ -470,7 +472,8 @@ export class IntelligenceController {
     const task = q.collection_task_id === undefined ? null : String(q.collection_task_id);
     if (task !== null && !isUuid(task)) throw Problems.validation([{ field: '/collection_task_id', message: 'must be a UUID' }]);
     const { from, to } = parseDateRange(q);
-    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(
+    // Read-only aggregate: on the read replica where there is one, kept briefly per tenant, workspace, scope and roles (M22).
+    return envelope(req, await this.read.withReadContext(ctxOf(p), (c) => this.cache.get(p, 'intelligence.observation_summary', { task, from, to }, async () => (await c.query(
       `WITH o AS (SELECT * FROM intelligence.observations WHERE ($1::uuid IS NULL OR collection_task_id = $1)
                     AND ($2::timestamptz IS NULL OR observed_at >= $2) AND ($3::timestamptz IS NULL OR observed_at < $3))
        SELECT (SELECT count(*)::int FROM o) AS total,
@@ -479,7 +482,7 @@ export class IntelligenceController {
                 SELECT to_char(date_trunc('day', observed_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS d, count(*)::int AS n FROM o GROUP BY 1) x), '[]') AS by_day,
               COALESCE((SELECT jsonb_object_agg(COALESCE(language, 'und'), n) FROM (SELECT language, count(*)::int AS n FROM o GROUP BY 1) x), '{}') AS by_language,
               COALESCE((SELECT jsonb_object_agg(COALESCE(credibility::text, 'none'), n) FROM (SELECT credibility, count(*)::int AS n FROM o GROUP BY 1) x), '{}')
-                AS by_credibility`, [task, from, to])).rows[0]));
+                AS by_credibility`, [task, from, to])).rows[0])));
   }
 
   /** One item, with its summary: an audited read of possibly personal data (G-11). */

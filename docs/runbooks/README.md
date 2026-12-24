@@ -93,3 +93,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Customer audit-chain exports failing their check](audit-chain-export-failing.md) | `ThyronAuditChainExportFailing` | THY-MON-61 | SEV3 | security-on-call |
 | [Key service of customer-managed keys not answering](key-service-unreachable.md) | `ThyronKeyServiceUnreachable` | THY-MON-62 | SEV2 | platform-on-call |
 | [Control evidence stale](control-evidence-stale.md) | `ThyronControlEvidenceStale` | THY-MON-63 | SEV3 | compliance |
+| [Pages load slowly for real visitors](page-load-above-budget.md) | `ThyronPageLoadAboveBudget` | THY-MON-64 | Notice | platform-on-call |
+| [Outbox events reach the message broker late](broker-publish-lag.md) | `ThyronBrokerPublishLag` | THY-MON-65 | SEV3 | platform-on-call |

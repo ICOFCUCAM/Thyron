@@ -22,6 +22,10 @@ The latency targets are server-side at the gateway; k6 measures at the client, s
 | `multi-country-seed.ts` | M15: seeds 50 synthetic countries (codes from the ISO user-assigned ranges, no real country), each with an active national environment homed in the data plane's region and deployment, and 10 tenants per country (500 tenants, NFR-SC-06; 50 national environments, NFR-SC-07), each with its own organisation, workspace, licence, four users, 20 accounts and 5 approved items; plus one country homed in another region with two tenants. Signs a token per user |
 | `multi-country.js` | M15: fixed arrival rates over all the tenants at once, each request as a user of a tenant chosen at random: 40/s reads, 5/s content writes, 2/s publishing submissions (thresholds NFR-PF-01, -02, -05, NFR-AV-01), plus 1/s **isolation** (a user names another tenant's workspace: must be refused) and 1/s **residency** (a tenant homed in another region: must be refused 421 with its home region). `tenant_isolation_breaches` and `residency_breaches` must be 0. `RATE_SCALE` multiplies the rates |
 
+| `national-seed.ts` | M22: after `seed.ts`, adds one national environment's observations (its profile's observations per day × retention days, `--scale` multiplies, at most `--max-observations`) in the profile's languages with their search documents, and (`prepare-coedit`) drafts opened through the API with changes for co-editors |
+| `national.js` | M22: one national environment at its projected peak, from its profile (`PROFILE`, required; no default country): sign-in session reads, dashboards, search (NFR-PF-03), live streams, co-editing, publishing submissions, all at once at the profile's rates (`SCALE` multiplies them). Writes the result for the gate (`RESULT`) |
+| `national/` | M22: `profiles/TEMPLATE.json` (copy per national environment and fill in), `profiles/local-reduced.json` (synthetic, code XN), `REPORT-TEMPLATE.md`, `gate.py` (launch readiness) and its tests `test_gate.py` |
+
 `ANALYTICS=false` leaves the analytics routes out of `dashboard.js` and `mixed-api.js`, to tell their cost from the rest when diagnosing. A run that is to show the target is met keeps them.
 
 ### The multi-country run (M15)
@@ -73,6 +77,25 @@ psql -d postgres -c 'DROP DATABASE thyron_load' -c 'DROP ROLE thyron_load_app'
 
 For a quick smoke, add `-e DURATION=60s -e RAMP=15s`. A local run on a developer machine shows regressions and bottlenecks, not production capacity.
 
+### The national-scale run (M22)
+
+One run is one national environment. Its profile (`national/profiles/<code>.json`, copied from `TEMPLATE.json`) holds the projected peak rates and data volume from the environment's capacity plan; the scripts refuse a profile with a missing value. On the local stack of the next section, after its steps 1 and 2:
+
+```sh
+P=tests/load/national/profiles/local-reduced.json
+node tests/load/national-seed.ts seed --database thyron_load --profile $P --tokens /tmp/thyron-load/tokens.json
+# core-api as in step 3 below, plus LIVE_MAX_SECONDS=30 (the length of a stream; STREAM_SECONDS below),
+#   DASHBOARD_CACHE_TTL_SECONDS=15, and a rate limit the projected volume fits in (API_RATE_LIMIT_PER_MINUTE
+#   locally; in staging the synthetic tenant's licence, api_requests_per_minute). Then:
+node tests/load/national-seed.ts prepare-coedit --base-url http://127.0.0.1:8080 --tokens /tmp/thyron-load/tokens.json --out /tmp/thyron-load/coedit.json
+k6 run -e BASE_URL=http://127.0.0.1:8080 -e TOKENS=/tmp/thyron-load/tokens.json -e COEDIT=/tmp/thyron-load/coedit.json \
+  -e PROFILE=$P -e SCALE=1 -e STREAM_SECONDS=30 -e RESULT=national-result.json tests/load/national.js
+cp tests/load/national/REPORT-TEMPLATE.md report.md   # fill it in
+python3 -I tests/load/national/gate.py --profile $P --result national-result.json --report report.md --out gate.json
+```
+
+For launch readiness the run is in staging (next section), at `SCALE=1` or more, with the profile of the environment that launches; `gate.py` refuses anything less (a reduced run can be checked with `--rehearsal`, which never passes). Its findings G1–G7 are listed in its header. `python3 -I tests/load/national/test_gate.py` tests the gate.
+
 ## Against an environment (staging)
 
 Load tests run in staging only ([specification 23 §1](../../docs/spec/23-operations.md)), with synthetic data, and never against production or a database with customer data.
@@ -88,6 +111,24 @@ Load tests run in staging only ([specification 23 §1](../../docs/spec/23-operat
 ## Results
 
 Record each run (date, environment, release, script, options, the k6 summary) with the release's test evidence. Results from a developer machine are labelled local smoke results.
+
+### Local national-scale rehearsal, 2026-12-24 (M22; not production capacity, not a launch decision)
+
+Profile `local-reduced.json` (synthetic environment XN, no real country) at `SCALE=1`: 1 minute ramp, 3 minutes steady; 600,000 observations (20,000 a day × 30 days) and their search documents, on top of the M11 seed; 20 co-edited drafts. One core-api process (`DATABASE_POOL_MAX=20`, `DASHBOARD_CACHE_TTL_SECONDS=15`, no read replica, no broker), PostgreSQL 16 and k6 1.4.2 on the same 4-CPU, 15 GB development machine. 13,471 requests, none failed, every check passed, no iteration dropped.
+
+| Scenario (rate) | Requests | p50 | p95 | p99 | Target | Result |
+|---|---|---|---|---|---|---|
+| Sign-in session, 4 reads in parallel (120/min) | 1,680 | 31 ms | 73 ms | 191 ms | session p95 ≤ 1 s | pass |
+| Reads, all scenarios | 5,968 | 19 ms | 50 ms | 154 ms | NFR-PF-01 80 / 250 / 600 ms | pass |
+| Dashboard aggregates (600 views/min) | 4,198 | 17 ms | 289 ms | 1,424 ms | NFR-PF-04 400 / 1,500 / 3,000 ms | pass |
+| Search (300/min) | 1,049 | 386 ms | 642 ms | 851 ms | NFR-PF-03 300 / 800 / 2,000 ms | **fail (p50)** |
+| Live streams opened (50 concurrent, 30 s each) | 369 | 9 ms | 32 ms | 122 ms | p95 ≤ 1 s to open | pass |
+| Co-editing writes (240/min) | 1,678 | 17 ms | 52 ms | 119 ms | NFR-PF-02 150 / 400 / 1,000 ms | pass; 0 changes refused |
+| Publishing submissions (60/min) | 209 | 55 ms | 112 ms | 322 ms | NFR-PF-05 150 / 400 / 1,000 ms | pass |
+
+- **Search misses its median target at this volume.** One common word matches about 10% of the documents (61,488 of 600,222 for "water"); every match is ranked, which takes about 0.3 s on its own (rarer words and phrases: 10–150 ms). The index is used (migration 0063); the cost is ranking. The synthetic vocabulary of 40 words makes every query common, so real queries will be faster, but a national run must show it. The next step if it does: rank only the newest matches of very common words.
+- **The dashboard cache carries the dashboards.** 99.2% of the analytics overview and observation summary requests were answered from the cache (2,083 hits, 16 misses each). The same run with `DASHBOARD_CACHE_TTL_SECONDS=0` failed: the observation summary over 600,000 rows takes about 1.1 s, ten a second exhausted the 20 database connections, and everything else queued behind it (68% of requests failed, most after k6's 60-second timeout; the API was still draining queued queries a minute after the run). A national environment with this volume needs the cache on, or a read replica, or both; the base Kubernetes configuration sets 15 seconds.
+- The gate (`gate.py --rehearsal`) on this run: G2 fails by design (a rehearsal), G4 fails (search p50); everything else passes.
 
 ### Local results with analytics after migration 0033, 2026-12-23 (not production capacity)
 

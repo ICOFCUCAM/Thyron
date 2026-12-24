@@ -76,3 +76,8 @@ output "prometheus_remote_write_url" {
 output "log_group_names" {
   value = module.observability.log_group_names
 }
+
+output "database_read_endpoints" {
+  description = "Read replica addresses (empty unless database_read_replicas > 0), for core-api DATABASE_READ_URL."
+  value       = module.postgres.read_endpoints
+}

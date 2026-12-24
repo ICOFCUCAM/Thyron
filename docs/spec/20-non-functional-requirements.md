@@ -262,3 +262,50 @@ Severity definitions are in [23](23-operations.md), section 5.
 |---|---|---|---|---|
 | NFR-SU-05 | Response times met | Tickets meeting response target, monthly | ≥ 95% | Support report |
 | NFR-SU-06 | No unlimited service promises (source E §8) | Contracts promising unlimited analysis, investigations or human support | 0 | Commercial approval checklist |
+
+---
+
+## 15. Performance and scale as built (M22)
+
+Added with milestone M22 workstream C (review items 216–220 and 226). The targets of sections 3 and 4 are unchanged; this section records how they are enforced and measured, and the switches that a national environment sets. Every switch below is off, or zero, unless the environment's configuration says otherwise; none has a default country.
+
+### 15.1 Web performance budgets
+
+| ID | Statement | Measure | Target | Verification |
+|---|---|---|---|---|
+| NFR-PF-13 | The web applications load only what the first screen needs | Gzip size of the entry script with its static imports, the initial style sheets, and the largest screen chunk, per application | Within `tools/perf/budgets.json` (client portal 300 / 15 / 50 kB, agency portal 190 / 15 / 25, global administration 240 / 15 / 50, partner portal 130 / 14 / 25) | `tools/perf/check-bundles.mjs` in the web workflow; fails the build |
+| NFR-PF-14 | The first page of each application paints in under a second and a half on a good mobile connection | First contentful paint and readiness of the sign-in page, cold and warm cache, median of 3, Chromium throttled to 9 / 3 Mbit/s, 60 ms, CPU 4× | Within `tools/perf/budgets.json` (cold first paint 1,200–1,500 ms by application; warm 1,000 ms) | `tools/perf/page-timing.mjs` in the web workflow, on the built applications served by the production web server image |
+| NFR-PF-15 | Hashed assets are cached for a year; nothing else is | `Cache-Control` of `/assets/*` answers and of everything else | `public, max-age=31536000, immutable` for 200, 206 and 304 answers of hashed assets and `no-store` for any other answer under `/assets/` (a missing chunk is never cached); `no-cache` (revalidate) for `index.html`, the manifest and the service worker; `no-store` for `config.json`; pre-compressed (`gzip_static`) with `Vary: Accept-Encoding` | `infra/web/test_web_server.py` |
+
+How: route-level code splitting (`lazyScreen` in `packages/ui`, one chunk per screen in each application's `src/app/screens.ts`), prefetch of the likely next screen when a link is hovered, focused or touched (skipped when the browser asks to save data), charts in their screens' chunks and the world map as its own chunk. The partner portal has a single screen and is not split. Measured on 2026-12-24 (median of 5, throttled as above, sign-in page): entry script client portal 413.2 → 290.9 kB gzip, agency portal 201.2 → 179.5, global administration 296.8 → 232.0; bytes of a cold visit client portal 626 → 469 kB; cold first paint client portal 1,140 → 1,040 ms, agency portal 968 → 880, global administration 964 → 876, but the unchanged partner portal also moved by 100 ms (896 → 796), so these timing gains are within run-to-run noise; every application paints its first page in about 1.0 s cold and 0.35 s warm under this throttling on an idle machine (1.0–1.45 s cold and 0.35–0.65 s warm in later runs on the same, busier machine; the budgets leave little headroom for a slow CI runner) (screenshot `docs/audit/2026-12-24/m22/c-page-speed-before-after.png`). The largest remaining cost is the message catalogues of all three languages in the entry script (about 40% of the client portal's); loading only the active language is the next step. Signed-in screens are measured by the page-speed beacon (15.2), not in CI.
+
+### 15.2 Real-user page speed by country
+
+THYRON's own beacon, no third party. Off by default; a national environment switches it on with `RUM_ENABLED=true` (core-api) and `THYRON_RUM_ENABLED=true` (web image, which writes `"rum": true` into `config.json`). Both are needed.
+
+- **Collected, per page load or route change:** the application (one of the four), whether it was a full load or a route change, the route pattern of the application's own table (never the address, its parameters or identifiers), and the timings: time to first byte, first contentful paint, largest contentful paint, load, interaction to next paint and layout shift. The country is the two-letter code that the edge puts in the header named by `RUM_COUNTRY_HEADER`; without that header the country is `unknown`. `RUM_COUNTRIES`, when set, keeps only those countries' beacons.
+- **Not collected:** no cookie, no token, no identifier of the person, the device, the tenant or the session; no IP address (the beacon's access log records the path and status only); no page address. Nothing is stored: each beacon adds to Prometheus histograms (`thyron_rum_timing_seconds`, `thyron_rum_layout_shift`, `thyron_rum_beacons_total`) by application, country, timing and navigation kind.
+- **Refused:** a browser with Do Not Track or Global Privacy Control set sends nothing, and the API drops such a beacon if one arrives; beacons from an origin not in `WEB_ALLOWED_ORIGINS`, over 2 kB, or above `RUM_MAX_BEACONS_PER_SECOND` are dropped and counted by reason. At most 30 route-change beacons per page load.
+- **Seen in:** the Grafana dashboard `infra/monitoring/dashboards/speed.json`; alert THY-MON-64 when the 75th percentile of first contentful paint is above NFR-PF-11's 2 seconds for an application in a country.
+
+### 15.3 Read replicas and cached aggregates
+
+- `DATABASE_READ_URL` (optional) gives core-api a pool on a read replica for read-only aggregates (analytics overview, observation summary). Each read runs in the same tenant and workspace context as on the writer (forced row-level security on the replica). When the replica cannot be reached or lags more than `READ_REPLICA_MAX_LAG_SECONDS`, the read goes to the writer. Infrastructure: `read_replicas` of the AWS PostgreSQL module, 0 by default.
+- `DASHBOARD_CACHE_TTL_SECONDS` (0 = off, at most 300) keeps those aggregates in the process for a few seconds. The key is the tenant, workspace, scope, roles and person of the request, and the query's parameters, so an answer is never served to another tenant, workspace or role; entitlements and permissions are checked on every request before the cache. The base Kubernetes configuration sets 15 seconds.
+- Measured locally (15.6): with 600,000 observations, 600 dashboard views a minute were answered from the cache 99% of the time.
+
+### 15.4 Search at national volume
+
+Migration 0063: the full-text match now reaches the GIN index under row-level security (it did not: see the migration's header); the search API is unchanged. Database test 51 checks the plan and that the results equal M21's on 40,000 documents.
+
+Planned, not built: **retention-aware partitioning** of `intelligence.observations` and `intelligence.search_documents` by month of `observed_at` / `occurred_at`, so that the end of a retention period drops a partition instead of deleting rows, and date-bounded searches read only their months. It is needed before an environment holds about 50 million observations, or when retention deletion takes longer than its window. Steps: new partitioned tables with the same columns, policies and triggers; copy in batches; switch names in one transaction; then `retention_until` decides which partitions to drop. Primary keys must include the partition column, which changes the `(kind, object_id)` key of search documents; that is the design decision to take first.
+
+Measured locally (15.6): a single common word that matches 10% of 600,000 documents takes about 0.3 s, because every match is ranked; rarer words and phrases take 10–150 ms. Ranking only the newest matches of very common words is the next step if a national run shows it.
+
+### 15.5 Message broker
+
+The outbox relay delivers each event in-process (unchanged) and, with `EVENT_BROKER=nats`, also publishes it to NATS JetStream (`NATS_URL`, `tls://` in production; stream `NATS_STREAM`; subject `NATS_SUBJECT_PREFIX.<event type>`). Delivery is at least once; the effect is exactly once because JetStream drops a repeated event id within `NATS_DUPLICATE_WINDOW_SECONDS` and consumers are idempotent on the event id. When the broker does not acknowledge, the relay retries and finally dead-letters the event, as for any subscriber. The Kubernetes component `infra/k8s/components/nats-jetstream` (three nodes) is not in any overlay by default. Only NATS is built; a Kafka adapter is not. Alert THY-MON-65 watches the lag from commit to acknowledgement against NFR-PF-10.
+
+### 15.6 National-scale load tests
+
+`tests/load/national.js` (k6) runs, at the same time, sign-in session reads, dashboards, search, live streams, co-editing and publishing submissions at the arrival rates of one national environment's profile (`tests/load/national/profiles/<code>.json`, copied from `TEMPLATE.json`; a profile with a missing value is refused; there is no default country). `tests/load/national-seed.ts` adds the profile's observations (per day × retention days) and the co-editors' drafts. `tests/load/national/gate.py` decides launch readiness from the run's result and the filled-in report (`REPORT-TEMPLATE.md`): projected volume (scale 1 or more), the profile's steady duration, every threshold, at most 0.1% errors, every scenario, no placeholder left. A reduced run never passes the gate. The reduced local run of 2026-12-24 is recorded in `tests/load/README.md`.

@@ -1,6 +1,6 @@
 import '@thyron/ui/styles.css';
 import './styles/app.css';
-import { loadRuntimeConfig, registerShellWorker } from '@thyron/web-core';
+import { loadRuntimeConfig, registerShellWorker, startPageSpeed } from '@thyron/web-core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App.js';
@@ -15,6 +15,7 @@ async function start(root: HTMLElement) {
   const view = createRoot(root);
   try {
     const config = await loadRuntimeConfig();
+    startPageSpeed({ app: 'client-portal', apiBaseUrl: config.apiBaseUrl, enabled: config.rum === true });
     const runtime = createRuntime(config);
     const next = await runtime.auth.initialise(location.href);
     if (next) history.replaceState(null, '', next);

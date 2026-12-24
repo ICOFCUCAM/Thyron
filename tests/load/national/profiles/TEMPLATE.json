@@ -1,0 +1,25 @@
+{
+  "$comment": "Projected volume of one national environment, for tests/load/national.js and gate.py (M22). Copy to profiles/<environment code>.json and fill every null from the environment's capacity plan (the launch team's projection, not a guess). Nothing here has a default: the scripts refuse a profile with a null, and there is no default country.",
+  "national_environment": null,
+  "description": null,
+  "projection_source": null,
+  "projection_date": null,
+  "languages": null,
+  "peak": {
+    "sign_ins_per_minute": null,
+    "dashboard_views_per_minute": null,
+    "searches_per_minute": null,
+    "concurrent_live_streams": null,
+    "co_edit_updates_per_minute": null,
+    "publishing_requests_per_minute": null
+  },
+  "data": {
+    "observations_per_day": null,
+    "retention_days": null,
+    "accounts": null
+  },
+  "run": {
+    "ramp_minutes": null,
+    "steady_minutes": null
+  }
+}

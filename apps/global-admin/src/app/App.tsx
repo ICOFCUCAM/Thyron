@@ -4,26 +4,8 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactN
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router';
 import { appCatalogues, staffLocale } from '../i18n/locale.js';
 import { all } from '../lib/load.js';
-import { AiControls } from '../pages/AiControls.js';
-import { Approvers } from '../pages/Approvers.js';
-import { Assurance } from '../pages/Assurance.js';
-import { Controls } from '../pages/Controls.js';
-import { Countries } from '../pages/Countries.js';
-import { EnvironmentPage } from '../pages/Environment.js';
 import { NotFound } from '../pages/NotFound.js';
-import { Operations } from '../pages/Operations.js';
-import { Overview } from '../pages/Overview.js';
-import { Finance } from '../pages/Finance.js';
-import { IdentityProviders } from '../pages/IdentityProviders.js';
-import { PriceCatalogue, PriceCatalogueVersionPage } from '../pages/PriceCatalogue.js';
-import { PartnerPage, Partners } from '../pages/Partners.js';
-import { RegistrationPage, Registrations } from '../pages/Registrations.js';
-import { Renewals } from '../pages/Renewals.js';
-import { Security } from '../pages/Security.js';
-import { SupportArrangementPage, SupportArrangements } from '../pages/SupportArrangements.js';
-import { Registries } from '../pages/Registries.js';
-import { ContractPage } from '../pages/tenant/ContractLifecycle.js';
-import { TenantPage, Tenants } from '../pages/Tenants.js';
+import { AiControls, Approvers, Assurance, ContractPage, Controls, Countries, EnvironmentPage, Finance, IdentityProviders, Operations, Overview, PartnerPage, Partners, PriceCatalogue, PriceCatalogueVersionPage, RegistrationPage, Registrations, Registries, Renewals, Security, SupportArrangementPage, SupportArrangements, TenantPage, Tenants, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
 import { detectAccess, type Access } from './access.js';
 import { SessionProvider } from './session.js';
 import { Shell } from './Shell.js';
@@ -126,6 +108,9 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
   const [access, setAccess] = useState<Access | null>(null);
   const [nonce, setNonce] = useState(0);
   const onClick = useInAppLinks();
+  useScreenPrefetch();
+  // Signed in: the opening screen's code loads while the session does (M22).
+  useEffect(() => { preloadCurrentScreen(); }, []);
 
   useEffect(() => {
     if (!state.user?.mfa) return;

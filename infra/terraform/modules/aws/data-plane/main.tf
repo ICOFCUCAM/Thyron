@@ -61,6 +61,7 @@ module "postgres" {
   high_availability         = var.high_availability
   instance_class            = var.database_instance_class
   backup_retention_days     = var.backup_retention_days
+  read_replicas             = var.database_read_replicas
   tags                      = var.tags
 }
 

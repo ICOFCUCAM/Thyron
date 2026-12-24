@@ -17,6 +17,9 @@
 #   THYRON_CSP_CONNECT_EXTRA          further origins the app may call, space-separated (for example a token
 #                                     endpoint on another host than the issuer)
 #   THYRON_WEB_PORT                   listening port (default 8080)
+#   THYRON_RUM_ENABLED                true: the application sends THYRON's own anonymous page-speed beacon
+#                                     to the API (M22; specification 20 §15.2). Off unless set; the API must
+#                                     also have RUM_ENABLED=true. Browsers with Do Not Track or GPC never send.
 # URLs must use https; http is accepted only for a loopback host (local development and tests).
 #   thyron-web-start --check   renders and tests the configuration without serving.
 set -eu
@@ -54,6 +57,8 @@ fi
 [ -z "${THYRON_OIDC_POST_LOGOUT_REDIRECT_URI:-}" ] || check THYRON_OIDC_POST_LOGOUT_REDIRECT_URI "$THYRON_OIDC_POST_LOGOUT_REDIRECT_URI" "$URL_RE" "$url_msg"
 [ -z "${THYRON_OIDC_MFA_ACR_VALUES:-}" ] || check THYRON_OIDC_MFA_ACR_VALUES "$THYRON_OIDC_MFA_ACR_VALUES" '^[A-Za-z0-9._:/-]+( [A-Za-z0-9._:/-]+)*$' "must be acr values separated by single spaces"
 printf '%s' "$PORT" | grep -Eq '^[0-9]{2,5}$' || fail "THYRON_WEB_PORT must be a port number"
+RUM="${THYRON_RUM_ENABLED:-false}"
+[ "$RUM" = "true" ] || [ "$RUM" = "false" ] || fail "THYRON_RUM_ENABLED must be true or false"
 extra=""
 for o in ${THYRON_CSP_CONNECT_EXTRA:-}; do
   check THYRON_CSP_CONNECT_EXTRA "$o" "$ORIGIN_RE" "must list bare https origins"
@@ -70,6 +75,7 @@ mkdir -p "$RUNTIME"
   [ -z "${THYRON_OIDC_REDIRECT_URI:-}" ] || printf ',\n  "redirectUri": "%s"' "$THYRON_OIDC_REDIRECT_URI"
   [ -z "${THYRON_OIDC_POST_LOGOUT_REDIRECT_URI:-}" ] || printf ',\n  "postLogoutRedirectUri": "%s"' "$THYRON_OIDC_POST_LOGOUT_REDIRECT_URI"
   [ -z "${THYRON_OIDC_MFA_ACR_VALUES:-}" ] || printf ',\n  "mfaAcrValues": "%s"' "$THYRON_OIDC_MFA_ACR_VALUES"
+  [ "$RUM" != "true" ] || printf ',\n  "rum": true'
   if [ -n "${THYRON_OIDC_SCOPES:-}" ]; then
     printf ',\n  "scopes": ["%s"]' "$(printf '%s' "$THYRON_OIDC_SCOPES" | sed 's/ /", "/g')"
   fi

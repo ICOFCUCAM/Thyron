@@ -108,6 +108,15 @@ const SIGNED_URL: Record<string, string> = {
   'GET /media-delivery/{token}': 'MediaDeliveryController',
 };
 
+/**
+ * The anonymous page-speed beacon (M22, real-user monitoring; off unless
+ * RUM_ENABLED): outside /api/v1 like the probes, no token by design (a
+ * beacon must not identify anyone), only its fixed measurements accepted.
+ */
+const ANONYMOUS_BEACON: Record<string, string> = {
+  'POST /api/rum/beacon': 'RumController',
+};
+
 const contract = parse(readFileSync(join(__dirname, '../../../../packages/contracts/openapi/thyron-api-v1.yaml'), 'utf8'));
 const shape = (p: string) => p.replace(/\{[^}]+\}/g, '{}');
 const contractRoles = new Map<string, string[]>(Object.entries(contract.paths as Record<string, Record<string, Record<string, unknown>>>)
@@ -193,6 +202,12 @@ describe('route guards (S-001, S-007)', () => {
       expect(r.path.startsWith('/api/')).toBe(false);
       return;
     }
+    if (r.marker === 'public' && ANONYMOUS_BEACON[key] !== undefined) {
+      expect(r.controller).toBe(ANONYMOUS_BEACON[key]);
+      expect(r.path.startsWith('/api/v1/')).toBe(false);
+      expect(contractRoles.get(shape(key))).toBeUndefined();
+      return;
+    }
     if (r.marker === 'public') {
       expect(PUBLIC_CONTROLLERS.has(r.controller)).toBe(true);
       expect(r.path.startsWith('/health/')).toBe(true);
@@ -213,7 +228,10 @@ describe('route guards (S-001, S-007)', () => {
   });
 
   it('@Public is used by the health probes and the listed provider-signed and signed-address routes only, and @AllowStaff only on the read-only catalogue', () => {
-    const open = all.filter((r) => r.marker === 'public' && PROVIDER_SIGNED[`${r.method} ${r.path}`] === undefined && SIGNED_URL[`${r.method} ${r.path}`] === undefined);
+    const open = all.filter((r) => r.marker === 'public' && PROVIDER_SIGNED[`${r.method} ${r.path}`] === undefined && SIGNED_URL[`${r.method} ${r.path}`] === undefined
+      && ANONYMOUS_BEACON[`${r.method} ${r.path}`] === undefined);
+    expect(all.filter((r) => r.marker === 'public' && ANONYMOUS_BEACON[`${r.method} ${r.path}`] !== undefined).map((r) => `${r.method} ${r.path}`).sort())
+      .toEqual(Object.keys(ANONYMOUS_BEACON).sort());
     expect(all.filter((r) => r.marker === 'public' && SIGNED_URL[`${r.method} ${r.path}`] !== undefined).map((r) => `${r.method} ${r.path}`).sort())
       .toEqual(Object.keys(SIGNED_URL).sort());
     expect(open.map((r) => r.controller)).toEqual(expect.arrayContaining(['HealthController']));

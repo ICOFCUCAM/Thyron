@@ -33,3 +33,7 @@ export { givePushText, pushSupported, subscribePush, unsubscribePush, type PushR
 // Display preferences of the application shell (side navigation, theme, density); never tokens
 export { createPreferenceStore, memoryPreferenceStore, PREFERENCE_KEY, PREFERENCE_KEYS_MAX, PREFERENCE_VALUE_MAX } from './preferences/store.js';
 export type { PreferenceStore, PreferenceStoreOptions } from './preferences/store.js';
+
+// THYRON's own page-speed beacon (M22): off unless the runtime configuration says `rum: true`; never with Do Not Track or GPC
+export { beaconUrl, reportRouteTiming, ROUTE_BEACONS_MAX, startPageSpeed, trackingRefused } from './rum/page-speed.js';
+export type { PageSpeedBeacon, PageSpeedOptions, RumApp } from './rum/page-speed.js';

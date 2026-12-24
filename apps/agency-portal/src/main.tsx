@@ -1,6 +1,6 @@
 import '@thyron/ui/styles.css';
 import './styles/app.css';
-import { createApiClient, createAuth, loadRuntimeConfig, registerShellWorker, type ApiError } from '@thyron/web-core';
+import { createApiClient, createAuth, loadRuntimeConfig, registerShellWorker, startPageSpeed, type ApiError } from '@thyron/web-core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, BootFailure } from './app/App.js';
@@ -16,6 +16,7 @@ async function start(root: HTMLElement) {
     reactRoot.render(<StrictMode><BootFailure error={error} /></StrictMode>);
     return;
   }
+  startPageSpeed({ app: 'agency-portal', apiBaseUrl: config.apiBaseUrl, enabled: config.rum === true });
   const auth = createAuth(config);
   const mfaRequired = createSignal<ApiError | null>(null);
   const api = createApiClient({

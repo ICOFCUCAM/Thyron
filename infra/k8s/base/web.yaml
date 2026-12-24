@@ -24,6 +24,9 @@ data:
   THYRON_OIDC_ISSUER: https://identity.example.invalid/
   THYRON_OIDC_CLIENT_ID: thyron-web
   THYRON_OIDC_AUDIENCE: thyron-api
+  # The anonymous page-speed beacon (M22): off unless the national environment switches it on
+  # (with RUM_ENABLED in core-api-config).
+  THYRON_RUM_ENABLED: "false"
 ---
 apiVersion: apps/v1
 kind: Deployment

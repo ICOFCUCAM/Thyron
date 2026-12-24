@@ -1,0 +1,494 @@
+{
+  "title": "THYRON speed",
+  "uid": "thyron-speed",
+  "description": "Page speed measured in real browsers by THYRON's own beacon, the dashboards' cache and read replica, and the message broker (M22; specification 20 \u00a715). No series names a person, a page, a tenant or an address.",
+  "tags": [
+    "thyron",
+    "performance"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "label": "Prometheus"
+      },
+      {
+        "name": "deployment",
+        "type": "query",
+        "label": "Deployment",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(thyron_rum_beacons_total, deployment_id)",
+          "refId": "deployments"
+        },
+        "refresh": 2
+      },
+      {
+        "name": "app",
+        "type": "custom",
+        "label": "Application",
+        "query": "client-portal,agency-portal,global-admin,partner-portal",
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "country",
+        "type": "query",
+        "label": "Country",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(thyron_rum_timing_seconds_count{deployment_id=\"$deployment\"}, country)",
+          "refId": "countries"
+        },
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Page speed in real browsers (THYRON beacon; off unless RUM_ENABLED)",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "First contentful paint, 75th percentile, by application",
+      "description": "Budget 2 s (NFR-PF-11, THY-MON-64). Full page loads only.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.75, sum by (app, le) (rate(thyron_rum_timing_seconds_bucket{deployment_id=\"$deployment\", app=~\"$app\", country=~\"$country\", timing=\"fcp\", nav=\"load\"}[$__rate_interval])))",
+          "legendFormat": "{{app}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "bargauge",
+      "title": "First contentful paint, 75th percentile, by country",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 4
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.75, sum by (country, le) (rate(thyron_rum_timing_seconds_bucket{deployment_id=\"$deployment\", app=~\"$app\", country=~\"$country\", timing=\"fcp\", nav=\"load\"}[$__range])))",
+          "legendFormat": "{{country}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "First byte, first and largest paint, load (75th percentile)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.75, sum by (timing, le) (rate(thyron_rum_timing_seconds_bucket{deployment_id=\"$deployment\", app=~\"$app\", country=~\"$country\", timing=~\"ttfb|fcp|lcp|load\", nav=\"load\"}[$__rate_interval])))",
+          "legendFormat": "{{timing}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Screen change inside the application and interaction to next paint (75th percentile)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.75, sum by (le) (rate(thyron_rum_timing_seconds_bucket{deployment_id=\"$deployment\", app=~\"$app\", country=~\"$country\", timing=\"route\"}[$__rate_interval])))",
+          "legendFormat": "screen change"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.75, sum by (le) (rate(thyron_rum_timing_seconds_bucket{deployment_id=\"$deployment\", app=~\"$app\", country=~\"$country\", timing=\"inp\"}[$__rate_interval])))",
+          "legendFormat": "interaction to next paint"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Cumulative layout shift, 75th percentile",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.75, sum by (app, le) (rate(thyron_rum_layout_shift_bucket{deployment_id=\"$deployment\", app=~\"$app\", country=~\"$country\"}[$__rate_interval])))",
+          "legendFormat": "{{app}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Page loads measured per minute, by application",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (app) (rate(thyron_rum_timing_seconds_count{deployment_id=\"$deployment\", app=~\"$app\", country=~\"$country\", timing=\"fcp\", nav=\"load\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{app}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Beacons by outcome (per minute)",
+      "description": "opted_out: Do Not Track or Global Privacy Control; nothing of these is counted.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(thyron_rum_beacons_total{deployment_id=\"$deployment\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Dashboards: cache and read replica",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Per-tenant cache: share of requests answered from the cache",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (cache) (rate(thyron_dashboard_cache_requests_total{deployment_id=\"$deployment\", outcome=\"hit\"}[$__rate_interval])) / sum by (cache) (rate(thyron_dashboard_cache_requests_total{deployment_id=\"$deployment\"}[$__rate_interval]))",
+          "legendFormat": "{{cache}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Read-only queries by where they ran (per minute)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (target) (rate(thyron_read_queries_total{deployment_id=\"$deployment\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{target}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Read replica lag",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(thyron_read_replica_lag_seconds{deployment_id=\"$deployment\"})",
+          "legendFormat": "lag"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Outbox relay on the message broker (off unless EVENT_BROKER=nats)",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Commit to broker acknowledgement, 95th percentile",
+      "description": "Objective 2 s (NFR-PF-10); THY-MON-65 above 10 s.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (broker, le) (rate(thyron_broker_publish_lag_seconds_bucket{deployment_id=\"$deployment\"}[$__rate_interval])))",
+          "legendFormat": "{{broker}}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Publications not acknowledged (per minute)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (broker) (rate(thyron_broker_publish_failures_total{deployment_id=\"$deployment\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{broker}}"
+        }
+      ]
+    }
+  ]
+}
