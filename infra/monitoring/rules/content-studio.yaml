@@ -1,0 +1,45 @@
+# THYRON content studio and media (M21, workstream C).
+# The studio worker (services/core-api/src/studio/studio.runner.ts) processes
+# uploaded media into platform renditions (content.media_jobs, migration 0048)
+# and refreshes platform authorisations before they expire (migration 0050).
+# It samples both queues on each round.
+groups:
+  - name: thyron-content-studio-alerts
+    rules:
+      - alert: ThyronMediaProcessingStuck
+        expr: |
+          max by (deployment_id, region) (thyron_media_oldest_waiting_seconds) > 1800
+          or
+          (
+            time() - max by (deployment_id, region) (thyron_studio_sample_timestamp_seconds) > 900
+            and
+            max by (deployment_id, region) (thyron_media_jobs_waiting) > 0
+          )
+        for: 10m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-54
+        annotations:
+          summary: "Media processing is stuck in {{ $labels.deployment_id }}"
+          description: "An uploaded picture, video or document has waited more than 30 minutes for processing, or the studio worker has not sampled the queue for 15 minutes while jobs wait. Uploaded media stays unusable: it cannot be attached to versions or published, and image and video publications wait."
+          runbook_url: docs/runbooks/media-processing-stuck.md
+
+      - alert: ThyronTokenRefreshFailing
+        expr: |
+          max by (deployment_id, region) (thyron_tokens_expiring_unrefreshed) > 0
+          or
+          sum by (deployment_id, region) (increase(thyron_token_refresh_total{outcome=~"failed|refused"}[1h])) >= 5
+          and
+          sum by (deployment_id, region) (increase(thyron_token_refresh_total{outcome="refreshed"}[1h])) == 0
+        for: 15m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-55
+        annotations:
+          summary: "Platform authorisations are not being refreshed in {{ $labels.deployment_id }}"
+          description: "Active official accounts have authorisations that expire within the refresh window and were not refreshed, or every refresh in the last hour failed. Publishing to those accounts stops when the authorisation expires; the accounts are marked as needing attention for their customers."
+          runbook_url: docs/runbooks/token-refresh-failing.md

@@ -11,6 +11,7 @@ import { Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
 import { emitEvent } from '../events/outbox';
 import { auditCustomer } from '../organisation/customer-actions';
+import { DocumentSchema, normalise, renderPlain, type ContentDocument } from '../studio/document';
 
 const CTYPES = ['policy_article', 'public_statement', 'press_release', 'infographic', 'educational_video', 'short_video', 'public_announcement',
   'event_notice', 'fact_sheet', 'faq', 'public_information', 'report'] as const;
@@ -22,9 +23,14 @@ const disclosure = z.string().trim().min(5).max(200);
 const VersionFields = {
   title: z.string().trim().min(1).max(500).optional(), body: z.string().min(1).max(200000).optional(), language: lang,
   ai_generated: z.boolean().default(false), ai_task_id: z.guid().optional(), disclosure_label: disclosure.optional(),
+  /** The version as a structured document (M21): headings, lists, links, tables, media, footnotes; body is then its plain-text rendering. */
+  document: DocumentSchema.optional(),
+  /** The approved template, message block or holding statement the version starts from. */
+  template_id: z.guid().optional(),
 };
-const aiRule = (v: { ai_generated: boolean; ai_task_id?: string; disclosure_label?: string }, ctx: z.RefinementCtx) => {
+const aiRule = (v: { ai_generated: boolean; ai_task_id?: string; disclosure_label?: string; body?: string; document?: unknown }, ctx: z.RefinementCtx) => {
   if ((v.ai_generated || v.ai_task_id) && !v.disclosure_label) ctx.addIssue({ code: 'custom', path: ['disclosure_label'], message: 'is required for AI-assisted text' });
+  if (v.document !== undefined && v.body !== undefined) ctx.addIssue({ code: 'custom', path: ['body'], message: 'is the document\'s rendering: send the document or the body, not both' });
 };
 const ContentCreate = z.strictObject({ workspace_id: z.guid(), content_type: z.enum(CTYPES), responsible_organisation_id: z.guid(), ...VersionFields })
   .superRefine(aiRule);
@@ -36,7 +42,8 @@ const SourceDecision = z.strictObject({ verification_status: z.enum(['verified',
 
 const ASSET = `a.id, a.workspace_id, a.content_type, a.responsible_organisation_id, a.status, a.status_reason, a.status_changed_at, a.status_changed_by,
   a.created_by, a.created_at`;
-const VERSION = 'v.id, v.asset_id, v.version_number, v.title, v.body, v.language, v.ai_generated, v.ai_task_id, v.disclosure_label, v.created_by, v.content_sha256, v.created_at';
+const VERSION = `v.id, v.asset_id, v.version_number, v.title, v.body, v.language, v.ai_generated, v.ai_task_id, v.disclosure_label, v.created_by, v.content_sha256,
+  v.created_at, v.document, v.template_id`;
 const SOURCE = `s.id, s.version_id, s.source_url, s.source_title, s.publisher, s.retrieved_at, s.verification_status, s.verified_by, s.verified_at,
   s.verification_note, s.ai_task_id, s.added_by, s.created_at`;
 const WRITERS = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator'];
@@ -186,12 +193,8 @@ export class ContentController {
     return envelope(req, row);
   }
 
-  private async insertVersion(c: PoolClient, p: Principal, assetId: string, workspaceId: string, b: z.infer<typeof VersionCreate>) {
-    return (await c.query(`INSERT INTO content.versions (tenant_id, workspace_id, asset_id, version_number, title, body, language, ai_generated, ai_task_id, disclosure_label)
-      VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9) RETURNING id, asset_id, version_number, title, body, language, ai_generated, ai_task_id, disclosure_label,
-        created_by, content_sha256, created_at`,
-      [p.tenantId, workspaceId, assetId, b.title ?? null, b.body ?? null, b.language, b.ai_generated || b.ai_task_id !== undefined, b.ai_task_id ?? null,
-        b.disclosure_label ?? null])).rows[0];
+  private insertVersion(c: PoolClient, p: Principal, assetId: string, workspaceId: string, b: z.infer<typeof VersionCreate>) {
+    return insertVersion(c, p, assetId, workspaceId, b);
   }
 
   private async asset(c: PoolClient, id: string) {
@@ -205,4 +208,26 @@ export class ContentController {
   private async source(c: PoolClient, id: string) {
     return (await c.query(`SELECT ${SOURCE} FROM content.sources s WHERE s.id = $1`, [id])).rows[0];
   }
+}
+
+export type VersionInput = {
+  title?: string; body?: string; language: string; ai_generated: boolean; ai_task_id?: string; disclosure_label?: string;
+  document?: ContentDocument; template_id?: string;
+};
+
+/**
+ * Writes a new version (numbered by the database). A structured document is
+ * stored in its canonical form and its plain-text rendering becomes the body;
+ * the database records the media it places (content.version_media) and
+ * refuses media that are not ready, out of rights or without alternative text.
+ */
+export async function insertVersion(c: PoolClient, p: Principal, assetId: string, workspaceId: string, b: VersionInput) {
+  const doc = b.document ? normalise(b.document) : null;
+  const body = doc ? renderPlain(doc) : b.body ?? null;
+  return (await c.query(`INSERT INTO content.versions (tenant_id, workspace_id, asset_id, version_number, title, body, language, ai_generated, ai_task_id, disclosure_label,
+      document, template_id)
+    VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, asset_id, version_number, title, body, language, ai_generated, ai_task_id, disclosure_label,
+      created_by, content_sha256, created_at, document, template_id`,
+    [p.tenantId, workspaceId, assetId, b.title ?? null, body && body.length > 0 ? body : null, b.language, b.ai_generated || b.ai_task_id !== undefined, b.ai_task_id ?? null,
+      b.disclosure_label ?? null, doc ? JSON.stringify(doc) : null, b.template_id ?? null])).rows[0];
 }

@@ -85,3 +85,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [An AI prompt version failed its evaluation: release blocked](ai-evaluation-release-blocked.md) | `ThyronAiEvaluationReleaseBlocked` | THY-MON-57 | SEV3 | platform-team |
 | [Forensic web-capture worker failing](web-capture-worker-failing.md) | `ThyronWebCaptureWorkerFailing` | THY-MON-52 | SEV3 | platform-on-call |
 | [Evidence hash verification failing](evidence-verification-failing.md) | `ThyronEvidenceVerificationFailing` | THY-MON-53 | SEV3 | security-on-call |
+| [Media processing stuck](media-processing-stuck.md) | `ThyronMediaProcessingStuck` | THY-MON-54 | SEV3 | platform-on-call |
+| [Platform token refresh failing](token-refresh-failing.md) | `ThyronTokenRefreshFailing` | THY-MON-55 | SEV3 | platform-on-call |

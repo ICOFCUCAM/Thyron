@@ -15,7 +15,7 @@ export interface S3EvidenceSettings {
   /** The deployment's key for server-side encryption (SSE-KMS); unset only outside production. */
   kmsKeyId?: string;
   /** Object-lock retention (compliance mode) per purpose, in days. Collected content has one only where collectors run (COLLECTED_CONTENT_RETENTION_DAYS). */
-  retentionDays: Record<Exclude<StorePurpose, 'collected'>, number> & { collected?: number };
+  retentionDays: Record<Exclude<StorePurpose, 'collected' | 'media'>, number> & { collected?: number; media?: number };
 }
 
 const DAY = 86_400_000;

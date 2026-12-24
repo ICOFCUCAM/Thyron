@@ -160,6 +160,8 @@ export async function startStack(): Promise<Stack> {
     const apiPort = await freePort();
     const apiUrl = `http://127.0.0.1:${apiPort}`;
     const apiLog = createWriteStream(join(logDir, 'core-api.log'));
+    const storeDir = mkdtempSync(join(tmpdir(), 'thyron-e2e-store-'));
+    cleanups.push(async () => rmSync(storeDir, { recursive: true, force: true }));
     const api = spawn(process.execPath, [main], {
       cwd: join(REPO, 'services/core-api'),
       env: {
@@ -173,6 +175,9 @@ export async function startStack(): Promise<Stack> {
         CONNECTOR_FACEBOOK_CLIENT_ID: 'thyron-e2e', CONNECTOR_FACEBOOK_CLIENT_SECRET: 'e2e-local-only',
         CONNECTOR_FACEBOOK_PUBLISH_URL: `${fakes.url}/platform/posts`, CONNECTOR_FACEBOOK_PUBLISH_URL_FIELD: 'url',
         CONNECTOR_FACEBOOK_LOOKUP_URL: `${fakes.url}/platform/posts?key={key}`, CONNECTOR_FACEBOOK_DELETE_URL: `${fakes.url}/platform/posts/{id}`,
+        // M21 media library: files in a scratch store; renditions only where ffmpeg is installed (as in the API image).
+        EVIDENCE_STORE: 'fs', EVIDENCE_STORE_DIR: storeDir, STUDIO_INTERVAL_MS: '1000',
+        ...(existsSync('/usr/bin/ffmpeg') && existsSync('/usr/bin/ffprobe') ? { MEDIA_FFMPEG_PATH: '/usr/bin/ffmpeg', MEDIA_FFPROBE_PATH: '/usr/bin/ffprobe' } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

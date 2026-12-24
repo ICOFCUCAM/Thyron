@@ -82,3 +82,10 @@ export type EvidenceView = S['EvidenceView'];
 export type WebCapture = S['WebCapture'];
 export type BriefingNote = S['BriefingNote'];
 export type AuthorisationCalendarEntry = S['AuthorisationCalendarEntry'];
+// M21: content studio and media.
+export type MediaAsset = S['MediaAsset'];
+export type ContentTemplate = S['ContentTemplate'];
+export type ContentComment = S['ContentComment'];
+export type InboxItem = S['InboxItem'];
+export type PendingApproval = S['PendingApproval'];
+export type PlatformResult = S['PlatformResult'];

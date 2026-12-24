@@ -2,6 +2,7 @@ import { createLogger, startTracing } from '@thyron/observability';
 import { Pool } from 'pg';
 import { AiRunner } from './ai/runner';
 import { PublishingRunner } from './publishing/runner';
+import { StudioRunner } from './studio/studio.runner';
 import { MonitoringRunner } from './intelligence/monitoring.runner';
 import { CollectorService } from './intelligence/collectors/collector.service';
 import { TenantDeletionRunner } from './portability/deletion.runner';
@@ -74,6 +75,8 @@ async function main() {
   app.get(MonitoringRunner).start(config.MONITORING_INTERVAL_MS);
   // Enrichment (M21): entities, duplicates, narratives, watchlists, saved-search alerts, translations, credibility and escalation.
   app.get(EnrichmentRunner).start(config.ENRICHMENT_INTERVAL_MS);
+  // The content studio's worker (M21): media processing, scheduled token refresh and the social inbox.
+  app.get(StudioRunner).start(config.STUDIO_INTERVAL_MS);
   // Public-information collectors (M17): only where COLLECTORS_ENABLED and the workers have their login.
   app.get(CollectorService).start(config.COLLECTOR_INTERVAL_MS);
   app.get(DataExportRunner).start(config.DATA_EXPORT_INTERVAL_MS);

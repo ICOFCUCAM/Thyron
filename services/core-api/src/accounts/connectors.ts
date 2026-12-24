@@ -122,7 +122,8 @@ function fromProfile(p: string, c: Settings, name: (f: string) => string, produc
       }
     }
     publishing = { ...pp, publishUrl: url(pp.publishUrl)!, lookupUrl: url(pp.lookupUrl), deleteUrl: url(pp.deleteUrl), maxTextLength: max,
-      recentLookup: pp.recentLookup ? { ...pp.recentLookup, url: url(pp.recentLookup.url)! } : undefined };
+      recentLookup: pp.recentLookup ? { ...pp.recentLookup, url: url(pp.recentLookup.url)! } : undefined,
+      interactions: pp.interactions ? { ...pp.interactions, url: url(pp.interactions.url)! } : undefined };
   } else if (c.MAX_TEXT_LENGTH) throw new Error(`invalid configuration: ${name('MAX_TEXT_LENGTH')}: the ${profile.id} profile does not publish`);
   const cfg: OAuthConnectorConfig = {
     authorizeUrl: url(profile.oauth.authorizeUrl)!, tokenUrl: url(profile.oauth.tokenUrl)!, revokeUrl: url(profile.oauth.revokeUrl),

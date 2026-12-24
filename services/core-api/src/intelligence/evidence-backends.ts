@@ -7,7 +7,8 @@ export function evidenceStoreFromConfig(c: AppConfig): EvidenceStore {
   if (c.EVIDENCE_STORE === 's3') {
     return S3EvidenceStore.create({
       bucket: c.EVIDENCE_S3_BUCKET!, region: c.EVIDENCE_S3_REGION!, endpoint: c.EVIDENCE_S3_ENDPOINT, forcePathStyle: c.EVIDENCE_S3_FORCE_PATH_STYLE,
-      kmsKeyId: c.EVIDENCE_S3_KMS_KEY_ID, retentionDays: { evidence: c.EVIDENCE_RETENTION_DAYS!, export: c.DATA_EXPORT_RETENTION_DAYS!, collected: c.COLLECTED_CONTENT_RETENTION_DAYS },
+      kmsKeyId: c.EVIDENCE_S3_KMS_KEY_ID, retentionDays: { evidence: c.EVIDENCE_RETENTION_DAYS!, export: c.DATA_EXPORT_RETENTION_DAYS!, collected: c.COLLECTED_CONTENT_RETENTION_DAYS,
+        media: c.MEDIA_RETENTION_DAYS },
     });
   }
   return filesystemStore(c.EVIDENCE_STORE_DIR);

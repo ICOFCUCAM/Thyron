@@ -383,5 +383,9 @@
   "ui.status.captured": "مُلتقطة",
   "ui.status.final": "نهائي",
   "ui.status.submitted": "مُرسلة",
-  "ui.status.given_up": "توقفت المحاولات"
+  "ui.status.given_up": "توقفت المحاولات",
+  "ui.status.answered": "تم الرد",
+  "ui.status.assigned": "مُسند",
+  "ui.status.new": "جديد",
+  "ui.status.processing": "قيد المعالجة"
 }

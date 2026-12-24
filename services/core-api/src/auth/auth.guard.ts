@@ -105,7 +105,7 @@ export class AuthGuard implements CanActivate {
       if (e instanceof ApiProblem) await this.recordDenial(req, e, rows, verified.tenantId, wsHeader);
       throw e;
     }
-    req.principal = principal;
+    req.principal = { ...principal, signIn: { mfa: verified.mfa, authTime: verified.authTime } };
     return true;
   }
 

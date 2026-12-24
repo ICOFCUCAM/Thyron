@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Optional, Param, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -10,6 +10,8 @@ import { isUuid } from '../http/pagination';
 import { ApiProblem, Problems } from '../http/problem';
 import { parseBody } from '../http/validation';
 import { auditCustomer } from '../organisation/customer-actions';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { requireRecentSignIn } from '../studio/common';
 
 const reason = z.string().trim().min(5).max(1000);
 const ReviewRequestCreate = z.strictObject({ version_id: z.guid(), note: z.string().trim().min(1).max(2000).optional() });
@@ -47,7 +49,12 @@ function uuidParam(field: string, v: string) {
  */
 @Controller('api/v1/content/:contentId')
 export class EditorialController {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, @Optional() @Inject(APP_CONFIG) private readonly cfg: AppConfig | null = null) {}
+
+  /** Step-up (M21): a decision that binds the institution needs a recent sign-in, on any device. */
+  private stepUp(p: Principal) {
+    if (this.cfg) requireRecentSignIn(p, this.cfg.APPROVAL_STEP_UP_MAX_AGE_SECONDS ?? 0, this.cfg.REQUIRE_MFA);
+  }
 
   @Post('review-requests')
   @Roles(...WRITERS)
@@ -109,6 +116,7 @@ export class EditorialController {
                @Param('contentId') id: string, @Body() body: unknown) {
     uuidParam('contentId', id);
     const b = parseBody(ApprovalCreate, body);
+    this.stepUp(p);
     const row = await this.db.withContext(ctxOf(p), async (c) => {
       const ws = await this.workspace(c, id);
       await this.versionOf(c, id, b.version_id);
@@ -179,6 +187,7 @@ export class EditorialController {
                  @Param('contentId') id: string, @Body() body: unknown) {
     uuidParam('contentId', id);
     const b = parseBody(Notice, body);
+    this.stepUp(p);
     const row = await this.db.withContext(ctxOf(p), async (c) => {
       const ws = await this.workspace(c, id);
       const wid = (await c.query(`INSERT INTO editorial.withdrawals (tenant_id, workspace_id, asset_id, reason, public_notice) VALUES ($1, $2, $3, $4, $5) RETURNING id`,

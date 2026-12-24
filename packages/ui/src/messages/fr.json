@@ -383,5 +383,9 @@
   "ui.status.captured": "Capturée",
   "ui.status.final": "Définitive",
   "ui.status.submitted": "Soumise",
-  "ui.status.given_up": "Abandonnée"
+  "ui.status.given_up": "Abandonnée",
+  "ui.status.answered": "Répondu",
+  "ui.status.assigned": "Attribué",
+  "ui.status.new": "Nouveau",
+  "ui.status.processing": "En traitement"
 }

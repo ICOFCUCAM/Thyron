@@ -36,7 +36,7 @@ describe('customer sign-in strength from the configured amr and acr values', () 
     expect(low.body.code).toBe('auth.mfa_required');
   });
   it('asks for a new sign-in when the sign-in is too old or its time is missing (max_age)', async () => {
-    for (const extra of [{ auth_time: now() - 7200 }, {}]) {
+    for (const extra of [{ auth_time: now() - 7200 }, { auth_time: undefined }]) {
       const r = await me(await h.token('idp|owner-a', extra, { amr: ['pwd', 'hwk'] })).expect(401);
       expect(r.body.code).toBe('auth.mfa_required');
       expect(r.headers['www-authenticate']).toContain('max_age=3600');

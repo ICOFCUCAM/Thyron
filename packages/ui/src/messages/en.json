@@ -383,5 +383,9 @@
   "ui.status.captured": "Captured",
   "ui.status.final": "Final",
   "ui.status.submitted": "Submitted",
-  "ui.status.given_up": "Given up"
+  "ui.status.given_up": "Given up",
+  "ui.status.answered": "Answered",
+  "ui.status.assigned": "Assigned",
+  "ui.status.new": "New",
+  "ui.status.processing": "Processing"
 }

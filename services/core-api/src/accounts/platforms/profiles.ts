@@ -21,6 +21,19 @@ import type { PublishingConfig } from '../connector-core';
  * false` until someone checks it against the live documentation and the
  * platform's developer console at registration (docs/platforms/README.md).
  */
+export interface PreviewFacts {
+  fold: { phone: number | null; desktop: number | null };
+  /** clickable: a link in the text opens; card: the first link also shows a preview card; shortened: every link counts as `linkLength` characters; not_clickable: links in the text do not open. */
+  links: 'clickable' | 'card' | 'shortened' | 'not_clickable';
+  linkLength?: number;
+  /** The media THYRON publishes there (0: the adapter publishes the text only; photos and videos on that platform are not built yet). */
+  media: { images: number; videos: number; required: boolean };
+  /** The post has a separate title (video platforms). */
+  title: boolean;
+  /** The box THYRON's rendition for this platform fits in (pixels), and a video's longest duration (seconds), where the platform takes media. */
+  rendition?: { maxWidth: number; maxHeight: number; maxVideoSeconds?: number };
+}
+
 export type AdapterKind = 'generic' | 'meta_pages' | 'meta_instagram' | 'linkedin' | 'youtube' | 'tiktok';
 
 export interface PlatformProfile {
@@ -42,6 +55,13 @@ export interface PlatformProfile {
   publishing?: PublishingConfig;
   /** Adapter settings. `visibility` is who sees a post: the platforms' test modes allow only private posts. */
   options?: { visibility?: string; visibilities?: string[]; [k: string]: unknown };
+  /**
+   * How a post looks and what it may carry (M21 platform previews): where the
+   * platform folds long text behind "see more" on a phone and on a desktop,
+   * how links appear, and the media a post takes. Unverified like the rest of
+   * the facts.
+   */
+  preview?: PreviewFacts;
   facts: {
     recorded: string;
     verified: boolean;
@@ -82,6 +102,7 @@ export const PLATFORM_PROFILES: readonly PlatformProfile[] = Object.freeze([
       deleteUrl: 'https://graph.facebook.com/{version}/{id}',
       maxTextLength: 63206,
     },
+    preview: { fold: { phone: 480, desktop: 480 }, links: 'card', media: { images: 0, videos: 0, required: false }, title: false },
     facts: {
       recorded: RECORDED, verified: false,
       documentation: ['https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow',
@@ -117,6 +138,8 @@ export const PLATFORM_PROFILES: readonly PlatformProfile[] = Object.freeze([
       maxTextLength: 2200,
     },
     options: { pollIntervalMs: 3000, maxPolls: 40 },
+    preview: { fold: { phone: 125, desktop: 125 }, links: 'not_clickable', media: { images: 1, videos: 1, required: true }, title: false,
+      rendition: { maxWidth: 1440, maxHeight: 1800, maxVideoSeconds: 900 } },
     facts: {
       recorded: RECORDED, verified: false,
       documentation: ['https://developers.facebook.com/docs/instagram-platform/content-publishing',
@@ -148,9 +171,13 @@ export const PLATFORM_PROFILES: readonly PlatformProfile[] = Object.freeze([
       postUrlTemplate: 'https://x.com/i/web/status/{id}',
       recentLookup: { url: 'https://api.x.com/2/users/{account}/tweets?max_results=20&tweet.fields=created_at&start_time={since_iso}',
         listField: 'data', idField: 'id', textField: 'text', timeField: 'created_at' },
+      // Mentions of the account itself (the social inbox, M21): GET /2/users/{id}/mentions.
+      interactions: { url: 'https://api.x.com/2/users/{account}/mentions?max_results=50&tweet.fields=created_at,author_id,in_reply_to_user_id&start_time={since_iso}',
+        listField: 'data', idField: 'id', textField: 'text', timeField: 'created_at', authorField: 'author_id', kind: 'mention' },
       deleteUrl: 'https://api.x.com/2/tweets/{id}',
       maxTextLength: 280,
     },
+    preview: { fold: { phone: null, desktop: null }, links: 'shortened', linkLength: 23, media: { images: 0, videos: 0, required: false }, title: false },
     facts: {
       recorded: RECORDED, verified: false,
       documentation: ['https://docs.x.com/resources/fundamentals/authentication/oauth-2-0/authorization-code',
@@ -186,6 +213,7 @@ export const PLATFORM_PROFILES: readonly PlatformProfile[] = Object.freeze([
       deleteUrl: 'https://api.linkedin.com/rest/posts/{id}',
       maxTextLength: 3000,
     },
+    preview: { fold: { phone: 140, desktop: 210 }, links: 'card', media: { images: 0, videos: 0, required: false }, title: false },
     facts: {
       recorded: RECORDED, verified: false,
       documentation: ['https://learn.microsoft.com/linkedin/shared/authentication/authorization-code-flow',
@@ -225,6 +253,8 @@ export const PLATFORM_PROFILES: readonly PlatformProfile[] = Object.freeze([
       maxTextLength: 5000,
     },
     options: { visibility: 'private', visibilities: ['private', 'unlisted', 'public'] },
+    preview: { fold: { phone: 100, desktop: 157 }, links: 'clickable', media: { images: 0, videos: 1, required: true }, title: true,
+      rendition: { maxWidth: 1920, maxHeight: 1920 } },
     facts: {
       recorded: RECORDED, verified: false,
       documentation: ['https://developers.google.com/identity/protocols/oauth2/web-server',
@@ -260,6 +290,8 @@ export const PLATFORM_PROFILES: readonly PlatformProfile[] = Object.freeze([
     },
     options: { visibility: 'SELF_ONLY', visibilities: ['SELF_ONLY', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'PUBLIC_TO_EVERYONE'],
       pollIntervalMs: 5000, maxPolls: 24 },
+    preview: { fold: { phone: 80, desktop: 150 }, links: 'not_clickable', media: { images: 35, videos: 1, required: true }, title: false,
+      rendition: { maxWidth: 1080, maxHeight: 1920, maxVideoSeconds: 600 } },
     facts: {
       recorded: RECORDED, verified: false,
       documentation: ['https://developers.tiktok.com/doc/login-kit-web', 'https://developers.tiktok.com/doc/content-posting-api-reference-direct-post',

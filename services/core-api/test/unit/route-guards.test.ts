@@ -65,6 +65,16 @@ const PROVIDER_SIGNED: Record<string, string> = {
   'POST /notifications/email-events': 'EmailEventsController',
 };
 
+/**
+ * Routes outside /api/v1 that a platform calls without any THYRON token to
+ * fetch a version's media at publication (M21): the address itself carries
+ * an expiring HMAC signature, checked in the handler, naming one stored
+ * object. Not part of the customer API contract.
+ */
+const SIGNED_URL: Record<string, string> = {
+  'GET /media-delivery/{token}': 'MediaDeliveryController',
+};
+
 const contract = parse(readFileSync(join(__dirname, '../../../../packages/contracts/openapi/thyron-api-v1.yaml'), 'utf8'));
 const shape = (p: string) => p.replace(/\{[^}]+\}/g, '{}');
 const contractRoles = new Map<string, string[]>(Object.entries(contract.paths as Record<string, Record<string, Record<string, unknown>>>)
@@ -133,6 +143,11 @@ describe('route guards (S-001, S-007)', () => {
       expect(contractRoles.get(shape(key))).toEqual(['provider_signed']);
       return;
     }
+    if (r.marker === 'public' && SIGNED_URL[key] !== undefined) {
+      expect(r.controller).toBe(SIGNED_URL[key]);
+      expect(r.path.startsWith('/api/')).toBe(false);
+      return;
+    }
     if (r.marker === 'public') {
       expect(PUBLIC_CONTROLLERS.has(r.controller)).toBe(true);
       expect(r.path.startsWith('/health/')).toBe(true);
@@ -152,8 +167,10 @@ describe('route guards (S-001, S-007)', () => {
     expect(unmarked).toEqual(Object.keys(ANY_MEMBER).sort());
   });
 
-  it('@Public is used by the health probes and the listed provider-signed routes only, and @AllowStaff only on the read-only catalogue', () => {
-    const open = all.filter((r) => r.marker === 'public' && PROVIDER_SIGNED[`${r.method} ${r.path}`] === undefined);
+  it('@Public is used by the health probes and the listed provider-signed and signed-address routes only, and @AllowStaff only on the read-only catalogue', () => {
+    const open = all.filter((r) => r.marker === 'public' && PROVIDER_SIGNED[`${r.method} ${r.path}`] === undefined && SIGNED_URL[`${r.method} ${r.path}`] === undefined);
+    expect(all.filter((r) => r.marker === 'public' && SIGNED_URL[`${r.method} ${r.path}`] !== undefined).map((r) => `${r.method} ${r.path}`).sort())
+      .toEqual(Object.keys(SIGNED_URL).sort());
     expect(open.map((r) => r.controller)).toEqual(expect.arrayContaining(['HealthController']));
     expect(new Set(open.map((r) => r.controller))).toEqual(PUBLIC_CONTROLLERS);
     expect(all.filter((r) => r.marker === 'public' && PROVIDER_SIGNED[`${r.method} ${r.path}`] !== undefined).map((r) => `${r.method} ${r.path}`).sort())

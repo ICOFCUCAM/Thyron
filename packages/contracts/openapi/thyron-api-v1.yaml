@@ -10364,7 +10364,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -10456,7 +10455,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -10502,7 +10500,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -10561,7 +10558,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -10723,7 +10719,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -10836,7 +10831,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -10945,7 +10939,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -10997,7 +10990,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       x-thyron-source: editor (M21, specification 03 §6)
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -11115,7 +11107,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -11209,7 +11200,6 @@ paths:
       - content_creator
       - analyst
       - case_investigator
-      - evidence_custodian
       - publishing_operator
       - auditor
       x-thyron-source: editor (M21, specification 03 §6)
@@ -26330,6 +26320,2663 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/draft:
+    get:
+      operationId: getContentDraft
+      summary: The working draft (co-editing)
+      description: 'The draft is a Yjs document shared by every editor: updates are appended in the database, so every API replica serves the
+        same draft through any proxy. The first editor to open it seeds it from the latest version. Saving it writes an immutable version; approvals
+        bind to versions, never to the draft.'
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+        description: Only the updates after this sequence number (polling)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftStateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/draft/updates:
+    post:
+      operationId: appendContentDraftUpdate
+      summary: Send a change to the draft
+      description: Refused (422) when the update is not a valid change of the draft or makes it too long.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftUpdate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftUpdatedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/draft/presence:
+    put:
+      operationId: heartbeatContentDraft
+      summary: Who else is editing
+      description: A heartbeat with the caller's position (a block and an offset, never text); returns who was seen in the last minute.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftPresenceIn'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftPresenceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/draft/versions:
+    post:
+      operationId: saveContentDraft
+      summary: Save the draft as a new version
+      description: Validates and sanitises the draft's document; refused with 409 `content.media_not_ready`, `media.rights_expired` or `content.alt_text_required`
+        for media that cannot be published. Emits `content.version.created`.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftSave'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentVersionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/comments:
+    get:
+      operationId: listContentComments
+      summary: Comments and suggestions
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - resolved
+          - accepted
+          - rejected
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentCommentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: addContentComment
+      summary: Comment on or suggest a change to text
+      description: Anchored to a span of a block. Open comments and suggestions block a review request (409 `editorial.comments_open`).
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentCommentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentCommentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/comments/{commentId}:
+    patch:
+      operationId: decideContentComment
+      summary: Resolve a comment, accept or reject a suggestion
+      description: 'Final: a decision never changes. Accepting records the decision; the editor applies the text in the draft.'
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentCommentDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentCommentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/claims:
+    get:
+      operationId: listContentClaims
+      summary: Claims and their sources
+      description: Every marked claim must be linked to a source before review and approval (`editorial.claims_unsourced`).
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: 'Default: the latest version'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentClaimsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/claims/{claimId}/sources:
+    post:
+      operationId: linkClaimSource
+      summary: Link a claim to a source
+      description: A source of the same version; only while the item is a draft.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: claimId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{4,64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimSourceLink'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimSourceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/claims/{claimId}/sources/{sourceId}:
+    delete:
+      operationId: unlinkClaimSource
+      summary: Remove a claim's source
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: claimId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{4,64}$
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: The version
+      responses:
+        '204':
+          description: Done
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/previews:
+    get:
+      operationId: getPlatformPreviews
+      summary: Previews per connected account, phone and desktop
+      description: 'From the platform profiles'' limits and the configured connectors: the text as published, where it folds, how links appear,
+        which media are published, and what would stop publication. Nothing is sent to a platform.'
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: 'Default: the latest version'
+      - name: campaign_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Include the campaign's attribution
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPreviewsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/style-checks:
+    post:
+      operationId: runStyleCheck
+      summary: Check a version against the style guide
+      description: Deterministic (no AI). AI suggestions are a separate AI task (`editorial_check`) where AI is configured.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StyleCheckRequest'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleCheckEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      operationId: listStyleChecks
+      summary: Style checks of an item
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleCheckListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/platform-results:
+    get:
+      operationId: listPlatformResults
+      summary: Results at each platform
+      description: 'Every publishing job of the item with its post and takedown status: the per-platform result of a withdrawal or a correction.'
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformResultListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content/{contentId}/corrections/{correctionId}/republish:
+    post:
+      operationId: republishCorrection
+      summary: Publish a correction everywhere in one action
+      description: 'For an approved correction: queues the corrected version, with the correction''s public notice, to every account an earlier
+        version was published to, and marks the earlier posts for takedown where the platform allows it. Returns a result per account.'
+      tags:
+      - Content
+      x-thyron-roles:
+      - publishing_operator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: contentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: correctionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectionRepublish'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorrectionRepublishedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-templates:
+    get:
+      operationId: listContentTemplates
+      summary: Templates, message blocks and holding statements
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - template
+          - message_block
+          - holding_statement
+        description: Filter
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - approved
+          - retired
+        description: Filter
+      - name: scenario
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Search the scenario
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentTemplateListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createContentTemplate
+      summary: Write a template
+      description: A holding statement names its crisis scenario. Content made from an approved template still goes through review and approval.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentTemplateCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentTemplateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-templates/{templateId}:
+    get:
+      operationId: getContentTemplate
+      summary: Read a template
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentTemplateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-templates/{templateId}/approve:
+    post:
+      operationId: approveContentTemplate
+      summary: Approve a template
+      description: By a person holding approval.decide who did not write it; retires the template it supersedes.
+      tags:
+      - Content
+      x-thyron-roles:
+      - editorial_manager
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentTemplateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-templates/{templateId}/retire:
+    post:
+      operationId: retireContentTemplate
+      summary: Retire a template
+      tags:
+      - Content
+      x-thyron-roles:
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentTemplateRetire'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentTemplateEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /style-guides:
+    get:
+      operationId: listStyleGuides
+      summary: The current style guide of each workspace
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: workspace_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: One workspace
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleGuideListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: reviseStyleGuide
+      summary: Write a new revision of the style guide
+      tags:
+      - Content
+      x-thyron-roles:
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StyleGuideCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleGuideEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-variants:
+    get:
+      operationId: listVariantGroups
+      summary: Language variant groups
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantGroupSummaryListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createVariantGroup
+      summary: Link items as language variants
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantGroupCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantGroupEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-variants/languages:
+    get:
+      operationId: listTenantLanguages
+      summary: The tenant's configured languages
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantLanguagesEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-variants/{groupId}:
+    get:
+      operationId: getVariantGroup
+      summary: A group of language variants
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantGroupEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-variants/{groupId}/variants:
+    post:
+      operationId: addVariant
+      summary: Add a language variant
+      description: One item per configured language; only drafts join. Nothing is translated automatically (the translation provider is an open
+        owner decision).
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantAdd'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantGroupEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /content-variants/{groupId}/review-requests:
+    post:
+      operationId: requestVariantsReview
+      summary: Ask for review of every variant together
+      description: 'One transaction: a variant is never reviewed alone (409 `editorial.variants_not_together`).'
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantReviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /media:
+    get:
+      operationId: listMedia
+      summary: The media library
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tag
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Filter
+      - name: media_type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - image
+          - video
+          - document
+        description: Filter
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - processing
+          - ready
+          - rejected
+          - retired
+        description: Filter
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Search title and alternative text
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: uploadMedia
+      summary: Upload a media file
+      description: 'The body is the file (`application/octet-stream`, at most MEDIA_MAX_BYTES). The type is read from the bytes: JPEG, PNG, WebP,
+        MP4, WebM or PDF only (415 `media.type_not_accepted`); a PDF with active content is refused (422 `media.active_content`). Stored in the
+        tenant''s object store; the media worker then measures it, removes its metadata and makes the renditions.'
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: workspace_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: The workspace
+      - name: title
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Title
+      - name: alt_text
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Required for images and videos
+      - name: rights_holder
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Who holds the rights
+      - name: licence
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Under which licence
+      - name: rights_expires_at
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: When the rights end
+      - name: tags
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Comma-separated
+      - name: contains_personal_data
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+        description: Flag personal data (people shown or named)
+      - name: ai_generated
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+        description: Made with AI
+      - name: disclosure_label
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Required for AI-generated media
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+  /media/{mediaId}:
+    get:
+      operationId: getMedia
+      summary: Read a media file's record
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: describeMedia
+      summary: Change a media file's description, tags or rights
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /media/{mediaId}/retire:
+    post:
+      operationId: retireMedia
+      summary: Retire a media file
+      description: A retired file can no longer be placed, and an item using it cannot be submitted or approved.
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaRetire'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /media/{mediaId}/file:
+    get:
+      operationId: getMediaFile
+      summary: The file or one of its renditions
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: rendition
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,40}$
+        description: web, or a platform code
+      responses:
+        '200':
+          description: The file, with its sniffed type, nosniff and a sandboxing content security policy
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /media/{mediaId}/captions:
+    post:
+      operationId: addMediaCaptions
+      summary: Add captions or subtitles to a video
+      description: 'WebVTT or SubRip (`application/octet-stream`, at most 2 MiB), stored as clean WebVTT: timings checked, markup removed.'
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: language
+        in: query
+        required: true
+        schema:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        description: One of the tenant's configured languages
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - captions
+          - subtitles
+        description: Default captions
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaCaptionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+  /media/{mediaId}/captions/{captionId}/file:
+    get:
+      operationId: getMediaCaptionFile
+      summary: A captions file (WebVTT)
+      tags:
+      - Content
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - publishing_operator
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: captionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The file, with its sniffed type, nosniff and a sandboxing content security policy
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /publishing/campaigns/{campaignId}:
+    get:
+      operationId: getCampaign
+      summary: A campaign with its plan and content
+      tags:
+      - Publishing
+      x-thyron-roles:
+      - publishing_operator
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      - analyst
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignDetailEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /publishing/campaigns/{campaignId}/plan:
+    put:
+      operationId: planCampaign
+      summary: Set the campaign's objectives, audiences and dates
+      description: Audiences are groups described in words; nothing identifying a person is accepted (spec 09).
+      tags:
+      - Publishing
+      x-thyron-roles:
+      - publishing_operator
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignPlanSet'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignDetailEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /publishing/campaigns/{campaignId}/content:
+    post:
+      operationId: linkCampaignContent
+      summary: Link content to the campaign
+      tags:
+      - Publishing
+      x-thyron-roles:
+      - publishing_operator
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignContentLink'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignDetailEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /publishing/campaigns/{campaignId}/report:
+    get:
+      operationId: getCampaignReport
+      summary: Measured results of the campaign
+      description: From the metrics the platforms reported for the workspace's own accounts and the campaign's posts; a metric no platform reported
+        is null.
+      tags:
+      - Publishing
+      x-thyron-roles:
+      - publishing_operator
+      - editorial_manager
+      - client_admin
+      - tenant_owner
+      - analyst
+      - auditor
+      x-thyron-module: analytics
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: time_zone
+        in: query
+        required: true
+        schema:
+          type: string
+        description: IANA time zone the days are counted in (no default)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignReportEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /analytics/best-times:
+    get:
+      operationId: getBestTimes
+      summary: When posts on an account did best
+      description: Median engagements in the week after publication of the account's own posts, by weekday and hour; a slot is suggested only
+        with at least three posts. Where the data is too thin the answer says so.
+      tags:
+      - Analytics
+      x-thyron-roles:
+      - analyst
+      - editorial_manager
+      - publishing_operator
+      x-thyron-module: analytics
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: account_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: The official account
+      - name: time_zone
+        in: query
+        required: true
+        schema:
+          type: string
+        description: IANA time zone (no default)
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 14
+          maximum: 730
+        description: How far back (default 180)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BestTimesEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /inbox:
+    get:
+      operationId: listInbox
+      summary: Replies and mentions of the official accounts
+      description: Only what the platforms' official APIs report for the institution's own accounts; the author is the public handle, removed
+        at the end of retention.
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - publishing_operator
+      - editorial_manager
+      - content_creator
+      - client_admin
+      - tenant_owner
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - new
+          - assigned
+          - in_progress
+          - answered
+          - closed
+          - dismissed
+        description: Filter
+      - name: account_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Filter
+      - name: assigned
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - me
+        description: Only items assigned to the caller
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxItemListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /inbox/summary:
+    get:
+      operationId: getInboxSummary
+      summary: Inbox counts
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - publishing_operator
+      - editorial_manager
+      - content_creator
+      - client_admin
+      - tenant_owner
+      - auditor
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxSummaryEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /inbox/{itemId}:
+    patch:
+      operationId: handleInboxItem
+      summary: Assign or move an inbox item
+      description: Assignees are members of the workspace; dismissing says why; what the platform reported never changes.
+      tags:
+      - Accounts
+      x-thyron-roles:
+      - publishing_operator
+      - editorial_manager
+      - content_creator
+      - client_admin
+      - tenant_owner
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InboxItemUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxItemHandledEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /approvals/pending:
+    get:
+      operationId: listPendingApprovals
+      summary: Decisions waiting for the caller
+      description: Open review requests the caller may decide (not their own), with the exact version and hash. The decision is POST /content/{contentId}/approvals,
+        which asks for a recent sign-in (step-up, `401 auth.mfa_required` with max_age).
+      tags:
+      - Content
+      x-thyron-roles:
+      - editorial_manager
+      x-thyron-module: comms_ops
+      x-thyron-source: editor (M21 workstream C, migrations 0048-0050)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingApprovalListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
     bearerAuth:
@@ -28925,6 +31572,11 @@ components:
         disclosure_label:
           type: string
           description: Required when ai_generated is true
+        document:
+          $ref: '#/components/schemas/ContentDocument'
+        template_id:
+          type: string
+          format: uuid
       required:
       - workspace_id
       - content_type
@@ -29001,12 +31653,22 @@ components:
         content_sha256:
           type: string
           pattern: ^[0-9a-f]{64}$
-          description: SHA-256 of title, U+001F, body. Approvals bind to this value
+          description: SHA-256 of title, U+001F, body and, when the version has a structured document, U+001F and the document. Approvals bind
+            to this value
           readOnly: true
         created_at:
           type: string
           format: date-time
           readOnly: true
+        document:
+          oneOf:
+          - $ref: '#/components/schemas/ContentDocument'
+          - type: 'null'
+        template_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
       required:
       - id
       - asset_id
@@ -29038,9 +31700,16 @@ components:
         disclosure_label:
           type: string
           description: Required when ai_generated is true or ai_task_id is given
+        document:
+          $ref: '#/components/schemas/ContentDocument'
+        template_id:
+          type: string
+          format: uuid
+          description: An approved template, message block or holding statement of the workspace
       required:
       - language
-      description: The database numbers the version (one after the last) and records the author.
+      description: The database numbers the version (one after the last) and records the author. With `document`, `body` is its plain-text rendering
+        (send one of them).
       additionalProperties: false
     ContentSource:
       type: object
@@ -50605,6 +53274,1928 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TenantStaffAccessGrant'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContentDocument:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - doc
+        schema:
+          type: integer
+          const: 1
+        blocks:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: true
+            description: heading (level 1-3), paragraph, list_item (bullet or ordered), quote, table (header_row, rows of cells of inline runs),
+              media (media_id, alt, caption) or footnote; inline runs are text (with marks bold, italic, link with an https or mailto href, claim
+              with a claim_id) or footnote_ref
+      required:
+      - type
+      - schema
+      - blocks
+      description: 'A version as a structured, sanitised document: never HTML. Control characters and bidirectional overrides are removed; links
+        are https or mailto only.'
+      additionalProperties: false
+    DraftState:
+      type: object
+      properties:
+        reset:
+          type: boolean
+          description: 'With `after`: the draft was compacted past it; reload without `after`'
+        seq:
+          type: integer
+        state:
+          type: string
+          description: The whole draft as one Yjs update, base64 (without `after`)
+        document:
+          $ref: '#/components/schemas/ContentDocument'
+        status:
+          type: string
+        updates:
+          type: array
+          items:
+            type: object
+            properties:
+              seq:
+                type: integer
+              update:
+                type: string
+              client_id:
+                type: string
+              author_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+            additionalProperties: false
+        presence:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftPresence'
+      required:
+      - reset
+      - seq
+      additionalProperties: false
+    DraftUpdate:
+      type: object
+      properties:
+        client_id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,64}$
+        update:
+          type: string
+          description: A Yjs update, base64, at most 256 KiB
+      required:
+      - client_id
+      - update
+      additionalProperties: false
+    DraftUpdated:
+      type: object
+      properties:
+        seq:
+          type: integer
+      required:
+      - seq
+      additionalProperties: false
+    DraftPresenceIn:
+      type: object
+      properties:
+        client_id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,64}$
+        cursor:
+          type: object
+          properties:
+            block_id:
+              type: string
+            offset:
+              type: integer
+              minimum: 0
+          required:
+          - block_id
+          - offset
+          additionalProperties: false
+      required:
+      - client_id
+      additionalProperties: false
+    DraftPresence:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        client_id:
+          type: string
+        cursor:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        seen_at:
+          type: string
+          format: date-time
+      required:
+      - user_id
+      - client_id
+      - seen_at
+      additionalProperties: false
+    DraftSave:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 500
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        ai_generated:
+          type: boolean
+        ai_task_id:
+          type: string
+          format: uuid
+        disclosure_label:
+          type: string
+        template_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          minimum: 0
+          description: Save the draft as it was at this update (the one the person saw)
+      required:
+      - language
+      additionalProperties: false
+    ContentComment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_id:
+          type: string
+          format: uuid
+        version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        parent_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - comment
+          - suggestion
+        anchor:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        body:
+          type: string
+        suggested_text:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - open
+          - resolved
+          - accepted
+          - rejected
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        author_name:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        resolved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resolution_note:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - asset_id
+      - kind
+      - body
+      - status
+      additionalProperties: false
+    ContentCommentCreate:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - comment
+          - suggestion
+        version_id:
+          type: string
+          format: uuid
+        parent_id:
+          type: string
+          format: uuid
+          description: A reply (one level)
+        anchor:
+          type: object
+          properties:
+            block_id:
+              type: string
+            start:
+              type: integer
+              minimum: 0
+            end:
+              type: integer
+              minimum: 0
+            quote:
+              type: string
+              maxLength: 1000
+          required:
+          - block_id
+          - start
+          - end
+          - quote
+          additionalProperties: false
+        body:
+          type: string
+          maxLength: 4000
+        suggested_text:
+          type: string
+          maxLength: 20000
+      required:
+      - body
+      additionalProperties: false
+    ContentCommentDecision:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - resolved
+          - accepted
+          - rejected
+          description: A comment is resolved; a suggestion accepted or rejected
+        resolution_note:
+          type: string
+          maxLength: 2000
+      required:
+      - status
+      additionalProperties: false
+    ContentClaims:
+      type: object
+      properties:
+        version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        claims:
+          type: array
+          items:
+            type: object
+            properties:
+              claim_id:
+                type: string
+              text:
+                type: string
+              sources:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    source_id:
+                      type: string
+                      format: uuid
+                    source_title:
+                      type:
+                      - string
+                      - 'null'
+                    source_url:
+                      type:
+                      - string
+                      - 'null'
+                    verification_status:
+                      type: string
+                  additionalProperties: false
+            additionalProperties: false
+      required:
+      - claims
+      additionalProperties: false
+    ClaimSourceLink:
+      type: object
+      properties:
+        version_id:
+          type: string
+          format: uuid
+        source_id:
+          type: string
+          format: uuid
+      required:
+      - version_id
+      - source_id
+      additionalProperties: false
+    ClaimSource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version_id:
+          type: string
+          format: uuid
+        claim_id:
+          type: string
+        source_id:
+          type: string
+          format: uuid
+        linked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - version_id
+      - claim_id
+      - source_id
+      additionalProperties: false
+    PlatformPreviews:
+      type: object
+      properties:
+        version_id:
+          type: string
+          format: uuid
+        previews:
+          type: array
+          items:
+            type: object
+            properties:
+              account_id:
+                type: string
+                format: uuid
+              platform_code:
+                type: string
+              display_name:
+                type:
+                - string
+                - 'null'
+              text:
+                type: string
+              title:
+                type:
+                - string
+                - 'null'
+              characters:
+                type: integer
+              counted_characters:
+                type: integer
+              max_characters:
+                type:
+                - integer
+                - 'null'
+              links:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+              media:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+              devices:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    device:
+                      type: string
+                      enum:
+                      - phone
+                      - desktop
+                    visible_text:
+                      type: string
+                    folded:
+                      type: boolean
+                  additionalProperties: false
+              facts_verified:
+                type: boolean
+                description: False while the platform facts are not checked against its live documentation
+              problems:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    code:
+                      type: string
+                    detail:
+                      type: string
+                    blocking:
+                      type: boolean
+                  additionalProperties: false
+            additionalProperties: false
+      required:
+      - version_id
+      - previews
+      additionalProperties: false
+    StyleCheckRequest:
+      type: object
+      properties:
+        version_id:
+          type: string
+          format: uuid
+          description: 'Default: the latest version'
+      additionalProperties: false
+    StyleCheck:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version_id:
+          type: string
+          format: uuid
+        style_guide_id:
+          type: string
+          format: uuid
+        style_guide:
+          type: object
+          additionalProperties: true
+        error_count:
+          type: integer
+        warning_count:
+          type: integer
+        issues:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        metrics:
+          type: object
+          additionalProperties: true
+        checked_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - version_id
+      - error_count
+      - warning_count
+      additionalProperties: false
+    PlatformResult:
+      type: object
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        account_id:
+          type: string
+          format: uuid
+        platform_code:
+          type: string
+        display_name:
+          type:
+          - string
+          - 'null'
+        version_id:
+          type: string
+          format: uuid
+        version_number:
+          type: integer
+        job_status:
+          type: string
+        last_error:
+          type:
+          - string
+          - 'null'
+        correction_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        receipt_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        external_post_id:
+          type:
+          - string
+          - 'null'
+        external_url:
+          type:
+          - string
+          - 'null'
+        published_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        takedown_status:
+          type:
+          - string
+          - 'null'
+        takedown_error:
+          type:
+          - string
+          - 'null'
+        withdrawn_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - job_id
+      - account_id
+      - platform_code
+      - job_status
+      additionalProperties: false
+    CorrectionRepublish:
+      type: object
+      properties:
+        account_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          description: 'Default: every account an earlier version was published to'
+        take_down_earlier:
+          type: boolean
+          description: 'Default true: mark the earlier posts for takedown where the platform allows it'
+      additionalProperties: false
+    CorrectionRepublished:
+      type: object
+      properties:
+        correction_id:
+          type: string
+          format: uuid
+        version_id:
+          type: string
+          format: uuid
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              account_id:
+                type: string
+                format: uuid
+              job_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              job:
+                type: string
+                enum:
+                - queued
+                - existing
+                - refused
+                - not_created
+              error:
+                type: string
+              takedowns:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+            additionalProperties: false
+      required:
+      - correction_id
+      - version_id
+      - results
+      additionalProperties: false
+    ContentTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - template
+          - message_block
+          - holding_statement
+        name:
+          type: string
+        scenario:
+          type:
+          - string
+          - 'null'
+        content_type:
+          type:
+          - string
+          - 'null'
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        title:
+          type:
+          - string
+          - 'null'
+        document:
+          $ref: '#/components/schemas/ContentDocument'
+        body:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+          - retired
+        supersedes_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retired_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        retired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retired_reason:
+          type:
+          - string
+          - 'null'
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - workspace_id
+      - kind
+      - name
+      - language
+      - status
+      additionalProperties: false
+    ContentTemplateCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - template
+          - message_block
+          - holding_statement
+        name:
+          type: string
+          maxLength: 200
+        scenario:
+          type: string
+          description: Required for a holding statement
+        content_type:
+          type: string
+          enum:
+          - policy_article
+          - public_statement
+          - press_release
+          - infographic
+          - educational_video
+          - short_video
+          - public_announcement
+          - event_notice
+          - fact_sheet
+          - faq
+          - public_information
+          - report
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        title:
+          type: string
+          maxLength: 500
+        document:
+          $ref: '#/components/schemas/ContentDocument'
+        supersedes_id:
+          type: string
+          format: uuid
+      required:
+      - workspace_id
+      - kind
+      - name
+      - language
+      - document
+      additionalProperties: false
+    ContentTemplateRetire:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    StyleGuide:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+        name:
+          type: string
+        rules:
+          type: object
+          additionalProperties: true
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - workspace_id
+      - revision
+      - name
+      - rules
+      additionalProperties: false
+    StyleGuideCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 200
+        rules:
+          type: object
+          additionalProperties: true
+          description: max_sentence_words, max_paragraph_words, max_heading_chars, max_lix (per language tag), avoid ([{term, instead, reason,
+            severity}]), require (per language tag)
+      required:
+      - workspace_id
+      - name
+      - rules
+      additionalProperties: false
+    VariantGroupSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        variants:
+          type: integer
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      additionalProperties: false
+    VariantGroup:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        variants:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        missing_languages:
+          type: array
+          items:
+            type: string
+      required:
+      - id
+      - name
+      - variants
+      additionalProperties: false
+    VariantGroupCreate:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 200
+      required:
+      - workspace_id
+      - name
+      additionalProperties: false
+    VariantAdd:
+      type: object
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+          description: One of the tenant's configured languages
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+      required:
+      - asset_id
+      - language
+      additionalProperties: false
+    VariantReview:
+      type: object
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        review_requests:
+          type: array
+          items:
+            type: object
+            properties:
+              asset_id:
+                type: string
+                format: uuid
+              language:
+                type: string
+                description: BCP 47 language tag
+                pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+              version_id:
+                type: string
+                format: uuid
+              review_request_id:
+                type: string
+                format: uuid
+            additionalProperties: false
+      required:
+      - group_id
+      - review_requests
+      additionalProperties: false
+    TenantLanguages:
+      type: object
+      properties:
+        languages:
+          type: array
+          items:
+            type: string
+          description: The national environment's default and additional languages; nothing is assumed
+      required:
+      - languages
+      additionalProperties: false
+    MediaAsset:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type: string
+          format: uuid
+        media_type:
+          type: string
+          enum:
+          - image
+          - video
+          - document
+        mime_type:
+          type: string
+        title:
+          type: string
+        alt_text:
+          type:
+          - string
+          - 'null'
+        tags:
+          type: array
+          items:
+            type: string
+        rights_holder:
+          type: string
+        licence:
+          type: string
+        rights_expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rights_expired:
+          type: boolean
+        size_bytes:
+          type: integer
+        width:
+          type:
+          - integer
+          - 'null'
+        height:
+          type:
+          - integer
+          - 'null'
+        duration_ms:
+          type:
+          - integer
+          - 'null'
+        status:
+          type: string
+          enum:
+          - processing
+          - ready
+          - rejected
+          - retired
+        rejection_reason:
+          type:
+          - string
+          - 'null'
+        retired_reason:
+          type:
+          - string
+          - 'null'
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        contains_personal_data:
+          type: boolean
+        ai_generated:
+          type: boolean
+        disclosure_label:
+          type:
+          - string
+          - 'null'
+        uploaded_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        storage_key:
+          type: string
+        renditions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        captions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - id
+      - workspace_id
+      - media_type
+      - title
+      - status
+      additionalProperties: false
+    MediaUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 300
+        alt_text:
+          type: string
+          maxLength: 1000
+        tags:
+          type: array
+          items:
+            type: string
+        rights_holder:
+          type: string
+        licence:
+          type: string
+        rights_expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        contains_personal_data:
+          type: boolean
+      additionalProperties: false
+    MediaRetire:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    MediaCaption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        media_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        kind:
+          type: string
+          enum:
+          - captions
+          - subtitles
+        format:
+          type: string
+          enum:
+          - vtt
+        cue_count:
+          type: integer
+        size_bytes:
+          type: integer
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - media_id
+      - language
+      - kind
+      additionalProperties: false
+    CampaignDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        objective:
+          type:
+          - string
+          - 'null'
+        attribution_statement:
+          type: string
+        paid_advertising:
+          type: boolean
+        sponsor_disclosure:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        plan:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        content:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - id
+      - workspace_id
+      - name
+      additionalProperties: false
+    CampaignPlanSet:
+      type: object
+      properties:
+        objectives:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            properties:
+              text:
+                type: string
+              metric:
+                type: string
+                enum:
+                - impressions
+                - engagements
+                - reach
+                - followers
+              target:
+                type: number
+            required:
+            - text
+            - metric
+            additionalProperties: false
+        audiences:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              description:
+                type: string
+            required:
+            - name
+            description: 'A group described in words: never a person or a list of people'
+            additionalProperties: false
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - planned
+          - active
+          - completed
+          - cancelled
+      required:
+      - objectives
+      - audiences
+      additionalProperties: false
+    CampaignContentLink:
+      type: object
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+      required:
+      - asset_id
+      additionalProperties: false
+    CampaignReport:
+      type: object
+      properties:
+        campaign_id:
+          type: string
+          format: uuid
+        time_zone:
+          type: string
+        period:
+          type: object
+          additionalProperties: true
+        totals:
+          type: object
+          additionalProperties: true
+          description: Per metric; null where no platform reported it
+        series:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        posts_by_platform:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        objectives:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - campaign_id
+      - time_zone
+      - totals
+      - series
+      - objectives
+      additionalProperties: false
+    BestTimes:
+      type: object
+      properties:
+        account_id:
+          type: string
+          format: uuid
+        time_zone:
+          type: string
+        days:
+          type: integer
+        posts:
+          type: integer
+        measured_posts:
+          type: integer
+        overall_median_engagements:
+          type:
+          - number
+          - 'null'
+        enough_data:
+          type: boolean
+        min_posts_per_slot:
+          type: integer
+        best:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        slots:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        explanation:
+          type: object
+          additionalProperties: true
+      required:
+      - account_id
+      - time_zone
+      - enough_data
+      - best
+      - slots
+      - explanation
+      additionalProperties: false
+    InboxItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        account_id:
+          type: string
+          format: uuid
+        platform_code:
+          type: string
+        account_name:
+          type:
+          - string
+          - 'null'
+        platform_item_id:
+          type: string
+        kind:
+          type: string
+          enum:
+          - reply
+          - mention
+          - comment
+        text:
+          type:
+          - string
+          - 'null'
+        author_handle:
+          type:
+          - string
+          - 'null'
+          description: 'Personal data: removed at the end of retention'
+        contains_personal_data:
+          type: boolean
+        in_reply_to_post_id:
+          type:
+          - string
+          - 'null'
+        receipt_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        received_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - new
+          - assigned
+          - in_progress
+          - answered
+          - closed
+          - dismissed
+        assigned_to:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        assignee_name:
+          type:
+          - string
+          - 'null'
+        status_note:
+          type:
+          - string
+          - 'null'
+        reply_asset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        retention_until:
+          type: string
+          format: date-time
+        anonymised_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        changed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - account_id
+      - kind
+      - status
+      additionalProperties: false
+    InboxSummary:
+      type: object
+      properties:
+        by_status:
+          type: object
+          additionalProperties: true
+        assigned_to_me:
+          type: integer
+      required:
+      - by_status
+      - assigned_to_me
+      additionalProperties: false
+    InboxItemUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - new
+          - assigned
+          - in_progress
+          - answered
+          - closed
+          - dismissed
+        assigned_to:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status_note:
+          type: string
+          description: Required to dismiss
+        reply_asset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      additionalProperties: false
+    InboxItemHandled:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        assigned_to:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status_note:
+          type:
+          - string
+          - 'null'
+        reply_asset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        changed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - status
+      additionalProperties: false
+    PendingApproval:
+      type: object
+      properties:
+        review_request_id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+        version_id:
+          type: string
+          format: uuid
+        requested_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        requested_by_name:
+          type:
+          - string
+          - 'null'
+        note:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        content_type:
+          type: string
+        workspace_id:
+          type: string
+          format: uuid
+        version_number:
+          type: integer
+        title:
+          type:
+          - string
+          - 'null'
+        excerpt:
+          type:
+          - string
+          - 'null'
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: What the decision binds to
+        ai_generated:
+          type: boolean
+        media:
+          type: integer
+        unverified_sources:
+          type: integer
+      required:
+      - review_request_id
+      - asset_id
+      - version_id
+      - content_sha256
+      additionalProperties: false
+    DraftStateEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DraftState'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DraftUpdatedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DraftUpdated'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    DraftPresenceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftPresence'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContentCommentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentComment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContentCommentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContentComment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContentClaimsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContentClaims'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ClaimSourceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ClaimSource'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PlatformPreviewsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PlatformPreviews'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StyleCheckEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StyleCheck'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StyleCheckListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StyleCheck'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PlatformResultListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformResult'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CorrectionRepublishedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CorrectionRepublished'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContentTemplateListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentTemplate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ContentTemplateEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ContentTemplate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StyleGuideListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StyleGuide'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StyleGuideEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StyleGuide'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    VariantGroupSummaryListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VariantGroupSummary'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    TenantLanguagesEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TenantLanguages'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    VariantGroupEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/VariantGroup'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    VariantReviewEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/VariantReview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MediaAssetListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAsset'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MediaAssetEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/MediaAsset'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    MediaCaptionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/MediaCaption'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CampaignDetailEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CampaignDetail'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    CampaignReportEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CampaignReport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    BestTimesEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BestTimes'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InboxItemListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InboxItem'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InboxSummaryEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/InboxSummary'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    InboxItemHandledEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/InboxItemHandled'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    PendingApprovalListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingApproval'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

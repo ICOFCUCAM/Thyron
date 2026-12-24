@@ -29,6 +29,11 @@ import { WatchlistsScreen } from '../screens/intelligence/Watchlists.js';
 import { SearchScreen } from '../screens/Search.js';
 import { NotFoundScreen } from '../screens/NotFound.js';
 import { PublishingScreen } from '../screens/Publishing.js';
+import { ApprovalsScreen } from '../screens/Approvals.js';
+import { CampaignDetailScreen, CampaignsScreen } from '../screens/Campaigns.js';
+import { InboxScreen } from '../screens/Inbox.js';
+import { MediaLibraryScreen } from '../screens/MediaLibrary.js';
+import { TemplatesScreen } from '../screens/Templates.js';
 import { SettingsScreen } from '../screens/Settings.js';
 import { Loading, ProblemNotice } from './components.js';
 import { RuntimeContext, useRuntime, useStore } from './context.js';
@@ -102,6 +107,12 @@ function SignedInRoutes() {
       <Route path="/content/new" element={<ContentCreateScreen />} />
       <Route path="/content/:contentId" element={<ContentDetailScreen />} />
       <Route path="/publishing" element={<PublishingScreen />} />
+      <Route path="/publishing/campaigns" element={<CampaignsScreen />} />
+      <Route path="/publishing/campaigns/:campaignId" element={<CampaignDetailScreen />} />
+      <Route path="/approvals" element={<ApprovalsScreen />} />
+      <Route path="/templates" element={<TemplatesScreen />} />
+      <Route path="/media" element={<MediaLibraryScreen />} />
+      <Route path="/inbox" element={<InboxScreen />} />
       <Route path="/accounts" element={<AccountsScreen />} />
       <Route path="/accounts/connect/callback" element={<AccountConnectCallback />} />
       <Route path="/analytics" element={<AnalyticsScreen />} />

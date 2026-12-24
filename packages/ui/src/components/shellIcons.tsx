@@ -1,6 +1,6 @@
 import {
   Activity, BadgeCheck, BellRing, Building2, CalendarDays, ChartLine, ClipboardList, Database, FileCheck, FileText, FolderSearch, Globe, Handshake,
-  Inbox, Landmark, LayoutGrid, Network, Radar, RefreshCw, Search, Send, Settings, Share2, ShieldCheck, Siren, SlidersHorizontal, Sparkles, Tags, UserCheck, Users,
+  Image, Inbox, Landmark, LayoutGrid, LayoutTemplate, MessagesSquare, Network, Radar, RefreshCw, Search, Send, Settings, Share2, ShieldCheck, Siren, SlidersHorizontal, Sparkles, Stamp, Tags, UserCheck, Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -41,6 +41,11 @@ export const SHELL_ICONS = {
   ai: Sparkles,
   empty: Inbox,
   search: Search,
+  // M21: content studio and media.
+  media: Image,
+  templates: LayoutTemplate,
+  inbox: MessagesSquare,
+  approvals: Stamp,
 } satisfies Record<string, LucideIcon>;
 
 export type ShellIconName = keyof typeof SHELL_ICONS;

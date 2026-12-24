@@ -1,7 +1,9 @@
 import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import type { Logger } from '@thyron/observability';
 import type { Pool, PoolClient } from 'pg';
-import { CONNECTORS, type ConnectorRegistry, type PublishOutcome, type SocialConnector } from '../accounts/connectors';
+import { CONNECTORS, type ConnectorRegistry, type MediaItem, type PublishOutcome, type SocialConnector } from '../accounts/connectors';
+import { PLATFORM_PROFILES } from '../accounts/platforms/profiles';
+import { signDelivery } from '../studio/media';
 import { CREDENTIAL_VAULT, type CredentialVault } from '../accounts/vault';
 import { WORKER_POOL } from '../ai/runner';
 import { setContext, type DbContext } from '../db/db.service';
@@ -9,7 +11,11 @@ import { emitEvent } from '../events/outbox';
 import { LOGGER } from '../logger.provider';
 
 export const PUBLISHING_SETTINGS = Symbol('PUBLISHING_SETTINGS');
-export interface PublishingSettings { runOnRequest: boolean }
+export interface PublishingSettings {
+  runOnRequest: boolean;
+  /** Signed delivery of a version's media to the platforms (M21): this API's public address and the signing key. Without it, media are not sent. */
+  mediaDelivery?: { baseUrl: string; key: string; ttlSeconds: number } | null;
+}
 
 const WORKER_ID = 'publishing-worker';
 
@@ -18,14 +24,17 @@ interface JobDetails {
   idempotency_key: string; attempts_made: number; platform_code: string; title: string | null; body: string | null; ai_generated: boolean;
   disclosure_label: string | null; attribution_statement: string | null; paid_advertising: boolean | null; sponsor_disclosure: string | null;
   token_reference: string | null; external_account_id: string | null; created_at: Date;
+  /** The public notice of the correction the job publishes (M21), placed before the text. */
+  correction_notice?: string | null;
 }
 
 /** How far before the job a matching post is still taken as the job's (clock differences between THYRON and the platform). */
 const LOOKUP_SKEW_MS = 120_000;
 
 /** The text published: the version, then the campaign's attribution, the sponsor disclosure and the AI disclosure (specification 09). */
-export function publicationText(j: Pick<JobDetails, 'title' | 'body' | 'ai_generated' | 'disclosure_label' | 'attribution_statement' | 'paid_advertising' | 'sponsor_disclosure'>): string {
-  return [j.title, j.body, j.attribution_statement, j.paid_advertising ? j.sponsor_disclosure : null, j.ai_generated ? j.disclosure_label : null]
+export function publicationText(j: Pick<JobDetails, 'title' | 'body' | 'ai_generated' | 'disclosure_label' | 'attribution_statement' | 'paid_advertising' | 'sponsor_disclosure'>
+  & { correction_notice?: string | null }): string {
+  return [j.correction_notice ?? null, j.title, j.body, j.attribution_statement, j.paid_advertising ? j.sponsor_disclosure : null, j.ai_generated ? j.disclosure_label : null]
     .filter((x): x is string => typeof x === 'string' && x.trim().length > 0).join('\n\n');
 }
 
@@ -117,11 +126,12 @@ export class PublishingRunner implements OnModuleDestroy {
               p.code AS platform_code, v.title, v.body,
               -- M21: the label the country's rules or the customer's policy require (content.publication_disclosure, migration 0053).
               (v.ai_generated OR content.publication_disclosure(v.id) IS NOT NULL) AS ai_generated, content.publication_disclosure(v.id) AS disclosure_label,
-              m.attribution_statement, m.paid_advertising, m.sponsor_disclosure,
+              m.attribution_statement, m.paid_advertising, m.sponsor_disclosure, k.public_notice AS correction_notice,
               (SELECT a.token_reference FROM accounts.authorisations a WHERE a.account_id = j.account_id AND a.status = 'active'
                 ORDER BY a.created_at DESC LIMIT 1) AS token_reference
          FROM publishing.jobs j JOIN content.versions v ON v.id = j.version_id JOIN accounts.social_accounts s ON s.id = j.account_id
          JOIN global.platforms p ON p.id = s.platform_id LEFT JOIN publishing.campaigns m ON m.id = j.campaign_id
+         LEFT JOIN editorial.corrections k ON k.id = j.correction_id
         WHERE j.id = $1`, [id])).rows[0];
   }
 
@@ -165,14 +175,45 @@ export class PublishingRunner implements OnModuleDestroy {
     return true;
   }
 
+  /**
+   * The version's media as the platform receives them (M21): its own
+   * rendition (or the library's), at a signed address that expires. Empty
+   * where the platform takes no media from THYRON (the text is published
+   * alone, as the preview showed). A medium whose rights expired since the
+   * approval stops the job.
+   */
+  private async mediaFor(j: JobDetails): Promise<{ media: MediaItem[] } | { error: string; detail: string }> {
+    const facts = PLATFORM_PROFILES.find((p) => p.platformCode === j.platform_code)?.preview;
+    const takes = facts ? facts.media.images + facts.media.videos > 0 : false;
+    const rows = await this.tx(this.ctxOf(j), async (c) => (await c.query(
+      `SELECT m.id, m.media_type, m.mime_type, m.storage_key, m.size_bytes, content.media_usable(m.id) AS usable,
+              (SELECT row_to_json(x) FROM (SELECT r.storage_key, r.mime_type, r.size_bytes, r.target FROM content.media_renditions r
+                 WHERE r.media_id = m.id AND r.target IN ($2, 'web') ORDER BY (r.target = $2) DESC LIMIT 1) x) AS rendition
+         FROM content.version_media vm JOIN content.media_assets m ON m.id = vm.media_id
+        WHERE vm.version_id = $1 AND m.media_type IN ('image', 'video') ORDER BY vm.position`, [j.version_id, j.platform_code])).rows);
+    if (rows.length === 0 || !takes) return { media: [] };
+    if (rows.some((r) => !r.usable)) return { error: 'media.rights_expired', detail: 'A medium of the version is retired or its rights have expired' };
+    const d = this.settings.mediaDelivery;
+    if (!d) return { error: 'publishing.media_delivery_not_configured', detail: 'Media delivery (MEDIA_DELIVERY_BASE_URL) is not configured' };
+    const exp = Math.floor(Date.now() / 1000) + d.ttlSeconds;
+    return { media: rows.map((r) => {
+      const f = r.rendition ?? { storage_key: r.storage_key, mime_type: r.mime_type, size_bytes: r.size_bytes };
+      const token = signDelivery(d.key, { tenant: j.tenant_id, ref: f.storage_key, mime: f.mime_type, exp });
+      return { kind: r.media_type as 'image' | 'video', url: `${d.baseUrl.replace(/\/$/, '')}/media-delivery/${token}`, mimeType: f.mime_type, sizeBytes: Number(f.size_bytes) };
+    }) };
+  }
+
   private async publish(j: JobDetails) {
     const connector = this.connector(j.platform_code);
     const text = publicationText(j);
     let out: PublishOutcome;
+    const m = connector?.publishing ? await this.mediaFor(j) : { media: [] };
     if (!connector?.publishing) {
       out = { outcome: 'failed', code: 'publishing.not_supported', detail: `No publishing connector is configured for ${j.platform_code}`, retryable: false };
-    } else if (connector.publishing.requiresMedia) {
-      // THYRON content has no media yet; these platforms publish only images or videos.
+    } else if ('error' in m) {
+      out = { outcome: 'failed', code: m.error, detail: m.detail, retryable: false };
+    } else if (connector.publishing.requiresMedia && m.media.length === 0) {
+      // These platforms publish only images or videos: the version has none.
       out = { outcome: 'failed', code: 'publishing.media_required', detail: `${j.platform_code} publishes only images or videos`, retryable: false };
     } else if (connector.publishing.maxTextLength !== null && text.length > connector.publishing.maxTextLength) {
       out = { outcome: 'failed', code: 'publishing.content_too_long', detail: `${text.length} characters; ${j.platform_code} takes ${connector.publishing.maxTextLength}`, retryable: false };
@@ -180,7 +221,8 @@ export class PublishingRunner implements OnModuleDestroy {
       const token = await this.token(j.token_reference);
       out = token === null
         ? { outcome: 'failed', code: 'publishing.authorisation_invalid', detail: 'No active authorisation in the vault', retryable: false }
-        : await connector.publishContent(token, { text, idempotencyKey: j.idempotency_key, externalAccountId: j.external_account_id, title: j.title });
+        : await connector.publishContent(token, { text, idempotencyKey: j.idempotency_key, externalAccountId: j.external_account_id, title: j.title,
+            ...(m.media.length > 0 ? { media: m.media } : {}) });
     }
     await this.tx(this.ctxOf(j), async (c) => {
       const status = (await c.query('SELECT publishing.finish_attempt($1, $2, $3, $4, $5, $6, $7, $8) AS s', [j.id, out.outcome === 'published' ? 'succeeded' : out.outcome,
