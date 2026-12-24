@@ -76,4 +76,4 @@ ADR-0020 records R-20, as migration 0008 cites.
 | [ADR-0042](0042-working-product.md) | Working product: AI switched on in the test site, public-information collectors, social platforms ready for sandbox publishing, analytics within target under load, and the efficiency test environment (M17) | — | Accepted (D-35) |
 | [ADR-0043](0043-gap-closure.md) | Gap closure: the contract lifecycle, money and capacity, the intelligence workspace, platform operations, the public website, and Uganda (M18) | — | Accepted (D-36) |
 | [ADR-0044](0044-production-providers.md) | Production providers: AI providers with fallback, Contabo infrastructure, FlyttMail e-mail, and release signing by Wankong Inc (M19) | — | Accepted (D-39) |
-| [ADR-0045](0045-brand-and-experience.md) | Brand and experience: the THYRON identity in code, the application shell, dashboards and charts, and the website rebuild (M20) | — | Proposed |
+| [ADR-0045](0045-brand-and-experience.md) | Brand and experience: the THYRON identity in code, the application shell, dashboards and charts, and the website rebuild (M20) | — | Accepted (D-42) |
