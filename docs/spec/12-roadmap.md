@@ -96,6 +96,7 @@ Notes:
 | M19 | Production providers (D-38) |
 | M20 | Brand and experience (D-40) |
 | M21 | Intelligence depth and integrations (D-43) |
+| M22 | Trust, scale and customer success (proposed, awaiting the owner's approval) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -203,6 +204,40 @@ Every M21 feature stays inside THYRON's binding limits (spec 09, the website's "
 | Push notifications | Web push sends through the browser makers' push services; for sovereign installations the owner decides whether that is acceptable or push stays off |
 | Guest access and shared links | External access to a case or a briefing widens who sees customer data; the owner sets the limits (duration, approvals, watermarking) |
 | Public API and SDKs | A public API is a long-term contract; the owner decides its first scope and versioning policy |
+
+### 2.8 Milestone M22 (proposed, awaiting the owner's approval)
+
+M20 and M21 made THYRON look premium and work in depth. M22 makes it ready for its first national launch: customers can see and prove how their data is protected, THYRON runs and is measured at national scale, and customers are brought on, trained and served from inside the product. It covers review items 201–245 of the premium upgrade review ([audit](../audit/2026-12-24/premium-upgrade.md)).
+
+Some of those items are not software: certifications, an independent penetration test, a bug bounty, an advisory board, analyst relations and awards. M22 builds what supports them (control evidence, the vulnerability disclosure page, the documentation pack), but they are earned outside the code and shown only once real.
+
+The same binding limits as before apply:
+- nothing defaults to a country, language, currency, region or time zone;
+- no claim, figure or certification is shown before it is true;
+- every action is governed and audited.
+
+| Workstream | Build | Review items |
+|---|---|---|
+| Customer trust centre | A security centre for each customer: sign-ins, devices, sessions, API keys and staff access grants, with revocation; passkeys (WebAuthn) offered as the second factor; risk-based sign-in (new device, unusual location) with step-up; where each record is stored, shown on the record; compliance reports one click away (data-subject requests, retention, holds); explainability panels (why an alert fired, why a request was refused); a published tool with which customers verify the tamper-evident audit chain themselves; transparency reports (government requests and refusals); an ethics review before sensitive use cases are switched on; plain-language summaries beside legal text | 201–203, 205, 210–215 |
+| Keys and compliance evidence | Customer-managed encryption keys per tenant (bring your own key) through the existing key service, with rotation and revocation and a clear account of what revocation makes unreadable; automatic collection of control evidence mapped to ISO/IEC 27001 Annex A and SOC 2, exported for auditors; a vulnerability disclosure page and security contact (`security.txt`); the procurement-ready security and privacy documentation pack and reference architectures per deployment model, generated from the specifications | 204, 206, 242, 243; supports 207–209 |
+| Performance and scale | Sub-second application pages (code splitting, caching, prefetching) with budgets enforced in CI; real-user monitoring of speed by country, served by THYRON itself with no third-party script and no personal data; read replicas and caching for dashboards; the outbox relay on a message broker for high-volume events; search tuned and partitioned for observations at national volume; repeatable load tests at a country's projected volume, run before each launch | 216–220, 226 |
+| Reliability and operations | Zero-downtime deployments with canaries and automatic rollback; the control plane active–active across two regions; scheduled chaos tests of failover; backups proven by automatic restore tests, reported as metrics; synthetic monitoring of every critical journey; service levels per edition, measured and reported; a customer-facing status page with incident history, hosted apart from the platform; support tickets with priority and SLA timers in the staff console; release notes generated from changes, in every language | 221–225, 227–230 |
+| Customer success and commercial | A guided pilot with success criteria tracked in the product; an onboarding wizard (organisation, people, accounts, sources, first rule); sample data and a sandbox workspace for training; a training academy with courses and certificates for customer staff and a partner track; a health score per customer (adoption, usage, issues) and renewal and expansion insights for THYRON staff; quarterly business review reports from the data; contracts and invoices localised per country; a self-service billing view (invoices and payments, no catalogue prices) | 231–237, 239–241 |
+
+Not built, because they are earned or run outside the product: ISO/IEC 27001, SOC 2 Type II and national certifications (207), the yearly independent penetration test (208), a bug bounty programme (209), a customer advisory board (238), analyst relations (244) and awards (245). Each appears on the website only when real.
+
+| Decide first | Why |
+|---|---|
+| Order and scope | Five workstreams again. Engineering recommends trust centre, reliability and performance first, because they gate the first country launch, then keys and evidence, then customer success; the owner may cut or reorder them |
+| Customer-managed keys | Which key services each country accepts (an in-country HSM or KMS), and whether Wankong Inc's key-holding role (D-37) extends to it; revoking a customer's key makes its data unreadable, so the procedure needs the owner's approval |
+| Passkeys | Whether passkeys become the default second factor or an option beside authenticator apps; this changes every person's sign-in |
+| Real-user monitoring | It measures real people's page speed; the owner confirms it may run (no personal data, no third party) and in which countries |
+| Message broker and second region | Which broker (for example NATS or Kafka) and which second Contabo region for the active–active control plane; both add infrastructure cost |
+| Status page and service levels | Where the status page is hosted, apart from the platform, and the service levels promised per edition, which become commercial commitments |
+| Transparency reports and ethics review | What THYRON publishes about government requests, how often, and who sits on the ethics review |
+| Training academy and sandbox | Whether courses and certificates are written by THYRON or by partners, and what sample data may show (synthetic only, never a real country's data) |
+| Invoices per country | The legal entity, tax and invoice rules in each launch country, starting with Uganda; counsel and an accountant confirm them |
+| Certifications and testing | Which certification to pursue first, the penetration-test firm (Opalava was named for the first test) and the bug bounty platform; these are owner and budget decisions, not code |
 
 ---
 
