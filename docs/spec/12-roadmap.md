@@ -94,6 +94,7 @@ Notes:
 | M18 | Gap closure (D-34) |
 | M19 | Production providers (D-38) |
 | M20 | Brand and experience (D-40) |
+| M21 | Intelligence depth and integrations (proposed, awaiting the owner's approval) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -171,6 +172,36 @@ The premium upgrade review of 2026-12-24 ([audit](../audit/2026-12-24/premium-up
 | Typeface licences | Display and text faces must cover Latin, Arabic and the scripts of each launch country, licensed for web, apps and PDF |
 | Product imagery | The website may show only real screens of THYRON with synthetic data, never invented customers |
 | Map data | The map layer needs a tile source that is licensed and, in sovereign installations, served in the country |
+
+### 2.7 Milestone M21 (proposed, awaiting the owner's approval)
+
+M20 made THYRON look and feel premium. M21 deepens what it does, from the premium upgrade review ([audit](../audit/2026-12-24/premium-upgrade.md)) items 126–200, and closes the data gaps the M20 dashboards found. Items 201–245 (trust, scale and commercial) are left for a later milestone timed with the first country launch.
+
+Every M21 feature stays inside THYRON's binding limits (spec 09, the website's "What THYRON never does"):
+- no covert influence;
+- no profiling of individuals for persuasion;
+- no mass surveillance;
+- personal data flagged and minimised;
+- every AI and data action governed, approved where the rules require it, and audited;
+- nothing defaults to a country, language, currency, region or time zone.
+
+| Workstream | Build | Review items |
+|---|---|---|
+| Live intelligence | Observations and alerts streamed into open screens (server-sent events); server-side search across alerts, cases, content and sources, each result checked against permissions, for the command palette and a search page; date filters on list endpoints; entity extraction with personal-data flags; narrative clustering that is explained and reviewable; governed machine translation through the AI provider chain; near-duplicate and coordinated-activity detection about narratives and accounts, never about private individuals; source credibility over time with analyst override; watchlists of topics, terms and official accounts; alert rules built visually with a dry run on the last 30 days; alert grouping, snooze and escalation; on-call schedules; saved searches with alerts | 126–135, 146 |
+| Cases and evidence | Case templates and checklists; an evidence viewer for images, video, documents and web captures, with hash verification shown; forensic web capture of public pages (WARC, timestamped) where the country's rules allow it; redaction recorded in custody; court bundles with a printable custody report; notes with mentions, tasks with due dates, and structured analytic techniques stored with the case; an AI assistant over the case's own records only; briefing notes from selected findings, routed through editorial approval; licensed and partner feed imports; exports to customers' systems through signed webhooks; a legal-authorisation expiry calendar with renewal | 136–145, 147–150 |
+| Content studio and media | A rich editor with real-time co-editing, comments and suggestions resolved before approval, and side-by-side version comparison; platform previews; a media library with rights, expiry and required alternative text; media on content versions, so that image and video platforms can publish; per-platform resizing, captions and subtitles; templates, approved message blocks and a crisis kit of pre-approved holding statements; linked language variants reviewed together; style and readability checks; every claim linked to its source before approval; a campaign planner with results; best-time suggestions explained; scheduled token refresh for connected accounts; a social inbox for replies to official accounts; approval on mobile with step-up; withdrawal and correction on every platform in one action; campaign reports | 151–170 |
+| AI controls | Provider order, regions and keys configured in the staff console; per-customer choice of permitted providers within each country's rules; a versioned prompt and agent library with an evaluation harness for quality, bias and safety before release; retrieval over each customer's own approved documents, isolated per tenant; citations and confidence on every output; cost budgets and alerts; streamed responses in the studio; feedback on outputs feeding evaluations; a customer-facing AI transparency page from the provider-call record; the self-hosted model packaged for sovereign installations; governed speech-to-text and image text extraction for public sources; disclosure labels on published content where required; the kill switches given clear status for customers | 171–185 |
+| Mobile, collaboration and integrations | The installable app with push notifications for critical alerts and quiet hours; a recorded team channel per incident and case; meeting links and minutes on incidents; calendar feeds; single sign-on with the customer's identity provider (OIDC and SAML) and SCIM provisioning; document and calendar integrations; a public, versioned API with workspace API keys and TypeScript and Python SDKs; signed outbound webhooks; governed automation; open import and export formats (CSV, JSON, STIX for threat indicators); read-only briefing links with expiry and watermark; watermarked exports; time-boxed, audited guest access for external counsel on one case; a portal for certified partners | 186–200 |
+
+| Decide first | Why |
+|---|---|
+| Order and scope | Five workstreams of this size are larger than any milestone so far. Engineering recommends live intelligence and search first, then cases and evidence, content studio, AI controls, and mobile and integrations; the owner may cut or reorder them |
+| Coordinated-activity detection | It must analyse narratives and accounts acting together, never build profiles of individuals; the responsible-use rules and each country's legal pack must permit it |
+| Web capture | Forensic capture of public pages must be lawful in each country where it is switched on; it stays off until the country's legal pack allows it |
+| Translation, speech and image providers | They run through the AI provider chain, so each country's permitted processing regions apply; the owner chooses whether they are used at all |
+| Push notifications | Web push sends through the browser makers' push services; for sovereign installations the owner decides whether that is acceptable or push stays off |
+| Guest access and shared links | External access to a case or a briefing widens who sees customer data; the owner sets the limits (duration, approvals, watermarking) |
+| Public API and SDKs | A public API is a long-term contract; the owner decides its first scope and versioning policy |
 
 ---
 
