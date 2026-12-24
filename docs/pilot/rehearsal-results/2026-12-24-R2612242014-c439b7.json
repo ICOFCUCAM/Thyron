@@ -1,0 +1,697 @@
+{
+  "format": "thyron.rehearsal-results/1",
+  "date": "2026-12-24",
+  "run_tag": "R2612242014-c439b7",
+  "started_at": "2026-12-24T20:14:23.184Z",
+  "commit": "d98f8c2",
+  "target": {
+    "api": "https://thyron-api.deploypro.us",
+    "sign_in": "keycloak",
+    "client": "https://thyron-client.deploypro.us",
+    "admin": "https://thyron-admin.deploypro.us"
+  },
+  "finished_at": "2026-12-24T20:16:47.790Z",
+  "counts": {
+    "pass": 47,
+    "fail": 0,
+    "skip": 4,
+    "total": 51
+  },
+  "results": [
+    {
+      "id": "CFG-01",
+      "area": "Configuration",
+      "title": "The national environment is active with its languages, currency, region and residency",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "national_environment": "Rehearsal Republic national",
+        "region": "test-region",
+        "deployment": "xt-rehearsal-1",
+        "mode": "shared_cloud",
+        "onboarding_keys": "steps,next,complete,can_skip",
+        "seconds": 10.6
+      },
+      "at": "2026-12-24T20:14:33.752Z"
+    },
+    {
+      "id": "CFG-02",
+      "area": "Configuration",
+      "title": "The switches on and off as recorded (security centre, sandbox, academy, key protection)",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "risk_based_sign_in": true,
+        "passkeys_offered": false,
+        "identity_broker": "simulated",
+        "country_from_edge": false,
+        "academy": true,
+        "key_protection_switch": true,
+        "key_service": "simulator",
+        "seconds": 3.9
+      },
+      "at": "2026-12-24T20:14:37.622Z"
+    },
+    {
+      "id": "CFG-03",
+      "area": "Configuration",
+      "title": "The contract, licence and module entitlements of the customer",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "modules": "analytics,comms_ops,evidence,governance,incident,integration,media_monitoring,psi,threat_detection",
+        "contract_currency": "XTS",
+        "seconds": 3.4
+      },
+      "at": "2026-12-24T20:14:41.027Z"
+    },
+    {
+      "id": "CFG-04",
+      "area": "Configuration",
+      "title": "The XT invoicing configuration is approved by a second commercial administrator",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "status": "approved",
+        "prefix": "XT-RH",
+        "currencies": "XTS",
+        "seconds": 3.5
+      },
+      "at": "2026-12-24T20:14:44.553Z"
+    },
+    {
+      "id": "SIG-01",
+      "area": "Sign-in and identity",
+      "title": "Every persona signs in with password and one-time code; the token proves both",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "personas_signed_in": 16,
+        "seconds": 37.5
+      },
+      "at": "2026-12-24T20:15:22.021Z"
+    },
+    {
+      "id": "SIG-02",
+      "area": "Sign-in and identity",
+      "title": "Roles are enforced: a customer cannot reach the staff console's API, an analyst cannot bill",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "staff_route": "auth.token_invalid",
+        "billing_route": "auth.role_required",
+        "seconds": 0.9
+      },
+      "at": "2026-12-24T20:15:22.958Z"
+    },
+    {
+      "id": "SIG-03",
+      "area": "Sign-in and identity",
+      "title": "Passkey option: off in XT (the test site has no identity broker that registers passkeys), and said so",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "passkeys_offered": false,
+        "identity_broker": "simulated",
+        "passkeys_list": "0 registered",
+        "seconds": 0.3
+      },
+      "at": "2026-12-24T20:15:23.286Z"
+    },
+    {
+      "id": "SIG-04",
+      "area": "Sign-in and identity",
+      "title": "Risk step-up: a sign-in from a new device is recorded with its risk and satisfied by a fresh second factor",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "risk": "new_device",
+        "step_up_required": true,
+        "satisfied": true,
+        "seconds": 5.3
+      },
+      "at": "2026-12-24T20:15:28.545Z"
+    },
+    {
+      "id": "SIG-05",
+      "area": "Sign-in and identity",
+      "title": "Session revocation: a revoked sign-in is refused at once; a new sign-in works",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "refused_with": "auth.session_revoked",
+        "revocable_at_identity_provider": true,
+        "seconds": 34
+      },
+      "at": "2026-12-24T20:16:02.534Z"
+    },
+    {
+      "id": "DAY-01",
+      "area": "Customer's first day",
+      "title": "The onboarding wizard lists its steps and their state",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "steps": 5,
+        "done": 4,
+        "seconds": 0.5
+      },
+      "at": "2026-12-24T20:16:02.992Z"
+    },
+    {
+      "id": "DAY-02",
+      "area": "Customer's first day",
+      "title": "An invitation is sent, listed and revoked",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "invited": "invitee-r2612242014-c439b7@rehearsal.test",
+        "revoked": true,
+        "seconds": 0.5
+      },
+      "at": "2026-12-24T20:16:03.456Z"
+    },
+    {
+      "id": "DAY-03",
+      "area": "Customer's first day",
+      "title": "The first alert rule (a saved search with a severity)",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "saved_search": "Rehearsal R2612242014-c439b7: harbour",
+        "severity": "medium",
+        "note": "it alerts on observations collected after it; collectors are off on the test site (see INT-04)",
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:03.611Z"
+    },
+    {
+      "id": "INT-01",
+      "area": "Intelligence",
+      "title": "The customer's source is linked to the public source registry",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "source": "Port Meridian Gazette (fictional)",
+        "public_source": "linked",
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:03.763Z"
+    },
+    {
+      "id": "INT-02",
+      "area": "Intelligence",
+      "title": "Observations in English, French and Arabic are listed",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "observations": 6,
+        "languages": "ar,en,fr",
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:03.913Z"
+    },
+    {
+      "id": "INT-03",
+      "area": "Intelligence",
+      "title": "Search finds the observations (including Arabic text)",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "results_en": 5,
+        "results_ar": 1,
+        "seconds": 0.3
+      },
+      "at": "2026-12-24T20:16:04.236Z"
+    },
+    {
+      "id": "INT-04",
+      "area": "Intelligence",
+      "title": "Alerts were raised for the seeded observations, each with its \"why\"",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "alerts": 1,
+        "severity": "high",
+        "explanation_keys": "alert_id,generated_by,severity,title,created_at,rule,matched,source",
+        "seconds": 0.3
+      },
+      "at": "2026-12-24T20:16:04.541Z"
+    },
+    {
+      "id": "INT-05",
+      "area": "Intelligence",
+      "title": "An alert is triaged (acknowledged with a note)",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "status": "acknowledged",
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:04.702Z"
+    },
+    {
+      "id": "INT-06",
+      "area": "Intelligence",
+      "title": "An incident is declared, an action logged, and the timeline shows both",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "incident": "XT-R2612242014-c439b7",
+        "timeline_entries": 2,
+        "seconds": 0.5
+      },
+      "at": "2026-12-24T20:16:05.170Z"
+    },
+    {
+      "id": "INT-07",
+      "area": "Intelligence",
+      "title": "A case is opened, the custodian given access, and evidence registered with its hash",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "case": "XT-C-R2612242014-c439b7",
+        "evidence": "XT-E-INT-R2612242014-c439b7",
+        "sha256": "0270c2d20baf55085768eedaed9d4f33a212f102a21b3b1c4ac42da8845bb5c9",
+        "seconds": 0.7
+      },
+      "at": "2026-12-24T20:16:05.821Z"
+    },
+    {
+      "id": "INT-08",
+      "area": "Intelligence",
+      "title": "Custody: an access with the observed hash is recorded; the chain lists it in order",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "custody_events": 2,
+        "chain_linked": true,
+        "wrong_hash": "evidence.integrity_failure",
+        "seconds": 0.5
+      },
+      "at": "2026-12-24T20:16:06.305Z"
+    },
+    {
+      "id": "INT-09",
+      "area": "Intelligence",
+      "title": "A court export: the package is produced and its evidence hash matches",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "export": "a207c6c7-25e3-42be-a112-1597cdbfd405",
+        "package_bytes": 26541,
+        "package_sha256": "c73d0b1e30980bcb7b80bf91cab587c248a62aa133452c0d28e7e5d57f7be888",
+        "type": "application/json; charset=utf-8",
+        "seconds": 0.5
+      },
+      "at": "2026-12-24T20:16:06.765Z"
+    },
+    {
+      "id": "CON-01",
+      "area": "Content",
+      "title": "A draft is written (French)",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "content": "3db1ff7f-2f2d-4c8c-8fd1-78b8bcc642cf",
+        "status": "draft",
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:06.926Z"
+    },
+    {
+      "id": "CON-02",
+      "area": "Content",
+      "title": "Co-editing: two people change the draft; both changes are in it; presence lists both",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "present": 2,
+        "saved_version": 2,
+        "seconds": 1.3
+      },
+      "at": "2026-12-24T20:16:08.239Z"
+    },
+    {
+      "id": "CON-03",
+      "area": "Content",
+      "title": "Approval: the author cannot approve their own text; the editorial manager approves the exact version",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "author_approval": "auth.role_required",
+        "wrong_hash_approval": "editorial.version_mismatch",
+        "version": 2,
+        "status": "approved",
+        "seconds": 0.9
+      },
+      "at": "2026-12-24T20:16:09.187Z"
+    },
+    {
+      "id": "CON-04",
+      "area": "Content",
+      "title": "Publish to the simulator (training sandbox): simulated, never published",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "simulator": "simulator",
+        "simulated": true,
+        "published": false,
+        "outside_sandbox": "sandbox.not_sandbox_content",
+        "seconds": 0.6
+      },
+      "at": "2026-12-24T20:16:09.817Z"
+    },
+    {
+      "id": "CON-05",
+      "area": "Content",
+      "title": "A correction reopens the approved text with a public notice",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "from_status": "approved",
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:09.976Z"
+    },
+    {
+      "id": "AI-01",
+      "area": "AI",
+      "title": "An AI task runs on the configured model and is reviewed",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "task_type": "observation_summary",
+        "status": "review_required",
+        "model": "self_hosted/synthetic",
+        "model_region": "test-region",
+        "usage": "710 in, 80 out",
+        "review": "approved",
+        "seconds": 0.5
+      },
+      "at": "2026-12-24T20:16:10.440Z"
+    },
+    {
+      "id": "AI-02",
+      "area": "AI",
+      "title": "The AI output cites the observations it used",
+      "outcome": "skip",
+      "reason": "the synthetic model cites nothing (it does not read material for meaning); its themes reference 6 of the observations given. Citations need a real model: check by hand",
+      "evidence": {},
+      "at": "2026-12-24T20:16:10.440Z"
+    },
+    {
+      "id": "AI-03",
+      "area": "AI",
+      "title": "An AI budget is set, and its use is shown",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "budgets": 1,
+        "seconds": 0.3
+      },
+      "at": "2026-12-24T20:16:10.747Z"
+    },
+    {
+      "id": "TRU-01",
+      "area": "Trust",
+      "title": "The security centre: sign-ins and devices of the organisation, for its owner",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "sign_ins": 2,
+        "devices": 2,
+        "seconds": 0.3
+      },
+      "at": "2026-12-24T20:16:11.061Z"
+    },
+    {
+      "id": "TRU-02",
+      "area": "Trust",
+      "title": "Compliance reports in CSV and as a printable Arabic page",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "csv_bytes": 193,
+        "html_rtl": true,
+        "seconds": 0.3
+      },
+      "at": "2026-12-24T20:16:11.376Z"
+    },
+    {
+      "id": "TRU-03",
+      "area": "Trust",
+      "title": "The audit chain is exported and verified offline with tools/audit-chain-verifier",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "server_verification": true,
+        "offline_verifier": "intact",
+        "last_hash": "2a6cdc0f2c713ace2c93dc50828346938f3658522a4c56c71cecb4a46ed638d8",
+        "seconds": 0.8
+      },
+      "at": "2026-12-24T20:16:12.144Z"
+    },
+    {
+      "id": "TRU-04",
+      "area": "Trust",
+      "title": "Ethics review gate: approved reviews of the sensitive switches; a new request needs two other reviewers",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "approved_reviews": 2,
+        "self_decision": "ethics.not_reviewer",
+        "withdrawn": true,
+        "seconds": 0.6
+      },
+      "at": "2026-12-24T20:16:12.760Z"
+    },
+    {
+      "id": "TRU-05",
+      "area": "Trust",
+      "title": "Policies in English, French and Arabic, and the transparency reports page",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "policies": 9,
+        "transparency_reports": 0,
+        "seconds": 0.3
+      },
+      "at": "2026-12-24T20:16:13.065Z"
+    },
+    {
+      "id": "KEY-01",
+      "area": "Keys",
+      "title": "Customer-managed key enabled by two people (the requester cannot approve)",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "status": "active",
+        "note": "already on from an earlier run: rotation, revocation and restore follow",
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:13.221Z"
+    },
+    {
+      "id": "KEY-02",
+      "area": "Keys",
+      "title": "Rotation by two people; protected evidence stays readable",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "status": "completed",
+        "kek_version_before": 2,
+        "seconds": 1.7
+      },
+      "at": "2026-12-24T20:16:14.942Z"
+    },
+    {
+      "id": "KEY-03",
+      "area": "Keys",
+      "title": "Revocation (typed key name) makes protected evidence unreadable, while records stay readable",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "status": "completed",
+        "mismatch_refused": "keys.confirmation_mismatch",
+        "package": "keys.revoked",
+        "evidence_records_readable": 1,
+        "seconds": 1.1
+      },
+      "at": "2026-12-24T20:16:16.002Z"
+    },
+    {
+      "id": "KEY-04",
+      "area": "Keys",
+      "title": "Restore on the simulator (customer's backup): protected evidence readable again",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "status": "completed",
+        "seconds": 1.1
+      },
+      "at": "2026-12-24T20:16:17.079Z"
+    },
+    {
+      "id": "COM-01",
+      "area": "Commercial",
+      "title": "Pilot success criteria are recorded and measured",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "pilot": "8965bb65-056c-4515-92a5-c5fe6b0ae9f0",
+        "criterion_met": true,
+        "customer_report": "available",
+        "seconds": 0.6
+      },
+      "at": "2026-12-24T20:16:17.695Z"
+    },
+    {
+      "id": "COM-02",
+      "area": "Commercial",
+      "title": "The business review (and its PDF) for the customer",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "sections": "to,from,months,totals,tenant_id,benchmarks,previous_period,connected_accounts,sources_registered",
+        "pdf_bytes": 15052,
+        "seconds": 0.3
+      },
+      "at": "2026-12-24T20:16:18.003Z"
+    },
+    {
+      "id": "COM-03",
+      "area": "Commercial",
+      "title": "An invoice in XTS under the approved configuration: number, levy and wording from it",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "number": "XT-RH-000002",
+        "currency": "XTS",
+        "tax_minor": 75000,
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:18.160Z"
+    },
+    {
+      "id": "COM-04",
+      "area": "Commercial",
+      "title": "The customer's billing view lists the invoice; its PDF is produced",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "listed": true,
+        "pdf_bytes": 6553,
+        "seconds": 0.5
+      },
+      "at": "2026-12-24T20:16:18.644Z"
+    },
+    {
+      "id": "COM-05",
+      "area": "Commercial",
+      "title": "Refusal: no XT invoice in a currency the configuration does not allow",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "refused_with": "billing.currency_not_configured",
+        "seconds": 0.2
+      },
+      "at": "2026-12-24T20:16:18.795Z"
+    },
+    {
+      "id": "COM-06",
+      "area": "Commercial",
+      "title": "Refusal: no invoice for a customer whose country has no approved invoicing configuration",
+      "outcome": "skip",
+      "reason": "needs a contract of a customer in a country without an approved configuration (--unconfigured-contract); the test site has none, and database/tests/56_sandbox_academy_invoicing.sql checks the refusal",
+      "evidence": {},
+      "at": "2026-12-24T20:16:18.795Z"
+    },
+    {
+      "id": "SUP-01",
+      "area": "Support and status",
+      "title": "A support ticket is opened by the customer and answered by staff (first response recorded)",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "ticket": "TKT-000002",
+        "first_response": "recorded",
+        "seconds": 0.5
+      },
+      "at": "2026-12-24T20:16:19.264Z"
+    },
+    {
+      "id": "SUP-02",
+      "area": "Support and status",
+      "title": "The ticket's service-level timer runs from the edition's approved service levels",
+      "outcome": "skip",
+      "reason": "the service levels of every edition are still placeholders: the timer starts once the owner approves them (owner decision 11, ADR-0047)",
+      "evidence": {},
+      "at": "2026-12-24T20:16:19.265Z"
+    },
+    {
+      "id": "SUP-03",
+      "area": "Support and status",
+      "title": "A status incident is published and resolved",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "component": "web_application",
+        "published": true,
+        "resolved": true,
+        "public_feed": "off (404): THYRON_TEST_STATUS_PAGE_URL not set",
+        "seconds": 0.8
+      },
+      "at": "2026-12-24T20:16:20.032Z"
+    },
+    {
+      "id": "TRN-01",
+      "area": "Training",
+      "title": "The training sandbox is reset with fresh example data",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "generation": 3,
+        "language": "ar",
+        "time_zone": "Pacific/Chatham",
+        "seconds": 1
+      },
+      "at": "2026-12-24T20:16:21.003Z"
+    },
+    {
+      "id": "TRN-02",
+      "area": "Training",
+      "title": "An academy course is completed, its quiz passed, and the certificate verified by its code",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "lessons": 6,
+        "score_pct": 100,
+        "certificate_verified": true,
+        "seconds": 0.8
+      },
+      "at": "2026-12-24T20:16:21.773Z"
+    },
+    {
+      "id": "OPS-01",
+      "area": "Operations",
+      "title": "The synthetic journeys pass against the test site (as the analyst)",
+      "outcome": "pass",
+      "reason": "",
+      "evidence": {
+        "journeys": "sign_in:pass dashboard:pass alert:pass incident:pass case:pass publish_approval:pass",
+        "seconds": 26
+      },
+      "at": "2026-12-24T20:16:47.757Z"
+    },
+    {
+      "id": "OPS-02",
+      "area": "Operations",
+      "title": "The XT national load profile is complete; a reduced run is checked and cannot pass G2",
+      "outcome": "skip",
+      "reason": "profile complete; the reduced load run itself needs database access to seed (tests/load/README.md): give its result with THYRON_REHEARSAL_LOAD_RESULT and THYRON_REHEARSAL_LOAD_REPORT",
+      "evidence": {},
+      "at": "2026-12-24T20:16:47.759Z"
+    }
+  ]
+}

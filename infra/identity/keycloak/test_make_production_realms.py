@@ -62,7 +62,7 @@ class ProductionRealms(unittest.TestCase):
         for r in (self.customer, self.staff):
             self.assertEqual(r["ssoSessionMaxLifespan"], 43200)
             self.assertEqual(r["accessTokenLifespan"], 300)
-            # Offline sessions (the applications ask for offline_access) are held to the same limits.
+            # Offline sessions are held to the same limits (the applications do not ask for offline_access on Keycloak).
             self.assertTrue(r["offlineSessionMaxLifespanEnabled"])
             self.assertEqual(r["offlineSessionMaxLifespan"], 43200)
             self.assertEqual(r["offlineSessionIdleTimeout"], r["ssoSessionIdleTimeout"])

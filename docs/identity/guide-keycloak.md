@@ -63,7 +63,7 @@ What the templates set, beyond the test site:
 | First sign-in | e-mail verification, one-time code set-up | e-mail verification, security key registration |
 | `amr` in the token | `["pwd","otp"]` or `["pwd","hwk"]` | `["pwd","hwk"]` |
 | Sessions (NFR-SE-10) | idle 30 min, absolute 12 h | idle 15 min, absolute 12 h |
-| Offline sessions | the same limits (the applications ask for `offline_access`) | the same limits |
+| Offline sessions | the same limits (the applications on Keycloak no longer ask for `offline_access`: `THYRON_OIDC_SCOPES=profile email`, below) | the same limits |
 | Refresh tokens | rotated, reuse refused | rotated, reuse refused |
 | Access tokens | 5 min, audience `thyron-api` | 5 min, audience `thyron-global-admin` |
 | Password reset | e-mail link, **then the existing second factor**, then the new password | none by e-mail: support process with a second person |
@@ -75,7 +75,7 @@ Lessons carried from the test site and this rehearsal:
 
 - **`amr` needs a reference value and a maximum age on every authenticator** (`default.reference.value`, `default.reference.maxAge`). Without them Keycloak's amr mapper writes nothing and the API refuses everyone. The templates set the maximum age to the absolute session length, so the second factor still counts for a sign-in restored from the session cookie.
 - **Keycloak's built-in "reset credentials" flow removes the one-time code** after the e-mail link alone ("Reset - Conditional OTP", checked on Keycloak 26.4.5). That would let whoever reads the mailbox take over the account. The customer template replaces it with a flow that asks for the existing second factor; staff have no e-mail reset.
-- **`offline_access`** gives a refresh token that outlives the browser session unless offline sessions are limited; the templates hold them to the session limits.
+- **Do not ask Keycloak for `offline_access`.** Keycloak gives a refresh token without it, tied to the browser session. Asked for at sign-in, it makes an offline session *instead of* a browser session (checked on Keycloak 26.4.5). The browser keeps a session cookie that names no live session, so a reload's silent restore (`prompt=none`) is answered `login_required` and the person is signed out. The launch rehearsal found this ([rehearsal-country.md](../pilot/rehearsal-country.md), OPS-01). Set `THYRON_OIDC_SCOPES=profile email` on every web image that uses Keycloak. The templates still hold offline sessions to the session limits, in case a client asks for them.
 - Keycloak advertises HMAC algorithms and the password grant realm-wide; the clients use neither (the checker's probes confirm the password grant is refused per client).
 
 ## 3. core-api and web settings for this configuration
@@ -90,6 +90,7 @@ Lessons carried from the test site and this rehearsal:
 | `PLATFORM_OIDC_MFA_AMR_VALUES` | `hwk` |
 | `PLATFORM_OIDC_MAX_AUTH_AGE_SECONDS` | `43200` (the absolute session) or shorter |
 | Web image `THYRON_OIDC_ISSUER`, `THYRON_OIDC_CLIENT_ID` | the realm's issuer, the client's id; `THYRON_OIDC_MFA_ACR_VALUES` unset (Keycloak's `acr` levels are not used) |
+| Web image `THYRON_OIDC_SCOPES` | `profile email` (no `offline_access`: see the lessons above) |
 
 ## 4. Checking it
 

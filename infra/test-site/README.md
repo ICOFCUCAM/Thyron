@@ -60,6 +60,9 @@ Each web application (`infra/web/start.sh`, as in production):
 | `THYRON_OIDC_ISSUER` | `<id>/realms/thyron` | `<id>/realms/thyron` | `<id>/realms/thyron-staff` |
 | `THYRON_OIDC_CLIENT_ID` | `thyron-client-portal` | `thyron-agency-portal` | `thyron-global-admin` |
 | `THYRON_OIDC_AUDIENCE` | `thyron-api` | `thyron-api` | `thyron-global-admin` |
+| `THYRON_OIDC_SCOPES` | `profile email` | `profile email` | `profile email` |
+
+`THYRON_OIDC_SCOPES` leaves out `offline_access`: on Keycloak it replaces the browser session, so a reload would sign the person out ([guide-keycloak.md](../../docs/identity/guide-keycloak.md)).
 
 ## Switching AI on
 

@@ -216,6 +216,15 @@ Start the test site with `THYRON_TEST_KEY_SERVICE=simulator` (key `xt-rehearsal-
 
 **Need owner decisions** ([ADR-0046](../spec/adr/0046-intelligence-depth-and-integrations.md#owner-decisions-still-open), [ADR-0047](../spec/adr/0047-trust-scale-and-customer-success.md#owner-decisions-still-open)): passkeys (0047 #3) and risk-based sign-in (#4) per environment; key services per country (#1); service levels per edition (#11, for SUP-02); Uganda's invoicing (#14, for COM-03 in Uganda); the ethics reviewer roles and minimum (#6) and transparency publication (#6); the sandbox, academy and partner-track switches (#16) and the courses' authors (#13); the status page's host (#11); per-country coordinated-activity detection and forensic web capture (0046), and the providers for translation, speech and image text (0046). Until each is decided, its switch stays off in Uganda whatever XT shows.
 
+## 4. What the rehearsals found
+
+| Date | Run | Result | Finding | Outcome |
+|---|---|---|---|---|
+| 2026-12-24 | first, on the test site ([results](rehearsal-results/2026-12-24.md)) | 46 passed, 1 failed (OPS-01), 4 skipped | The dashboard journey never became ready. The portals asked Keycloak for `offline_access`. On Keycloak 26.4.5 that creates an offline session *instead of* a browser session, so a reload's silent restore (`prompt=none`) was answered `login_required`. Every reload signed the person out. | Fixed in configuration: `THYRON_OIDC_SCOPES=profile email` on the test site's three web apps, and in the Keycloak guide ([guide-keycloak.md](../identity/guide-keycloak.md)) for every Keycloak environment, Uganda's included. The portals' default is unchanged, because other providers need `offline_access` for a refresh token. |
+| 2026-12-24 | second, after the fix ([results](rehearsal-results/2026-12-24-R2612242014-c439b7.md)) | 47 passed, 0 failed, 4 skipped (AI-02, COM-06, SUP-02, OPS-02: the reasons the gate allows) | — | The automated part of the gate passes. The manual items in §3 remain. |
+
+SIG-06 stays manual. Through a real provider, a sign-in from a new device always has a fresh second factor at its first request, so a run cannot make the stale case. core-api's `identity-provider` integration test covers it: a risky session with an old `auth_time` is refused with `auth.mfa_required`.
+
 ## How to run it
 
 1. Deploy the test site's core service (the image carries the fixture; it loads at the next start). Set `THYRON_TEST_KEY_SERVICE=simulator` for the KEY items, `THYRON_TEST_AI_PROVIDER=synthetic` for the AI items, and `THYRON_TEST_STATUS_PAGE_URL` for the public status feed. The sign-in service needs no rebuild.

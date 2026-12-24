@@ -44,7 +44,7 @@ def user(u: dict, realm_name: str) -> dict:
         "enabled": True,
         "attributes": attrs,
         "credentials": [{"type": "password", "value": "${THYRON_TEST_INITIAL_PASSWORD}", "temporary": True}],
-        # Roles a new user gets (offline_access among them: the applications use refresh tokens).
+        # Roles a new user gets (the default roles; the applications do not ask for offline_access here).
         "realmRoles": [f"default-roles-{realm_name}"],
         "requiredActions": ["UPDATE_PASSWORD", "CONFIGURE_TOTP"],
     }
@@ -70,7 +70,8 @@ def client(client_id: str, url_var: str, audience: str) -> dict:
             "post.logout.redirect.uris": url + "/",
         },
         "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
-        # The applications ask for offline_access to get a refresh token.
+        # offline_access stays optional, but the applications must not ask for it: on Keycloak it replaces
+        # the browser session, and a reload's silent restore fails (THYRON_OIDC_SCOPES=profile email).
         "optionalClientScopes": ["offline_access"],
         "protocolMappers": [
             {

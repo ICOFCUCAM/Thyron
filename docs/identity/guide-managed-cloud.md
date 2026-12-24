@@ -44,7 +44,7 @@ A data-residency gap is a blocker for that country, not a configuration detail: 
 | `OIDC_MFA_ACR_VALUES` | if the product reports assurance in `acr` instead: the values meaning multi-factor; then set `OIDC_MFA_AMR_VALUES` to what remains acceptable, or empty |
 | `OIDC_TENANT_CLAIM` | the tenant claim's name, if namespaced |
 | `PLATFORM_OIDC_*` | the staff tenant's issuer, key set and `thyron-global-admin`; `PLATFORM_OIDC_MFA_AMR_VALUES` (or `_ACR_VALUES`) phishing-resistant values only; `PLATFORM_OIDC_MAX_AUTH_AGE_SECONDS` |
-| Web image | `THYRON_OIDC_ISSUER`, `THYRON_OIDC_CLIENT_ID`; `THYRON_OIDC_AUDIENCE` if the product needs the audience in the authorisation request; `THYRON_OIDC_SCOPES` if it does not know `offline_access`; `THYRON_OIDC_MFA_ACR_VALUES` if step-up is asked by `acr_values`; `THYRON_CSP_CONNECT_EXTRA` if the token endpoint is on another host |
+| Web image | `THYRON_OIDC_ISSUER`, `THYRON_OIDC_CLIENT_ID`; `THYRON_OIDC_AUDIENCE` if the product needs the audience in the authorisation request; `THYRON_OIDC_SCOPES` if it does not know `offline_access`, or on Keycloak, which needs `profile email` ([guide-keycloak.md](guide-keycloak.md)); `THYRON_OIDC_MFA_ACR_VALUES` if step-up is asked by `acr_values`; `THYRON_CSP_CONNECT_EXTRA` if the token endpoint is on another host |
 
 ## 4. Checking it
 

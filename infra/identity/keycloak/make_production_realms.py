@@ -16,7 +16,7 @@ clients and the sign-in flow, then hardens what the test site leaves loose:
     a maximum age (the test site's lesson: without both, amr stays empty);
   - session lifetimes from NFR-SE-10 (idle 30 min customers, 15 min staff;
     12 h absolute), offline sessions bound to the same limits (the
-    applications ask for offline_access), refresh tokens rotated with reuse
+    applications do not ask for offline_access: THYRON_OIDC_SCOPES=profile email), refresh tokens rotated with reuse
     refused;
   - a password reset that asks for the second factor too, so an e-mail link
     alone never takes over an account (staff have no self-service reset);
