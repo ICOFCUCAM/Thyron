@@ -64,6 +64,10 @@ tags:
   description: 'The public API, v1 preview: read-only, for workspace API keys (docs/api/PUBLIC-API.md)'
 - name: Partners
   description: The partner portal for certified partners
+- name: Support
+  description: Support tickets and monthly service-level reports
+- name: Status
+  description: 'The customer-facing status page: components, incidents and e-mail subscriptions'
 paths:
   /global/countries:
     get:
@@ -30213,6 +30217,1722 @@ paths:
       x-thyron-credential: partner_portal
       security:
       - partnerBearer: []
+  /global/reliability/summary:
+    get:
+      operationId: getReliabilitySummary
+      summary: Latest result of every reliability check
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        Restore tests, chaos experiments, synthetic journeys and canary analyses: the latest result of each, with 30-day counts.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReliabilityCheckListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/reliability/runs:
+    get:
+      operationId: listReliabilityRuns
+      summary: Recorded reliability runs
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        Newest first.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - restore_test
+          - chaos
+          - synthetic
+          - canary
+        description: Only this kind
+      - name: check
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z][a-z_]{1,40}$
+        description: Only this check
+      - name: result
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - passed
+          - failed
+          - aborted
+        description: Only this result
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReliabilityRunListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/service-levels:
+    get:
+      operationId: listEditionServiceLevels
+      summary: Service levels per edition, every version
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditionServiceLevelListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: proposeEditionServiceLevel
+      summary: Propose an edition's service level
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        One open proposal per edition (`409 request.conflict`). Another super administrator approves it (two-person rule, D-45).
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditionServiceLevelProposal'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditionServiceLevelEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/service-levels/{levelId}/decision:
+    post:
+      operationId: decideEditionServiceLevel
+      summary: Approve or withdraw a proposed service level
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        Never by who proposed it (`403 global.two_person_rule`). Approval supersedes the edition's previous level; customers then see its objective and due times.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: levelId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditionServiceLevelDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditionServiceLevelEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/service-level-reports:
+    get:
+      operationId: listServiceLevelReportsStaff
+      summary: Monthly service-level reports of every customer
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        description: Only this month (YYYY-MM)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceLevelReportStaffListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /support/service-level-reports:
+    get:
+      operationId: listServiceLevelReports
+      summary: My monthly service-level reports
+      description: Newest first. The objective appears once the owner approved the edition's level.
+      tags:
+      - Support
+      x-thyron-roles:
+      - client_admin
+      - contract_manager
+      - tenant_owner
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceLevelReportListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/status/components:
+    get:
+      operationId: listStatusComponents
+      summary: Status-page components and their health
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusComponentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/status/components/{componentCode}/override:
+    put:
+      operationId: overrideStatusComponent
+      summary: Set or clear a component's status by hand
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        `status: null` returns the component to its automated health.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: componentCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z_]{1,40}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusComponentOverride'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusComponentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/status/incidents:
+    get:
+      operationId: listStatusIncidents
+      summary: Status-page incidents
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - open
+          - ended
+        description: Drafts, published and open, or ended
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusIncidentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: openStatusIncident
+      summary: Open a status-page incident or maintenance
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        A draft unless `publish`. Publishing e-mails the first update to confirmed subscribers of its components.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusIncidentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusIncidentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/status/incidents/{incidentId}:
+    get:
+      operationId: getStatusIncident
+      summary: A status-page incident with its updates and linked tickets
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusIncidentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/status/incidents/{incidentId}/updates:
+    post:
+      operationId: postStatusIncidentUpdate
+      summary: Post an update
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        Updates are never edited or deleted. A resolving status ends the incident.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusIncidentUpdate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusIncidentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/status/incidents/{incidentId}/publication:
+    post:
+      operationId: publishStatusIncident
+      summary: Publish a draft incident
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: incidentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusIncidentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/status/subscribers:
+    get:
+      operationId: getStatusSubscriberCounts
+      summary: How many people subscribe
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusSubscriberCountsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/status/feed:
+    get:
+      operationId: previewStatusFeed
+      summary: Preview the status page
+      tags:
+      - Status
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusFeedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /status/feed:
+    get:
+      operationId: getStatusFeed
+      summary: The status page's content
+      description: 'Public (no sign-in): the status page. Off unless the deployment sets `STATUS_PAGE_ENABLED` (where the page is hosted is the
+        owner''s decision, D-45); until then `404 status.not_enabled`. '
+      tags:
+      - Status
+      x-thyron-roles:
+      - public_status
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusFeedEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security: []
+  /status/subscriptions:
+    post:
+      operationId: subscribeToStatus
+      summary: Subscribe to status updates by e-mail
+      description: 'Public (no sign-in): the status page. Off unless the deployment sets `STATUS_PAGE_ENABLED` (where the page is hosted is the
+        owner''s decision, D-45); until then `404 status.not_enabled`. Double opt-in: a confirmation link is e-mailed. The answer is the same
+        whether the address was new, already subscribed or tried too often, so it reveals nothing about anyone. Unconfirmed subscriptions are
+        deleted after 7 days, ended ones 30 days after.'
+      tags:
+      - Status
+      x-thyron-roles:
+      - public_status
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusSubscription'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusSubscriptionResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security: []
+  /status/subscriptions/confirmation:
+    post:
+      operationId: confirmStatusSubscription
+      summary: Confirm a subscription
+      description: 'Public (no sign-in): the status page. Off unless the deployment sets `STATUS_PAGE_ENABLED` (where the page is hosted is the
+        owner''s decision, D-45); until then `404 status.not_enabled`. `404 status.link_invalid` for an unknown or expired link.'
+      tags:
+      - Status
+      x-thyron-roles:
+      - public_status
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusSubscriptionLink'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusSubscriptionResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security: []
+  /status/subscriptions/cancellation:
+    post:
+      operationId: cancelStatusSubscription
+      summary: Unsubscribe
+      description: 'Public (no sign-in): the status page. Off unless the deployment sets `STATUS_PAGE_ENABLED` (where the page is hosted is the
+        owner''s decision, D-45); until then `404 status.not_enabled`. Always answers `unsubscribed`.'
+      tags:
+      - Status
+      x-thyron-roles:
+      - public_status
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusSubscriptionLink'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusSubscriptionResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security: []
+  /support/tickets:
+    get:
+      operationId: listSupportTickets
+      summary: Support tickets I can follow
+      description: 'Newest first: the tickets the caller opened, and for tenant owners and the workspace''s client administrators every ticket
+        of theirs.'
+      tags:
+      - Support
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - new
+          - open
+          - pending_customer
+          - resolved
+          - closed
+        description: Only this status
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: openSupportTicket
+      summary: Open a support ticket
+      description: THYRON support is notified at once. Response and update times follow the edition's service level.
+      tags:
+      - Support
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportTicketCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /support/tickets/{ticketId}:
+    get:
+      operationId: getSupportTicket
+      summary: A support ticket with its conversation
+      tags:
+      - Support
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /support/tickets/{ticketId}/messages:
+    post:
+      operationId: addSupportTicketMessage
+      summary: Write to THYRON support on a ticket
+      description: A ticket waiting for the customer reopens.
+      tags:
+      - Support
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportMessage'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /support/tickets/{ticketId}/closure:
+    post:
+      operationId: closeSupportTicket
+      summary: Close my ticket
+      tags:
+      - Support
+      x-thyron-roles:
+      - any_authenticated
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support/tickets:
+    get:
+      operationId: listSupportTicketsStaff
+      summary: Support tickets of every customer
+      tags:
+      - Support
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - active
+          - new
+          - open
+          - pending_customer
+          - resolved
+          - closed
+        description: '`active`: not resolved or closed'
+      - name: priority
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        description: Only this priority
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this customer
+      - name: assigned_to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only assigned to this staff member
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketStaffListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: openSupportTicketStaff
+      summary: Open a ticket for a customer
+      tags:
+      - Support
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportTicketCreateStaff'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketStaffEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support/assignees:
+    get:
+      operationId: listSupportAssignees
+      summary: Staff a ticket can be assigned to
+      tags:
+      - Support
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportAssigneeListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support/tickets/{ticketId}:
+    get:
+      operationId: getSupportTicketStaff
+      summary: A ticket with its conversation and internal notes
+      tags:
+      - Support
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketStaffEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support/tickets/{ticketId}/changes:
+    post:
+      operationId: changeSupportTicket
+      summary: Change a ticket's status, priority or assignee
+      tags:
+      - Support
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        A priority change before the first response recomputes the response time. Every change is a ticket event and audited.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportTicketChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketStaffEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support/tickets/{ticketId}/messages:
+    post:
+      operationId: addSupportTicketMessageStaff
+      summary: Answer the customer, or add an internal note
+      tags:
+      - Support
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        The first answer to the customer stops the response timer and starts the update timer.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportMessageStaff'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketStaffEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support/tickets/{ticketId}/escalation:
+    post:
+      operationId: escalateSupportTicket
+      summary: Escalate a ticket
+      tags:
+      - Support
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        Up to level 3; the super administrators are notified.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportEscalation'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketStaffEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/support/tickets/{ticketId}/status-incident:
+    put:
+      operationId: linkSupportTicketIncident
+      summary: Link a ticket to a status-page incident
+      tags:
+      - Support
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: M22-D (migrations 0066-0068; specifications 20 and 23)
+      security:
+      - staffBearer: []
+      description: |-
+        `null` removes the link.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportIncidentLink'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketStaffEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /content/{contentId}/draft:
     get:
       operationId: getContentDraft
@@ -59455,6 +61175,1603 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/PartnerPortalOverview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ReliabilityCheck:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - restore_test
+          - chaos
+          - synthetic
+          - canary
+        check_name:
+          type: string
+        environment:
+          type: string
+          enum:
+          - development
+          - staging
+          - production
+        last_result:
+          type: string
+          enum:
+          - passed
+          - failed
+          - aborted
+        last_finished_at:
+          type: string
+          format: date-time
+        last_success_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_measurements:
+          type: object
+          additionalProperties: true
+        runs_30d:
+          type: integer
+        passed_30d:
+          type: integer
+      required:
+      - kind
+      - check_name
+      - environment
+      - last_result
+      - last_finished_at
+      - runs_30d
+      - passed_30d
+      description: 'The latest result of one recorded check: a restore test, chaos experiment, synthetic journey or canary analysis.'
+      additionalProperties: false
+    ReliabilityRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          type: string
+          enum:
+          - restore_test
+          - chaos
+          - synthetic
+          - canary
+        check_name:
+          type: string
+        environment:
+          type: string
+          enum:
+          - development
+          - staging
+          - production
+        deployment_code:
+          type:
+          - string
+          - 'null'
+        result:
+          type: string
+          enum:
+          - passed
+          - failed
+          - aborted
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        duration_ms:
+          type: integer
+        measurements:
+          type: object
+          additionalProperties: true
+        detail:
+          type:
+          - string
+          - 'null'
+        source:
+          type: string
+        release:
+          type:
+          - string
+          - 'null'
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - kind
+      - check_name
+      - environment
+      - result
+      - started_at
+      - finished_at
+      - source
+      description: One recorded run. Append-only. Measurements are numbers under short names (seconds, counts, ratios), never a person or content.
+      additionalProperties: false
+    EditionServiceLevel:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+        version:
+          type: integer
+        availability_objective:
+          type: number
+        response_minutes:
+          type: object
+          properties:
+            sev1:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev2:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev3:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev4:
+              type: integer
+              minimum: 1
+              maximum: 100000
+          description: Minutes per ticket priority
+          additionalProperties: false
+        update_minutes:
+          type: object
+          additionalProperties: true
+        support_coverage:
+          type: string
+          enum:
+          - business_hours
+          - extended_hours
+          - 24x7
+        status:
+          type: string
+          enum:
+          - placeholder
+          - proposed
+          - approved
+          - superseded
+          - withdrawn
+        note:
+          type:
+          - string
+          - 'null'
+        proposed_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        proposed_at:
+          type: string
+          format: date-time
+        reason:
+          type:
+          - string
+          - 'null'
+        approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - edition
+      - version
+      - availability_objective
+      - status
+      description: A version of an edition's service level. Placeholders (specification 20) run THYRON's internal timers and are never shown to
+        customers.
+      additionalProperties: false
+    EditionServiceLevelProposal:
+      type: object
+      properties:
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+        availability_objective:
+          type: number
+          exclusiveMinimum: 0.9
+          exclusiveMaximum: 1
+        response_minutes:
+          type: object
+          properties:
+            sev1:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev2:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev3:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev4:
+              type: integer
+              minimum: 1
+              maximum: 100000
+          description: Minutes per ticket priority
+          additionalProperties: false
+          required:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        update_minutes:
+          type: object
+          properties:
+            sev1:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev2:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev3:
+              type: integer
+              minimum: 1
+              maximum: 100000
+            sev4:
+              type: integer
+              minimum: 1
+              maximum: 100000
+          description: Minutes per ticket priority
+          additionalProperties: false
+        support_coverage:
+          type: string
+          enum:
+          - business_hours
+          - extended_hours
+          - 24x7
+        note:
+          type: string
+          maxLength: 1000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - edition
+      - availability_objective
+      - response_minutes
+      - support_coverage
+      - reason
+      additionalProperties: false
+    EditionServiceLevelDecision:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - approve
+      - reason
+      additionalProperties: false
+    ServiceLevelReportStaff:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tenant_id:
+          type: string
+          format: uuid
+        tenant_name:
+          type: string
+        period_start:
+          type: string
+          format: date
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+        service_level_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        objective_status:
+          type: string
+          enum:
+          - placeholder
+          - approved
+        availability_objective:
+          type:
+          - number
+          - 'null'
+        published_objective:
+          type:
+          - number
+          - 'null'
+        measured_availability:
+          type:
+          - number
+          - 'null'
+        measurement_basis:
+          type: string
+          enum:
+          - synthetic_journeys
+          - synthetic_and_api
+          - none
+        synthetic_runs:
+          type: integer
+        api_availability:
+          type:
+          - number
+          - 'null'
+        tickets_opened:
+          type: integer
+        tickets_responded:
+          type: integer
+        tickets_response_met:
+          type: integer
+        status_incidents:
+          type: integer
+        generated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - tenant_id
+      - period_start
+      - edition
+      - objective_status
+      - measurement_basis
+      additionalProperties: false
+    ServiceLevelReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        period_start:
+          type: string
+          format: date
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+        objective_status:
+          type: string
+          enum:
+          - placeholder
+          - approved
+        published_objective:
+          type:
+          - number
+          - 'null'
+          description: Only once the owner approved the edition's level; null for a placeholder
+        measured_availability:
+          type:
+          - number
+          - 'null'
+        measurement_basis:
+          type: string
+          enum:
+          - synthetic_journeys
+          - synthetic_and_api
+          - none
+        synthetic_runs:
+          type: integer
+        api_availability:
+          type:
+          - number
+          - 'null'
+        tickets_opened:
+          type: integer
+        tickets_responded:
+          type: integer
+        tickets_response_met:
+          type: integer
+        status_incidents:
+          type: integer
+        generated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - period_start
+      - edition
+      - objective_status
+      - measurement_basis
+      description: A past month's measured service level for the customer.
+      additionalProperties: false
+    ReliabilityCheckListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReliabilityCheck'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ReliabilityRunListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReliabilityRun'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    EditionServiceLevelListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EditionServiceLevel'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    EditionServiceLevelEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EditionServiceLevel'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ServiceLevelReportStaffListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceLevelReportStaff'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    ServiceLevelReportListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceLevelReport'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StatusComponent:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - web_application
+          - api
+          - alerts
+          - incidents
+          - cases
+          - publishing
+          - website
+        display_order:
+          type: integer
+        journeys:
+          type: array
+          items:
+            type: string
+        automated_status:
+          type: string
+          enum:
+          - operational
+          - degraded
+          - outage
+          - unknown
+        automated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        override_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - operational
+          - degraded
+          - outage
+          - maintenance
+          - null
+        override_reason:
+          type:
+          - string
+          - 'null'
+        override_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - code
+      - automated_status
+      description: 'A component of the status page: its health from the synthetic journeys, and a staff override.'
+      additionalProperties: false
+    StatusComponentOverride:
+      type: object
+      properties:
+        status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - operational
+          - degraded
+          - outage
+          - maintenance
+          - null
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - status
+      - reason
+      additionalProperties: false
+    StatusIncident:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          example: THY-00012
+        impact:
+          type: string
+          enum:
+          - none
+          - minor
+          - major
+          - critical
+          - maintenance
+        status:
+          type: string
+          enum:
+          - investigating
+          - identified
+          - monitoring
+          - resolved
+          - scheduled
+          - in_progress
+          - completed
+        components:
+          type: array
+          items:
+            type: string
+            enum:
+            - web_application
+            - api
+            - alerts
+            - incidents
+            - cases
+            - publishing
+            - website
+        title:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            en:
+              type: string
+              minLength: 1
+              maxLength: 4000
+            fr:
+              type: string
+              minLength: 1
+              maxLength: 4000
+            ar:
+              type: string
+              minLength: 1
+              maxLength: 4000
+          description: The text in one or more of the status page's languages (en, fr, ar); there is no default language.
+        started_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        published_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Null while a draft
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updates:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+              message:
+                type: object
+                minProperties: 1
+                additionalProperties: false
+                properties:
+                  en:
+                    type: string
+                    minLength: 1
+                    maxLength: 4000
+                  fr:
+                    type: string
+                    minLength: 1
+                    maxLength: 4000
+                  ar:
+                    type: string
+                    minLength: 1
+                    maxLength: 4000
+                description: The text in one or more of the status page's languages (en, fr, ar); there is no default language.
+              created_by:
+                type: string
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+            required:
+            - id
+            - status
+            - message
+            additionalProperties: false
+        tickets:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              reference:
+                type: string
+              tenant_id:
+                type: string
+                format: uuid
+              priority:
+                type: string
+                enum:
+                - sev1
+                - sev2
+                - sev3
+                - sev4
+              status:
+                type: string
+                enum:
+                - new
+                - open
+                - pending_customer
+                - resolved
+                - closed
+            required:
+            - id
+            - reference
+            additionalProperties: false
+      required:
+      - id
+      - reference
+      - impact
+      - status
+      - components
+      - title
+      additionalProperties: false
+    StatusIncidentCreate:
+      type: object
+      properties:
+        impact:
+          type: string
+          enum:
+          - none
+          - minor
+          - major
+          - critical
+          - maintenance
+        status:
+          type: string
+          enum:
+          - investigating
+          - identified
+          - monitoring
+          - resolved
+          - scheduled
+          - in_progress
+          - completed
+        components:
+          type: array
+          items:
+            type: string
+            enum:
+            - web_application
+            - api
+            - alerts
+            - incidents
+            - cases
+            - publishing
+            - website
+          minItems: 1
+          maxItems: 20
+        title:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            en:
+              type: string
+              minLength: 1
+              maxLength: 4000
+            fr:
+              type: string
+              minLength: 1
+              maxLength: 4000
+            ar:
+              type: string
+              minLength: 1
+              maxLength: 4000
+          description: The text in one or more of the status page's languages (en, fr, ar); there is no default language.
+        message:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            en:
+              type: string
+              minLength: 1
+              maxLength: 4000
+            fr:
+              type: string
+              minLength: 1
+              maxLength: 4000
+            ar:
+              type: string
+              minLength: 1
+              maxLength: 4000
+          description: The text in one or more of the status page's languages (en, fr, ar); there is no default language.
+        publish:
+          type: boolean
+          default: false
+      required:
+      - impact
+      - status
+      - components
+      - title
+      - message
+      additionalProperties: false
+    StatusIncidentUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - investigating
+          - identified
+          - monitoring
+          - resolved
+          - scheduled
+          - in_progress
+          - completed
+        message:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            en:
+              type: string
+              minLength: 1
+              maxLength: 4000
+            fr:
+              type: string
+              minLength: 1
+              maxLength: 4000
+            ar:
+              type: string
+              minLength: 1
+              maxLength: 4000
+          description: The text in one or more of the status page's languages (en, fr, ar); there is no default language.
+      required:
+      - status
+      - message
+      additionalProperties: false
+    StatusSubscriberCounts:
+      type: object
+      properties:
+        confirmed:
+          type: integer
+        pending:
+          type: integer
+        emails_pending:
+          type: integer
+        emails_failed_24h:
+          type: integer
+      required:
+      - confirmed
+      - pending
+      - emails_pending
+      - emails_failed_24h
+      description: How many people subscribe; never who.
+      additionalProperties: false
+    StatusFeed:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        components:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        incidents:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - generated_at
+      - components
+      - incidents
+      description: 'The status page''s content: every component''s status and the published incidents of the last 90 days with their updates.'
+      additionalProperties: false
+    StatusSubscription:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        language:
+          type: string
+          enum:
+          - en
+          - fr
+          - ar
+        components:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+            enum:
+            - web_application
+            - api
+            - alerts
+            - incidents
+            - cases
+            - publishing
+            - website
+          minItems: 1
+          maxItems: 20
+          description: 'Only these components; null or absent: all'
+      required:
+      - email
+      - language
+      additionalProperties: false
+    StatusSubscriptionLink:
+      type: object
+      properties:
+        token:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+          description: The secret from the e-mailed link
+      required:
+      - token
+      additionalProperties: false
+    StatusSubscriptionResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - confirmation_sent
+          - confirmed
+          - unsubscribed
+      required:
+      - status
+      additionalProperties: false
+    StatusComponentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusComponent'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StatusComponentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StatusComponent'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StatusIncidentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusIncident'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StatusIncidentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StatusIncident'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StatusSubscriberCountsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StatusSubscriberCounts'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StatusFeedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StatusFeed'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    StatusSubscriptionResultEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StatusSubscriptionResult'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SupportTicket:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: integer
+        reference:
+          type: string
+          example: TKT-000042
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        subject:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        status:
+          type: string
+          enum:
+          - new
+          - open
+          - pending_customer
+          - resolved
+          - closed
+        category:
+          type: string
+          enum:
+          - outage
+          - defect
+          - question
+          - access
+          - data_request
+          - security
+        channel:
+          type: string
+          enum:
+          - portal
+          - staff
+        opened_by_user:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        contains_personal_data:
+          type: boolean
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+        service_level_status:
+          type: string
+          enum:
+          - placeholder
+          - approved
+        first_response_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        escalation_level:
+          type: integer
+          minimum: 0
+          maximum: 3
+        status_incident_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        response_due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Only once the edition's service level is approved
+        next_update_due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        response_breached:
+          type:
+          - boolean
+          - 'null'
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+              body:
+                type:
+                - string
+                - 'null'
+              from_value:
+                type:
+                - string
+                - 'null'
+              to_value:
+                type:
+                - string
+                - 'null'
+              actor_type:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+            required:
+            - id
+            - kind
+            - created_at
+            additionalProperties: false
+      required:
+      - id
+      - reference
+      - subject
+      - priority
+      - status
+      - category
+      - created_at
+      description: 'A support ticket as the customer sees it: never THYRON''s internal notes, the assignee, or due times from a placeholder level.'
+      additionalProperties: true
+    SupportTicketStaff:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: integer
+        reference:
+          type: string
+          example: TKT-000042
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        subject:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        status:
+          type: string
+          enum:
+          - new
+          - open
+          - pending_customer
+          - resolved
+          - closed
+        category:
+          type: string
+          enum:
+          - outage
+          - defect
+          - question
+          - access
+          - data_request
+          - security
+        channel:
+          type: string
+          enum:
+          - portal
+          - staff
+        opened_by_user:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        contains_personal_data:
+          type: boolean
+        edition:
+          type: string
+          enum:
+          - institutional
+          - enterprise
+          - agency
+          - national
+          - sovereign
+        service_level_status:
+          type: string
+          enum:
+          - placeholder
+          - approved
+        first_response_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        escalation_level:
+          type: integer
+          minimum: 0
+          maximum: 3
+        status_incident_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        tenant_id:
+          type: string
+          format: uuid
+        tenant_name:
+          type: string
+        opened_by_operator:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        service_level_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        response_due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        next_update_due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        response_breached_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        update_breached_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        assigned_to:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        sla_state:
+          type: string
+          enum:
+          - response_running
+          - response_breached
+          - update_running
+          - update_breached
+          - met
+          - stopped
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        notes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - id
+      - tenant_id
+      - reference
+      - priority
+      - status
+      - sla_state
+      additionalProperties: true
+    SupportTicketCreate:
+      type: object
+      properties:
+        subject:
+          type: string
+          minLength: 5
+          maxLength: 200
+        description:
+          type: string
+          minLength: 10
+          maxLength: 10000
+        priority:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        category:
+          type: string
+          enum:
+          - outage
+          - defect
+          - question
+          - access
+          - data_request
+          - security
+        contains_personal_data:
+          type: boolean
+          default: false
+      required:
+      - subject
+      - description
+      - priority
+      additionalProperties: false
+    SupportTicketCreateStaff:
+      type: object
+      properties:
+        subject:
+          type: string
+          minLength: 5
+          maxLength: 200
+        description:
+          type: string
+          minLength: 10
+          maxLength: 10000
+        priority:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        category:
+          type: string
+          enum:
+          - outage
+          - defect
+          - question
+          - access
+          - data_request
+          - security
+        contains_personal_data:
+          type: boolean
+          default: false
+        tenant_id:
+          type: string
+          format: uuid
+      required:
+      - tenant_id
+      - subject
+      - description
+      - priority
+      additionalProperties: false
+    SupportMessage:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+      required:
+      - body
+      additionalProperties: false
+    SupportMessageStaff:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        internal:
+          type: boolean
+          default: false
+          description: 'An internal note: never shown to the customer, nor exported with its data'
+      required:
+      - body
+      additionalProperties: false
+    SupportTicketChange:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - new
+          - open
+          - pending_customer
+          - resolved
+          - closed
+        priority:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        assigned_to:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      description: At least one of the three
+      additionalProperties: false
+    SupportEscalation:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    SupportIncidentLink:
+      type: object
+      properties:
+        status_incident_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - status_incident_id
+      additionalProperties: false
+    SupportAssignee:
+      type: object
+      properties:
+        operator_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        role_code:
+          type: string
+      required:
+      - operator_id
+      - display_name
+      additionalProperties: false
+    SupportTicketListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportTicket'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SupportTicketEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SupportTicket'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SupportTicketStaffListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportTicketStaff'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SupportTicketStaffEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SupportTicketStaff'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    SupportAssigneeListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportAssignee'
         meta:
           $ref: '#/components/schemas/Meta'
       required:

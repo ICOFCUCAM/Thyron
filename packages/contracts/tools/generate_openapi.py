@@ -3171,6 +3171,7 @@ op('get', '/compliance/staff-access-grants', 'listTenantStaffAccess', 'THYRON st
 # ---------------------------------------------------------------- M21 E: mobile, collaboration and integrations (a file of its own)
 import os as _os
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m21_integrations.py')).read(), 'openapi_m21_integrations.py', 'exec'))
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'openapi_m22_reliability.py')).read(), 'openapi_m22_reliability.py', 'exec'))
 
 # ---------------------------------------------------------------- document
 
@@ -3489,6 +3490,7 @@ doc['components'] = {
     'schemas': S,
 }
 m21_document(doc)
+m22_document(doc)
 
 class D(yaml.SafeDumper):
     def ignore_aliases(self, data): return True

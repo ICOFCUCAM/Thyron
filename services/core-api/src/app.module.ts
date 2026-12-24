@@ -95,6 +95,11 @@ import { SafeHttpsTransport, type OutboundTransport } from './integrations/outbo
 import { PARTNER_VERIFIER, PartnerPortalController, partnerVerifierFromConfig } from './integrations/partner-portal.controller';
 import { PersonalController } from './integrations/personal.controller';
 import { PublicApiController } from './integrations/public-api.controller';
+import { ReliabilityController, ServiceLevelReportsController } from './reliability/reliability.controller';
+import { RELIABILITY_SETTINGS, ReliabilityRunner } from './reliability/reliability.runner';
+import { PublicStatusController, StaffStatusController } from './reliability/status.controller';
+import { readStatusSecrets, STATUS_SECRETS } from './reliability/status-links';
+import { StaffSupportController, SupportController } from './reliability/support.controller';
 import { INTEGRATIONS_SETTINGS, IntegrationsRunner, PUSH_SENDER, pushSenderFromEnv, WEBHOOK_TRANSPORT } from './integrations/runner';
 import type { WebPushSender } from './integrations/webpush';
 import { WebhooksSubscriber } from './integrations/webhooks';
@@ -165,7 +170,8 @@ export class AppModule {
         DraftController, CommentsController, StudioController, TemplatesController, StyleGuidesController, VariantsController, MediaController,
         MediaDeliveryController, CampaignPlannerController, BestTimesController, InboxController, PendingApprovalsController,
         CollaborationController, PersonalController, ExternalAccessController, IntegrationsController, FederationController, ScimController, PublicApiController,
-        ExchangeController, PartnerPortalController],
+        ExchangeController, PartnerPortalController,
+        ReliabilityController, ServiceLevelReportsController, StaffStatusController, PublicStatusController, SupportController, StaffSupportController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -246,6 +252,11 @@ export class AppModule {
         { provide: OPERATIONS_SETTINGS, useValue: { expiryIntervalMs: deps.config.AUTHORISATION_EXPIRY_INTERVAL_MS, retentionIntervalMs: deps.config.RETENTION_INTERVAL_MS,
           retentionBatch: deps.config.RETENTION_BATCH, emailIntervalMs: deps.config.NOTIFICATION_EMAIL_INTERVAL_MS } },
         OperationsRunner,
+        { provide: RELIABILITY_SETTINGS, useValue: { intervalMs: deps.config.RELIABILITY_INTERVAL_MS, emailBatch: deps.config.STATUS_EMAIL_BATCH,
+          statusPageEnabled: deps.config.STATUS_PAGE_ENABLED, statusPageUrl: deps.config.STATUS_PAGE_URL ?? null, publishUrl: deps.config.STATUS_PUBLISH_URL ?? null,
+          publishTimeoutMs: deps.config.STATUS_PUBLISH_TIMEOUT_MS } },
+        { provide: STATUS_SECRETS, useFactory: () => readStatusSecrets(process.env) },
+        ReliabilityRunner,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_GUARD, useClass: TenantRateLimitGuard },

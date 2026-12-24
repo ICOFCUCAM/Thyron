@@ -8,7 +8,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { parse } from 'yaml';
 import { AppModule } from '../../src/app.module';
 import { AuthGuard } from '../../src/auth/auth.guard';
-import { ALLOW_STAFF, API_KEY_SCOPES, CREDENTIAL, IS_PUBLIC, ROLES, SIGNED_IN, STAFF_ROLES } from '../../src/auth/decorators';
+import { ALLOW_STAFF, API_KEY_SCOPES, CREDENTIAL, IS_PUBLIC, ROLES, SIGNED_IN, STAFF_ROLES, STATUS_PAGE } from '../../src/auth/decorators';
 import { RolesGuard } from '../../src/auth/roles.guard';
 import type { AppConfig } from '../../src/config/config';
 import { ConnectorRegistry } from '../../src/accounts/connectors';
@@ -54,7 +54,14 @@ const ANY_MEMBER: Record<string, string> = {
   'POST /calendar-feeds': 'a calendar feed for the caller, listing only what their roles see',
   'POST /calendar-feeds/{feedId}/rotate': 'rotates one of the caller\'s own feed addresses',
   'DELETE /calendar-feeds/{feedId}': 'revokes one of the caller\'s own feeds',
+  'GET /support/tickets': 'support tickets the caller may follow (RLS, M22: own tickets; tenant owners and the workspace\'s client administrators all of theirs)',
+  'POST /support/tickets': 'any person of the customer may ask THYRON support for help (M22)',
+  'GET /support/tickets/{ticketId}': 'one ticket the caller may follow (RLS)',
+  'POST /support/tickets/{ticketId}/messages': 'writes on a ticket the caller may follow (the database checks it)',
+  'POST /support/tickets/{ticketId}/closure': 'closes a ticket the caller may follow (the database checks it)',
 };
+/** The status page's public routes (M22, @StatusPage): no sign-in, 404 unless enabled; the contract declares them `public_status`. */
+const STATUS_PAGE_CONTROLLER = 'PublicStatusController';
 /**
  * Routes for a person signed in to the customer identity provider with no
  * membership: accepting an invitation, and a former owner reading the
@@ -120,7 +127,7 @@ function routes(): Route[] {
       const meta = (k: string) => Reflect.getMetadata(k, fn) ?? Reflect.getMetadata(k, ctl);
       const roles = (meta(ROLES) as string[] | undefined) ?? [];
       const staff = (meta(STAFF_ROLES) as string[] | undefined) ?? [];
-      const marker = meta(CREDENTIAL) ? 'credential' : meta(API_KEY_SCOPES) ? 'api_key' : meta(IS_PUBLIC) ? 'public' : staff.length > 0 ? 'staff'
+      const marker = meta(STATUS_PAGE) ? 'status_page' : meta(CREDENTIAL) ? 'credential' : meta(API_KEY_SCOPES) ? 'api_key' : meta(IS_PUBLIC) ? 'public' : staff.length > 0 ? 'staff'
         : roles.length > 0 ? 'roles' : meta(SIGNED_IN) ? 'signed_in' : null;
       out.push({ controller: ctl.name, method, path: full, marker, roles: [...roles, ...staff], credential: meta(CREDENTIAL) });
     }
@@ -157,6 +164,12 @@ describe('route guards (S-001, S-007)', () => {
   });
 
   it.each(all.map((r) => [`${r.method} ${r.path}`, r] as const))('%s has an explicit access marker', (key, r) => {
+    if (r.marker === 'status_page') {
+      expect(r.controller).toBe(STATUS_PAGE_CONTROLLER);
+      expect(r.path.startsWith('/status/')).toBe(true);
+      expect(contractRoles.get(shape(key))).toEqual(['public_status']);
+      return;
+    }
     if (r.marker === 'credential') {
       expect(r.controller).toBe(CREDENTIAL_CONTROLLERS[r.credential!]);
       expect(contractRoles.get(shape(key))).toEqual(['credential']);

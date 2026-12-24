@@ -433,6 +433,19 @@ const schema = z.object({
   INTEGRATIONS_BATCH: z.coerce.number().int().min(1).max(500).default(50),
   // How far a webhook's timestamp may be from this clock; FlyttMail's proposed tolerance is 5 minutes.
   FLYTTMAIL_WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
+  // M22 reliability and operations (src/reliability/): how often the worker refreshes the reliability gauges, the status page's
+  // component health and the support SLA timers; and how many status e-mails it sends per round.
+  RELIABILITY_INTERVAL_MS: z.coerce.number().int().min(5000).max(3600000).default(60000),
+  STATUS_EMAIL_BATCH: z.coerce.number().int().min(1).max(200).default(20),
+  // The customer-facing status page (D-45: where it is hosted is the owner's decision). Off: the public status routes answer 404 and
+  // nothing is published. STATUS_PAGE_URL is the page's public address, for the links in subscription e-mails; the key the links are
+  // derived from (STATUS_LINK_SECRET) is read from its own variable, server-side, and is never part of this configuration.
+  STATUS_PAGE_ENABLED: bool.default(false),
+  STATUS_PAGE_URL: z.string().url().refine((u) => u.startsWith('https://'), 'must be an https:// URL').optional(),
+  // Where the worker publishes the page's content (status.feed()) as JSON with PUT; unset: nothing is published. Its bearer token,
+  // if the host needs one, is read from STATUS_PUBLISH_TOKEN, server-side.
+  STATUS_PUBLISH_URL: z.string().url().refine((u) => u.startsWith('https://'), 'must be an https:// URL').optional(),
+  STATUS_PUBLISH_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   // At shutdown (scale-down, rollout), workers stop taking new work and give work in hand this long to finish.
   WORKER_SHUTDOWN_GRACE_MS: z.coerce.number().int().min(0).max(3600000).default(25000),
   // The AI worker's own database login, a member of thyron_worker only.
@@ -464,6 +477,14 @@ const schema = z.object({
   }
   if (c.PARTNER_OIDC_ISSUER !== undefined && (c.PARTNER_OIDC_ISSUER === c.OIDC_ISSUER || c.PARTNER_OIDC_ISSUER === c.PLATFORM_OIDC_ISSUER)) {
     ctx.addIssue({ code: 'custom', path: ['PARTNER_OIDC_ISSUER'], message: 'partners sign in through their own identity provider, not the customers\' or staff\'s' });
+  }
+  if (c.STATUS_PAGE_ENABLED) {
+    for (const k of ['STATUS_PAGE_URL', 'WORKER_DATABASE_URL'] as const) {
+      if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required when STATUS_PAGE_ENABLED: the status page links and its subscriptions need it' });
+    }
+  }
+  if (c.STATUS_PUBLISH_URL !== undefined && !c.STATUS_PAGE_ENABLED) {
+    ctx.addIssue({ code: 'custom', path: ['STATUS_PUBLISH_URL'], message: 'the status page is published only when STATUS_PAGE_ENABLED' });
   }
   if (c.THYRON_PLANE !== undefined && c.THYRON_REGION === undefined) {
     ctx.addIssue({ code: 'custom', path: ['THYRON_REGION'], message: 'required when THYRON_PLANE is set: the region this process runs in' });

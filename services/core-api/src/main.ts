@@ -14,6 +14,7 @@ import { CaseWebhookRunner } from './intelligence/case-webhooks';
 import { OperationsRunner } from './compliance/operations.runner';
 import { EnrichmentRunner } from './intelligence/enrichment.runner';
 import { IntegrationsRunner } from './integrations/runner';
+import { ReliabilityRunner } from './reliability/reliability.runner';
 import { createApp } from './app';
 import { staffVerifierConfig, TokenVerifier } from './auth/token-verifier';
 import { isControlPlane, loadConfig, platformEnabled } from './config/config';
@@ -91,6 +92,7 @@ async function main() {
   // Web Push, signed webhooks and the guest-access expiry (M21): where the workers have their login.
   const integrations = app.get(IntegrationsRunner);
   integrations.start();
+  app.get(ReliabilityRunner).start();
   const partnerExpiry = app.get(PartnerExpiryRunner);
   partnerExpiry.start(config.PARTNER_EXPIRY_INTERVAL_MS);
   const lifecycle = app.get(CommercialLifecycleRunner);
