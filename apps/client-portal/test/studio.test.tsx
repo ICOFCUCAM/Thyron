@@ -80,6 +80,21 @@ describe('co-editor', () => {
     expect(await axeViolations()).toEqual([]);
   });
 
+  it('a comment someone else adds appears in the open editor without a reload', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const first = { id: 'cm-1', asset_id: CONTENT, kind: 'comment', body: 'Say the day', anchor: null, status: 'open', author_name: 'Kofi Boateng', created_at: '2026-12-01T10:00:00Z' };
+    const second = { ...first, id: 'cm-2', body: 'Name the reservoir', author_name: 'Ama Mensah', created_at: '2026-12-01T10:01:00Z' };
+    let reads = 0;
+    renderApp(`/content/${CONTENT}?tab=text`, studioRoutes(['content_creator'], {
+      'GET /content/{id}/comments': () => { reads += 1; return list(reads === 1 ? [first] : [first, second]); },
+    }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit together' }));
+    expect(await screen.findByText('Say the day')).toBeTruthy();
+    expect(screen.queryByText('Name the reservoir')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(await screen.findByText('Name the reservoir')).toBeTruthy();
+  });
+
   it('adds a table block and moves it; saving a version settles the draft first', async () => {
     const r = renderApp(`/content/${CONTENT}?tab=text`, studioRoutes(['content_creator'], {
       'POST /content/{id}/draft/versions': () => ({ status: 201, ...one({ ...draft.current_version, version_number: 3 }) }),

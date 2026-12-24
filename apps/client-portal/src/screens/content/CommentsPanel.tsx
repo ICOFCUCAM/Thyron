@@ -1,5 +1,5 @@
 import { Badge, Button, Form, RadioGroup, StatusTag, TextArea, useFormErrors, useI18n, useToast } from '@thyron/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ProblemNotice } from '../../app/components.js';
 import { useSession } from '../../app/session.js';
 import { useQuery } from '../../lib/async.js';
@@ -9,11 +9,16 @@ import { When } from '../shared.js';
 
 export interface Selection { block_id: string; start: number; end: number; quote: string }
 
+/** How often the panel looks for the others' comments while the editor is open (the draft itself is read every 2 s). */
+export const COMMENTS_POLL_MS = 5000;
+
 /**
  * Comments and suggestions anchored to text (review item 151). Every one is
  * resolved, accepted or rejected before the item can be sent for review (the
  * database refuses it otherwise). Accepting a suggestion puts its text in the
- * draft, where the quoted text still stands.
+ * draft, where the quoted text still stands. While it is open, the panel
+ * reads the comments again every few seconds (not while the page is hidden), so
+ * a comment someone else adds appears without a reload (launch rehearsal CON-06).
  */
 export function CommentsPanel({ ctx, selection, onApply }: { ctx: ItemContext; selection: Selection | null; onApply?: (anchor: Selection, text: string) => boolean }) {
   const { t, fmt } = useI18n();
@@ -25,8 +30,13 @@ export function CommentsPanel({ ctx, selection, onApply }: { ctx: ItemContext; s
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [nonce, setNonce] = useState(0);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => { if (typeof document === 'undefined' || document.visibilityState !== 'hidden') setTick((n) => n + 1); }, COMMENTS_POLL_MS);
+    return () => clearInterval(timer);
+  }, []);
   const errors = useFormErrors(error, { body: 'cp-comment-body', suggested_text: 'cp-comment-suggested' });
-  const comments = useQuery(async (signal) => listOf(await api.get('/content/{contentId}/comments', { path: { contentId: ctx.item.id }, signal })), [ctx.item.id, ctx.revision, nonce]);
+  const comments = useQuery(async (signal) => listOf(await api.get('/content/{contentId}/comments', { path: { contentId: ctx.item.id }, signal })), [ctx.item.id, ctx.revision, nonce, tick]);
   const open = (comments.data ?? []).filter((c) => c.status === 'open');
   const writer = can('addContentComment');
 
