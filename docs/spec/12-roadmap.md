@@ -94,7 +94,7 @@ Notes:
 | M18 | Gap closure (D-34) |
 | M19 | Production providers (D-38) |
 | M20 | Brand and experience (D-40) |
-| M21 | Intelligence depth and integrations (proposed, awaiting the owner's approval) |
+| M21 | Intelligence depth and integrations (D-43) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -173,7 +173,7 @@ The premium upgrade review of 2026-12-24 ([audit](../audit/2026-12-24/premium-up
 | Product imagery | The website may show only real screens of THYRON with synthetic data, never invented customers |
 | Map data | The map layer needs a tile source that is licensed and, in sovereign installations, served in the country |
 
-### 2.7 Milestone M21 (proposed, awaiting the owner's approval)
+### 2.7 Milestone M21 (approved by the owner, D-43)
 
 M20 made THYRON look and feel premium. M21 deepens what it does, from the premium upgrade review ([audit](../audit/2026-12-24/premium-upgrade.md)) items 126–200, and closes the data gaps the M20 dashboards found. Items 201–245 (trust, scale and commercial) are left for a later milestone timed with the first country launch.
 
