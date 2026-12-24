@@ -2,9 +2,11 @@ import { compareCatalogues } from '@thyron/web-core';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { appCatalogues } from '../src/messages/index.js';
+import { allCatalogues } from '../src/messages/index.js';
 
 const SRC = join(__dirname, '..', 'src');
+// French and Arabic are separate chunks in the application; the test loads every catalogue first.
+const appCatalogues = await allCatalogues();
 const en = appCatalogues.en!;
 
 function sources(dir: string): string {

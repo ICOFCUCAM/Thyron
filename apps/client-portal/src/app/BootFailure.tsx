@@ -1,7 +1,8 @@
 import { resolveLocale } from '@thyron/web-core';
 import { ThyronProvider, useI18n } from '@thyron/ui';
-import { catalogueLanguages, preSessionSettings } from '../lib/locale.js';
-import { appCatalogues } from '../messages/index.js';
+import { useMemo } from 'react';
+import { preSessionSettings } from '../lib/locale.js';
+import { SHIPPED_LANGUAGES, useShownLocale } from '../messages/index.js';
 
 function Message({ error }: { error: unknown }) {
   const { t } = useI18n();
@@ -17,6 +18,9 @@ function Message({ error }: { error: unknown }) {
 
 /** Shown when the application cannot start (no runtime configuration, or the sign-in provider is unreachable). */
 export function BootFailure({ error }: { error: unknown }) {
-  const locale = resolveLocale({ environment: preSessionSettings(catalogueLanguages(appCatalogues)), languagePacks: [] });
-  return <ThyronProvider locale={locale} catalogues={appCatalogues}><Message error={error} /></ThyronProvider>;
+  const locale = useMemo(() => resolveLocale({ environment: preSessionSettings([...SHIPPED_LANGUAGES]), languagePacks: [] }), []);
+  // The device's language may need its catalogue first: nothing is shown until it has loaded (or failed, then English).
+  const shown = useShownLocale(locale);
+  if (!shown) return null;
+  return <ThyronProvider locale={shown.locale} catalogues={shown.catalogues}><Message error={error} /></ThyronProvider>;
 }

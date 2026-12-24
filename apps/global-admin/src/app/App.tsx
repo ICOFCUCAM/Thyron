@@ -2,7 +2,8 @@ import { AuthProvider, Button, ErrorBoundary, SignInButton, Spinner, ThyronProvi
 import type { ApiClient, Auth, LanguagePack } from '@thyron/web-core';
 import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router';
-import { appCatalogues, staffLocale } from '../i18n/locale.js';
+import { useShownLocale } from '../i18n/catalogues.js';
+import { staffLocale } from '../i18n/locale.js';
 import { all } from '../lib/load.js';
 import { NotFound } from '../pages/NotFound.js';
 import { AiControls, Approvers, Assurance, ContractPage, Controls, Countries, EnvironmentPage, Finance, IdentityProviders, Insights, Invoicing, Operations, Overview, PartnerPage, Partners, PriceCatalogue, PriceCatalogueVersionPage, RegistrationPage, Registrations, Registries, Reliability, Renewals, Security, StatusIncidentPage, StatusPageAdmin, Support, SupportArrangementPage, SupportArrangements, SupportTicketPage, TenantPage, TenantSuccessPage, Tenants, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
@@ -176,6 +177,10 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
   );
 }
 
+function CataloguePending() {
+  return <main id="thy-main" className="ga-centered" tabIndex={-1}><Spinner /></main>;
+}
+
 function Gate(props: { api: ApiClient; language: string; onLanguage: (c: string) => void; onPacks: (p: LanguagePack[]) => void }) {
   const { state } = useAuth();
   const { t } = useI18n();
@@ -193,11 +198,15 @@ export function App({ auth, api, timeZone, router }: AppProps) {
   const locale = useMemo(() => staffLocale(packs, language, timeZone), [packs, language, timeZone]);
   const onPacks = useCallback((p: LanguagePack[]) => setPacks(p), []);
   const wrap = router ?? ((c: ReactNode) => <BrowserRouter>{c}</BrowserRouter>);
+  // French and Arabic load on first use: until the first language can be shown, a spinner (in that language's
+  // direction, with the design system's messages); after that, the language on screen stays until the next has loaded.
+  const shown = useShownLocale(locale);
+  if (!shown) return <ThyronProvider locale={locale}><CataloguePending /></ThyronProvider>;
   return (
-    <ThyronProvider locale={locale} catalogues={appCatalogues}>
+    <ThyronProvider locale={shown.locale} catalogues={shown.catalogues}>
       <ToastProvider>
         <AuthProvider auth={auth}>
-          {wrap(<Gate api={api} language={locale.language} onLanguage={setLanguage} onPacks={onPacks} />)}
+          {wrap(<Gate api={api} language={shown.locale.language} onLanguage={setLanguage} onPacks={onPacks} />)}
         </AuthProvider>
       </ToastProvider>
     </ThyronProvider>

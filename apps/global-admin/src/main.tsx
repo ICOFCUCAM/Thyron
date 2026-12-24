@@ -4,7 +4,8 @@ import { createApiClient, createAuth, loadRuntimeConfig, safeReturnPath, startPa
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App.js';
-import { browserTimeZone } from './i18n/locale.js';
+import { prefetchCatalogue } from './i18n/catalogues.js';
+import { browserTimeZone, staffLocale } from './i18n/locale.js';
 
 /**
  * Start-up: the deployment's runtime configuration (/config.json: the API,
@@ -14,6 +15,9 @@ import { browserTimeZone } from './i18n/locale.js';
  */
 async function start() {
   const root = createRoot(document.getElementById('root')!);
+  // The browser's language's catalogue (French and Arabic are separate chunks) loads while the configuration does.
+  const zone = browserTimeZone();
+  if (zone) prefetchCatalogue(staffLocale([], null, zone).language);
   try {
     const config = await loadRuntimeConfig();
     startPageSpeed({ app: 'global-admin', apiBaseUrl: config.apiBaseUrl, enabled: config.rum === true });

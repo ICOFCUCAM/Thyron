@@ -1,13 +1,9 @@
-import { FALLBACK_LANGUAGE, isValidTimeZone, resolveLocale, type Catalogues, type LanguagePack, type LocaleContext } from '@thyron/web-core';
-import ar from './messages/ar.json' with { type: 'json' };
-import en from './messages/en.json' with { type: 'json' };
-import fr from './messages/fr.json' with { type: 'json' };
-
-/** The console's own catalogues, merged over the design system's. English is complete; the others are checked by a test. */
-export const appCatalogues: Catalogues = { en, fr, ar };
+import { FALLBACK_LANGUAGE, isValidTimeZone, resolveLocale, type LanguagePack, type LocaleContext } from '@thyron/web-core';
+import { SHIPPED_LANGUAGES } from './catalogues.js';
 
 const base = (tag: string) => tag.split('-')[0]!.toLowerCase();
-const translated = new Set(Object.keys(appCatalogues));
+/** The languages the console ships a catalogue for (French and Arabic load on first use: catalogues.ts). */
+const translated = new Set(SHIPPED_LANGUAGES);
 
 /**
  * The staff member's own time zone, as the browser reports it. Staff work

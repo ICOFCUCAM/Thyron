@@ -2,9 +2,10 @@ import { resolveLocale, type LanguagePack, type LocaleContext, type NationalLoca
 import { ThyronProvider, useAuth } from '@thyron/ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { collect, useQuery } from '../lib/async.js';
-import { catalogueLanguages, platformPackSettings, preSessionSettings, type LocaleSource } from '../lib/locale.js';
+import { platformPackSettings, preSessionSettings, type LocaleSource } from '../lib/locale.js';
 import { loadPreferences, savePreferences, type Preferences } from '../lib/preferences.js';
-import { appCatalogues } from '../messages/index.js';
+import { SHIPPED_LANGUAGES, useShownLocale } from '../messages/index.js';
+import { Loading } from './components.js';
 import { useRuntime } from './context.js';
 
 export interface LocaleControl {
@@ -25,7 +26,7 @@ export function useLocaleControl(): LocaleControl {
   return v;
 }
 
-const AVAILABLE = catalogueLanguages(appCatalogues);
+const AVAILABLE = [...SHIPPED_LANGUAGES];
 
 /**
  * The session's locale: the language and time zone the user chose, within
@@ -57,9 +58,15 @@ export function LocaleRoot({ children }: { children: ReactNode }) {
     setTimeZone: (zone) => update({ ...preferences, timeZone: zone }),
   }), [locale, settings, source, packs.data, preferences, update]);
 
+  // French and Arabic load on first use: until the first language can be shown, the loading state (in that
+  // language's direction, with the design system's messages); after that, the language on screen stays until
+  // the next one has loaded.
+  const shown = useShownLocale(locale);
   return (
     <LocaleControlContext.Provider value={control}>
-      <ThyronProvider locale={locale} catalogues={appCatalogues}>{children}</ThyronProvider>
+      {shown
+        ? <ThyronProvider locale={shown.locale} catalogues={shown.catalogues}>{children}</ThyronProvider>
+        : <ThyronProvider locale={locale}><Loading /></ThyronProvider>}
     </LocaleControlContext.Provider>
   );
 }
