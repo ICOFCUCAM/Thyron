@@ -18,3 +18,8 @@ output "region" {
 output "backup_region" {
   value = data.aws_region.backup.name
 }
+
+output "read_endpoints" {
+  description = "Addresses of the read replicas (empty when read_replicas is 0): the host of core-api's DATABASE_READ_URL."
+  value       = aws_db_instance.read[*].address
+}

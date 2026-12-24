@@ -91,6 +91,12 @@ variable "database_instance_class" {
   default = "db.r7g.xlarge"
 }
 
+variable "database_read_replicas" {
+  description = "Read replicas for the dashboards' read-only queries (M22). 0, the default, creates none."
+  type        = number
+  default     = 0
+}
+
 variable "backup_retention_days" {
   type    = number
   default = 35

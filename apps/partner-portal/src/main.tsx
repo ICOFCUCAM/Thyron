@@ -1,6 +1,6 @@
 import '@thyron/ui/styles.css';
 import './app.css';
-import { createApiClient, createAuth, loadRuntimeConfig, registerShellWorker } from '@thyron/web-core';
+import { createApiClient, createAuth, loadRuntimeConfig, registerShellWorker, startPageSpeed } from '@thyron/web-core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
@@ -9,6 +9,7 @@ import { App } from './App.js';
 async function start(root: HTMLElement) {
   const reactRoot = createRoot(root);
   const config = await loadRuntimeConfig();
+  startPageSpeed({ app: 'partner-portal', apiBaseUrl: config.apiBaseUrl, enabled: config.rum === true });
   const auth = createAuth(config);
   const api = createApiClient({ baseUrl: config.apiBaseUrl, getAccessToken: () => auth.getAccessToken(), onTokenExpired: () => auth.renew() });
   try { await auth.initialise(location.href); } catch { /* the sign-in page shows the state */ }

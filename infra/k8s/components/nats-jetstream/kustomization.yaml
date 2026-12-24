@@ -1,0 +1,24 @@
+# Message broker for the outbox relay (M22 workstream C, review item 220):
+# a three-node NATS JetStream cluster. OFF BY DEFAULT: not wired into any
+# overlay, and the API's EVENT_BROKER is "none" (in-process delivery only)
+# until an overlay switches it on. To switch it on, an overlay:
+#   1. adds ../../components/nats-jetstream next to ../../base;
+#   2. sets EVENT_BROKER=nats and NATS_URL=tls://nats.thyron-broker.svc:4222
+#      in core-api-config (production refuses a nats:// URL);
+#   3. gives the broker's client token to core-api as NATS_TOKEN (secret store,
+#      ExternalSecret core-api) and to the broker as the nats-auth secret;
+#   4. gives the broker a certificate (secret nats-tls, the site's CA).
+# The relay publishes each outbox event once (Nats-Msg-Id = the event id, so a
+# redelivery inside the stream's duplicate window is dropped) and only marks
+# it delivered after the stream's acknowledgement; consumers stay idempotent
+# through events.processed_events. See docs/spec/23-operations.md §M22 and
+# docs/runbooks/broker-publish-lag.md.
+#
+# Render on its own with
+#   python3 -I infra/tools/render_kustomize.py infra/k8s/components/nats-jetstream
+# The image is the upstream NATS server, mirrored to the deployment's registry
+# and pinned by each overlay's images: list (placeholders end in .invalid).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - nats.yaml

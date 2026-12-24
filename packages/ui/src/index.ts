@@ -72,5 +72,8 @@ export type { ReadableCode } from './components/codes.js';
 export { FirstRunChecklist } from './components/FirstRunChecklist.js';
 export type { ChecklistStep } from './components/FirstRunChecklist.js';
 export { useFocusTrap } from './components/useFocusTrap.js';
+// Route-level code splitting and prefetching of likely next screens (M22)
+export { lazyScreen, prefetchFor, routeMatches, useRoutePrefetch } from './routing/lazy.js';
+export type { LazyScreen, PrefetchTable } from './routing/lazy.js';
 // Charts and maps (M20): see README.md, "Charts".
 export * from './charts/index.js';

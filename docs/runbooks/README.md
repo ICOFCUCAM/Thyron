@@ -89,3 +89,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Platform token refresh failing](token-refresh-failing.md) | `ThyronTokenRefreshFailing` | THY-MON-55 | SEV3 | platform-on-call |
 | [Webhook deliveries falling behind](webhook-backlog.md) | `ThyronWebhookBacklog` | THY-MON-58 | SEV3 | platform-on-call |
 | [Single sign-on or SCIM changes failing](identity-federation-failing.md) | `ThyronIdentityFederationFailing` | THY-MON-59 | SEV3 | platform-on-call |
+| [Pages load slowly for real visitors](page-load-above-budget.md) | `ThyronPageLoadAboveBudget` | THY-MON-64 | Notice | platform-on-call |
+| [Outbox events reach the message broker late](broker-publish-lag.md) | `ThyronBrokerPublishLag` | THY-MON-65 | SEV3 | platform-on-call |

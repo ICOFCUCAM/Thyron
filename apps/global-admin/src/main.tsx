@@ -1,6 +1,6 @@
 import '@thyron/ui/styles.css';
 import './app.css';
-import { createApiClient, createAuth, loadRuntimeConfig, safeReturnPath } from '@thyron/web-core';
+import { createApiClient, createAuth, loadRuntimeConfig, safeReturnPath, startPageSpeed } from '@thyron/web-core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App.js';
@@ -16,6 +16,7 @@ async function start() {
   const root = createRoot(document.getElementById('root')!);
   try {
     const config = await loadRuntimeConfig();
+    startPageSpeed({ app: 'global-admin', apiBaseUrl: config.apiBaseUrl, enabled: config.rum === true });
     const auth = createAuth(config);
     const api = createApiClient({ baseUrl: config.apiBaseUrl, getAccessToken: auth.getAccessToken, onTokenExpired: auth.renew });
     let returnTo: string | null = null;

@@ -92,6 +92,13 @@ Alerts added with the multi-region control plane and queue-based autoscaling (M1
 | THY-MON-34 | More than half of a collector type's runs in a national environment failed in the last hour, at least three, for 30 min (M17) | SEV3 | Integration engineering |
 | THY-MON-35 | A public-information collector was refused (robots.txt, terms, egress policy, limits or the source itself) in the last hour (M17) | Notice | Compliance |
 
+Alerts added with performance and scale (M22; rule file `infra/monitoring/rules/performance-scale.yaml`, runbooks `docs/runbooks/page-load-above-budget.md` and `docs/runbooks/broker-publish-lag.md`):
+
+| Alert ID | Condition | Severity | Routed to |
+|---|---|---|---|
+| THY-MON-64 | Real browsers report the 75th percentile of first contentful paint of an application in a country above 2 s (NFR-PF-11) over 30 min, with at least 50 page loads, for 30 min; only where page-speed measurement is switched on | Notice | On-call engineer (web engineering informed) |
+| THY-MON-65 | The message broker's 95th percentile lag from outbox commit to acknowledgement is over 10 s, or more than 10 publishes failed in 10 min, for 10 min; only where a broker is switched on | SEV3 | On-call engineer |
+
 ---
 
 ## 4. On-call
@@ -187,6 +194,20 @@ AI kill switch: on-call can stop all agent execution platform-wide (≤ 60 s) or
 - As built (M15): the worker autoscaler acts on the queue-depth trigger itself, per queue (publishing, AI tasks, takedowns, monitoring collection, data exports), and on CPU (70%) and memory (80%). It runs 2 to 20 workers, adds up to 4 (or doubles) a minute, and removes one every 2 minutes only after 10 minutes below target; a worker being removed takes no new work and finishes the job in hand (up to 150 s). THY-MON-25 fires when it cannot keep up. Raising the maximum needs a check of the database's connection budget.
 - Before signing a contract that would exceed the current stage (for example more than 1,000 accounts), run the next stage's load test.
 - Platform API quotas tracked per connector; quota increase requests raised 60 days before forecast need.
+
+### 8.1 Performance and scale switches (M22)
+
+Each is set per national environment, in its configuration; none is on by default and none has a default country. Details and the data collected: [20, section 15](20-non-functional-requirements.md#15-performance-and-scale-as-built-m22).
+
+| Switch | Where | Default | What it does | Decide |
+|---|---|---|---|---|
+| `RUM_ENABLED`, `THYRON_RUM_ENABLED` | core-api; web image | off | Page-speed beacons from THYRON's applications into Prometheus histograms by application and country; no cookie, no personal data; Do Not Track and Global Privacy Control respected | Owner, per environment (privacy notice updated first) |
+| `RUM_COUNTRY_HEADER`, `RUM_COUNTRIES` | core-api | none (country `unknown`) | The edge's country header, and the countries counted | Operations, with the edge provider of the environment |
+| `DATABASE_READ_URL`, `READ_REPLICA_MAX_LAG_SECONDS` | core-api; `read_replicas` in the AWS PostgreSQL module | no replica (0) | Read-only aggregates on a replica, back to the writer when it is down or late | Capacity review (NFR-SC-03) |
+| `DASHBOARD_CACHE_TTL_SECONDS` | core-api | 0 in code; 15 s in the base Kubernetes configuration | Per-tenant, per-role cache of dashboard aggregates | Operations; at most 300 s |
+| `EVENT_BROKER=nats`, `NATS_*` | core-api; component `infra/k8s/components/nats-jetstream` | `none` (in-process) | Outbox events published to NATS JetStream as well, de-duplicated by event id | Owner (broker choice), then operations |
+
+Before a national environment launches, run the national-scale load test with its profile at scale 1 on staging, fill in `tests/load/national/REPORT-TEMPLATE.md`, and keep the gate's verdict (`tests/load/national/gate.py`) with the release's evidence. The web workflow fails a change that breaks the bundle-size or page-timing budgets of `tools/perf/budgets.json`; raise a budget only with a measurement and the reason.
 
 ---
 

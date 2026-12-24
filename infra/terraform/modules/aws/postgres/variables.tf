@@ -95,3 +95,19 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "read_replicas" {
+  description = "Read replicas in the same region for the dashboards' read-only queries (M22; core-api DATABASE_READ_URL). 0, the default, creates none: the API then reads from the primary."
+  type        = number
+  default     = 0
+  validation {
+    condition     = var.read_replicas >= 0 && var.read_replicas <= 5
+    error_message = "read_replicas must be between 0 and 5."
+  }
+}
+
+variable "read_replica_instance_class" {
+  description = "Instance class of the read replicas; the primary's when null."
+  type        = string
+  default     = null
+}

@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { CurrentPrincipal, Roles } from '../auth/decorators';
 import type { Principal } from '../auth/principal';
 import { DbService, type DbContext } from '../db/db.service';
+import { ReadDbService } from '../db/read-db.service';
+import { TenantCache } from '../db/tenant-cache';
 import { MonitoringRunner } from '../intelligence/monitoring.runner';
 import { envelope } from '../http/envelope';
 import { isUuid, pageOf, parsePage } from '../http/pagination';
@@ -52,29 +54,34 @@ async function requireModule(c: PoolClient) {
  */
 @Controller('api/v1/analytics')
 export class AnalyticsController {
-  constructor(private readonly db: DbService, private readonly runner: MonitoringRunner) {}
+  constructor(private readonly db: DbService, private readonly runner: MonitoringRunner,
+              private readonly read: ReadDbService, private readonly cache: TenantCache) {}
 
   @Get('overview')
   @Roles('analyst', 'client_admin', 'editorial_manager')
   async overview(@Req() req: Request, @CurrentPrincipal() p: Principal, @Query() q: Record<string, unknown>) {
     const { period, days } = periodOf(q);
     if (!p.workspaceId) throw Problems.workspaceRequired();
-    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
+    // Read-only: on the read replica where there is one (M22). The module check runs on every request;
+    // the totals are kept for a few seconds per tenant, workspace, scope and roles where the deployment allows.
+    return envelope(req, await this.read.withReadContext(ctxOf(p), async (c) => {
       await requireModule(c);
-      const r = (await c.query(
-        `SELECT (SELECT count(*) FROM publishing.receipts x JOIN publishing.jobs j ON j.id = x.job_id
-                  WHERE j.workspace_id = $1 AND x.published_at >= now() - make_interval(days => $2))::int AS publications,
-                (SELECT count(*) FROM accounts.social_accounts s WHERE s.workspace_id = $1 AND s.connection_status = 'connected')::int AS accounts_connected,
-                (SELECT count(*) FROM editorial.review_requests r WHERE r.workspace_id = $1 AND r.status = 'open')::int AS pending_approvals,
-                (SELECT count(*) FROM publishing.jobs j WHERE j.workspace_id = $1 AND j.status = 'failed'
-                  AND j.created_at >= now() - make_interval(days => $2))::int AS failed_jobs,
-                (SELECT sum(m.value) FROM analytics.metrics m WHERE m.workspace_id = $1 AND m.metric_code = 'impressions'
-                  AND m.measured_at >= now() - make_interval(days => $2)) AS impressions,
-                (SELECT sum(m.value) FROM analytics.metrics m WHERE m.workspace_id = $1 AND m.metric_code = 'engagements'
-                  AND m.measured_at >= now() - make_interval(days => $2)) AS engagements,
-                now() AS last_updated`, [p.workspaceId, days])).rows[0];
-      return { workspace_id: p.workspaceId, period, publications: r.publications, accounts_connected: r.accounts_connected,
-        pending_approvals: r.pending_approvals, failed_jobs: r.failed_jobs, impressions: n(r.impressions), engagements: n(r.engagements), last_updated: r.last_updated };
+      return this.cache.get(p, 'analytics.overview', { period }, async () => {
+        const r = (await c.query(
+          `SELECT (SELECT count(*) FROM publishing.receipts x JOIN publishing.jobs j ON j.id = x.job_id
+                    WHERE j.workspace_id = $1 AND x.published_at >= now() - make_interval(days => $2))::int AS publications,
+                  (SELECT count(*) FROM accounts.social_accounts s WHERE s.workspace_id = $1 AND s.connection_status = 'connected')::int AS accounts_connected,
+                  (SELECT count(*) FROM editorial.review_requests r WHERE r.workspace_id = $1 AND r.status = 'open')::int AS pending_approvals,
+                  (SELECT count(*) FROM publishing.jobs j WHERE j.workspace_id = $1 AND j.status = 'failed'
+                    AND j.created_at >= now() - make_interval(days => $2))::int AS failed_jobs,
+                  (SELECT sum(m.value) FROM analytics.metrics m WHERE m.workspace_id = $1 AND m.metric_code = 'impressions'
+                    AND m.measured_at >= now() - make_interval(days => $2)) AS impressions,
+                  (SELECT sum(m.value) FROM analytics.metrics m WHERE m.workspace_id = $1 AND m.metric_code = 'engagements'
+                    AND m.measured_at >= now() - make_interval(days => $2)) AS engagements,
+                  now() AS last_updated`, [p.workspaceId, days])).rows[0];
+        return { workspace_id: p.workspaceId, period, publications: r.publications, accounts_connected: r.accounts_connected,
+          pending_approvals: r.pending_approvals, failed_jobs: r.failed_jobs, impressions: n(r.impressions), engagements: n(r.engagements), last_updated: r.last_updated };
+      });
     }));
   }
 
@@ -83,7 +90,7 @@ export class AnalyticsController {
   async accounts(@Req() req: Request, @CurrentPrincipal() p: Principal, @Query() q: Record<string, unknown>) {
     const { period, days } = periodOf(q);
     const { limit, after } = parsePage(q);
-    const rows = await this.db.withContext(ctxOf(p), async (c) => {
+    const rows = await this.read.withReadContext(ctxOf(p), async (c) => {
       await requireModule(c);
       return this.accountRows(c, days, after, null, limit + 1);
     });
@@ -96,7 +103,7 @@ export class AnalyticsController {
   async account(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('accountId') id: string, @Query() q: Record<string, unknown>) {
     if (!isUuid(id)) throw Problems.validation([{ field: 'accountId', message: 'must be a UUID' }]);
     const { period, days } = periodOf(q);
-    const row = await this.db.withContext(ctxOf(p), async (c) => {
+    const row = await this.read.withReadContext(ctxOf(p), async (c) => {
       await requireModule(c);
       return (await this.accountRows(c, days, null, id, 1))[0];
     });
@@ -109,7 +116,7 @@ export class AnalyticsController {
   async content(@Req() req: Request, @CurrentPrincipal() p: Principal, @Query() q: Record<string, unknown>) {
     const { period, days } = periodOf(q);
     const { limit, after } = parsePage(q);
-    const rows = await this.db.withContext(ctxOf(p), async (c) => {
+    const rows = await this.read.withReadContext(ctxOf(p), async (c) => {
       await requireModule(c);
       return (await c.query(
         `SELECT a.id AS asset_id,

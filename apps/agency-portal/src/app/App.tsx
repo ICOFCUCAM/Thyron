@@ -5,19 +5,9 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { useAsync } from '../lib/useAsync.js';
 import { deviceTimeZone, offeredCode, sessionLocale } from '../lib/locale.js';
 import { appCatalogues } from '../messages/index.js';
-import { AccountDetailPage } from '../pages/AccountDetail.js';
-import { AccountsPage } from '../pages/Accounts.js';
-import { AnalyticsPage } from '../pages/Analytics.js';
-import { CalendarPage } from '../pages/Calendar.js';
-import { ConnectCallbackPage } from '../pages/ConnectCallback.js';
-import { DashboardPage } from '../pages/Dashboard.js';
 import { JoinPage } from '../pages/Join.js';
-import { JobDetailPage } from '../pages/JobDetail.js';
-import { LicencePage } from '../pages/Licence.js';
 import { NotFoundPage } from '../pages/NotFound.js';
-import { NotificationsPage } from '../pages/Notifications.js';
-import { PeoplePage } from '../pages/People.js';
-import { StructurePage } from '../pages/Structure.js';
+import { AccountDetailPage, AccountsPage, AnalyticsPage, CalendarPage, ConnectCallbackPage, DashboardPage, JobDetailPage, LicencePage, NotificationsPage, PeoplePage, StructurePage, preloadCurrentScreen, useScreenPrefetch } from './screens.js';
 import { loadSession, SessionProvider } from './Session.js';
 import { Shell } from './Shell.js';
 import { useSignal, type Signal } from './signal.js';
@@ -96,6 +86,9 @@ function SignedIn({ api, auth, onMfa }: { api: ApiClient; auth: Auth; onMfa: (e:
   useEffect(() => { if (session.data) setPacks(session.data.languagePacks); }, [session.data, setPacks]);
   useEffect(() => { if (isApiError(session.error) && isMfaRequired(session.error)) onMfa(session.error); }, [session.error, onMfa]);
   const { t } = useI18n();
+  useScreenPrefetch();
+  // Signed in: the opening screen's code loads while the session does (M22).
+  useEffect(() => { preloadCurrentScreen(); }, []);
   if (session.loading && !session.data) return <Centered><Spinner label={t('app.session.loading')} /></Centered>;
   if (!session.data && isApiError(session.error) && session.error.code === 'identity.not_provisioned') return <JoinPage api={api} onJoined={session.reload} />;
   if (!session.data) return <ErrorPage error={session.error} onRetry={session.reload} />;

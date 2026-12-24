@@ -223,6 +223,23 @@ Emitted by core-api's collector worker (`src/intelligence/collectors/collector.s
 | `thyron_collector_bytes_total` | counter | `collector_type`, `deployment_id`, `region`, `national_environment` | emitted | Bytes received, robots.txt included |
 | `thyron_collector_last_success_timestamp_seconds` | gauge | `collector_type`, `deployment_id`, `region`, `national_environment` | emitted | When a run last collected or found the source unchanged |
 
+### Performance and scale (M22)
+
+Emitted by core-api (metrics port). Page-speed series come from THYRON's own beacon (`POST /api/rum/beacon`, off unless `RUM_ENABLED`; never with Do Not Track or Global Privacy Control): `app` is one of the four applications, `country` an ISO 3166-1 alpha-2 code from the edge's header named by `RUM_COUNTRY_HEADER` or `unknown`, never derived from an address. No series names a person, a page, a tenant or an address. Broker series exist only where `EVENT_BROKER` is not `none`.
+
+| Metric | Type | Labels | Status | Source and notes |
+|---|---|---|---|---|
+| `thyron_rum_timing_seconds` | histogram | `app`, `country`, `timing` (`ttfb`, `fcp`, `lcp`, `load`, `inp`, `route`), `nav` (`load`, `route`), `deployment_id`, `region` | emitted | Page speed in real browsers (THY-MON-64); `route` is a screen change inside the application |
+| `thyron_rum_layout_shift` | histogram | `app`, `country`, `deployment_id`, `region` | emitted | Cumulative layout shift of a page load |
+| `thyron_rum_beacons_total` | counter | `outcome` (`recorded`, `opted_out`, `foreign_origin`, `country_not_enabled`, `rate_limited`, `invalid`), `deployment_id`, `region` | emitted | Beacons received; only `recorded` adds to the histograms |
+| `thyron_read_queries_total` | counter | `target` (`primary`, `replica`, `primary_fallback`), `deployment_id`, `region` | emitted | Read-only dashboard and analytics transactions, by where they ran |
+| `thyron_read_replica_failures_total` | counter | `deployment_id`, `region` | emitted | Reads the replica could not answer; the primary answered |
+| `thyron_read_replica_lag_seconds` | gauge | `deployment_id`, `region` | emitted | Replay lag of the read replica as last read by the API (over `READ_REPLICA_MAX_LAG_SECONDS`, reads go to the primary) |
+| `thyron_dashboard_cache_requests_total` | counter | `cache` (aggregate name), `outcome` (`hit`, `miss`; a request that waits for one already computing counts as a hit), `deployment_id`, `region` | emitted | Per-tenant dashboard aggregate cache (`DASHBOARD_CACHE_TTL_SECONDS`) |
+| `thyron_broker_publish_seconds` | histogram | `broker` (`nats`), `deployment_id`, `region` | emitted | Time from publishing one event to the broker's acknowledgement |
+| `thyron_broker_publish_lag_seconds` | histogram | `broker`, `deployment_id`, `region` | emitted | Outbox commit to the broker's acknowledgement (THY-MON-65) |
+| `thyron_broker_publish_failures_total` | counter | `broker`, `deployment_id`, `region` | emitted | Publications refused or not acknowledged; the relay retries them (THY-MON-65) |
+
 ### Hybrid link
 
 Emitted by `services/hybrid-link` (spec 10 §2, ADR-0035). The gateway runs

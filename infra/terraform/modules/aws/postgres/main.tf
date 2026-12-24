@@ -122,3 +122,32 @@ resource "aws_db_instance_automated_backups_replication" "this" {
   kms_key_id             = var.backup_kms_key_arn
   retention_period       = var.backup_retention_days
 }
+
+# Read replicas (M22, off by default): asynchronous copies in the primary's region, encrypted
+# with the same key, for the read-only dashboard queries (core-api ReadDbService, which falls
+# back to the primary when a replica is unreachable or behind). Same parameters (TLS only, no
+# statement logging); never a failover target (the Multi-AZ standby is), so not protected.
+resource "aws_db_instance" "read" {
+  count               = var.read_replicas
+  identifier          = "${var.identifier}-read-${count.index + 1}"
+  replicate_source_db = aws_db_instance.this.identifier
+  instance_class      = coalesce(var.read_replica_instance_class, var.instance_class)
+
+  vpc_security_group_ids = [aws_security_group.this.id]
+  publicly_accessible    = false
+  parameter_group_name   = aws_db_parameter_group.this.name
+  ca_cert_identifier     = "rds-ca-rsa2048-g1"
+  storage_type           = "gp3"
+  storage_encrypted      = true
+  kms_key_id             = var.kms_key_arn
+
+  iam_database_authentication_enabled = true
+  backup_retention_period             = 0
+  skip_final_snapshot                 = true
+  deletion_protection                 = false
+  auto_minor_version_upgrade          = true
+  performance_insights_enabled        = true
+  performance_insights_kms_key_id     = var.kms_key_arn
+
+  tags = merge(var.tags, { "thyron:role" = "read-replica" })
+}

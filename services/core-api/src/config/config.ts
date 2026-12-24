@@ -435,9 +435,51 @@ const schema = z.object({
   FLYTTMAIL_WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
   // At shutdown (scale-down, rollout), workers stop taking new work and give work in hand this long to finish.
   WORKER_SHUTDOWN_GRACE_MS: z.coerce.number().int().min(0).max(3600000).default(25000),
+  /**
+   * Performance and scale (M22 workstream C). Every setting is off by default.
+   * DATABASE_READ_URL: a read replica (the same thyron_app login) for the
+   * read-only dashboard and analytics routes; the primary answers when it is
+   * unset, unreachable or behind by more than READ_REPLICA_MAX_LAG_SECONDS.
+   * DASHBOARD_CACHE_TTL_SECONDS: how long a dashboard aggregate is kept, per
+   * tenant, workspace, scope and roles (0: not cached).
+   */
+  DATABASE_READ_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
+  DATABASE_READ_POOL_MAX: z.coerce.number().int().min(1).max(200).default(10),
+  READ_REPLICA_MAX_LAG_SECONDS: z.coerce.number().int().min(1).max(3600).default(10),
+  DASHBOARD_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(300).default(0),
+  DASHBOARD_CACHE_MAX_ENTRIES: z.coerce.number().int().min(10).max(1000000).default(5000),
+  /**
+   * Real-user monitoring of page speed (M22; an owner decision per national environment, specification 20 §15.2):
+   * off unless RUM_ENABLED. RUM_COUNTRY_HEADER names the edge's country header
+   * (none: every beacon counts as country "unknown"); RUM_COUNTRIES, when set,
+   * keeps only beacons from those countries (ISO 3166-1 alpha-2). No default
+   * country, header or provider.
+   */
+  RUM_ENABLED: bool.default(false),
+  RUM_COUNTRY_HEADER: z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/, 'must be an HTTP header name').optional(),
+  RUM_COUNTRIES: z.string().default('')
+    .transform((s) => s.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean))
+    .pipe(z.array(z.string().regex(/^[A-Z]{2}$/, 'must be ISO 3166-1 alpha-2 codes, comma-separated')).max(300)),
+  RUM_MAX_BEACONS_PER_SECOND: z.coerce.number().int().min(1).max(100000).default(200),
+  /**
+   * A message broker for the outbox relay's events (M22; the broker is an owner
+   * decision, specification 20 §15.5): 'none' (the default) keeps delivery in-process; 'nats'
+   * publishes every event to NATS JetStream as well, de-duplicated by event id.
+   * The broker's credentials (NATS_TOKEN, or NATS_USER and NATS_PASSWORD) are
+   * read from their own variables and never enter this configuration.
+   */
+  EVENT_BROKER: z.enum(['none', 'nats']).default('none'),
+  NATS_URL: z.string().regex(/^(nats|tls):\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?$/, 'must be nats://host:port or tls://host:port').optional(),
+  NATS_STREAM: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).default('THYRON_EVENTS'),
+  NATS_SUBJECT_PREFIX: z.string().regex(/^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/).default('thyron.events'),
+  NATS_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(5000),
+  NATS_ENSURE_STREAM: bool.default(false),
+  NATS_DUPLICATE_WINDOW_SECONDS: z.coerce.number().int().min(60).max(604800).default(7200),
+  NATS_STREAM_REPLICAS: z.coerce.number().int().min(1).max(5).default(1),
   // The AI worker's own database login, a member of thyron_worker only.
   WORKER_DATABASE_URL: z.string().url().refine((u) => /^postgres(ql)?:\/\//.test(u), 'must be a postgres:// URL').optional(),
 }).superRefine((c, ctx) => {
+  if (c.EVENT_BROKER === 'nats' && c.NATS_URL === undefined) ctx.addIssue({ code: 'custom', path: ['NATS_URL'], message: 'is required when EVENT_BROKER is nats' });
   if (c.OIDC_MFA_AMR_VALUES.length === 0 && c.OIDC_MFA_ACR_VALUES.length === 0) {
     ctx.addIssue({ code: 'custom', path: ['OIDC_MFA_AMR_VALUES'], message: 'no amr or acr value would count as multi-factor sign-in: list at least one' });
   }
@@ -632,6 +674,7 @@ const schema = z.object({
     for (const k of ['COLLECTOR_ALLOW_HTTP', 'COLLECTOR_ALLOW_PRIVATE_ADDRESSES', 'CASE_WEBHOOKS_ALLOW_INSECURE'] as const) {
       if (c[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'is for development and tests only, never production' });
     }
+    if (c.EVENT_BROKER === 'nats' && c.NATS_URL !== undefined && !c.NATS_URL.startsWith('tls://')) ctx.addIssue({ code: 'custom', path: ['NATS_URL'], message: 'must use tls:// in production' });
     if (c.COLLECTOR_SIMULATED_PLATFORM !== undefined) ctx.addIssue({ code: 'custom', path: ['COLLECTOR_SIMULATED_PLATFORM'], message: 'the simulated platform is for development and tests only' });
   }
 });

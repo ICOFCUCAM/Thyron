@@ -42,7 +42,7 @@ describe('intelligence navigation', () => {
     renderApp('/intelligence', baseRoutes(['analyst']));
     const main = await screen.findByRole('navigation', { name: 'Main' });
     expect(within(main).getByRole('link', { name: 'Intelligence' })).toBeTruthy();
-    const sub = screen.getByRole('navigation', { name: 'Intelligence workspace' });
+    const sub = await screen.findByRole('navigation', { name: 'Intelligence workspace' });
     for (const n of ['Alerts', 'Threat board', 'Observations', 'Cases', 'Sources']) expect(within(sub).getByRole('link', { name: n })).toBeTruthy();
     // An analyst does not record authorisations, nor see the oversight view.
     for (const n of ['Legal authorisations', 'Oversight', 'Collection tasks']) expect(within(sub).queryByRole('link', { name: n })).toBeNull();

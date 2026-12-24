@@ -50,6 +50,10 @@ async function main() {
   const relayPool = config.RELAY_DATABASE_URL
     ? new Pool({ connectionString: config.RELAY_DATABASE_URL, max: 2, application_name: 'thyron-outbox-relay' }) : null;
   relayPool?.on('error', (err) => logger.error({ err }, 'idle relay database client error'));
+  // A read replica for dashboards and analytics (M22), where the deployment names one; same login as the primary.
+  const readPool = config.DATABASE_READ_URL
+    ? new Pool({ connectionString: config.DATABASE_READ_URL, max: config.DATABASE_READ_POOL_MAX, application_name: 'thyron-core-api-read', connectionTimeoutMillis: 3000 }) : null;
+  readPool?.on('error', (err) => logger.error({ err }, 'idle read-replica client error'));
   // A data plane's workers start only on a deployment registered in their own region (M15).
   if (workerPool && config.THYRON_PLANE === 'data') {
     const problems = await residencyStartupProblems(workerPool, config.THYRON_REGION!, config.THYRON_DEPLOYMENT_CODE ?? null);
@@ -62,7 +66,7 @@ async function main() {
   if (control) metrics.gauge('thyron_control_plane_regions', 'How many regions the global control plane runs in (CONTROL_PLANE_REGIONS)').set(config.CONTROL_PLANE_REGIONS.length);
   const app = await createApp({
     config, logger, pool, verifier: new TokenVerifier(config),
-    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, partnerExpiryPool, commercialLifecyclePool, metrics, relayPool,
+    staffPool, staffVerifier: staff ? new TokenVerifier(staffVerifierConfig(config)) : null, workerPool, partnerExpiryPool, commercialLifecyclePool, metrics, relayPool, readPool,
   });
   await app.listen(config.PORT, '0.0.0.0');
   const sampler = workerPool
@@ -97,7 +101,7 @@ async function main() {
   lifecycle.start(config.COMMERCIAL_LIFECYCLE_INTERVAL_MS);
   logger.info({ port: config.PORT, plane: config.THYRON_PLANE ?? null, region: config.THYRON_REGION ?? null, global_control_plane: staff,
     ai_worker: runner.enabled, workers: workerPool !== null, partner_expiry: partnerExpiry.enabled, commercial_lifecycle: lifecycle.enabled, outbox_relay: relay.enabled,
-    scheduled_operations: operations.enabled, notification_email: operations.emailEnabled, integrations: integrations.enabled, web_push: integrations.pushEnabled, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
+    scheduled_operations: operations.enabled, read_replica: readPool !== null, event_broker: config.EVENT_BROKER, rum: config.RUM_ENABLED, notification_email: operations.emailEnabled, integrations: integrations.enabled, web_push: integrations.pushEnabled, metrics_port: config.METRICS_PORT ?? null }, 'core-api listening');
   const stop = async () => {
     draining.set(1);
     // The sampler uses the workers' pool, which the AI runner ends at shutdown: stop it first.

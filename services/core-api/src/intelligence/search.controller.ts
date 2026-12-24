@@ -57,12 +57,10 @@ export interface SearchHit { kind: string; id: string; title: string; language: 
 export async function runSearch(c: PoolClient, query: string, kinds: string[], lang: string | null, from: string | null, to: string | null, limit: number)
   : Promise<{ hits: SearchHit[]; config: string }> {
   const config = (await c.query(`SELECT intelligence.ts_config_for(COALESCE($1, intelligence.environment_language())) AS c`, [lang])).rows[0].c as string;
-  const rows = (await c.query<SearchHit>(`WITH q AS (SELECT websearch_to_tsquery($2::regconfig, $1) AS a, websearch_to_tsquery('simple', $1) AS b)
-      SELECT d.kind, d.object_id::text AS id, d.title, d.language, d.occurred_at, d.workspace_id, ts_rank_cd(d.document, q.a || q.b)::float AS rank
-        FROM intelligence.search_documents d, q
-       WHERE d.kind = ANY ($3) AND (d.document @@ q.a OR d.document @@ q.b) AND (numnode(q.a) > 0 OR numnode(q.b) > 0)
-         AND ($4::timestamptz IS NULL OR d.occurred_at >= $4) AND ($5::timestamptz IS NULL OR d.occurred_at < $5)
-       ORDER BY rank DESC, d.occurred_at DESC NULLS LAST LIMIT $6`, [query, config, kinds, from, to, limit * 3])).rows;
+  // Matching and ranking in the database with the search role's policy, so the full-text index is used under
+  // row-level security (migration 0063, M22): the same documents and order as M21's query, at national volume.
+  const rows = (await c.query<SearchHit>(`SELECT m.kind, m.object_id::text AS id, m.title, m.language, m.occurred_at, m.workspace_id, m.rank
+      FROM intelligence.search_matches($1, $2, $3, $4, $5, $6) m`, [query, config, kinds, from, to, limit * 3])).rows;
   const visible = new Set<string>();
   for (const kind of new Set(rows.map((r) => r.kind))) {
     const ids = rows.filter((r) => r.kind === kind).map((r) => r.id);

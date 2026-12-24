@@ -69,7 +69,11 @@ import { OwnMentionController } from './intelligence/own-mention.controller';
 import { PlatformOperationsController } from './global/operations.controller';
 import { ComplianceOperationsController } from './compliance/operations.controller';
 import { OPERATIONS_SETTINGS, OperationsRunner } from './compliance/operations.runner';
-import { EVENT_SUBSCRIBERS, OutboxRelay, RELAY_POOL, RELAY_SETTINGS, type EventSubscriber } from './events/relay';
+import { brokerSubscriber, EVENT_SUBSCRIBERS, OutboxRelay, RELAY_POOL, RELAY_SETTINGS, type BrokerAdapter, type EventSubscriber } from './events/relay';
+import { brokerFromConfig } from './events/nats';
+import { READ_POOL, READ_SETTINGS, ReadDbService } from './db/read-db.service';
+import { TENANT_CACHE_SETTINGS, TenantCache } from './db/tenant-cache';
+import { RUM_SETTINGS, RumController } from './metrics/rum.controller';
 import { EMAIL_ADAPTER, NotificationsSubscriber, type EmailAdapter } from './notifications/notifications';
 import { NotificationsController, StaffNotificationsController } from './notifications/notifications.controller';
 import { EmailEventsController } from './notifications/email-events.controller';
@@ -140,6 +144,10 @@ export interface AppDeps {
   liveChannel?: LiveChannel;
   /** The partner portal's verifier (the partner identity provider). Default: from PARTNER_OIDC_*; null: the portal answers 404. */
   partnerVerifier?: TokenVerifier | null;
+  /** M22: a read replica's pool (thyron_app login) for dashboards and analytics. Default: none (the primary answers). */
+  readPool?: Pool | null;
+  /** M22: the relay's message broker. Default: the one EVENT_BROKER names (none: in-process delivery only). */
+  broker?: BrokerAdapter | null;
 }
 
 /**
@@ -152,6 +160,8 @@ export class AppModule {
   static register(deps: AppDeps): DynamicModule {
     const emailAdapter = deps.emailAdapter !== undefined ? deps.emailAdapter : emailFromConfig(deps.config);
     const metrics = deps.metrics ?? new MetricsRegistry();
+    // The relay's broker (M22), only on a process that runs the relay; in-process delivery is the default.
+    const broker = deps.relayPool ? (deps.broker !== undefined ? deps.broker : brokerFromConfig(deps.config, process.env)) : null;
     return {
       module: AppModule,
       controllers: [HealthController, IdentityController, CatalogueController, GlobalAdminController, NationalController, TenantsController, OrganisationController,
@@ -165,7 +175,7 @@ export class AppModule {
         DraftController, CommentsController, StudioController, TemplatesController, StyleGuidesController, VariantsController, MediaController,
         MediaDeliveryController, CampaignPlannerController, BestTimesController, InboxController, PendingApprovalsController,
         CollaborationController, PersonalController, ExternalAccessController, IntegrationsController, FederationController, ScimController, PublicApiController,
-        ExchangeController, PartnerPortalController],
+        ExchangeController, PartnerPortalController, RumController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -187,6 +197,15 @@ export class AppModule {
         ResidencyGuard,
         DbService,
         StaffDbService,
+        // Performance and scale (M22): the read replica (off unless DATABASE_READ_URL), the per-tenant dashboard cache
+        // (off unless DASHBOARD_CACHE_TTL_SECONDS) and real-user monitoring (off unless RUM_ENABLED).
+        { provide: READ_POOL, useValue: deps.readPool ?? null },
+        { provide: READ_SETTINGS, useValue: { maxLagSeconds: deps.config.READ_REPLICA_MAX_LAG_SECONDS, retryAfterMs: 30000, lagCheckMs: 5000 } },
+        ReadDbService,
+        { provide: TENANT_CACHE_SETTINGS, useValue: { ttlSeconds: deps.config.DASHBOARD_CACHE_TTL_SECONDS ?? 0, maxEntries: deps.config.DASHBOARD_CACHE_MAX_ENTRIES ?? 5000 } },
+        TenantCache,
+        { provide: RUM_SETTINGS, useValue: { enabled: deps.config.RUM_ENABLED === true, countryHeader: deps.config.RUM_COUNTRY_HEADER?.toLowerCase() ?? null,
+          countries: deps.config.RUM_COUNTRIES ?? [], maxPerSecond: deps.config.RUM_MAX_BEACONS_PER_SECOND ?? 200, allowedOrigins: deps.config.WEB_ALLOWED_ORIGINS ?? [] } },
         AiRunner,
         { provide: PUBLISHING_SETTINGS, useValue: { runOnRequest: deps.config.PUBLISHING_RUN_ON_REQUEST,
           mediaDelivery: deps.config.MEDIA_DELIVERY_BASE_URL && deps.config.MEDIA_DELIVERY_SIGNING_KEY
@@ -222,6 +241,7 @@ export class AppModule {
           // Case-event webhooks (M21) are queued only where the deployment switched them on.
           ...(deps.workerPool && deps.config.CASE_WEBHOOKS_ENABLED ? [new CaseWebhookSubscriber(deps.workerPool)] : []),
           ...(deps.workerPool ? [new WebhooksSubscriber(deps.workerPool)] : []),
+          ...(broker ? [brokerSubscriber(broker, () => true, metrics)] : []),
           ...(deps.eventSubscribers ?? []),
         ] },
         { provide: CASE_WEBHOOK_SETTINGS, useValue: { enabled: deps.config.CASE_WEBHOOKS_ENABLED, batch: deps.config.CASE_WEBHOOKS_BATCH } },

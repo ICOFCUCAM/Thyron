@@ -48,6 +48,20 @@ data:
   QUEUE_METRICS_INTERVAL_MS: "15000"
   # The API does not run AI tasks; the worker Deployment does (see worker-config).
   AI_PROVIDER: none
+  # Performance and scale (M22; docs/spec/23-operations.md, "Performance and scale switches").
+  # Dashboard aggregates are cached per tenant, workspace and role for this long (0 turns it off).
+  DASHBOARD_CACHE_TTL_SECONDS: "15"
+  # The read replica for dashboard reads is off: an overlay adds DATABASE_READ_URL to the
+  # core-api secret (ExternalSecret) to use one; the API falls back to the primary when it is
+  # unreachable or more than READ_REPLICA_MAX_LAG_SECONDS behind.
+  READ_REPLICA_MAX_LAG_SECONDS: "10"
+  # The outbox relay publishes to a message broker only when an overlay adds
+  # components/nats-jetstream and sets EVENT_BROKER=nats with NATS_URL (tls://).
+  EVENT_BROKER: none
+  # The page-speed beacon (RUM) is an owner decision per national environment: off. When on,
+  # RUM_COUNTRY_HEADER names the edge's country header and the web component's
+  # THYRON_RUM_ENABLED must be "true" too.
+  RUM_ENABLED: "false"
 ---
 apiVersion: v1
 kind: ConfigMap

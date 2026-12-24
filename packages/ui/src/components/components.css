@@ -336,6 +336,7 @@
 
 /* ---------------------------------------------------------------- spinner and skeleton */
 .thy-spinner-wrap { display: inline-flex; }
+.thy-route-loading { display: flex; justify-content: center; padding-block: var(--thy-space-8, 2rem); min-block-size: 40vh; }
 .thy-spinner {
   display: inline-block; inline-size: 1.25rem; block-size: 1.25rem; border-radius: 50%;
   border: 3px solid var(--thy-color-border-subtle); border-block-start-color: var(--thy-color-accent);

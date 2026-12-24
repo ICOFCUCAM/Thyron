@@ -30,7 +30,10 @@ when it can pull the Prometheus image). Exit status 0 when every check holds;
   M9  Alertmanager: routes and receivers consistent, grouping per deployment
       and national environment, every team label routed, no inline secrets,
       time intervals in UTC
+  M10 dashboards (dashboards/*.json, M22): valid JSON, a unique uid, UTC, and
+      every metric a panel's query reads is listed in METRICS.md
 """
+import json
 import os
 import re
 import sys
@@ -423,6 +426,39 @@ def check(root):
             for spec in (ti.get("time_intervals") or []):
                 if spec.get("location", "UTC") != "UTC":
                     res.err(f"M9 alertmanager.yaml: time interval {ti.get('name')} must use UTC")
+
+    # ---- dashboards (M22)
+    dash_dir = os.path.join(mon, "dashboards")
+    uids = set()
+    for fn in sorted(os.listdir(dash_dir)) if os.path.isdir(dash_dir) else []:
+        if not fn.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(dash_dir, fn), encoding="utf-8") as f:
+                dash = json.load(f)
+        except (OSError, ValueError) as e:
+            res.err(f"M10 dashboards/{fn}: not valid JSON ({e})")
+            continue
+        uid = dash.get("uid")
+        if not uid or uid in uids:
+            res.err(f"M10 dashboards/{fn}: missing or duplicate uid {uid!r}")
+        uids.add(uid)
+        if dash.get("timezone") != "utc":
+            res.err(f"M10 dashboards/{fn}: timezone must be utc")
+        def queries(node):
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if k == "expr" and isinstance(v, str):
+                        yield v
+                    else:
+                        yield from queries(v)
+            elif isinstance(node, list):
+                for v in node:
+                    yield from queries(v)
+        for q in queries(dash.get("panels", [])):
+            for name in metric_names(re.sub(r"\$__\w+", "5m", q)):
+                if base_metric(name, metrics) is None and name not in records:
+                    res.err(f"M10 dashboards/{fn}: metric {name} is not listed in METRICS.md")
 
     summary = {
         "groups": len(group_names), "alerts": len(alerts), "records": sum(len(v) for v in records.values()),

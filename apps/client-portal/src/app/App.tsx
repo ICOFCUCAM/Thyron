@@ -1,44 +1,10 @@
 import { AuthProvider, Button, ErrorBoundary, SignInButton, ToastProvider, useAuth, useI18n, Wordmark } from '@thyron/ui';
 import { isApiError } from '@thyron/web-core';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { AcceptInvitation } from '../screens/AcceptInvitation.js';
-import { AiControlsScreen } from '../screens/AiControls.js';
-import { AccountConnectCallback, AccountsScreen } from '../screens/Accounts.js';
-import { InvitationScreen } from '../screens/Invitation.js';
-import { AnalyticsScreen } from '../screens/Analytics.js';
-import { ComplianceScreen } from '../screens/Compliance.js';
-import { ContentCreateScreen } from '../screens/ContentCreate.js';
-import { ContentDetailScreen } from '../screens/ContentDetail.js';
-import { ContentListScreen } from '../screens/ContentList.js';
-import { DashboardScreen, WallboardScreen } from '../screens/Dashboard.js';
-import { IncidentDetailScreen, IncidentsScreen } from '../screens/Incidents.js';
-import { AlertsScreen } from '../screens/intelligence/Alerts.js';
-import { AuthorisationsScreen } from '../screens/intelligence/Authorisations.js';
-import { CaseDetailScreen, CasesScreen } from '../screens/intelligence/Cases.js';
-import { CollectionTasksScreen } from '../screens/intelligence/CollectionTasks.js';
-import { IntelligenceHomeScreen } from '../screens/intelligence/Home.js';
-import { ObservationsScreen } from '../screens/intelligence/Observations.js';
-import { OversightScreen } from '../screens/intelligence/Oversight.js';
-import { SourcesScreen } from '../screens/intelligence/Sources.js';
-import { IndicatorDetailScreen, ThreatBoardScreen } from '../screens/intelligence/Threats.js';
-import { FeaturesScreen } from '../screens/intelligence/Features.js';
-import { NarrativeDetailScreen, NarrativesScreen } from '../screens/intelligence/Narratives.js';
-import { OnCallScreen } from '../screens/intelligence/OnCall.js';
-import { WatchlistsScreen } from '../screens/intelligence/Watchlists.js';
-import { SearchScreen } from '../screens/Search.js';
 import { NotFoundScreen } from '../screens/NotFound.js';
-import { PublishingScreen } from '../screens/Publishing.js';
-import { ApprovalsScreen } from '../screens/Approvals.js';
-import { CampaignDetailScreen, CampaignsScreen } from '../screens/Campaigns.js';
-import { InboxScreen } from '../screens/Inbox.js';
-import { MediaLibraryScreen } from '../screens/MediaLibrary.js';
-import { TemplatesScreen } from '../screens/Templates.js';
-import { SettingsScreen } from '../screens/Settings.js';
-import { GuestCaseScreen, GuestCasesScreen } from '../screens/integrations/Guest.js';
-import { IntegrationsScreen } from '../screens/integrations/Integrations.js';
-import { PersonalAlertsScreen } from '../screens/integrations/Personal.js';
-import { SharedBriefingPage } from '../screens/integrations/SharedBriefing.js';
+import { AccountConnectCallback, AccountsScreen, AiControlsScreen, AlertsScreen, AnalyticsScreen, ApprovalsScreen, AuthorisationsScreen, CampaignDetailScreen, CampaignsScreen, CaseDetailScreen, CasesScreen, CollectionTasksScreen, ComplianceScreen, ContentCreateScreen, ContentDetailScreen, ContentListScreen, DashboardScreen, FeaturesScreen, GuestCaseScreen, GuestCasesScreen, InboxScreen, IncidentDetailScreen, IncidentsScreen, IndicatorDetailScreen, IntegrationsScreen, IntelligenceHomeScreen, InvitationScreen, MediaLibraryScreen, NarrativeDetailScreen, NarrativesScreen, ObservationsScreen, OnCallScreen, OversightScreen, PersonalAlertsScreen, PublishingScreen, SearchScreen, SettingsScreen, SharedBriefingPage, SourcesScreen, TemplatesScreen, ThreatBoardScreen, WallboardScreen, WatchlistsScreen, useScreenPrefetch, preloadCurrentScreen } from './screens.js';
 import { Loading, ProblemNotice } from './components.js';
 import { RuntimeContext, useRuntime, useStore } from './context.js';
 import { LocaleRoot } from './LocaleRoot.js';
@@ -103,6 +69,7 @@ function SessionFailed({ error, retry }: { error: unknown; retry: () => void }) 
 }
 
 function SignedInRoutes() {
+  useScreenPrefetch();
   return (
     <Routes>
       <Route path="/" element={<DashboardScreen />} />
@@ -163,6 +130,9 @@ function SignedInRoot() {
   const { state } = useAuth();
   const needsStepUp = useStore(stepUp);
   const workspaceId = useStore(workspace);
+  const signedIn = state.status === 'signed_in' || state.status === 'renewing';
+  // Signed in: the opening screen's code loads while the session does (M22).
+  useEffect(() => { if (signedIn) preloadCurrentScreen(); }, [signedIn]);
   if (needsStepUp) return <StepUpPage />;
   if (state.status === 'initial' || state.status === 'completing' || state.status === 'redirecting') return <Loading />;
   if (state.status !== 'signed_in' && state.status !== 'renewing') return <SignInPage />;

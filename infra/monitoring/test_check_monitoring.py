@@ -119,6 +119,10 @@ class CheckTest(unittest.TestCase):
         write(os.path.join(self.root, "docs", "runbooks", "nothing-links-here.md"), "# x\n")
         self.assertIn("no alert links to this runbook", self.errors())
 
+    def test_dashboard_names_unlisted_metric(self):
+        self.edit("infra/monitoring/dashboards/speed.json", "thyron_read_replica_lag_seconds", "thyron_invented_lag_seconds")
+        self.assertIn("M10 dashboards/speed.json: metric thyron_invented_lag_seconds is not listed in METRICS.md", self.errors())
+
     def test_unlisted_metric(self):
         self.edit("infra/monitoring/rules/integrity.yaml", "thyron_log_secret_pattern_matches_total", "thyron_invented_metric_total")
         self.assertIn("metric thyron_invented_metric_total is not listed in METRICS.md", self.errors())

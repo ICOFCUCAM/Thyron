@@ -25,6 +25,7 @@ COPY ${APP_DIST}/ /usr/share/nginx/html/
 # The runtime configuration belongs to the deployment, never to the build.
 RUN if [ -e /usr/share/nginx/html/config.json ]; then echo "the build output must not contain config.json" >&2; exit 1; fi \
  && test -f /usr/share/nginx/html/index.html \
+ && find /usr/share/nginx/html/assets -type f \( -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' \) -size +1k -exec gzip -9 -k -n {} \; \
  && chown -R root:root /usr/share/nginx/html /etc/thyron-web /usr/local/bin/thyron-web-start \
  && chmod -R a=rX /usr/share/nginx/html /etc/thyron-web \
  && chmod 0555 /usr/local/bin/thyron-web-start

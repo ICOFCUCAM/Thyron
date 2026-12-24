@@ -5,6 +5,7 @@ security headers and caching, with the nginx and envsubst on this machine.
 Run: python3 -I infra/web/test_web_server.py
 Skips when nginx or envsubst is not installed (CI installs them).
 """
+import gzip
 import json
 import os
 import shutil
@@ -43,6 +44,12 @@ class Site:
             f.write('<!doctype html><html lang="en"><title>t</title><script type="module" src="/assets/app-3f2a9c.js"></script></html>')
         with open(os.path.join(self.root, "assets", "app-3f2a9c.js"), "w") as f:
             f.write("export {};\n")
+        # A large chunk with the gzip copy the image makes at build time (Dockerfile).
+        big = ("export const x = " + json.dumps(["thyron"] * 2000) + ";\n").encode()
+        with open(os.path.join(self.root, "assets", "chunk-9b1c2d.js"), "wb") as f:
+            f.write(big)
+        with open(os.path.join(self.root, "assets", "chunk-9b1c2d.js.gz"), "wb") as f:
+            f.write(gzip.compress(big, mtime=0))
         if installable:  # what the applications' build adds for mobile access (packages/web-core/pwa)
             os.makedirs(os.path.join(self.root, "icons"))
             with open(os.path.join(self.root, "manifest.webmanifest"), "w") as f:
@@ -77,8 +84,8 @@ class Site:
                 time.sleep(0.1)
         raise RuntimeError("web server did not start: " + self.proc.stderr.read().decode())
 
-    def get(self, path, method="GET"):
-        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", method=method)
+    def get(self, path, method="GET", headers=None):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", method=method, headers=headers or {})
         try:
             with urllib.request.urlopen(req, timeout=2) as r:
                 return r.status, dict(r.headers), r.read()
@@ -136,8 +143,24 @@ class WebServer(unittest.TestCase):
         self.assertEqual((status, h["Cache-Control"]), (200, "no-cache"))
         status, h, _ = self.site.get("/assets/app-3f2a9c.js")
         self.assertEqual((status, h["Cache-Control"]), (200, "public, max-age=31536000, immutable"))
-        status, _, _ = self.site.get("/assets/missing-0000.js")
+        status, h, _ = self.site.get("/assets/missing-0000.js")
         self.assertEqual(status, 404, "a missing asset is not answered with the application shell")
+        self.assertEqual(h["Cache-Control"], "no-store", "a missing asset is never cached for a year")
+
+    def test_compressed_assets(self):
+        # M22: the build-time gzip copy is served to browsers that accept it, with Vary, and the plain file otherwise.
+        status, h, body = self.site.get("/assets/chunk-9b1c2d.js", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual((status, h.get("Content-Encoding")), (200, "gzip"))
+        self.assertEqual(h["Vary"], "Accept-Encoding")
+        self.assertEqual(h["Cache-Control"], "public, max-age=31536000, immutable")
+        self.assertTrue(gzip.decompress(body).startswith(b"export const x"))
+        status, h, body = self.site.get("/assets/chunk-9b1c2d.js")
+        self.assertEqual((status, h.get("Content-Encoding")), (200, None))
+        self.assertTrue(body.startswith(b"export const x"))
+        # An unchanged asset revalidated by its ETag keeps the year-long caching.
+        etag = self.site.get("/assets/chunk-9b1c2d.js")[1]["ETag"]
+        status, h, _ = self.site.get("/assets/chunk-9b1c2d.js", headers={"If-None-Match": etag})
+        self.assertEqual((status, h["Cache-Control"]), (304, "public, max-age=31536000, immutable"))
 
     def test_installable_application(self):
         # Mobile access: the manifest, the shell service worker and the icons, each with its type and caching.
@@ -226,6 +249,18 @@ class StartupRefusals(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
         finally:
             site.stop()
+
+    def test_page_speed_beacon_switch(self):
+        # M22: off unless THYRON_RUM_ENABLED=true; anything else is refused.
+        self.refused({"THYRON_RUM_ENABLED": "yes"}, "THYRON_RUM_ENABLED")
+        for value, expected in (("", None), ("false", None), ("true", True)):
+            site = Site({"THYRON_RUM_ENABLED": value} if value else None)
+            try:
+                self.assertEqual(site.run_check().returncode, 0)
+                with open(os.path.join(site.env["THYRON_RUNTIME_DIR"], "config.json")) as f:
+                    self.assertEqual(json.load(f).get("rum"), expected, value)
+            finally:
+                site.stop()
 
     def test_loopback_http_for_local_development(self):
         site = Site({"THYRON_API_BASE_URL": "http://127.0.0.1:8080/api/v1", "THYRON_OIDC_ISSUER": "http://127.0.0.1:9410"})

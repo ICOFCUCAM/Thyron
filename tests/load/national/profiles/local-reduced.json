@@ -1,0 +1,25 @@
+{
+  "$comment": "A synthetic national environment for the reduced local run of the national-scale load test (M22). XN is a user-assigned ISO 3166 code: it names no country. Not a projection of any real environment; never use it for launch readiness.",
+  "national_environment": "XN",
+  "description": "Synthetic environment for a local rehearsal on one development machine",
+  "projection_source": "synthetic (tests/load/README.md, the national-scale run)",
+  "projection_date": "2026-12-24",
+  "languages": ["en", "fr"],
+  "peak": {
+    "sign_ins_per_minute": 120,
+    "dashboard_views_per_minute": 600,
+    "searches_per_minute": 300,
+    "concurrent_live_streams": 50,
+    "co_edit_updates_per_minute": 240,
+    "publishing_requests_per_minute": 60
+  },
+  "data": {
+    "observations_per_day": 20000,
+    "retention_days": 30,
+    "accounts": 1000
+  },
+  "run": {
+    "ramp_minutes": 1,
+    "steady_minutes": 3
+  }
+}
