@@ -96,7 +96,7 @@ Notes:
 | M19 | Production providers (D-38) |
 | M20 | Brand and experience (D-40) |
 | M21 | Intelligence depth and integrations (D-43) |
-| M22 | Trust, scale and customer success (proposed, awaiting the owner's approval) |
+| M22 | Trust, scale and customer success (D-45) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -205,7 +205,7 @@ Every M21 feature stays inside THYRON's binding limits (spec 09, the website's "
 | Guest access and shared links | External access to a case or a briefing widens who sees customer data; the owner sets the limits (duration, approvals, watermarking) |
 | Public API and SDKs | A public API is a long-term contract; the owner decides its first scope and versioning policy |
 
-### 2.8 Milestone M22 (proposed, awaiting the owner's approval)
+### 2.8 Milestone M22 (approved by the owner, D-45)
 
 M20 and M21 made THYRON look premium and work in depth. M22 makes it ready for its first national launch: customers can see and prove how their data is protected, THYRON runs and is measured at national scale, and customers are brought on, trained and served from inside the product. It covers review items 201–245 of the premium upgrade review ([audit](../audit/2026-12-24/premium-upgrade.md)).
 
