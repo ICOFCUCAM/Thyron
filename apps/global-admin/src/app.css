@@ -104,3 +104,4 @@
 .ga-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--thy-space-3); }
 .ga-timeline > li { border-inline-start: 3px solid var(--thy-color-border-subtle); padding-inline-start: var(--thy-space-3); }
 .ga-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--thy-space-1) 0 0; }
+.ga-nowrap { white-space: nowrap; }

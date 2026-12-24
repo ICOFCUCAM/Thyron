@@ -57,7 +57,7 @@ SELECT test.ok((SELECT array_agg(authority) FROM commercial.required_authorities
 SELECT test.fails($$UPDATE global.approval_rules SET authority = 'commercial_management' WHERE code = 'exclusive_licence'$$, '42501',
   'the matrix changes only by migration');
 SELECT test.ok((SELECT count(DISTINCT document_type) FROM global.contract_document_requirements WHERE contract_type = 'programme') = 14
-  AND (SELECT count(*) FROM global.service_level_objectives) = 13, 'a programme contract needs all 14 §9.1 documents; the 13 SLOs are recorded');
+  AND (SELECT count(*) FROM global.service_level_objectives) = 14, 'a programme contract needs all 14 §9.1 documents; the 13 SLOs and the synthetic-journeys SLO (M22) are recorded');
 
 -- ---------------------------------------------------------------- approver capacities: granted by a super administrator
 SET LOCAL ROLE thyron_commercial_admin;

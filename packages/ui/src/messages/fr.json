@@ -396,5 +396,7 @@
   "ui.status.pending_customer": "En attente du client",
   "ui.status.identified": "Identifié",
   "ui.status.monitoring": "Sous surveillance",
-  "ui.status.placeholder": "Provisoire"
+  "ui.status.placeholder": "Provisoire",
+  "ui.status.confirmation_sent": "Confirmation envoyée",
+  "ui.status.unsubscribed": "Désabonné"
 }

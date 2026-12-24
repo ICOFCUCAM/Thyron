@@ -226,3 +226,29 @@ R = responsible, A = accountable, C = consulted, I = informed.
 | Customer exit and data export | C | R | I | C | C | C | A |
 | Legal authorisation review for intelligence modules | C | I | I | C | A/R | R | I |
 | Capacity review | C | A/R | C | I | I | I | I |
+
+---
+
+## 11. Reliability operations (M22)
+
+Added by M22 workstream D. Additive to sections 5–8; the owner decisions and switches are listed at the end.
+
+**Zero-downtime deployment.** Every Deployment declares a readiness probe, `minReadySeconds` and `progressDeadlineSeconds` and rolls with `maxUnavailable: 0` (policy check R1, R2 in `infra/tools/check_policies.py`). `infra/tools/rollout.sh` can run a canary phase: `infra/tools/canary.py` compares the canary's error ratio and latency with the stable pods against the SLO burn rate in Prometheus (`THYRON_CANARY_PROMETHEUS_URL`) and rolls back automatically when the burn exceeds the threshold; a script rather than a progressive-delivery controller keeps one less component in every deployment mode, including air-gapped ones. Destructive migrations (drops, renames, type changes) must carry `-- thyron:destructive <reason>` and follow expand/contract over two releases (`infra/tools/check_migrations.py`, in CI).
+
+**Active–active control plane.** `infra/regions/control-plane.yaml` lists the regions; only stateless components (API, web, worker readers) run active–active, with health-based routing; the database keeps one writer. A second region is configured but `enabled: false` until the owner decides. `infra/tools/regions.py failover` refuses a disabled target and documents the order: fence the writer, promote, re-point, verify.
+
+**Chaos tests.** `infra/tools/chaos.py` removes a pod, drains a node, cordons a zone or fails the database over, in staging only; production needs `--allow-production` and `THYRON_CHAOS_ALLOW_PRODUCTION=true` together, and the scheduled workflow always passes `--environment staging`. Results are recorded as reliability runs (metrics and staff console, Reliability). Alert THY-MON-67 fires when a failover test fails.
+
+**Restore tests.** A CronJob (suspended until enabled) restores the latest backup into a scratch database `thyron_restore_scheduled_<time>`, compares fingerprints, records the run and always drops the scratch database. THY-MON-11 also fires when no scheduled restore passed for 2 days. History in the staff console.
+
+**Synthetic journeys.** Playwright journeys (sign-in, dashboard, alert, incident, case, publish approval, website) run every 15 minutes from `.github/workflows/synthetic.yml` with a dedicated account whose credentials come from secrets. SLO `synthetic-journeys` (99.9 %, 30 days, NFR-AV-05); alert THY-MON-66.
+
+**Service levels.** Per edition, versioned. The values in the database are placeholders: they drive internal timers only and are never shown to customers. A super administrator proposes a level and a second approves it; only then do the client portal's monthly reports and ticket due times show it.
+
+**Status page.** `apps/status`, hosted apart from the product: automated component health from the synthetic journeys, incidents and maintenance published by staff in en, fr and ar, 90 days of history, e-mail subscriptions with double opt-in through the e-mail adapter. Nothing is published until hosting is configured (`STATUS_PAGE_ENABLED`, `STATUS_PAGE_URL`, `STATUS_PUBLISH_URL`).
+
+**Support tickets.** Customers open tickets from the client portal; staff work them in the staff console with priority (P1–P4 mapping SEV1–SEV4 of section 5), response and update timers from the edition's level, assignment, escalation and links to status-page incidents. Every change is an event and audited; internal notes are never shown to the customer.
+
+**Release notes.** `tools/release-notes/generate.py` builds notes from `changelog.d` fragments and commit subjects; French and Arabic are machine-assisted and marked awaiting review when the AI gateway is configured, otherwise "translation pending".
+
+**Owner switches (all off by default).** `STATUS_PAGE_ENABLED`, `STATUS_PAGE_URL`, `STATUS_PUBLISH_URL`/`STATUS_PUBLISH_TOKEN`, `STATUS_LINK_SECRET`; service-level values (two-person approval); region-b `enabled`; `THYRON_CHAOS_ALLOW_PRODUCTION`; the restore-test CronJob `suspend`; `THYRON_CANARY_PROMETHEUS_URL`, `THYRON_CANARY_ENVIRONMENT`; the synthetic workflow variables and secrets; `THYRON_RELEASE_NOTES_AI_URL`/`TOKEN`.

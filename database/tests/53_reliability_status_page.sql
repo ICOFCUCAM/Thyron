@@ -132,9 +132,10 @@ SELECT set_config('app.tenant_id', '', true);
 SELECT test.ok((SELECT count(*) FROM status.claim_emails(50) WHERE kind = 'status.incident_update') = 4,
   'the two updates go to the two confirmed subscribers of the cases component, not to the API''s nor to the unconfirmed one');
 SELECT test.ok((SELECT f -> 'incidents' -> 0 ->> 'reference' LIKE 'THY-%' AND jsonb_array_length(f -> 'incidents' -> 0 -> 'updates') = 2
-                   AND (SELECT c ->> 'status' FROM jsonb_array_elements(f -> 'components') c WHERE c ->> 'code' = 'cases') = 'unknown'
+                   AND (SELECT c ->> 'status' FROM jsonb_array_elements(f -> 'components') c WHERE c ->> 'code' = 'cases') = 'degraded'
+                   AND (SELECT c ->> 'automated_status' FROM jsonb_array_elements(f -> 'components') c WHERE c ->> 'code' = 'cases') = 'unknown'
                    AND f::text NOT LIKE '%@%' AND f::text NOT LIKE '%99999999%'
-                  FROM status.feed() f), 'the published incident is on the page with its updates, and the page names no person');
+                  FROM status.feed() f), 'the published incident is on the page with its updates, the open incident shows its component degraded, and the page names no person');
 SELECT test.ok(status.refresh_component_health() = 7, 'component health is refreshed from the journeys');
 SELECT test.ok((SELECT jsonb_object_agg(c ->> 'code', c ->> 'automated_status') FROM jsonb_array_elements(status.feed() -> 'components') c)
                  = '{"api": "operational", "cases": "outage", "alerts": "operational", "website": "operational", "incidents": "operational", "publishing": "operational", "web_application": "operational"}'::jsonb,

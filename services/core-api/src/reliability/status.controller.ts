@@ -176,9 +176,14 @@ export class PublicStatusController {
               @Inject(STATUS_SECRETS) private readonly secrets: StatusSecrets,
               @Optional() @Inject(WORKER_POOL) private readonly pool: Pool | null) {}
 
-  private async worker<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+  /** While the page is off every route answers 404 first, whatever the request holds (before its body is read). */
+  private requireEnabled(): void {
     if (!this.config.STATUS_PAGE_ENABLED || !this.pool || this.secrets.linkSecret === null) throw disabled();
-    const c = await this.pool.connect();
+  }
+
+  private async worker<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    this.requireEnabled();
+    const c = await this.pool!.connect();
     try {
       await c.query('BEGIN');
       await c.query('SET LOCAL ROLE thyron_worker');
@@ -202,6 +207,7 @@ export class PublicStatusController {
   @Post('subscriptions')
   @HttpCode(202)
   async subscribe(@Req() req: Request, @Body() body: unknown) {
+    this.requireEnabled();
     const b = parseBody(Subscribe, body);
     await this.worker(async (c) => {
       // The link goes to the person by e-mail only (the worker derives it again); it is never in this answer.
@@ -215,6 +221,7 @@ export class PublicStatusController {
   @Post('subscriptions/confirmation')
   @HttpCode(200)
   async confirm(@Req() req: Request, @Body() body: unknown) {
+    this.requireEnabled();
     const b = parseBody(TokenBody, body);
     const ok = await this.worker(async (c) => (await c.query<{ ok: boolean }>('SELECT status.confirm_subscription($1) AS ok', [tokenHash(b.token)])).rows[0]!.ok);
     if (!ok) throw new ApiProblem(404, 'status.link_invalid', 'This link is not valid or has expired');
@@ -224,6 +231,7 @@ export class PublicStatusController {
   @Post('subscriptions/cancellation')
   @HttpCode(200)
   async cancel(@Req() req: Request, @Body() body: unknown) {
+    this.requireEnabled();
     const b = parseBody(TokenBody, body);
     await this.worker(async (c) => c.query('SELECT status.unsubscribe($1)', [tokenHash(b.token)]));
     return envelope(req, { status: 'unsubscribed' });

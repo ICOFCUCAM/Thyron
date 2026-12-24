@@ -337,3 +337,6 @@ GRANT SELECT (id, tenant_id, period_start, edition, objective_status, published_
               api_availability, tickets_opened, tickets_responded, tickets_response_met, status_incidents, generated_at)
   ON commercial.service_level_reports TO thyron_app;
 GRANT SELECT ON commercial.service_level_reports TO thyron_worker, thyron_platform_admin;
+
+-- The synthetic-journey SLO of infra/monitoring/slos/slos.yaml (NFR-AV-05), which a contract commitment may link to.
+INSERT INTO global.service_level_objectives (code, objective, window_days) VALUES ('synthetic-journeys', 0.999, 30);

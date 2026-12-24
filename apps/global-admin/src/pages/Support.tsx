@@ -74,7 +74,7 @@ export function Support() {
         {loaded.error !== null && <LoadError error={loaded.error} onRetry={loaded.reload} />}
         <Table caption={t('ga.sup.tickets')} rows={loaded.data?.tickets ?? []} rowKey={(x) => x.id} loading={loaded.loading} empty={t('ga.sup.noTickets')}
           columns={[
-            { key: 'ref', header: t('ga.sup.reference'), rowHeader: true, cell: (x) => <Link href={`/support/${x.id}`}><Code>{x.reference}</Code></Link> },
+            { key: 'ref', header: t('ga.sup.reference'), rowHeader: true, cell: (x) => <Link href={`/support/${x.id}`}><span className="ga-nowrap"><Code>{x.reference}</Code></span></Link> },
             { key: 'subject', header: t('ga.sup.subject'), cell: (x) => <>{x.subject}{x.contains_personal_data && <> <Badge tone="warning">{t('ga.sup.personalData')}</Badge></>}</> },
             { key: 'customer', header: t('ga.ops.tenant'), cell: (x) => <Link href={`/tenants/${x.tenant_id}`}>{x.tenant_name}</Link> },
             { key: 'priority', header: t('ga.sup.priority'), cell: (x) => <PriorityTag priority={x.priority} /> },
@@ -180,7 +180,7 @@ export function SupportTicketPage() {
                 <li key={e.id}>
                   <span className="ga-muted">{fmt.dateTime(e.created_at, 'medium', 'short')} · {t(`ga.sup.actor.${e.actor_type}`)}</span>{' '}
                   <strong>{t(`ga.sup.event.${e.kind}`)}</strong>
-                  {e.kind !== 'message' && (e.from_value || e.to_value) && <> <Code>{`${e.from_value ?? '—'} → ${e.to_value ?? '—'}`}</Code></>}
+                  {e.kind !== 'message' && e.kind !== 'opened' && (e.from_value || e.to_value) && <> <ChangeValue kind={e.kind} value={e.from_value} who={who} /> → <ChangeValue kind={e.kind} value={e.to_value} who={who} /></>}
                   {e.body && <p className="ga-prewrap">{e.body}</p>}
                 </li>
               ))}
@@ -198,6 +198,17 @@ export function SupportTicketPage() {
       )}
     </div>
   );
+}
+
+/** A changed value in words: a status or priority label, a person's name, a reference. */
+function ChangeValue({ kind, value, who }: { kind: string; value?: string | null; who: (id?: string | null) => string }) {
+  const { t } = useI18n();
+  if (!value) return <>—</>;
+  if (kind === 'status') return <StatusTag status={value} />;
+  if (kind === 'priority') return <PriorityTag priority={value} />;
+  if (kind === 'assignment') return <>{who(value)}</>;
+  if (kind === 'escalation') return <>{t('ga.sup.level', { n: value })}</>;
+  return <Code>{value}</Code>;
 }
 
 function Answer({ ticket, onDone }: { ticket: SupportTicketStaff; onDone: () => void }) {

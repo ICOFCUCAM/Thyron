@@ -119,7 +119,7 @@ function Incidents() {
       {loaded.error !== null && <LoadError error={loaded.error} onRetry={loaded.reload} />}
       <Table caption={t('ga.stp.incidents')} rows={loaded.data ?? []} rowKey={(i) => i.id} loading={loaded.loading} empty={t('ga.stp.noIncidents')}
         columns={[
-          { key: 'ref', header: t('ga.sup.reference'), rowHeader: true, cell: (i) => <Link href={`/status-page/${i.id}`}><Code>{i.reference}</Code></Link> },
+          { key: 'ref', header: t('ga.sup.reference'), rowHeader: true, cell: (i) => <Link href={`/status-page/${i.id}`}><span className="ga-nowrap"><Code>{i.reference}</Code></span></Link> },
           { key: 'title', header: t('ga.stp.incidentTitle'), cell: (i) => localised(i.title, locale.language) },
           { key: 'impact', header: t('ga.stp.impact'), cell: (i) => t(`ga.stp.impactName.${i.impact}`) },
           { key: 'status', header: t('ga.field.status'), cell: (i) => <StatusTag status={i.status} /> },

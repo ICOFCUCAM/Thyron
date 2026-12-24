@@ -396,5 +396,7 @@
   "ui.status.pending_customer": "بانتظار العميل",
   "ui.status.identified": "حُدِّد السبب",
   "ui.status.monitoring": "قيد المراقبة",
-  "ui.status.placeholder": "مؤقت"
+  "ui.status.placeholder": "مؤقت",
+  "ui.status.confirmation_sent": "أُرسل التأكيد",
+  "ui.status.unsubscribed": "أُلغي الاشتراك"
 }

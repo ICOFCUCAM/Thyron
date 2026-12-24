@@ -396,5 +396,7 @@
   "ui.status.pending_customer": "Waiting for the customer",
   "ui.status.identified": "Identified",
   "ui.status.monitoring": "Monitoring",
-  "ui.status.placeholder": "Placeholder"
+  "ui.status.placeholder": "Placeholder",
+  "ui.status.confirmation_sent": "Confirmation sent",
+  "ui.status.unsubscribed": "Unsubscribed"
 }

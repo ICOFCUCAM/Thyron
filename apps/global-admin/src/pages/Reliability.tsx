@@ -53,7 +53,7 @@ function Checks() {
           { key: 'result', header: t('ga.rel.lastResult'), cell: (c) => <StatusTag status={c.last_result} /> },
           { key: 'at', header: t('ga.rel.lastRun'), cell: (c) => fmt.dateTime(c.last_finished_at, 'medium', 'short') },
           { key: 'success', header: t('ga.rel.lastSuccess'), cell: (c) => (c.last_success_at ? fmt.dateTime(c.last_success_at, 'medium', 'short') : '—') },
-          { key: 'rate', header: t('ga.rel.passRate'), cell: (c) => t('ga.rel.passOf', { rate: ratio(c.passed_30d, c.runs_30d, fmt), runs: fmt.number(c.runs_30d) }) },
+          { key: 'rate', header: t('ga.rel.passRate'), cell: (c) => t('ga.rel.passOf', { rate: ratio(c.passed_30d, c.runs_30d, fmt), runs: c.runs_30d }) },
         ]} />
     </Section>
   );
