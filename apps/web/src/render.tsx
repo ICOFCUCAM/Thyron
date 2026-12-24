@@ -7,11 +7,12 @@ import type { SiteSettings } from './config';
 import { Document, Head, type Assets, type PageContext } from './components/Layout';
 import { PageBody } from './components/Page';
 import { CATALOGUES, messagesFor } from './i18n';
-import { LOCALES, PAGE_IDS, PAGE_PATHS, type PageId } from './site';
+import { LOCALES, PAGE_IDS, PAGE_PATHS, REFERENCE_LOCALE, pageHref, type PageId } from './site';
+import { organization, pageStructuredData, website } from './structured-data';
 
 export type { Assets } from './components/Layout';
 export { readSettings, SettingsError } from './config';
-export { LOCALES, PAGE_IDS, PAGE_PATHS } from './site';
+export { LOCALES, PAGE_IDS, PAGE_PATHS, REFERENCE_LOCALE } from './site';
 
 export interface OutputFile { file: string; body: string }
 
@@ -36,46 +37,67 @@ export function renderPage(settings: SiteSettings, assets: Assets, localeCode: s
       lang={locale.code}
       dir={locale.dir}
       head={<Head ctx={ctx} title={title} description={m.meta.description} path={`/${locale.code}/${PAGE_PATHS[page]}`}
-        alternates={alternatesFor(page)} preload={locale.dir === 'rtl' ? 'arabic' : 'latin'} />}
+        alternates={alternatesFor(page)} preload={locale.dir === 'rtl' ? 'arabic' : 'latin'}
+        structuredData={pageStructuredData(settings, messages, locale.code, page)} />}
     >
       <PageBody ctx={ctx} page={page} />
     </Document>,
   );
 }
 
-/** A page in every language at once (the language chooser at / and the 404 page). */
-function multilingual(settings: SiteSettings, assets: Assets, kind: 'chooser' | 'notFound'): string {
+/** Pages suggested on the 404 page, in each language. */
+const NOT_FOUND_LINKS: readonly PageId[] = ['platform', 'capabilities', 'trust-centre', 'contact'];
+
+/**
+ * Pages in every language at once:
+ * - the root (/), a static fallback for hosts that do not run the site's own
+ *   server. That server answers / with a redirect to the home page in the
+ *   visitor's preferred language (nginx/nginx.conf). This page sends the
+ *   browser at once to the reference language's home page, with a link to each
+ *   language for browsers that do not follow the refresh; it is never indexed.
+ * - the 404 page, answered with status 404 for every unknown address.
+ */
+function multilingual(settings: SiteSettings, assets: Assets, kind: 'root' | 'notFound'): string {
   const ctx = { settings, assets };
   const blocks = LOCALES.map((l) => ({ l, c: CATALOGUES[l.code]!.common }));
-  const title = kind === 'chooser'
+  const reference = CATALOGUES[REFERENCE_LOCALE]!;
+  const title = kind === 'root'
     ? `THYRON — ${blocks[0]!.c.tagline}`
     : blocks.map(({ c }) => c.notFound.title).join(' · ');
-  const description = blocks.map(({ c }) => (kind === 'chooser' ? c.chooser.description : c.notFound.body)).join(' ');
+  const description = blocks.map(({ c }) => (kind === 'root' ? c.chooser.description : c.notFound.body)).join(' ');
   return html(
     <Document
       lang="mul"
       dir="ltr"
-      head={<Head ctx={ctx} title={title} description={description} path="/" preload="both" index={kind === 'chooser'}
-        alternates={kind === 'chooser' ? alternatesFor('home') : undefined} />}
+      head={<Head ctx={ctx} title={title} description={description} path="/" preload="both" index={false}
+        alternates={kind === 'root' ? alternatesFor('home') : undefined}
+        extra={kind === 'root' ? <meta httpEquiv="refresh" content={`0; url=/${REFERENCE_LOCALE}/`} /> : undefined}
+        structuredData={kind === 'root' ? [organization(settings, reference), website(settings, reference)] : undefined} />}
     >
-      <main id="main" className="chooser">
+      <main id="main" className={`chooser chooser-${kind}`}>
         <div className="container">
           <h1 className="chooser-mark" translate="no">THYRON</h1>
           <p className="chooser-tagline" lang="en">{blocks[0]!.c.tagline}</p>
           <ul className="chooser-list">
             {blocks.map(({ l, c }) => (
               <li key={l.code} lang={l.code} dir={l.dir} className="chooser-item">
-                {kind === 'chooser' ? (
+                {kind === 'root' ? (
                   <>
                     <h2 className="chooser-heading">{c.chooser.heading}</h2>
                     <p>{c.chooser.lead}</p>
-                    <p><a className="button button-primary" href={`/${l.code}/`} hrefLang={l.code}>{c.chooser.enter}</a></p>
+                    <p><a className="button button-gold" href={`/${l.code}/`} hrefLang={l.code}>{c.chooser.enter}</a></p>
                   </>
                 ) : (
                   <>
                     <h2 className="chooser-heading">{c.notFound.heading}</h2>
                     <p>{c.notFound.body}</p>
-                    <p><a className="button button-primary" href={`/${l.code}/`} hrefLang={l.code}>{c.notFound.homeLink}</a></p>
+                    <p><a className="button button-gold" href={`/${l.code}/`} hrefLang={l.code}>{c.notFound.homeLink}</a></p>
+                    <p className="chooser-suggest">{c.notFound.suggestions}</p>
+                    <ul className="chooser-links">
+                      {NOT_FOUND_LINKS.map((p) => (
+                        <li key={p}><a href={pageHref(l.code, p)} hrefLang={l.code}>{c.nav[p]}</a></li>
+                      ))}
+                    </ul>
                   </>
                 )}
               </li>
@@ -100,11 +122,12 @@ export function robotsTxt(settings: SiteSettings): string {
 export function sitemapXml(settings: SiteSettings): string | undefined {
   if (!settings.siteUrl) return undefined;
   const base = settings.siteUrl;
+  // The root (/) is not listed: it redirects. It remains every home page's x-default alternate.
   const entries = PAGE_IDS.flatMap((p) => LOCALES.map((l) => {
     const alts = alternatesFor(p).map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${base}${a.path}"/>`).join('\n');
     return `  <url>\n    <loc>${base}/${l.code}/${PAGE_PATHS[p]}</loc>\n${alts}\n  </url>`;
   }));
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n  <url>\n    <loc>${base}/</loc>\n  </url>\n${entries.join('\n')}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join('\n')}\n</urlset>\n`;
 }
 
 /** RFC 9116. Published only when a security contact is configured; expires one year after the build. */
@@ -119,7 +142,7 @@ export function securityTxt(settings: SiteSettings): string | undefined {
 
 export function renderSite(settings: SiteSettings, assets: Assets): OutputFile[] {
   const files: OutputFile[] = [
-    { file: 'index.html', body: multilingual(settings, assets, 'chooser') },
+    { file: 'index.html', body: multilingual(settings, assets, 'root') },
     { file: '404.html', body: multilingual(settings, assets, 'notFound') },
     { file: 'robots.txt', body: robotsTxt(settings) },
   ];

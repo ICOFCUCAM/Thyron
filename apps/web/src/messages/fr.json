@@ -26,13 +26,28 @@
       "privacy": "Politique de confidentialité",
       "terms": "Conditions d’utilisation",
       "accessibility": "Déclaration d’accessibilité",
-      "cookies": "Politique relative aux cookies"
+      "cookies": "Politique relative aux cookies",
+      "trust-centre": "Centre de confiance",
+      "sectors": "Secteurs",
+      "sector-government": "Secteur public",
+      "sector-regulators": "Régulateurs",
+      "sector-enterprise": "Entreprises et infrastructures critiques",
+      "sector-agencies": "Agences agréées",
+      "use-cases": "Cas d’usage",
+      "use-case-disinformation": "Réponse à la désinformation",
+      "use-case-crisis-communications": "Communication de crise",
+      "use-case-staff-threats": "Menaces contre le personnel",
+      "use-case-public-safety": "Information de sécurité publique",
+      "use-case-evidence": "Preuves pour les procédures",
+      "glossary": "Glossaire"
     },
     "footerGroups": {
       "platform": "Plateforme",
       "trust": "Confiance",
       "company": "Entreprise",
-      "legal": "Mentions légales"
+      "legal": "Mentions légales",
+      "sectors": "Secteurs",
+      "useCases": "Cas d’usage"
     },
     "status": {
       "in_development": "En développement",
@@ -48,7 +63,8 @@
       "title": "Page introuvable",
       "heading": "Page introuvable",
       "body": "La page demandée n’existe pas ou a été déplacée.",
-      "homeLink": "Aller à la page d’accueil en français"
+      "homeLink": "Aller à la page d’accueil en français",
+      "suggestions": "Ou partez de l’une de ces pages :"
     },
     "chooser": {
       "title": "Choisissez votre langue",
@@ -56,7 +72,10 @@
       "heading": "Infrastructure de renseignement institutionnel",
       "lead": "Une plateforme propriétaire pour les gouvernements, les entreprises et les agences agréées.",
       "enter": "Continuer en français"
-    }
+    },
+    "statusLabel": "Statut",
+    "cta": "Demander une démonstration",
+    "relatedHeading": "Pages associées"
   },
   "pages": {
     "home": {
@@ -67,11 +86,12 @@
       "hero": {
         "eyebrow": "Infrastructure de renseignement institutionnel",
         "heading": "Intelligence Before Impact",
-        "lead": "THYRON est une plateforme propriétaire destinée aux gouvernements, aux entreprises et aux agences agréées. Elle réunit dans un environnement encadré le renseignement licite en sources ouvertes, la détection des menaces numériques, la gestion des incidents, la préservation des preuves et les communications institutionnelles.",
+        "lead": "Une plateforme propriétaire et encadrée pour les gouvernements, les entreprises et les agences agréées : renseignement licite en sources ouvertes, détection des menaces numériques, gestion des incidents, préservation des preuves et communications institutionnelles, dans un seul environnement.",
         "actions": [
           {
-            "page": "procurement",
-            "label": "Comment travailler avec THYRON"
+            "page": "contact",
+            "hash": "demonstration",
+            "label": "Demander une démonstration"
           },
           {
             "page": "platform",
@@ -80,6 +100,37 @@
         ]
       },
       "sections": [
+        {
+          "id": "decision",
+          "heading": "Comment une décision est prise",
+          "layout": "flow",
+          "kicker": "Du signal à une réponse dont on rend compte",
+          "paragraphs": [
+            "Chaque étape est enregistrée, et chaque décision importante reste humaine. L’IA peut suggérer et rédiger ; elle ne peut ni escalader, ni valider, ni publier."
+          ],
+          "cards": [
+            {
+              "title": "Signal",
+              "body": "Les observations proviennent de sources publiques enregistrées et de flux sous licence, chacune avec sa source, sa cote de fiabilité et sa date de conservation."
+            },
+            {
+              "title": "Alerte",
+              "body": "Des règles et l’analyse lèvent une alerte avec un niveau de gravité. Un analyste en prend acte, l’écarte comme fausse alerte ou l’escalade."
+            },
+            {
+              "title": "Incident ou dossier",
+              "body": "L’escalade déclare un incident doté d’un responsable, ou ouvre un dossier dont le contenu n’est accessible qu’à ceux qui doivent le connaître."
+            },
+            {
+              "title": "Communication validée",
+              "body": "Une déclaration est validée par une autre personne que son auteur, sur le texte exact, après vérification de ses sources. Ce n’est qu’ensuite qu’elle est publiée."
+            },
+            {
+              "title": "Audit",
+              "body": "Chaque étape est inscrite dans un journal d’audit infalsifiable, chaîné par hachage, que le client peut vérifier."
+            }
+          ]
+        },
         {
           "id": "purpose",
           "heading": "Ce que THYRON permet à une institution",
@@ -99,6 +150,53 @@
             {
               "title": "Rendre compte",
               "body": "Conserver une trace infalsifiable de qui a fait quoi, à partir de quelle source, sous quelle autorisation et avec quelle validation."
+            }
+          ]
+        },
+        {
+          "id": "modules",
+          "heading": "Modules spécialisés",
+          "paragraphs": [
+            "Les capacités sont concédées sous licence comme modules d’une édition, et la plateforme fait respecter les droits de chaque client."
+          ],
+          "capabilities": [
+            {
+              "id": "public-source-intelligence",
+              "body": "Veille licite de l’information publique : sujets, récits et risques émergents, avec une provenance documentée."
+            },
+            {
+              "id": "digital-threat-detection",
+              "body": "Désinformation, usurpation d’identité, domaines d’hameçonnage et menaces contre le personnel, remontés en alertes à trier."
+            },
+            {
+              "id": "digital-crime-intelligence-support",
+              "body": "Appui aux enquêtes autorisées sur la criminalité en ligne, toujours sous une autorisation légale vérifiée."
+            },
+            {
+              "id": "media-and-information-monitoring",
+              "body": "Couverture de l’institution et de ses politiques par sujet, média, région et tonalité."
+            },
+            {
+              "id": "digital-evidence-management",
+              "body": "Preuves enregistrées avec leur empreinte et une chaîne de conservation vérifiable."
+            },
+            {
+              "id": "incident-management",
+              "body": "Incidents déclarés avec un responsable, une gravité et un journal d’actions en ajout seul."
+            },
+            {
+              "id": "communications-operations",
+              "body": "Rédaction, validation et publication sur les comptes vérifiés de l’organisation."
+            },
+            {
+              "id": "governance-and-audit",
+              "body": "Audit infalsifiable, revue des autorisations, gels juridiques et accès en lecture seule pour les auditeurs."
+            }
+          ],
+          "links": [
+            {
+              "page": "capabilities",
+              "label": "Toutes les capacités"
             }
           ]
         },
@@ -143,6 +241,24 @@
             {
               "page": "deployment",
               "label": "Modèles de déploiement"
+            }
+          ],
+          "cards": [
+            {
+              "title": "Exploité par THYRON",
+              "body": "THYRON ou son prestataire d’infrastructure sous contrat exploite la plateforme."
+            },
+            {
+              "title": "Exploité par le client",
+              "body": "Le client exploite THYRON dans son propre cloud ou centre de données approuvé."
+            },
+            {
+              "title": "Hybride",
+              "body": "Les environnements sensibles désignés restent sous le contrôle du client ; les composants approuvés fonctionnent dans un environnement géré."
+            },
+            {
+              "title": "Souverain",
+              "body": "Conçu pour chaque programme national ou contrôlé par le client : données, exploitation, droit et technique."
             }
           ]
         },
@@ -192,11 +308,83 @@
             },
             {
               "page": "contact",
-              "label": "Contacter THYRON"
+              "hash": "pilot",
+              "label": "Demander un pilote"
             }
           ]
         }
-      ]
+      ],
+      "visual": {
+        "caption": "Illustration de l’espace de travail THYRON, dessinée sur des données d’exemple. Elle ne montre aucun client, aucune personne ni aucun événement réels.",
+        "workspace": "Ministère d’exemple",
+        "workspaceKind": "Espace communication",
+        "title": "Vue d’ensemble",
+        "subtitle": "Espace communication · 30 derniers jours",
+        "search": "Rechercher alertes, dossiers, contenus…",
+        "nav": [
+          "Vue d’ensemble",
+          "Veille",
+          "Incidents",
+          "Dossiers",
+          "Preuves",
+          "Communications",
+          "Conformité"
+        ],
+        "kpis": [
+          {
+            "label": "Alertes ouvertes",
+            "value": "14",
+            "note": "+3 aujourd’hui"
+          },
+          {
+            "label": "Incidents actifs",
+            "value": "2",
+            "note": "1 de gravité 2"
+          },
+          {
+            "label": "Dossiers en revue",
+            "value": "9",
+            "note": "4 à traiter cette semaine"
+          },
+          {
+            "label": "Publications prévues",
+            "value": "6",
+            "note": "Prochaine dans 2 h"
+          }
+        ],
+        "chartTitle": "Volume des récits",
+        "chartNote": "Observations par jour sur les sources publiques suivies",
+        "series": [
+          "Eau potable",
+          "Transports",
+          "Services de santé"
+        ],
+        "annotation": "Déclaration publiée",
+        "timelineTitle": "Chronologie de l’incident",
+        "timelineRef": "INC-0042 · récit sur l’eau potable",
+        "events": [
+          {
+            "title": "Alerte levée",
+            "note": "Groupe de récits en hausse",
+            "time": "09:12"
+          },
+          {
+            "title": "Incident ouvert",
+            "note": "Gravité 2 · responsable désigné",
+            "time": "09:40"
+          },
+          {
+            "title": "Déclaration validée",
+            "note": "Seconde personne · version 3",
+            "time": "10:05"
+          },
+          {
+            "title": "Publiée",
+            "note": "Comptes officiels",
+            "time": "10:20"
+          }
+        ]
+      }
     },
     "platform": {
       "meta": {
@@ -209,6 +397,75 @@
         "lead": "THYRON est un socle logiciel unique, commun à toutes les éditions, à tous les pays et à tous les déploiements. Les différences entre clients et entre pays relèvent de la configuration, versionnée et examinée, et non de produits distincts."
       },
       "sections": [
+        {
+          "id": "architecture",
+          "heading": "Plan de contrôle, plans de données et installations souveraines",
+          "status": "in_development",
+          "layout": "diagram",
+          "paragraphs": [
+            "Le plan de contrôle mondial ne contient aucun contenu client. Les données des clients résident dans des plans de données qui restent dans leur région enregistrée, ou dans une installation que le client exploite lui-même. L’infrastructure correspondante est construite et n’a pas encore été mise en production."
+          ],
+          "diagram": {
+            "hint": "Ouvrez chaque partie du schéma pour voir ce qu’elle contient et comment elle est reliée.",
+            "nodes": [
+              {
+                "id": "control",
+                "kicker": "Exploité par THYRON",
+                "title": "Plan de contrôle mondial",
+                "body": "Catalogue de produits, registre des modules, licences, versions logicielles, registre des déploiements et règles globales. Il ne contient aucun contenu client, et le personnel qui l’exploite n’a accès ni aux contenus ni aux identifiants des clients.",
+                "items": [
+                  "Catalogue, licences et versions logicielles",
+                  "Où chaque déploiement stocke, traite, sauvegarde et consulte les données",
+                  "Aucun contenu client"
+                ]
+              },
+              {
+                "id": "national",
+                "kicker": "Un par environnement national",
+                "title": "Plan de données national",
+                "body": "Traitements, base de données et stockage des clients dans la région d’origine de l’environnement national. Il ne sert que les clients dont les données y sont rattachées ; une requête pour tout autre client est refusée avant toute lecture de ses données.",
+                "items": [
+                  "Exploité par THYRON sur une infrastructure mutualisée ou dédiée",
+                  "Reprise uniquement dans les lieux autorisés par son enregistrement",
+                  "Données de chaque client isolées par la base de données elle-même"
+                ]
+              },
+              {
+                "id": "hybrid",
+                "kicker": "Dans l’environnement du client",
+                "title": "Plan de données hybride",
+                "body": "Le client conserve ses traitements sensibles, sa base de données, son stockage et ses clés dans son propre environnement privé, relié au plan de contrôle par une liaison privée ouverte depuis son côté.",
+                "items": [
+                  "Seules les métadonnées et les mises à jour transitent par la liaison",
+                  "Sécurité et audit locaux avec des clés détenues par le client",
+                  "Contrôle de licence en ligne avec un délai de grâce hors ligne"
+                ]
+              },
+              {
+                "id": "sovereign",
+                "kicker": "Exploitée par le client",
+                "title": "Installation souveraine",
+                "body": "L’ensemble de la pile THYRON dans le centre de données ou le cloud souverain du client. Les versions et la licence arrivent sous forme de fichiers signés, hors ligne ou par transfert contrôlé, de sorte qu’elle fonctionne sans contacter THYRON.",
+                "items": [
+                  "Modèles d’IA auto-hébergés ou approuvés dans le pays",
+                  "Clés dans le service de gestion des clés ou le module matériel de sécurité du client",
+                  "Assistance du fournisseur uniquement par un accès que le client accorde pour une durée limitée"
+                ]
+              }
+            ],
+            "flows": {
+              "national": "Métadonnées et mises à jour",
+              "hybrid": "Liaison privée, ouverte depuis le côté du client",
+              "sovereign": "Versions signées et fichier de licence, hors ligne ou par transfert contrôlé"
+            }
+          },
+          "links": [
+            {
+              "page": "deployment",
+              "label": "Modèles de déploiement"
+            }
+          ]
+        },
         {
           "id": "planes",
           "heading": "Cinq plans",
@@ -512,6 +769,110 @@
               ]
             }
           ]
+        },
+        {
+          "id": "compare",
+          "heading": "Les éditions comparées",
+          "paragraphs": [
+            "Modules et capacité par édition. Aucun prix ici : le contrat fixe les modules, la capacité et le déploiement de chaque client."
+          ],
+          "table": {
+            "caption": "Éditions comparées : à qui elles s’adressent, déploiement, capacité et modules",
+            "head": [
+              "Critère",
+              "Institutional",
+              "Enterprise",
+              "Agency",
+              "National",
+              "Sovereign"
+            ],
+            "rows": [
+              [
+                "Conçue pour",
+                "Institutions publiques et régulateurs",
+                "Grandes entreprises",
+                "Agences agréées",
+                "Gouvernements",
+                "Gouvernements et clients institutionnels sensibles"
+              ],
+              [
+                "Structure",
+                "Une institution avec sa propre hiérarchie",
+                "Une entreprise avec sa propre hiérarchie",
+                "Un espace de travail distinct pour chaque client",
+                "Plusieurs entités publiques, chacune nommée dans le contrat",
+                "Un déploiement isolé conçu pour chaque programme"
+              ],
+              [
+                "Déploiement type",
+                "Exploité par THYRON, mutualisé",
+                "Exploité par THYRON, mutualisé ou dédié",
+                "Exploité par THYRON, dédié",
+                "Exploité par THYRON en dédié, hybride ou exploité par le client",
+                "Exploité par le client, souverain"
+              ],
+              [
+                "Utilisateurs et comptes connectés",
+                "Fixés par la licence",
+                "Fixés par la licence",
+                "Fixés par la licence",
+                "Fixés par la licence",
+                "Fixés par la licence"
+              ],
+              [
+                "Capacité d’API, limites de données et de traitement",
+                "Fixées par la licence",
+                "Fixées par la licence",
+                "Fixées par la licence",
+                "Fixées par la licence",
+                "Fixées par la licence"
+              ]
+            ],
+            "moduleHeading": "Modules spécialisés"
+          },
+          "capabilities": [
+            {
+              "id": "public-source-intelligence",
+              "body": "Sous licence"
+            },
+            {
+              "id": "digital-threat-detection",
+              "body": "Sous licence"
+            },
+            {
+              "id": "digital-crime-intelligence-support",
+              "body": "Clients vérifiés uniquement"
+            },
+            {
+              "id": "media-and-information-monitoring",
+              "body": "Sous licence"
+            },
+            {
+              "id": "digital-evidence-management",
+              "body": "Sous licence"
+            },
+            {
+              "id": "incident-management",
+              "body": "Sous licence"
+            },
+            {
+              "id": "communications-operations",
+              "body": "Sous licence"
+            },
+            {
+              "id": "analytics",
+              "body": "Sous licence"
+            },
+            {
+              "id": "governance-and-audit",
+              "body": "Sous licence"
+            },
+            {
+              "id": "integration-services",
+              "body": "Sous licence"
+            }
+          ],
+          "note": "Les déploiements types sont indicatifs, non limitatifs. L’appui au renseignement sur la criminalité numérique n’est proposé qu’aux clients vérifiés dont la nature et le contrat le permettent, et toujours sous autorisation légale."
         },
         {
           "id": "entitlements",
@@ -1265,6 +1626,50 @@
           }
         },
         {
+          "id": "demonstration",
+          "heading": "Demander une démonstration",
+          "paragraphs": [
+            "Une démonstration présente THYRON sur des données d’exemple synthétiques, jamais sur des données réelles de clients. Pour en demander une, contactez THYRON comme indiqué ci-dessus en précisant « Démonstration »."
+          ],
+          "lists": [
+            {
+              "heading": "Merci d’indiquer",
+              "items": [
+                "Votre organisation et votre fonction",
+                "Votre secteur et les juridictions dans lesquelles vous opérez",
+                "Les capacités que vous souhaitez voir",
+                "Vos dates préférées et la langue de la démonstration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pilot",
+          "heading": "Demander un pilote",
+          "paragraphs": [
+            "Un pilote comporte des cas d’usage définis, un accès limité aux données, une durée fixe et des critères d’acceptation mesurables, et n’engage à aucun contrat plus large. Pour en proposer un, contactez THYRON en précisant « Pilote »."
+          ],
+          "lists": [
+            {
+              "heading": "Une demande de pilote précise",
+              "items": [
+                "Les cas d’usage et les capacités concernées",
+                "Les juridictions et vos exigences de résidence des données",
+                "La durée envisagée et les participants",
+                "La manière de mesurer le succès, et toute référence d’achat public"
+              ]
+            }
+          ],
+          "note": "Il n’existe pas encore de formulaire en ligne : ce site n’envoie rien à aucun serveur.",
+          "links": [
+            {
+              "page": "procurement",
+              "hash": "pilots",
+              "label": "Fonctionnement des pilotes"
+            }
+          ]
+        },
+        {
           "id": "include",
           "heading": "Ce qu’il faut indiquer",
           "lists": [
@@ -1476,6 +1881,871 @@
           "heading": "Modifications",
           "paragraphs": [
             "Si cela devait changer, cette politique serait mise à jour et, lorsque la loi l’exige, votre consentement serait demandé avant le dépôt de tout cookie."
+          ]
+        }
+      ]
+    },
+    "trust-centre": {
+      "meta": {
+        "title": "Centre de confiance",
+        "description": "Les engagements de THYRON en matière de sécurité, d’usage licite et de données, le signalement des vulnérabilités, l’assurance et ce qui reste à venir, en un seul lieu."
+      },
+      "hero": {
+        "eyebrow": "Centre de confiance",
+        "heading": "Une confiance vérifiable",
+        "lead": "Les engagements de THYRON en matière de sécurité, d’usage licite et de données, réunis en un seul lieu. Chaque page indique ce qui est appliqué aujourd’hui et ce qui est encore en développement."
+      },
+      "sections": [
+        {
+          "id": "pages",
+          "heading": "Engagements et politiques",
+          "layout": "hub",
+          "links": [
+            {
+              "page": "trust",
+              "label": "Confiance et sécurité"
+            },
+            {
+              "page": "responsible-use",
+              "label": "Usage responsable"
+            },
+            {
+              "page": "governance",
+              "label": "Données et gouvernance"
+            },
+            {
+              "page": "deployment",
+              "label": "Déploiement"
+            },
+            {
+              "page": "accessibility",
+              "label": "Déclaration d’accessibilité"
+            },
+            {
+              "page": "privacy",
+              "label": "Politique de confidentialité"
+            }
+          ]
+        },
+        {
+          "id": "disclosure",
+          "heading": "Signaler une vulnérabilité",
+          "paragraphs": [
+            "La manière de signaler une vulnérabilité présumée, et l’adresse de publication du fichier security.txt, sont précisées sur la page confiance et sécurité."
+          ],
+          "links": [
+            {
+              "page": "trust",
+              "hash": "disclosure",
+              "label": "Comment signaler une vulnérabilité"
+            }
+          ]
+        },
+        {
+          "id": "certifications",
+          "heading": "Certifications et tests indépendants",
+          "paragraphs": [
+            "THYRON ne détient aucune certification à ce jour et aucun test externe n’a encore été réalisé. Les certifications et les synthèses de tests ne seront indiquées ici qu’une fois obtenues ou réalisées."
+          ],
+          "links": [
+            {
+              "page": "trust",
+              "hash": "assurance",
+              "label": "Assurance indépendante"
+            }
+          ]
+        },
+        {
+          "id": "status",
+          "heading": "État du service",
+          "status": "planned",
+          "paragraphs": [
+            "Une page publique d’état du service sera publiée lorsque le premier environnement client sera en production. Aucun environnement client n’est en production aujourd’hui."
+          ]
+        },
+        {
+          "id": "documents",
+          "heading": "Documents pour les achats publics",
+          "paragraphs": [
+            "Les documents contractuels qui fixent la sécurité, le traitement des données et les niveaux de service sont présentés sur la page achats publics."
+          ],
+          "links": [
+            {
+              "page": "procurement",
+              "hash": "documents",
+              "label": "Documents contractuels"
+            }
+          ]
+        }
+      ]
+    },
+    "sectors": {
+      "meta": {
+        "title": "Secteurs",
+        "description": "Comment THYRON sert les gouvernements, les régulateurs, les entreprises et infrastructures critiques et les agences agréées, avec les capacités et garanties applicables à chacun."
+      },
+      "hero": {
+        "eyebrow": "Secteurs",
+        "heading": "Une plateforme, configurée pour chaque type d’institution",
+        "lead": "Chaque secteur reçoit la même plateforme, configurée avec les modules, les permissions et les exigences de gouvernance que permettent son contrat et son environnement national."
+      },
+      "sections": [
+        {
+          "id": "sectors",
+          "heading": "Secteurs",
+          "layout": "hub",
+          "links": [
+            {
+              "page": "sector-government",
+              "label": "Secteur public"
+            },
+            {
+              "page": "sector-regulators",
+              "label": "Régulateurs"
+            },
+            {
+              "page": "sector-enterprise",
+              "label": "Entreprises et infrastructures critiques"
+            },
+            {
+              "page": "sector-agencies",
+              "label": "Agences agréées"
+            }
+          ]
+        },
+        {
+          "id": "categories",
+          "heading": "Configuré par catégorie de client",
+          "paragraphs": [
+            "Chaque catégorie de client a sa propre configuration, ses modules disponibles, son modèle de permissions et ses exigences de gouvernance. Certains modules ne sont proposés qu’aux clients vérifiés, et certains types de clients ne peuvent pas du tout prendre de licence pour les modules de renseignement."
+          ],
+          "links": [
+            {
+              "page": "responsible-use",
+              "hash": "customers",
+              "label": "Qui peut utiliser quelles capacités"
+            }
+          ]
+        }
+      ]
+    },
+    "sector-government": {
+      "meta": {
+        "title": "Secteur public",
+        "description": "Comment les gouvernements nationaux, les ministères et les autorités publiques utilisent THYRON : information publique, coordination des incidents et communications officielles encadrées."
+      },
+      "hero": {
+        "eyebrow": "Secteurs",
+        "heading": "Pour les gouvernements et les autorités publiques",
+        "lead": "Les gouvernements nationaux, les ministères et les autorités publiques utilisent THYRON pour comprendre l’environnement de l’information publique, coordonner leur réponse aux incidents et communiquer officiellement, dans le cadre de contrats nationaux et institutionnels."
+      },
+      "sections": [
+        {
+          "id": "capabilities",
+          "heading": "Ce que THYRON apporte au secteur public",
+          "capabilities": [
+            {
+              "id": "public-source-intelligence",
+              "body": "Suivre les sujets, les récits et les préoccupations du public liés à la mission d’un ministère, à partir de sources publiques enregistrées."
+            },
+            {
+              "id": "media-and-information-monitoring",
+              "body": "Suivre la couverture des politiques et des annonces, avec des alertes en cas d’erreur factuelle."
+            },
+            {
+              "id": "incident-management",
+              "body": "Coordonner la réponse aux événements d’information de sécurité publique, aux compromissions de comptes et aux publications non autorisées."
+            },
+            {
+              "id": "communications-operations",
+              "body": "Valider et publier les déclarations officielles sur les comptes vérifiés du gouvernement."
+            }
+          ]
+        },
+        {
+          "id": "safeguards",
+          "heading": "Garanties applicables",
+          "lists": [
+            {
+              "heading": "Appliquées par la plateforme",
+              "items": [
+                "Aucun profilage d’électeurs ou de membres du public à des fins de persuasion",
+                "Chaque déclaration officielle est validée par une autre personne que son auteur",
+                "Un environnement national ne peut être activé sans profil de protection des données approuvé",
+                "Les tâches visant des personnes exigent une autorisation légale active et vérifiée"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "edition",
+          "heading": "Éditions et déploiement",
+          "paragraphs": [
+            "Les gouvernements utilisent en général THYRON National ou THYRON Sovereign. Une licence nationale ne couvre plusieurs entités publiques que si chacune est nommée dans le contrat."
+          ],
+          "links": [
+            {
+              "page": "editions",
+              "label": "Éditions"
+            },
+            {
+              "page": "deployment",
+              "label": "Déploiement"
+            }
+          ]
+        }
+      ]
+    },
+    "sector-regulators": {
+      "meta": {
+        "title": "Régulateurs",
+        "description": "Comment les régulateurs et les institutions publiques utilisent THYRON : veille dans leur champ de compétence, enquêtes autorisées, preuves défendables et audit indépendant."
+      },
+      "hero": {
+        "eyebrow": "Secteurs",
+        "heading": "Pour les régulateurs et les institutions publiques",
+        "lead": "Les régulateurs et les institutions publiques utilisent THYRON pour suivre leur champ de compétence, conserver des preuves qui résistent à la contestation et rendre compte de chaque décision."
+      },
+      "sections": [
+        {
+          "id": "capabilities",
+          "heading": "Ce que THYRON apporte aux régulateurs",
+          "capabilities": [
+            {
+              "id": "public-source-intelligence",
+              "body": "Suivre l’information publique dans le champ de compétence du régulateur."
+            },
+            {
+              "id": "digital-crime-intelligence-support",
+              "body": "Appuyer les enquêtes autorisées sur la criminalité en ligne menées par des autorités de régulation dont la nature et le contrat le permettent."
+            },
+            {
+              "id": "digital-evidence-management",
+              "body": "Enregistrer les preuves avec leur empreinte et tenir une chaîne de conservation vérifiable."
+            },
+            {
+              "id": "governance-and-audit",
+              "body": "Donner aux auditeurs un accès en lecture seule, et revoir les autorisations, les finalités et les gels juridiques."
+            }
+          ]
+        },
+        {
+          "id": "safeguards",
+          "heading": "Garanties applicables",
+          "lists": [
+            {
+              "heading": "Appliquées par la plateforme",
+              "items": [
+                "Un agent enregistre une autorisation légale ; un autre agent la vérifie",
+                "Les constatations ne sont diffusées qu’après revue par une seconde personne",
+                "Le contenu des dossiers n’est accessible qu’à ceux qui doivent le connaître : l’appartenance à l’espace de travail ne suffit pas",
+                "L’IA ne désigne jamais une personne comme suspecte, et la reconnaissance faciale n’est pas proposée"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "edition",
+          "heading": "Éditions et déploiement",
+          "paragraphs": [
+            "Les institutions publiques et les régulateurs utilisent en général THYRON Institutional."
+          ],
+          "links": [
+            {
+              "page": "editions",
+              "label": "Éditions"
+            },
+            {
+              "page": "responsible-use",
+              "label": "Usage responsable"
+            }
+          ]
+        }
+      ]
+    },
+    "sector-enterprise": {
+      "meta": {
+        "title": "Entreprises et infrastructures critiques",
+        "description": "Comment les banques, les opérateurs de télécommunications, les opérateurs d’infrastructures critiques et les organisations multinationales utilisent THYRON pour la veille, la détection des menaces et la gestion des incidents."
+      },
+      "hero": {
+        "eyebrow": "Secteurs",
+        "heading": "Pour les entreprises et les infrastructures critiques",
+        "lead": "Les banques, les opérateurs de télécommunications, les opérateurs d’infrastructures critiques, les groupes multinationaux et les organisations internationales utilisent THYRON pour la veille, la détection des menaces et la gestion des incidents."
+      },
+      "sections": [
+        {
+          "id": "capabilities",
+          "heading": "Ce que THYRON apporte aux entreprises",
+          "capabilities": [
+            {
+              "id": "digital-threat-detection",
+              "body": "Détecter l’usurpation de l’identité de l’entreprise ou de ses dirigeants, les domaines d’hameçonnage et les menaces contre le personnel ou les sites."
+            },
+            {
+              "id": "media-and-information-monitoring",
+              "body": "Suivre la couverture de l’entreprise par sujet, média, région et tonalité."
+            },
+            {
+              "id": "incident-management",
+              "body": "Conduire les incidents avec un responsable, une gravité et un journal d’actions en ajout seul."
+            },
+            {
+              "id": "integration-services",
+              "body": "Relier THYRON aux systèmes existants par l’API documentée."
+            }
+          ]
+        },
+        {
+          "id": "safeguards",
+          "heading": "Garanties applicables",
+          "lists": [
+            {
+              "heading": "Appliquées par la plateforme",
+              "items": [
+                "L’IA n’engage jamais d’action sur une plateforme : aucun signalement, blocage ni réponse par un agent",
+                "La veille porte sur des sujets, pas sur des personnes",
+                "Les données de chaque client sont isolées de celles de tous les autres par la base de données elle-même"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "edition",
+          "heading": "Éditions et déploiement",
+          "paragraphs": [
+            "Les entreprises utilisent en général THYRON Enterprise, exploité par THYRON sur une infrastructure mutualisée ou dédiée dans la région enregistrée."
+          ],
+          "links": [
+            {
+              "page": "editions",
+              "label": "Éditions"
+            },
+            {
+              "page": "deployment",
+              "label": "Déploiement"
+            }
+          ]
+        }
+      ]
+    },
+    "sector-agencies": {
+      "meta": {
+        "title": "Agences agréées",
+        "description": "Comment les agences agréées de renseignement, de recherche, de gestion des risques et de communication utilisent THYRON Agency pour servir plusieurs clients, chacun dans son propre espace."
+      },
+      "hero": {
+        "eyebrow": "Secteurs",
+        "heading": "Pour les agences agréées",
+        "lead": "Les prestataires agréés de renseignement, de recherche, de gestion des risques et de communication utilisent THYRON pour servir plusieurs clients depuis une seule plateforme, avec un espace de travail distinct pour chaque client."
+      },
+      "sections": [
+        {
+          "id": "capabilities",
+          "heading": "Ce que THYRON apporte aux agences",
+          "capabilities": [
+            {
+              "id": "communications-operations",
+              "body": "Conduire la rédaction, la validation et la publication de chaque client dans son propre espace de travail."
+            },
+            {
+              "id": "public-source-intelligence",
+              "body": "Suivre l’information publique pour chaque client, dans son espace de travail et pour sa finalité."
+            },
+            {
+              "id": "media-and-information-monitoring",
+              "body": "Produire des synthèses de presse et des rapports de couverture pour chaque client."
+            },
+            {
+              "id": "analytics",
+              "body": "Des rapports agrégés pour chaque client, jamais sur des membres du public pris individuellement."
+            }
+          ]
+        },
+        {
+          "id": "safeguards",
+          "heading": "Garanties applicables",
+          "lists": [
+            {
+              "heading": "Appliquées par la plateforme",
+              "items": [
+                "Les données de chaque client sont conservées dans un espace de travail distinct",
+                "Le contrat d’agence fixe les espaces clients, le nombre de clients, les permissions des utilisateurs, la séparation des données, les droits de reporting et les limites de sous-licence",
+                "Aucune gestion de faux profils et aucune automatisation de l’engagement"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "edition",
+          "heading": "Éditions et déploiement",
+          "paragraphs": [
+            "Les agences utilisent THYRON Agency, en général exploité par THYRON sur une infrastructure dédiée. Les agences peuvent aussi demander à devenir partenaires certifiés."
+          ],
+          "links": [
+            {
+              "page": "editions",
+              "label": "Éditions"
+            },
+            {
+              "page": "partners",
+              "label": "Partenaires"
+            }
+          ]
+        }
+      ]
+    },
+    "use-cases": {
+      "meta": {
+        "title": "Cas d’usage",
+        "description": "Comment THYRON appuie la réponse à la désinformation, la communication de crise, la protection du personnel menacé, l’information de sécurité publique et les preuves pour les procédures."
+      },
+      "hero": {
+        "eyebrow": "Cas d’usage",
+        "heading": "Du signal à une réponse dont on rend compte",
+        "lead": "Cinq situations pour lesquelles THYRON est conçu. Chaque page cite les modules concernés et indique leur état actuel."
+      },
+      "sections": [
+        {
+          "id": "use-cases",
+          "heading": "Cas d’usage",
+          "layout": "hub",
+          "links": [
+            {
+              "page": "use-case-disinformation",
+              "label": "Réponse à la désinformation"
+            },
+            {
+              "page": "use-case-crisis-communications",
+              "label": "Communication de crise"
+            },
+            {
+              "page": "use-case-staff-threats",
+              "label": "Menaces contre le personnel"
+            },
+            {
+              "page": "use-case-public-safety",
+              "label": "Information de sécurité publique"
+            },
+            {
+              "page": "use-case-evidence",
+              "label": "Preuves pour les procédures"
+            }
+          ]
+        },
+        {
+          "id": "path",
+          "heading": "Un seul parcours encadré",
+          "paragraphs": [
+            "Chaque cas d’usage suit le même parcours : un signal, une alerte, un incident ou un dossier, une communication validée et une trace d’audit."
+          ],
+          "links": [
+            {
+              "page": "home",
+              "hash": "decision",
+              "label": "Comment une décision est prise"
+            }
+          ]
+        }
+      ]
+    },
+    "use-case-disinformation": {
+      "meta": {
+        "title": "Réponse à la désinformation",
+        "description": "Comment THYRON aide une institution à repérer tôt un récit faux, à décider d’une réponse et à rétablir les faits par ses propres canaux officiels."
+      },
+      "hero": {
+        "eyebrow": "Cas d’usage",
+        "heading": "Réponse à la désinformation",
+        "lead": "Lorsqu’un récit faux sur une institution ou ses services se propage, THYRON l’aide à le repérer tôt, à décider d’une réponse et à rétablir les faits par ses propres canaux officiels."
+      },
+      "sections": [
+        {
+          "id": "situation",
+          "heading": "La situation",
+          "paragraphs": [
+            "La désinformation visant une institution, ses services ou le public qu’elle sert peut causer des dommages en quelques heures ; un faux avis d’urgence en est un exemple. La réponse doit être rapide, factuelle et assumée."
+          ]
+        },
+        {
+          "id": "capabilities",
+          "heading": "Comment THYRON l’appuie",
+          "capabilities": [
+            {
+              "id": "public-source-intelligence",
+              "body": "Regroupe les observations issues de sources publiques enregistrées en sujets et en récits."
+            },
+            {
+              "id": "digital-threat-detection",
+              "body": "Lève une alerte lorsqu’un récit franchit le seuil configuré par l’institution."
+            },
+            {
+              "id": "incident-management",
+              "body": "Déclare un incident avec une gravité et un responsable, et enregistre chaque action."
+            },
+            {
+              "id": "communications-operations",
+              "body": "Ne publie un rectificatif qu’après validation du texte exact par une seconde personne."
+            }
+          ]
+        },
+        {
+          "id": "limits",
+          "heading": "Ce que THYRON ne fera pas",
+          "lists": [
+            {
+              "heading": "Exclu quel que soit le contrat",
+              "items": [
+                "Aucune contre-campagne clandestine, aucun faux profil ni engagement artificiel",
+                "Aucun signalement, blocage ni réponse automatisés par un agent d’IA",
+                "L’IA rédige ; les personnes décident s’il faut répondre et comment"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "use-case-crisis-communications": {
+      "meta": {
+        "title": "Communication de crise",
+        "description": "Comment THYRON garde les déclarations de crise cohérentes, validées et tracées, et suspend aussitôt la publication lorsqu’un compte est compromis."
+      },
+      "hero": {
+        "eyebrow": "Cas d’usage",
+        "heading": "Communication de crise",
+        "lead": "En situation de crise, THYRON garde les déclarations cohérentes, validées et tracées, et peut suspendre aussitôt la publication si un compte est compromis."
+      },
+      "sections": [
+        {
+          "id": "situation",
+          "heading": "La situation",
+          "paragraphs": [
+            "Pendant un incident, une institution doit dire ce qu’il faut, par le bon compte, rapidement, et pouvoir montrer ensuite qui a validé quoi. Une compromission de compte ou une publication non autorisée est en soi un incident."
+          ]
+        },
+        {
+          "id": "capabilities",
+          "heading": "Comment THYRON l’appuie",
+          "capabilities": [
+            {
+              "id": "incident-management",
+              "body": "Coordonne la réponse avec des rôles définis et un journal en ajout seul ; les incidents les plus graves ne peuvent être clos sans date de revue post-incident."
+            },
+            {
+              "id": "communications-operations",
+              "body": "Validation par une autre personne que l’auteur, sur le texte exact, après vérification des sources."
+            },
+            {
+              "id": "media-and-information-monitoring",
+              "body": "Montre l’évolution de la couverture après une déclaration."
+            }
+          ]
+        },
+        {
+          "id": "limits",
+          "heading": "Contrôles",
+          "lists": [
+            {
+              "heading": "Intégrés à la publication",
+              "items": [
+                "Un coupe-circuit suspend la publication pour l’organisation ou pour les comptes concernés",
+                "Les rectificatifs et retraits sont enregistrés, et l’historique des versions ne peut être réécrit",
+                "Seuls les comptes vérifiés appartenant à l’organisation peuvent publier"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "use-case-staff-threats": {
+      "meta": {
+        "title": "Menaces contre le personnel",
+        "description": "Comment THYRON aide les équipes de sécurité et de communication à détecter les menaces visant le personnel, les responsables et les sites, et à coordonner la réponse."
+      },
+      "hero": {
+        "eyebrow": "Cas d’usage",
+        "heading": "Menaces contre le personnel",
+        "lead": "THYRON aide les équipes de sécurité et de communication à détecter les menaces visant le personnel, les responsables et les sites, et à coordonner la réponse."
+      },
+      "sections": [
+        {
+          "id": "situation",
+          "heading": "La situation",
+          "paragraphs": [
+            "Les menaces de violence contre le personnel ou les sites, l’usurpation de l’identité de responsables et les domaines d’hameçonnage imitant l’institution mettent en danger les personnes et les services. Une menace de violence contre le personnel est traitée au niveau de gravité le plus élevé."
+          ]
+        },
+        {
+          "id": "capabilities",
+          "heading": "Comment THYRON l’appuie",
+          "capabilities": [
+            {
+              "id": "digital-threat-detection",
+              "body": "Tient des indicateurs comme les comptes usurpateurs et les domaines d’hameçonnage, et lève des alertes à trier."
+            },
+            {
+              "id": "incident-management",
+              "body": "Déclare un incident, désigne un responsable et enregistre les mesures de protection du personnel."
+            },
+            {
+              "id": "digital-evidence-management",
+              "body": "Préserve les éléments qui pourraient être nécessaires plus tard, avec une chaîne de conservation vérifiable."
+            }
+          ]
+        },
+        {
+          "id": "limits",
+          "heading": "Garanties",
+          "lists": [
+            {
+              "heading": "Appliquées par la plateforme",
+              "items": [
+                "Les indicateurs concernant une personne, par exemple l’auteur de menaces, ne sont conservés que dans un dossier couvert par une autorisation légale",
+                "Les observations répétées mettent à jour un seul indicateur au lieu de constituer un profil",
+                "L’IA n’engage jamais d’action sur une plateforme"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "use-case-public-safety": {
+      "meta": {
+        "title": "Information de sécurité publique",
+        "description": "Comment THYRON aide une institution à voir ce que le public entend sur la sécurité et à publier une information exacte et validée."
+      },
+      "hero": {
+        "eyebrow": "Cas d’usage",
+        "heading": "Information de sécurité publique",
+        "lead": "Lorsque la sécurité publique est en jeu, THYRON aide une institution à voir ce que le public entend et à publier une information exacte et validée."
+      },
+      "sections": [
+        {
+          "id": "situation",
+          "heading": "La situation",
+          "paragraphs": [
+            "Une information fausse ou confuse sur la sécurité publique peut se propager plus vite que la parole officielle. Une institution doit la repérer, coordonner sa réponse et publier une information exacte par ses canaux officiels."
+          ]
+        },
+        {
+          "id": "capabilities",
+          "heading": "Comment THYRON l’appuie",
+          "capabilities": [
+            {
+              "id": "public-source-intelligence",
+              "body": "Suit les préoccupations du public et les récits sur les services de l’institution."
+            },
+            {
+              "id": "media-and-information-monitoring",
+              "body": "Signale les pics soudains de couverture et les erreurs factuelles concernant l’institution."
+            },
+            {
+              "id": "incident-management",
+              "body": "Coordonne les événements d’information de sécurité publique avec un responsable et une gravité."
+            },
+            {
+              "id": "communications-operations",
+              "body": "Publie une information validée sur les comptes vérifiés de l’institution."
+            }
+          ]
+        },
+        {
+          "id": "limits",
+          "heading": "Garanties",
+          "lists": [
+            {
+              "heading": "Appliquées par la plateforme",
+              "items": [
+                "Une veille des sujets et des récits, pas des membres du public pris individuellement",
+                "Les tableaux de bord présentent par défaut des données agrégées",
+                "Chaque observation porte une date de conservation"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "use-case-evidence": {
+      "meta": {
+        "title": "Preuves pour les procédures",
+        "description": "Comment THYRON préserve les preuves numériques pour les autorités habilitées, sous le contrôle du client, avec une chaîne de conservation vérifiable."
+      },
+      "hero": {
+        "eyebrow": "Cas d’usage",
+        "heading": "Preuves pour les procédures",
+        "lead": "Pour les autorités habilitées, THYRON préserve les preuves numériques sous le contrôle du client, afin qu’elles résistent à la contestation."
+      },
+      "sections": [
+        {
+          "id": "situation",
+          "heading": "La situation",
+          "paragraphs": [
+            "Des éléments trouvés en ligne peuvent être nécessaires devant un tribunal ou dans une procédure réglementaire. Il faut montrer qu’ils n’ont pas changé depuis leur acquisition et rendre compte de chaque manipulation."
+          ]
+        },
+        {
+          "id": "capabilities",
+          "heading": "Comment THYRON l’appuie",
+          "capabilities": [
+            {
+              "id": "digital-crime-intelligence-support",
+              "body": "Appuie les enquêtes licites sous une autorisation légale enregistrée et vérifiée."
+            },
+            {
+              "id": "digital-evidence-management",
+              "body": "Enregistre chaque élément avec son empreinte SHA-256 ; chaque manipulation est ajoutée à un journal de conservation chaîné par hachage."
+            },
+            {
+              "id": "governance-and-audit",
+              "body": "Les gels juridiques empêchent la destruction tant que la procédure a besoin des éléments."
+            }
+          ],
+          "note": "Un dossier de communication signé pour le ministère public est spécifié et n’est pas encore construit."
+        },
+        {
+          "id": "limits",
+          "heading": "Garanties",
+          "lists": [
+            {
+              "heading": "Appliquées par la plateforme",
+              "items": [
+                "Une manipulation dont l’empreinte observée diffère de l’empreinte enregistrée est refusée",
+                "Les originaux ne sont jamais envoyés à un fournisseur d’IA, et un résultat d’IA n’est jamais une preuve en soi",
+                "Les constatations ne sont diffusées qu’après revue par une seconde personne"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "glossary": {
+      "meta": {
+        "title": "Glossaire",
+        "description": "Des définitions simples des termes employés par THYRON pour sa plateforme, son déploiement, sa gouvernance et son travail de renseignement."
+      },
+      "hero": {
+        "eyebrow": "Glossaire",
+        "heading": "Glossaire",
+        "lead": "Des définitions simples des termes employés sur ce site."
+      },
+      "sections": [
+        {
+          "id": "terms",
+          "heading": "Termes",
+          "layout": "glossary",
+          "terms": [
+            {
+              "term": "Échelle de l’Amirauté",
+              "definition": "Une cote de A (fiable) à F (impossible à évaluer) pour la fiabilité d’une source de renseignement."
+            },
+            {
+              "term": "Droit d’accès à un dossier",
+              "definition": "Une autorisation explicite et limitée dans le temps permettant à une personne de consulter un dossier de renseignement."
+            },
+            {
+              "term": "Chaîne de conservation",
+              "definition": "La trace ininterrompue, chaînée par hachage, de qui a manipulé un élément de preuve, quand et pourquoi."
+            },
+            {
+              "term": "Paquet de configuration",
+              "definition": "Un ensemble versionné de paramètres propres à un pays, appliqué à un environnement national. C’est une configuration, pas une approbation juridique."
+            },
+            {
+              "term": "Constatation importante",
+              "definition": "Une constatation de renseignement qui pourrait affecter une personne ou une décision. Elle n’est diffusée qu’après revue par une seconde personne."
+            },
+            {
+              "term": "Déploiement exploité par le client",
+              "definition": "Le client exploite THYRON dans son propre cloud ou centre de données approuvé."
+            },
+            {
+              "term": "Plan de données",
+              "definition": "La partie d’un déploiement qui contient et traite les données des clients, dans sa région d’origine enregistrée."
+            },
+            {
+              "term": "Enregistrement de déploiement",
+              "definition": "La trace de l’endroit où un déploiement stocke, traite, sauvegarde et consulte les données des clients."
+            },
+            {
+              "term": "Édition",
+              "definition": "L’une des cinq offres commerciales de THYRON : Institutional, Enterprise, Agency, National et Sovereign."
+            },
+            {
+              "term": "Droit d’usage",
+              "definition": "Un droit d’utiliser un module, une capacité ou une fonction, issu d’une licence et appliqué par la plateforme."
+            },
+            {
+              "term": "Plan de contrôle mondial",
+              "definition": "La couche exploitée par THYRON pour la configuration des produits, le catalogue, les versions logicielles et les règles globales. Elle ne contient aucun contenu client."
+            },
+            {
+              "term": "Chaîne de hachage",
+              "definition": "Des enregistrements qui portent chacun l’empreinte du précédent, de sorte que toute modification, insertion ou suppression est détectable."
+            },
+            {
+              "term": "Déploiement hybride",
+              "definition": "Le client contrôle les environnements sensibles désignés, tandis que des composants THYRON approuvés fonctionnent dans un environnement géré ou mutualisé."
+            },
+            {
+              "term": "Profil de juridiction",
+              "definition": "Un ensemble versionné de règles juridiques et réglementaires pour une juridiction, revu avant le déploiement."
+            },
+            {
+              "term": "Coupe-circuit",
+              "definition": "Un interrupteur qui arrête immédiatement une activité : pour la publication, il arrête toute nouvelle publication d’une organisation ou d’un compte ; pour l’IA, il arrête les travaux d’IA."
+            },
+            {
+              "term": "Autorisation légale",
+              "definition": "Le fondement juridique enregistré, tel qu’un mandat, une loi ou une mission, qui permet une activité de renseignement précise pour une finalité et une durée fixées."
+            },
+            {
+              "term": "Environnement national",
+              "definition": "Une configuration à l’échelle d’un pays : règles, langues, plateformes, résidence des données et droits d’usage."
+            },
+            {
+              "term": "Unité organisationnelle",
+              "definition": "Un élément de la hiérarchie propre au client, par exemple un ministère, une direction, une région ou un bureau."
+            },
+            {
+              "term": "Licence perpétuelle",
+              "definition": "Un droit durable d’utiliser une version ou un périmètre logiciel défini. Elle n’expire jamais automatiquement."
+            },
+            {
+              "term": "Renseignement en sources ouvertes",
+              "definition": "La veille et l’analyse licites de l’information accessible au public."
+            },
+            {
+              "term": "Sécurité au niveau des lignes",
+              "definition": "Une règle de base de données qui rend les données de chaque client invisibles pour tous les autres."
+            },
+            {
+              "term": "Déploiement souverain",
+              "definition": "Un déploiement national ou contrôlé par le client, isolé et conçu séparément pour chaque programme."
+            },
+            {
+              "term": "Licence par abonnement",
+              "definition": "Un droit d’usage limité dans le temps, pour 12, 36 ou 60 mois."
+            },
+            {
+              "term": "Locataire",
+              "definition": "Le périmètre isolé d’un client pour ses données, ses permissions et sa facturation."
+            },
+            {
+              "term": "Règle des deux personnes",
+              "definition": "La personne qui crée quelque chose, par exemple une version, une autorisation ou une constatation, ne peut pas aussi la valider ou la vérifier."
+            },
+            {
+              "term": "Déploiement exploité par THYRON",
+              "definition": "THYRON ou son prestataire d’infrastructure sous contrat exploite la plateforme."
+            },
+            {
+              "term": "Espace de travail",
+              "definition": "L’environnement de travail indépendant d’une organisation ou d’une équipe."
+            },
+            {
+              "term": "Stockage non réinscriptible",
+              "definition": "Un stockage d’objets qu’on écrit une seule fois et qu’on lit autant que nécessaire, utilisé pour les preuves."
+            }
           ]
         }
       ]
