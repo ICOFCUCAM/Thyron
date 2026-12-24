@@ -2,7 +2,9 @@
  * Every pair of theme tokens that components use together, foreground on
  * background, with the WCAG 2.2 AA minimum it must meet: 4.5:1 for text,
  * 3:1 for user-interface components and focus indicators (1.4.3, 1.4.11).
- * A replacement theme must pass the same list (test/contrast.test.ts).
+ * The THYRON theme (src/themes/thyron.css) passes this list in light, dark
+ * and high contrast (test/contrast.test.ts), and the list covers every
+ * pairing that docs/brand/palette.json records.
  */
 export interface ContrastPair {
   fg: string;
@@ -27,10 +29,17 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     ui('--thy-color-focus', s, 'focus indicator'),
     ui('--thy-color-accent', s, 'primary button against the page'),
     ui('--thy-color-danger', s, 'danger button against the page'),
+    ui('--thy-color-brand', s, 'brand gold line: the active item, the logo arc (never text)'),
+    text('--thy-color-success', s, 'success text'),
+    text('--thy-color-warning', s, 'warning text'),
   ]),
+  text('--thy-color-text', '--thy-color-accent-subtle', 'text on a hovered surface'),
+  text('--thy-color-link', '--thy-color-accent-subtle', 'ghost button text, hovered'),
   text('--thy-color-on-accent', '--thy-color-accent', 'primary button text'),
   text('--thy-color-on-accent', '--thy-color-accent-hover', 'primary button text, hovered'),
   text('--thy-color-on-danger', '--thy-color-danger', 'danger button text'),
   text('--thy-color-on-danger', '--thy-color-danger-hover', 'danger button text, hovered'),
   ...['neutral', 'info', 'success', 'warning', 'danger'].map((t) => text(`--thy-tone-${t}-fg`, `--thy-tone-${t}-bg`, `${t} badge and toast`)),
+  ...['--thy-chart-1', '--thy-chart-2', '--thy-chart-3', '--thy-chart-4', '--thy-chart-5', '--thy-chart-6', '--thy-chart-7', '--thy-chart-8']
+    .map((c) => ui(c, '--thy-color-bg', 'chart marks on the page')),
 ];

@@ -102,7 +102,7 @@ This is the M20 application shell, using the identity on example data. Building 
 
 ## 8. After approval
 
-1. Generate the design-token package from `palette.json`, with light, dark and high-contrast themes, and replace `packages/ui/src/themes/provisional.css`.
-2. Serve the Plex fonts from the apps and the website, subset per script.
-3. Put the favicon and app icons in every application and the website.
-4. Then build the application shell, dashboards and website of M20 on the tokens.
+- [x] 1. Generate the design-token package from `palette.json`, with light, dark and high-contrast themes, and replace `packages/ui/src/themes/provisional.css`. Done in M20: `packages/ui/scripts/theme.mjs` writes `packages/ui/src/themes/thyron.css` from the palette (a test fails if they differ), with the chart colours as `--thy-chart-1..8`, a comfortable and a compact density, and the contrast test over every pairing above.
+- [x] 2. Serve the Plex fonts from the apps and the website, subset per script. Done in M20: `@fontsource` packages, woff2 files per script with `unicode-range`, bundled by each build (`packages/ui/src/fonts.css`, `apps/web/scripts/build.mjs`); no font service.
+- [x] 3. Put the favicon and app icons in every application and the website. Done in M20: `packages/ui/brand/icons` (favicon, app icon, PNG at 192, 512, maskable 512 and Apple 180, drawn from `logo/`), the website's `public/favicon.svg` and social card; the logo as components (`LogoMark`, `LogoWordmark`, `LogoLockup`) and the Lucide icons behind `Icon`, with the module icons of §5 in `MODULE_ICONS`.
+- [ ] 4. Then build the application shell, dashboards and website of M20 on the tokens.

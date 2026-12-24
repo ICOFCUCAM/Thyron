@@ -9,7 +9,9 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   plugins: [react()],
+  // The THYRON logo comes from the design system's source (@thyron/ui/logo): no build of the package needed.
+  resolve: { conditions: ['source'] },
   build: { emptyOutDir: true, minify: false, target: 'node22' },
-  ssr: { noExternal: true },
+  ssr: { noExternal: true, resolve: { conditions: ['source'], externalConditions: ['source'] } },
   test: { environment: 'node', include: ['test/**/*.test.{ts,tsx}'] },
 });

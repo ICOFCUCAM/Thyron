@@ -125,7 +125,7 @@ class SiteServer(unittest.TestCase):
     def test_every_kind_of_response_carries_every_security_header(self):
         css = find("site.")
         paths = {
-            "/": 200, "/en/": 200, "/ar/legal/privacy/": 200, css: 200, find("inter-latin."): 200,
+            "/": 200, "/en/": 200, "/ar/legal/privacy/": 200, css: 200, find("plex-sans-latin-400."): 200,
             "/robots.txt": 200, "/sitemap.xml": 200, "/favicon.svg": 200, "/healthz": 200,
             "/fr/platform": 301, "/nope": 404, "/en/nope/": 404, "/.git/config": 404, "/assets/missing.css": 404,
         }
@@ -146,7 +146,7 @@ class SiteServer(unittest.TestCase):
 
     def test_caching(self):
         self.assertEqual(fetch(self.base + find("site."))[1]["cache-control"], "public, max-age=31536000, immutable")
-        self.assertEqual(fetch(self.base + find("noto-sans-arabic."))[1]["cache-control"], "public, max-age=31536000, immutable")
+        self.assertEqual(fetch(self.base + find("plex-sans-arabic-400."))[1]["cache-control"], "public, max-age=31536000, immutable")
         self.assertEqual(fetch(self.base + "/en/")[1]["cache-control"], "no-cache")
         self.assertEqual(fetch(self.base + "/nope")[1]["cache-control"], "no-cache")
         self.assertEqual(fetch(self.base + "/robots.txt")[1]["cache-control"], "public, max-age=3600")
@@ -161,7 +161,7 @@ class SiteServer(unittest.TestCase):
             self.assertTrue(h["content-type"].startswith("application/xml"))
             self.assertIn(b"<urlset", body)
         self.assertTrue(fetch(self.base + find("site."))[1]["content-type"].startswith("text/css"))
-        self.assertEqual(fetch(self.base + find("inter-latin."))[1]["content-type"], "font/woff2")
+        self.assertEqual(fetch(self.base + find("plex-sans-latin-400."))[1]["content-type"], "font/woff2")
         self.assertTrue(fetch(self.base + "/en/")[1]["content-type"].startswith("text/html; charset=utf-8"))
         for path in ("/privacy", "/terms", "/robots.txt.bak", "/en/platform/x"):
             code, _, body = fetch(self.base + path)

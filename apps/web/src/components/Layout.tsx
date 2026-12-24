@@ -1,3 +1,4 @@
+import { LogoLockup } from '@thyron/ui/logo';
 import type { ReactNode } from 'react';
 import type { SiteSettings } from '../config';
 import { format, type Messages } from '../i18n';
@@ -76,7 +77,7 @@ function Wordmark({ ctx, href }: { ctx: PageContext; href: string }) {
   const c = ctx.messages.common;
   return (
     <a className="wordmark" href={href}>
-      <span className="wordmark-name">THYRON</span>
+      <LogoLockup variant="on-dark" height={34} className="wordmark-name" />
       <span className="wordmark-tagline" lang={taglineLang(ctx)}>{c.tagline}</span>
     </a>
   );

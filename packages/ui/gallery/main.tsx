@@ -15,6 +15,7 @@ const catalogues = { en, fr, ar };
 function Toolbar(props: {
   env: string; setEnv: (v: string) => void; lang: string; setLang: (v: string) => void;
   theme: string; setTheme: (v: string) => void; contrast: boolean; setContrast: (v: boolean) => void;
+  density: string; setDensity: (v: string) => void;
 }) {
   const { t, locale } = useI18n();
   return (
@@ -25,6 +26,8 @@ function Toolbar(props: {
         options={locale.languages.map((l) => ({ value: l.code, label: l.name }))} />
       <Select label={t('gallery.theme')} value={props.theme} onChange={(e) => props.setTheme(e.target.value)}
         options={[{ value: 'light', label: t('gallery.theme.light') }, { value: 'dark', label: t('gallery.theme.dark') }]} />
+      <Select label={t('gallery.density')} value={props.density} onChange={(e) => props.setDensity(e.target.value)}
+        options={[{ value: 'comfortable', label: t('gallery.density.comfortable') }, { value: 'compact', label: t('gallery.density.compact') }]} />
       <Switch label={t('gallery.contrast')} checked={props.contrast} onChange={props.setContrast} />
     </div>
   );
@@ -36,6 +39,7 @@ function Gallery() {
   const [lang, setLang] = useState<string | null>(params.get('lang'));
   const [theme, setTheme] = useState(params.get('theme') ?? 'light');
   const [contrast, setContrast] = useState(params.get('contrast') === 'more');
+  const [density, setDensity] = useState(params.get('density') ?? 'comfortable');
   const environment = EXAMPLE_ENVIRONMENTS[env] ?? Object.values(EXAMPLE_ENVIRONMENTS)[0]!;
   const locale = useMemo(() => resolveLocale({ environment, languagePacks: EXAMPLE_PACKS, userLanguage: lang }), [environment, lang]);
 
@@ -43,16 +47,17 @@ function Gallery() {
     const html = document.documentElement;
     html.dataset.theme = theme;
     html.dataset.contrast = contrast ? 'more' : 'standard';
-    const q = new URLSearchParams({ env, theme, ...(lang ? { lang } : {}), ...(contrast ? { contrast: 'more' } : {}) });
+    html.dataset.density = density;
+    const q = new URLSearchParams({ env, theme, ...(lang ? { lang } : {}), ...(contrast ? { contrast: 'more' } : {}), ...(density !== 'comfortable' ? { density } : {}) });
     history.replaceState(null, '', `?${q}`);
-  }, [env, lang, theme, contrast]);
+  }, [env, lang, theme, contrast, density]);
 
   return (
     <ThyronProvider locale={locale} catalogues={catalogues}>
       <ToastProvider>
         <Showcase
           currency={environment.currency!}
-          toolbar={<Toolbar env={env} setEnv={setEnv} lang={locale.language} setLang={setLang} theme={theme} setTheme={setTheme} contrast={contrast} setContrast={setContrast} />}
+          toolbar={<Toolbar env={env} setEnv={setEnv} lang={locale.language} setLang={setLang} theme={theme} setTheme={setTheme} contrast={contrast} setContrast={setContrast} density={density} setDensity={setDensity} />}
         />
       </ToastProvider>
     </ThyronProvider>

@@ -60,7 +60,7 @@ is run in the client portal; cases marked **A** in the agency portal as well, an
 | L-05 | all | Largest system text size | Text grows; no overlap or cut-off; every control usable |
 | L-06 | all | Pinch zoom to 200% | Allowed; content reflows |
 | L-07 | all | Touch every control on a screen | Each target is easy to hit (at least 24 by 24 CSS px, WCAG 2.5.8) |
-| L-08 | all | Dark mode on | Readable, provisional theme's dark colours |
+| L-08 | all | Dark mode on | Readable, the THYRON theme's dark colours (Ink surfaces, Aurum primary button) |
 
 ## 5. Right to left (Arabic)
 

@@ -5,7 +5,7 @@ export const ASSETS: Assets = {
   css: '/assets/site.test.css',
   favicon: '/favicon.svg',
   ogImage: '/assets/thyron-card.test.png',
-  fonts: { latin: '/assets/inter-latin.test.woff2', arabic: '/assets/noto-sans-arabic.test.woff2' },
+  fonts: { latin: '/assets/plex-sans-latin-400.test.woff2', arabic: '/assets/plex-sans-arabic-400.test.woff2' },
 };
 
 export function settings(env: Record<string, string> = {}): SiteSettings {

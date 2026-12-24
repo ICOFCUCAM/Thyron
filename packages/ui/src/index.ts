@@ -1,6 +1,7 @@
 // @thyron/ui: the THYRON design system. Import the styles once at the root
-// of an application: `import '@thyron/ui/styles.css'` (tokens, provisional
-// theme and components), or load a replacement theme after it.
+// of an application: `import '@thyron/ui/styles.css'` (the self-hosted IBM
+// Plex fonts, tokens, the THYRON theme generated from docs/brand/palette.json,
+// and components).
 
 export { ThyronProvider, useI18n } from './i18n/ThyronProvider.js';
 export type { I18n, ThyronProviderProps } from './i18n/ThyronProvider.js';
@@ -32,6 +33,10 @@ export { Checkbox, RadioGroup, Select, Switch, TextArea, TextField } from './com
 export type { CheckboxProps, FieldProps, RadioGroupProps, SelectOption, SelectProps, SwitchProps, TextAreaProps, TextFieldProps } from './components/fields.js';
 export { ErrorSummary, Form, ProblemReference, useFormErrors, useProblemMessage } from './components/Form.js';
 export type { ErrorSummaryProps, FormErrors, FormProps, SummaryItem } from './components/Form.js';
+export { BRAND_NAME, LOGO_COLOURS, LogoLockup, LogoMark, LogoWordmark } from './components/Logo.js';
+export type { LogoProps, LogoVariant } from './components/Logo.js';
+export { ICON_STROKE_WIDTH, Icon, MODULE_ICONS, ModuleIcon } from './components/Icon.js';
+export type { IconProps, ModuleKey } from './components/Icon.js';
 export { Link } from './components/Link.js';
 export type { LinkProps } from './components/Link.js';
 export { Skeleton, Spinner } from './components/Spinner.js';

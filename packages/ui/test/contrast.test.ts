@@ -3,9 +3,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CONTRAST_PAIRS } from '../src/themes/contrast-pairs.js';
 
-// Parses the theme file: each block's custom properties, with light-dark()
+// Parses the THYRON theme: each block's custom properties, with light-dark()
 // split into its light and dark values.
-const THEME = readFileSync(join(__dirname, '..', 'src', 'themes', 'provisional.css'), 'utf8');
+const THEME = readFileSync(join(__dirname, '..', 'src', 'themes', 'thyron.css'), 'utf8');
+const PALETTE = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'docs', 'brand', 'palette.json'), 'utf8')) as {
+  contrast: { use: string; fg: string; bg: string; ratio: number; min: number }[];
+};
 
 function block(selector: string): Record<string, string> {
   const start = THEME.indexOf(`${selector} {`);
@@ -63,8 +66,32 @@ describe('theme contrast (WCAG 2.2 AA)', () => {
     expect(inner).toEqual(block('[data-contrast="more"]'));
   });
 
-  it('the theme is marked provisional pending the owner decision', () => {
-    expect(THEME).toMatch(/PROVISIONAL THEME/);
-    expect(THEME).toMatch(/docs\/BRAND\.md/);
+  /** Pairings of palette.json that the theme replaces with a stronger one, and why. */
+  const STRONGER: Record<string, string> = {
+    'light: input border on background (non-text)': 'borders use Neutral 500, which also reaches 3:1 on the light surface (Neutral 400 gives 2.88:1 there)',
+  };
+
+  it('every pairing recorded in palette.json is a pair of the theme (or replaced by a stronger one), and meets its minimum', () => {
+    const missing: string[] = [];
+    for (const entry of PALETTE.contrast) {
+      if (STRONGER[entry.use]) continue;
+      const scheme = entry.use.startsWith('dark') ? 'dark' : 'light';
+      expect(contrast(entry.fg, entry.bg), entry.use).toBeGreaterThanOrEqual(entry.min);
+      expect(contrast(entry.fg, entry.bg), entry.use).toBeCloseTo(entry.ratio, 1);
+      const used = CONTRAST_PAIRS.some((p) => p.min <= entry.min + 1e-9 && p.min >= entry.min - 1e-9
+        && side(base[p.fg] ?? '', scheme) === entry.fg.toLowerCase() && side(base[p.bg] ?? '', scheme) === entry.bg.toLowerCase());
+      if (!used) missing.push(`${entry.use} (${entry.fg} on ${entry.bg})`);
+    }
+    expect(missing).toEqual([]);
+    expect(Object.keys(STRONGER).every((u) => PALETTE.contrast.some((e) => e.use === u))).toBe(true);
+    // The replacement is at least as strong as the recorded pairing, on every light surface.
+    const border = side(base['--thy-color-border']!, 'light');
+    for (const s of ['--thy-color-bg', '--thy-color-surface', '--thy-color-surface-raised']) expect(contrast(border, side(base[s]!, 'light'))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Aurum is never body text on white: no text pair puts the brand gold on a light surface', () => {
+    const gold = ['#a8711a', '#e0a43a', '#f0c46e', '#f6dda8', '#7e540f'];
+    const offenders = CONTRAST_PAIRS.filter((p) => p.min === 4.5 && gold.includes(side(base[p.fg] ?? '', 'light')));
+    expect(offenders.map((p) => p.fg)).toEqual([]);
   });
 });

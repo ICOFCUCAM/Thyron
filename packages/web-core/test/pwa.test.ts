@@ -80,6 +80,12 @@ describe('the shell service worker', () => {
     expect(serviceWorkerSource(['assets/index-000000.js'])).not.toContain(shell.version);
   });
 
+  it('does not precache font files: a page fetches the faces of its own scripts (unicode-range)', () => {
+    const src = serviceWorkerSource([...BUILD, 'assets/ibm-plex-sans-latin-400-normal-a1b2c3.woff2']);
+    const shell = JSON.parse(src.slice('self.THYRON_SHELL = '.length, src.indexOf(';\n')));
+    expect(shell.assets).toEqual(['/assets/index-3f2a9c.js', '/assets/index-77aa01.css']);
+  });
+
   it('handles only the static shell: never config, the API, the sign-in callback, queries, writes or credentials', () => {
     const { route } = loadWorker();
     expect(route(req('/assets/index-3f2a9c.js'))).toBe('asset');

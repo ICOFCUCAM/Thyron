@@ -17,7 +17,7 @@ export function Spinner({ label }: { label?: string }) {
  * (pair it with a Spinner or aria-busy). Sizes are classes, not inline
  * styles, so the page needs no 'unsafe-inline' in its content security policy.
  */
-export function Skeleton({ shape = 'text', lines = 1 }: { shape?: 'text' | 'heading' | 'block'; lines?: number }) {
+export function Skeleton({ shape = 'text', lines = 1 }: { shape?: 'text' | 'heading' | 'block' | 'card'; lines?: number }) {
   return (
     <span className="thy-skeleton-group" aria-hidden="true">
       {Array.from({ length: lines }, (_, i) => (

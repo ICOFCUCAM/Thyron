@@ -1,5 +1,5 @@
 import { isApiError } from '@thyron/web-core';
-import { Card, EmptyState, ProblemReference, Spinner, useI18n, useProblemMessage, type HeadingLevel } from '@thyron/ui';
+import { Card, EmptyState, ProblemReference, Skeleton, Spinner, useI18n, useProblemMessage, type HeadingLevel } from '@thyron/ui';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Link as RouterLink, type LinkProps as RouterLinkProps } from 'react-router';
 import type { Access } from '../lib/permissions.js';
@@ -46,7 +46,8 @@ export function ProblemNotice({ error, title }: { error: unknown; title?: string
 }
 
 export function Loading({ label }: { label?: string }) {
-  return <div className="cp-loading"><Spinner {...(label ? { label } : {})} /></div>;
+  // The spinner announces the wait; the skeleton (hidden from assistive technology) holds the content's place.
+  return <div className="cp-loading"><Spinner {...(label ? { label } : {})} /><Skeleton shape="heading" /><Skeleton lines={3} /></div>;
 }
 
 /** Why a part of a screen is not shown: the member's roles, or a module the tenant does not have. */

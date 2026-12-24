@@ -36,7 +36,7 @@
 }
 .cp-problem p { margin: 0; }
 .cp-problem__title { font-weight: var(--thy-font-weight-strong); }
-.cp-loading { padding: var(--thy-space-4); }
+.cp-loading { display: grid; gap: var(--thy-space-3); padding: var(--thy-space-4); }
 
 .cp-list { margin: 0; padding-inline-start: var(--thy-space-4); display: grid; gap: var(--thy-space-2); }
 .cp-facts { display: grid; gap: var(--thy-space-1); margin: 0; }
@@ -70,7 +70,7 @@
 .cp-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--thy-space-3); margin: 0; }
 .cp-metric { padding: var(--thy-space-3); border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-1); }
 .cp-metric dt { color: var(--thy-color-text-muted); font-size: var(--thy-font-size-1); }
-.cp-metric dd { margin: 0; font-size: var(--thy-font-size-4); font-weight: var(--thy-font-weight-strong); }
+.cp-metric dd { margin: 0; font-size: var(--thy-font-size-4); font-weight: var(--thy-font-weight-strong); font-variant-numeric: tabular-nums; }
 
 .cp-shell-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--thy-space-3); }
 .cp-switcher { min-inline-size: 9rem; }

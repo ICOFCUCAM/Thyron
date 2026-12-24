@@ -4,7 +4,7 @@ The institutional website for buyers in government, enterprise and licensed agen
 
 ## What it is
 
-- **Static HTML, no JavaScript.** Pages are React components rendered once at build time (`vite build --ssr src/render.tsx`, then `scripts/build.mjs`). The browser receives HTML, one style sheet, three self-hosted fonts, a favicon and the social card. The menu on small screens and the language chooser work without scripts.
+- **Static HTML, no JavaScript.** Pages are React components rendered once at build time (`vite build --ssr src/render.tsx`, then `scripts/build.mjs`). The browser receives HTML, one style sheet, the self-hosted IBM Plex fonts (Plex Sans in four weights for Latin script, Plex Sans Arabic in two for Arabic; one file per script and weight, fetched only when a page uses it), the THYRON favicon and the social card. The menu on small screens and the language chooser work without scripts.
 - **Every page in every language.** `/<language>/<page>/` for English, French and Arabic (right to left). No language is the default: `/` lets the visitor choose and is the `x-default` alternate. Languages carry no region, so no country is implied; dates use `en-001` (English for the world), `fr` and `ar`.
 - **Text in message catalogues** (`src/messages/{en,fr,ar}.json`, one structure for all; English is the reference). A translator edits only these files. The French and Arabic texts need professional review; the footer says so.
 - **No cookies, no storage, no trackers, no third-party requests** (fonts included), so the cookie notice can say the site sets none.
@@ -56,6 +56,6 @@ cd tests/e2e && npx playwright test -c playwright.web.config.ts --trace off
 
 - Whether the site may be indexed before the name is cleared (`THYRON_WEB_INDEXING`).
 - The enquiry address and the security contact.
-- Brand palette, typography and wordmark (BRAND.md open decisions): the theme here is provisional (graphite, porcelain and one blue accent, Inter and Noto Sans Arabic); the origin story is not published.
+- Brand: the identity is decided (D-41, `docs/brand/BRAND.md`). The site already uses its typefaces (IBM Plex), logo (`@thyron/ui/logo`), favicon and social card (`scripts/social-card.mjs` renders `public/thyron-card.png`); its colours and pages move to the identity in the M20 website workstream. The origin story is not published.
 - Legal texts by counsel (entity, hosting provider, retention, governing law); company registration details for the About page.
 - Professional review of the French and Arabic translations; more languages.

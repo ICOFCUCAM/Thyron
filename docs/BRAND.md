@@ -81,5 +81,5 @@ Earlier draft of this section: two products (THYRON Intelligence, THYRON Respons
 ## Open decisions
 
 - [ ] Final adoption of the name (after clearance)
-- [x] Wordmark, logo, colour palette, typography and icons: the interim visual identity was approved on 2026-12-24 (D-41) and is specified in [brand/BRAND.md](brand/BRAND.md). It replaces the provisional theme during M20; a brand designer may refine it through the same tokens
+- [x] Wordmark, logo, colour palette, typography and icons: the interim visual identity was approved on 2026-12-24 (D-41) and is specified in [brand/BRAND.md](brand/BRAND.md). It replaced the provisional theme in M20: `packages/ui/src/themes/thyron.css` is generated from `brand/palette.json`, and the applications and the website use the IBM Plex fonts, the logo and the icons; a brand designer may refine it through the same tokens
 - [ ] Whether to publish the *thyreos* origin story on the website

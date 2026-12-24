@@ -1,0 +1,152 @@
+/*
+ * THYRON design system: THE THYRON THEME (approved identity, D-41).
+ *
+ * GENERATED from docs/brand/palette.json by packages/ui/scripts/theme.mjs:
+ * do not edit by hand. Change the palette (an owner decision, docs/brand/BRAND.md)
+ * or the roles in the script, then run `node packages/ui/scripts/theme.mjs`.
+ * test/theme.test.ts fails when this file and the palette disagree, and
+ * test/contrast.test.ts holds every pair of tokens to WCAG 2.2 AA (7:1 text in high contrast).
+ *
+ * Light and dark come from `light-dark()`: the page follows the operating
+ * system unless an ancestor sets data-theme="light" or data-theme="dark".
+ * High contrast applies with prefers-contrast: more, or data-contrast="more"
+ * (data-contrast="standard" opts out).
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Typography (BRAND.md §4): IBM Plex, served from THYRON's own files (src/fonts.css), then Noto Sans and system fonts for other scripts. */
+  --thy-font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --thy-font-family-arabic: "IBM Plex Sans Arabic", "IBM Plex Sans", "Noto Sans Arabic", "Noto Sans", system-ui, "Segoe UI", Tahoma, sans-serif;
+  --thy-font-family-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono", monospace;
+
+  --thy-color-bg: light-dark(#ffffff, #070b14);
+  --thy-color-surface: light-dark(#f7f8fa, #0c1322);
+  --thy-color-surface-raised: light-dark(#ffffff, #141d30);
+  --thy-color-surface-sunken: light-dark(#f0f2f5, #070b14);
+  --thy-color-text: light-dark(#0c1322, #eef1f6);
+  --thy-color-text-muted: light-dark(#535d70, #a9b3c4);
+  --thy-color-border: light-dark(#6b7588, #6b7588);
+  --thy-color-border-subtle: light-dark(#e3e7ed, #1f2a40);
+  --thy-color-accent: light-dark(#0c1322, #e0a43a);
+  --thy-color-accent-hover: light-dark(#1f2a40, #f0c46e);
+  --thy-color-on-accent: light-dark(#ffffff, #0c1322);
+  --thy-color-accent-subtle: light-dark(#f0f2f5, #1f2a40);
+  --thy-color-link: light-dark(#2f5fd0, #9dbbff);
+  --thy-color-focus: light-dark(#2f5fd0, #6e98ff);
+  --thy-color-brand: light-dark(#a8711a, #e0a43a);
+  --thy-color-danger: light-dark(#b42318, #f59e95);
+  --thy-color-danger-hover: light-dark(#951f17, #f7b1aa);
+  --thy-color-on-danger: light-dark(#ffffff, #0c1322);
+  --thy-color-error-text: light-dark(#b42318, #f59e95);
+  --thy-color-success: light-dark(#1f7a4d, #6fd3a0);
+  --thy-color-warning: light-dark(#8f5400, #f2b860);
+  --thy-color-backdrop: light-dark(rgb(7 11 20 / 0.5), rgb(7 11 20 / 0.72));
+  --thy-tone-neutral-bg: light-dark(#f0f2f5, #1f2a40);
+  --thy-tone-neutral-fg: light-dark(#3e4757, #eef1f6);
+  --thy-tone-info-bg: light-dark(#ecf1fb, #202b41);
+  --thy-tone-info-fg: light-dark(#234aa6, #9dbbff);
+  --thy-tone-success-bg: light-dark(#ebf3ef, #182a31);
+  --thy-tone-success-fg: light-dark(#1f7a4d, #6fd3a0);
+  --thy-tone-warning-bg: light-dark(#fdf4e6, #282729);
+  --thy-tone-warning-fg: light-dark(#8f5400, #f2b860);
+  --thy-tone-danger-bg: light-dark(#f9eded, #282430);
+  --thy-tone-danger-fg: light-dark(#b42318, #f59e95);
+  --thy-logo-tile: light-dark(#0c1322, #1a2438);
+  --thy-logo-arc: light-dark(#e0a43a, #e0a43a);
+  --thy-logo-bar: light-dark(#ffffff, #ffffff);
+  --thy-logo-word: light-dark(#0c1322, #ffffff);
+
+  /* Elevation (tokens.css composes the shadows) */
+  --thy-shadow-color-soft: light-dark(rgb(12 19 34 / 0.06), rgb(7 11 20 / 0.45));
+  --thy-shadow-color: light-dark(rgb(12 19 34 / 0.1), rgb(7 11 20 / 0.6));
+  --thy-shadow-color-strong: light-dark(rgb(12 19 34 / 0.18), rgb(7 11 20 / 0.8));
+
+  /* Charts (palette.json chart.light / chart.dark): eight colours each, at least 3:1 on the background, apart under colour-vision deficiencies. */
+  --thy-chart-1: light-dark(#2f5fd0, #6e98ff);
+  --thy-chart-2: light-dark(#a8711a, #e0a43a);
+  --thy-chart-3: light-dark(#d91275, #dd3c71);
+  --thy-chart-4: light-dark(#791515, #6c2bee);
+  --thy-chart-5: light-dark(#2d206f, #cde3a0);
+  --thy-chart-6: light-dark(#1fa2ad, #71f4e9);
+  --thy-chart-7: light-dark(#6b13e7, #cb4dac);
+  --thy-chart-8: light-dark(#6f2041, #eede2b);
+}
+
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
+/* High contrast (explicit choice) */
+[data-contrast="more"] {
+  --thy-color-bg: light-dark(#ffffff, #070b14);
+  --thy-color-surface: light-dark(#ffffff, #070b14);
+  --thy-color-surface-raised: light-dark(#ffffff, #070b14);
+  --thy-color-surface-sunken: light-dark(#ffffff, #070b14);
+  --thy-color-text: light-dark(#070b14, #ffffff);
+  --thy-color-text-muted: light-dark(#141d30, #eef1f6);
+  --thy-color-border: light-dark(#070b14, #ffffff);
+  --thy-color-border-subtle: light-dark(#3e4757, #cbd2dc);
+  --thy-color-accent: light-dark(#070b14, #f0c46e);
+  --thy-color-accent-hover: light-dark(#1f2a40, #f6dda8);
+  --thy-color-on-accent: light-dark(#ffffff, #070b14);
+  --thy-color-accent-subtle: light-dark(#ffffff, #070b14);
+  --thy-color-link: light-dark(#234aa6, #9dbbff);
+  --thy-color-focus: light-dark(#070b14, #ffffff);
+  --thy-color-brand: light-dark(#7e540f, #f0c46e);
+  --thy-color-danger: light-dark(#891d17, #f59e95);
+  --thy-color-danger-hover: light-dark(#661816, #ffffff);
+  --thy-color-on-danger: light-dark(#ffffff, #070b14);
+  --thy-color-error-text: light-dark(#891d17, #f59e95);
+  --thy-color-success: light-dark(#18593c, #6fd3a0);
+  --thy-color-warning: light-dark(#744504, #f2b860);
+  --thy-color-backdrop: light-dark(rgb(7 11 20 / 0.7), rgb(7 11 20 / 0.85));
+  --thy-tone-neutral-bg: light-dark(#ffffff, #070b14);
+  --thy-tone-neutral-fg: light-dark(#070b14, #ffffff);
+  --thy-tone-info-bg: light-dark(#ffffff, #070b14);
+  --thy-tone-info-fg: light-dark(#234aa6, #9dbbff);
+  --thy-tone-success-bg: light-dark(#ffffff, #070b14);
+  --thy-tone-success-fg: light-dark(#18593c, #6fd3a0);
+  --thy-tone-warning-bg: light-dark(#ffffff, #070b14);
+  --thy-tone-warning-fg: light-dark(#744504, #f2b860);
+  --thy-tone-danger-bg: light-dark(#ffffff, #070b14);
+  --thy-tone-danger-fg: light-dark(#891d17, #f59e95);
+}
+
+/* High contrast (operating system preference); must equal the block above (the contrast test checks it). */
+@media (prefers-contrast: more) {
+  :root:not([data-contrast="standard"]) {
+    --thy-color-bg: light-dark(#ffffff, #070b14);
+    --thy-color-surface: light-dark(#ffffff, #070b14);
+    --thy-color-surface-raised: light-dark(#ffffff, #070b14);
+    --thy-color-surface-sunken: light-dark(#ffffff, #070b14);
+    --thy-color-text: light-dark(#070b14, #ffffff);
+    --thy-color-text-muted: light-dark(#141d30, #eef1f6);
+    --thy-color-border: light-dark(#070b14, #ffffff);
+    --thy-color-border-subtle: light-dark(#3e4757, #cbd2dc);
+    --thy-color-accent: light-dark(#070b14, #f0c46e);
+    --thy-color-accent-hover: light-dark(#1f2a40, #f6dda8);
+    --thy-color-on-accent: light-dark(#ffffff, #070b14);
+    --thy-color-accent-subtle: light-dark(#ffffff, #070b14);
+    --thy-color-link: light-dark(#234aa6, #9dbbff);
+    --thy-color-focus: light-dark(#070b14, #ffffff);
+    --thy-color-brand: light-dark(#7e540f, #f0c46e);
+    --thy-color-danger: light-dark(#891d17, #f59e95);
+    --thy-color-danger-hover: light-dark(#661816, #ffffff);
+    --thy-color-on-danger: light-dark(#ffffff, #070b14);
+    --thy-color-error-text: light-dark(#891d17, #f59e95);
+    --thy-color-success: light-dark(#18593c, #6fd3a0);
+    --thy-color-warning: light-dark(#744504, #f2b860);
+    --thy-color-backdrop: light-dark(rgb(7 11 20 / 0.7), rgb(7 11 20 / 0.85));
+    --thy-tone-neutral-bg: light-dark(#ffffff, #070b14);
+    --thy-tone-neutral-fg: light-dark(#070b14, #ffffff);
+    --thy-tone-info-bg: light-dark(#ffffff, #070b14);
+    --thy-tone-info-fg: light-dark(#234aa6, #9dbbff);
+    --thy-tone-success-bg: light-dark(#ffffff, #070b14);
+    --thy-tone-success-fg: light-dark(#18593c, #6fd3a0);
+    --thy-tone-warning-bg: light-dark(#ffffff, #070b14);
+    --thy-tone-warning-fg: light-dark(#744504, #f2b860);
+    --thy-tone-danger-bg: light-dark(#ffffff, #070b14);
+    --thy-tone-danger-fg: light-dark(#891d17, #f59e95);
+  }
+}

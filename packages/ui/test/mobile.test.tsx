@@ -139,8 +139,9 @@ describe('style rules for phones and tablets', () => {
   });
 
   it('touch screens get larger targets; small buttons too', () => {
-    expect(TOKENS).toMatch(/@media \(pointer: coarse\) \{\s*:root \{ --thy-control-block-size: 2\.75rem; \}/);
-    expect(CSS).toMatch(/@media \(pointer: coarse\) \{\s*\.thy-button--small \{ min-block-size: var\(--thy-control-block-size\); \}/);
+    // In either density (data-density="compact" included), small buttons too.
+    expect(TOKENS).toMatch(/@media \(pointer: coarse\) \{\s*:root, \[data-density\] \{ --thy-control-block-size: 2\.75rem; --thy-control-block-size-small: 2\.75rem; \}/);
+    expect(CSS).toMatch(/\.thy-button--small \{ min-block-size: var\(--thy-control-block-size-small\);/);
   });
 
   it('wide tables never widen the page; tables in cards reflow by their own width', () => {

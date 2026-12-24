@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(__dirname, '..');
-const SHEETS = ['src/tokens/tokens.css', 'src/themes/provisional.css', 'src/components/components.css', 'gallery/gallery.css'];
+const SHEETS = ['src/tokens/tokens.css', 'src/themes/thyron.css', 'src/fonts.css', 'src/components/components.css', 'gallery/gallery.css'];
 
 /** Declarations that depend on left and right, so would not mirror right to left. */
 export function physicalDeclarations(css: string): string[] {

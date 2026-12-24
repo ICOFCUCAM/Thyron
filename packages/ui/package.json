@@ -16,9 +16,15 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./logo": {
+      "source": "./src/components/Logo.tsx",
+      "types": "./dist/components/Logo.d.ts",
+      "import": "./dist/components/Logo.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./base.css": "./dist/base.css",
-    "./themes/provisional.css": "./dist/themes/provisional.css"
+    "./fonts.css": "./dist/fonts.css",
+    "./themes/thyron.css": "./dist/themes/thyron.css"
   },
   "files": [
     "dist"
@@ -30,7 +36,11 @@
     "gallery": "vite --config gallery/vite.config.ts"
   },
   "dependencies": {
-    "@thyron/web-core": "0.1.0"
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
+    "@thyron/web-core": "0.1.0",
+    "lucide-react": "1.96.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",

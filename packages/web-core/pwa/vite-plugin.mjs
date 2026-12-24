@@ -32,7 +32,8 @@ export function webManifest(brand) {
 
 /** The service worker's source for a build whose emitted files are `fileNames`. */
 export function serviceWorkerSource(fileNames) {
-  const assets = fileNames.filter((f) => f.startsWith('assets/') && !f.endsWith('.map')).map((f) => `/${f}`).sort();
+  // Font files are left out: each script's faces are fetched when a page uses them (unicode-range) and kept by the HTTP cache.
+  const assets = fileNames.filter((f) => f.startsWith('assets/') && !f.endsWith('.map') && !/\.woff2?$/.test(f)).map((f) => `/${f}`).sort();
   const version = createHash('sha256').update(assets.join('\n')).update(WORKER).digest('hex').slice(0, 16);
   return `self.THYRON_SHELL = ${JSON.stringify({ version, assets })};\n${WORKER}`;
 }
@@ -47,7 +48,7 @@ export function thyronPwa(brand) {
     transformIndexHtml() {
       return [
         { tag: 'link', attrs: { rel: 'manifest', href: '/manifest.webmanifest' }, injectTo: 'head' },
-        { tag: 'link', attrs: { rel: 'icon', href: '/icons/icon.svg', type: 'image/svg+xml' }, injectTo: 'head' },
+        { tag: 'link', attrs: { rel: 'icon', href: `/${brand.favicon ?? 'icons/icon.svg'}`, type: 'image/svg+xml' }, injectTo: 'head' },
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `/${brand.appleTouchIcon}` }, injectTo: 'head' },
         { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: brand.themeColor.light }, injectTo: 'head' },
         { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: brand.themeColor.dark }, injectTo: 'head' },

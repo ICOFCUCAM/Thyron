@@ -2,10 +2,12 @@
 // for the accessibility tests. The figures and the example environments are
 // sample data, not defaults.
 import { ApiError } from '@thyron/web-core';
+import { ArrowRight, Bell, Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  AppShell, Badge, Breadcrumbs, Button, Card, Checkbox, ConfirmAction, DateField, Dialog, EmptyState, ErrorBoundary, Form, Link, RadioGroup, Select,
-  Skeleton, Spinner, StatusTag, Switch, Table, Tabs, TextArea, TextField, useFormErrors, useI18n, useToast, type Column, type SortState,
+  AppShell, Badge, Breadcrumbs, Button, Card, Checkbox, ConfirmAction, DateField, Dialog, EmptyState, ErrorBoundary, Form, Icon, Link, LogoLockup, LogoMark,
+  LogoWordmark, MODULE_ICONS, ModuleIcon, RadioGroup, Select, Skeleton, Spinner, StatusTag, Switch, Table, Tabs, TextArea, TextField, useFormErrors, useI18n,
+  useToast, type Column, type ModuleKey, type SortState,
 } from '../src/index.js';
 
 const SAMPLE_INSTANT = '2027-03-01T08:30:00Z';
@@ -61,9 +63,36 @@ export function Showcase({ currency, toolbar }: { currency: string; toolbar?: Re
     >
       <Breadcrumbs items={[{ label: t('gallery.crumbs.home'), href: '#' }, { label: t('gallery.crumbs.content'), href: '#content' }, { label: t('gallery.crumbs.item') }]} />
       <h1>{t('gallery.title')}</h1>
-      <p><Badge tone="warning">{t('gallery.provisional')}</Badge></p>
+      <p><Badge tone="info">{t('gallery.identity')}</Badge></p>
 
       <div className="gallery-grid">
+        <Card title={t('gallery.section.brand')}>
+          <div className="gallery-logos">
+            <div className="gallery-logo-panel gallery-logo-panel--auto"><LogoLockup height={40} /><LogoMark height={40} /><LogoWordmark height={22} /></div>
+            <div className="gallery-logo-panel gallery-logo-panel--light"><LogoLockup variant="on-light" height={40} /></div>
+            <div className="gallery-logo-panel gallery-logo-panel--dark"><LogoLockup variant="on-dark" height={40} /></div>
+          </div>
+          <h3 className="gallery-subtitle">{t('gallery.brand.modules')}</h3>
+          <ul className="gallery-modules">
+            {(Object.keys(MODULE_ICONS) as ModuleKey[]).map((m) => (
+              <li key={m}><ModuleIcon module={m} size={24} /><span>{t(`gallery.module.${m}`)}</span></li>
+            ))}
+          </ul>
+          <div className="gallery-row">
+            <Button variant="primary">{t('gallery.button.submit')} <Icon icon={ArrowRight} size={18} directional /></Button>
+            <Button><Icon icon={Search} size={18} /> {t('gallery.brand.search')}</Button>
+            <Button variant="ghost"><Icon icon={Bell} size={18} label={t('gallery.brand.notifications')} /></Button>
+          </div>
+          <h3 className="gallery-subtitle">{t('gallery.brand.chart')}</h3>
+          <ol className="gallery-swatches">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <li key={n} className={`gallery-swatch gallery-swatch--${n}`}><span className="thy-num" dir="ltr">{`--thy-chart-${n}`}</span></li>)}
+          </ol>
+          <h3 className="gallery-subtitle">{t('gallery.brand.type')}</h3>
+          <p className="gallery-type gallery-type--display">{t('gallery.brand.typeSample')}</p>
+          <p className="gallery-type">{t('gallery.brand.typeBody')}</p>
+          <p className="gallery-type thy-num"><code>{'sha256:3f9c2a 0123456789'}</code> · <span className="thy-kpi">{fmt.number(1234567.891)}</span></p>
+        </Card>
+
         <Card title={t('gallery.section.buttons')}>
           <div className="gallery-row">
             <Button variant="primary">{t('gallery.button.submit')}</Button>
@@ -123,7 +152,9 @@ export function Showcase({ currency, toolbar }: { currency: string; toolbar?: Re
             <Button variant="ghost" onClick={() => setBroken(true)}>{t('gallery.error.trigger')}</Button>
             <Spinner label={t('gallery.spinner')} />
           </div>
+          <Skeleton shape="heading" />
           <Skeleton lines={2} />
+          <Skeleton shape="card" />
           <Dialog open={dialog} onClose={() => setDialog(false)} title={t('gallery.dialog.title')} description={t('gallery.dialog.body')}
             footer={<><Button onClick={() => setDialog(false)}>{t('ui.common.cancel')}</Button><Button variant="primary" onClick={() => setDialog(false)}>{t('gallery.button.submit')}</Button></>} />
           <Tabs label={t('gallery.tabs.label')} tabs={[

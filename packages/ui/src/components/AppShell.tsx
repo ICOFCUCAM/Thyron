@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useI18n } from '../i18n/ThyronProvider.js';
+import { LogoLockup } from './Logo.js';
 import { cx } from './util.js';
 
 export interface NavItem {
@@ -22,10 +23,9 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
-/** The THYRON wordmark, in capitals. */
+/** The THYRON logo (the lockup of the mark and the wordmark, M20), named "THYRON"; it follows the theme. */
 export function Wordmark() {
-  const { t } = useI18n();
-  return <span className="thy-wordmark" dir="ltr">{t('ui.brand.wordmark')}</span>;
+  return <LogoLockup className="thy-wordmark" />;
 }
 
 /**

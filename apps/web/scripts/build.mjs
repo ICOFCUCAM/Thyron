@@ -46,14 +46,18 @@ function emitAsset(name, ext, buf) {
 }
 const fontFile = (pkg, file) => readFileSync(join(dirname(require.resolve(`${pkg}/package.json`)), 'files', file));
 
-const fonts = {
-  INTER_LATIN: emitAsset('inter-latin', 'woff2', fontFile('@fontsource-variable/inter', 'inter-latin-wght-normal.woff2')),
-  INTER_LATIN_EXT: emitAsset('inter-latin-ext', 'woff2', fontFile('@fontsource-variable/inter', 'inter-latin-ext-wght-normal.woff2')),
-  ARABIC: emitAsset('noto-sans-arabic', 'woff2', fontFile('@fontsource-variable/noto-sans-arabic', 'noto-sans-arabic-arabic-wght-normal.woff2')),
-};
+// IBM Plex (BRAND.md §4): Latin and Latin Extended of Plex Sans in four weights, the Arabic of Plex Sans Arabic in two.
+const fonts = {};
+for (const w of [400, 500, 600, 700]) {
+  fonts[`PLEX_SANS_LATIN_${w}`] = emitAsset(`plex-sans-latin-${w}`, 'woff2', fontFile('@fontsource/ibm-plex-sans', `ibm-plex-sans-latin-${w}-normal.woff2`));
+  fonts[`PLEX_SANS_LATIN_EXT_${w}`] = emitAsset(`plex-sans-latin-ext-${w}`, 'woff2', fontFile('@fontsource/ibm-plex-sans', `ibm-plex-sans-latin-ext-${w}-normal.woff2`));
+}
+for (const w of [400, 600]) {
+  fonts[`PLEX_ARABIC_${w}`] = emitAsset(`plex-sans-arabic-${w}`, 'woff2', fontFile('@fontsource/ibm-plex-sans-arabic', `ibm-plex-sans-arabic-arabic-${w}-normal.woff2`));
+}
 // The fonts' licences travel with them.
 mkdirSync(join(dist, 'assets', 'licenses'), { recursive: true });
-for (const [pkg, name] of [['@fontsource-variable/inter', 'Inter-OFL.txt'], ['@fontsource-variable/noto-sans-arabic', 'NotoSansArabic-OFL.txt']]) {
+for (const [pkg, name] of [['@fontsource/ibm-plex-sans', 'IBMPlexSans-OFL.txt'], ['@fontsource/ibm-plex-sans-arabic', 'IBMPlexSansArabic-OFL.txt']]) {
   cpSync(join(dirname(require.resolve(`${pkg}/package.json`)), 'LICENSE'), join(dist, 'assets', 'licenses', name));
 }
 
@@ -67,7 +71,7 @@ const assets = {
   css: emitAsset('site', 'css', Buffer.from(css)),
   favicon: '/favicon.svg',
   ogImage: emitAsset('thyron-card', 'png', readFileSync(join(root, 'public', 'thyron-card.png'))),
-  fonts: { latin: fonts.INTER_LATIN, arabic: fonts.ARABIC },
+  fonts: { latin: fonts.PLEX_SANS_LATIN_400, arabic: fonts.PLEX_ARABIC_400 },
 };
 cpSync(join(root, 'public', 'favicon.svg'), join(dist, 'favicon.svg'));
 
