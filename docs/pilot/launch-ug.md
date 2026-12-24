@@ -9,7 +9,7 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 ## 0. Decisions
 
 - [x] 0.1 Owner decides that Uganda is the first launch country, recorded in [17 D-32](../spec/17-decisions-log.md) (2026-12-23). **Owner.**
-- [ ] 0.2 Owner confirms the cloud provider named in D-32 and its locations; engineering replaces the placeholder `ug-incountry-1` in [`ug.json`](../../tools/pilot/countries/ug.json) and [`pilots/ug-example.json`](../../tools/pilot/pilots/ug-example.json) with the real data, processing and AI locations, informed by counsel's answers to UG-2.4 to UG-2.6 and UG-8.2 if available. **Owner, Eng.** Evidence: a new `revision` of `ug.json`; `pilot-provisioning.test.ts` still validates it.
+- [ ] 0.2 The cloud provider is decided: Contabo ([17 D-37](../spec/17-decisions-log.md), 2026-12-23, correcting D-32). Open: the owner chooses Contabo's locations for Uganda's data, processing and backups. Check them against Contabo's published locations, which may have none in Uganda; a location abroad needs counsel's answers to UG-2.4 to UG-2.6 and a transfer mechanism (7.1). Then engineering replaces the placeholder `ug-incountry-1` in [`ug.json`](../../tools/pilot/countries/ug.json) and [`pilots/ug-example.json`](../../tools/pilot/pilots/ug-example.json) with the real data, processing and AI locations, informed by counsel's answers to UG-2.4 to UG-2.6 and UG-8.2 if available. **Owner, Eng.** Evidence: a new `revision` of `ug.json`; `pilot-provisioning.test.ts` still validates it.
 - [ ] 0.3 Owner decides the backup location (the options of [backup-locations.md §5](backup-locations.md#5-decisions-for-the-owner), written for Ghana, apply to any country without a second in-country location). **Owner.** Evidence: the decision in 17; `configuration.residency.backup_region` set in `ug.json`.
 - [ ] 0.4 Owner decides whether the disaster-recovery drill is evidenced per country (B-5). **Owner.** Evidence: `dr-drill.per` in [`gates.json`](../../tools/release-gates/gates.json), if changed.
 - [ ] 0.5 Owner names the Ugandan pilot customer (11 §14.4) and its category; the [pilot plan for Uganda](pilot-plan-ug.md) is filled in. **Owner.**
@@ -26,10 +26,11 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 
 ## 2. Infrastructure
 
-- [ ] 2.1 Uganda shared-cloud stack written under `infra/terraform/environments/` (none exists today; the prod stack is US only) with Uganda's allowed data, processing, backup, access and AI locations from the confirmed country file. **Eng.** Evidence: the deployment contract's plan-time checks ([`modules/deployment-contract`](../../infra/terraform/modules/deployment-contract/main.tf)) and `python3 -I infra/tools/check_policies.py` (gate G-03).
+- [ ] 2.1 Uganda's staging and production set up on the Contabo stacks ([`environments/contabo`](../../infra/terraform/environments/contabo/README.md), M19; country-neutral, placeholders only) with Uganda's allowed data, processing, backup, access and AI locations from the confirmed country file. **Eng.** Evidence: the deployment contract's plan-time checks ([`modules/deployment-contract`](../../infra/terraform/modules/deployment-contract/main.tf)) and `python3 -I infra/tools/check_policies.py` (gate G-03).
 - [ ] 2.2 AI processing location confirmed: the provider processes in an allowed AI location for Uganda, or AI modules stay off, or the in-country model pack is used (UG-13.3). **Eng.** Evidence: the deployment's AI region configuration; refusals `ai.region_not_allowed`, `ai.region_not_registered` otherwise.
 - [ ] 2.3 Platform deployment `ug-shared-1` (or its renamed code) built and moved to `active` once its checks pass (onboarding A9). **Eng.**
 - [ ] 2.4 Backups and restore proven for that deployment: sample restore passed (`database/tests/restore_check.sh`) and the disaster-recovery drill run. **Eng, On-call.** Evidence: **gate G-08** (and per country if decided in 0.4).
+- [ ] 2.5 Every web image of the deployment signs in through Keycloak with `THYRON_OIDC_SCOPES=profile email`, without `offline_access`: asking Keycloak for it signs the person out at every reload ([guide-keycloak.md](../identity/guide-keycloak.md); found by the XT rehearsal on 2026-12-24). **Eng.** Evidence: each application's `/config.json` lists the scopes; a reload keeps the person signed in.
 
 ## 3. Monitoring and operations
 
@@ -56,7 +57,7 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 
 ## 6. Release
 
-- [ ] 6.0 The launch rehearsal in the invented country XT passed its gate on the test site ([rehearsal-country.md §3](rehearsal-country.md#3-the-gate)) before Uganda's staging starts. **Eng.** Evidence: `docs/pilot/rehearsal-results/<date>.md` and the manual items' evidence.
+- [ ] 6.0 The launch rehearsal in the invented country XT passed its gate on the test site ([rehearsal-country.md §3](rehearsal-country.md#3-the-gate)) before Uganda's staging starts. **Eng.** On 2026-12-24 the automated items passed: 47 passed, 0 failed, 4 skipped for the reasons the gate allows ([results](rehearsal-results/2026-12-24-R2612242014-c439b7.md)). The manual items are still open. Evidence: `docs/pilot/rehearsal-results/<date>.md` and the manual items' evidence.
 - [ ] 6.1 Release scope placed at `release-evidence/<release>/scope.json`, from [`scope-ug.example.json`](../../tools/release-gates/templates/scope-ug.example.json) (Uganda alone) or with further countries, platforms per country from the country files. **Eng.**
 - [ ] 6.2 `python3 -I tools/release-gates/release_gates.py --release <version> --scope release-evidence/<version>/scope.json --run all` reports **ready**: every gate passed for `UG`, none with missing evidence. Release-wide evidence (G-01, G-03 including the external penetration test, G-07, G-08) is shared with any other launch jurisdiction. **Eng.** Evidence: `report/release-readiness.json` and `.md`; **gate G-12**.
 - [ ] 6.3 Report and evidence in the signed release bundle; `bundle verify` passes ([`packages/release-tools`](../../packages/release-tools/README.md)). **Eng.**
@@ -69,14 +70,14 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 - [ ] 7.4 Launch day per the [launch-day checklist](../runbooks/launch-day-checklist.md), including the smoke test in the Uganda national environment with the pilot or a test tenant. **Eng, product owner (go/no-go).**
 - [ ] 7.5 Pilot go/no-go ([pilot plan for Uganda §8](pilot-plan-ug.md#8-gono-go)). **Owner.**
 
-## Status on 2026-12-23
+## Status on 2026-12-24
 
 | Area | State |
 |---|---|
-| Decisions (0) | Uganda chosen (D-32); cloud provider and locations, backup location and pilot customer open |
+| Decisions (0) | Uganda chosen (D-32); Contabo chosen as cloud provider (D-37); its locations for Uganda, the backup location and the pilot customer open |
 | Legal pack (1) | Questions written ([jurisdictions/ug/](../legal-review/jurisdictions/ug/README.md)); counsel not instructed; G-06 for `UG` missing evidence |
-| Infrastructure (2) | No Uganda stack; data location is a placeholder; AI location unconfirmed |
+| Infrastructure (2) | Contabo stacks written (M19), not yet set up for Uganda; data location is a placeholder; AI location unconfirmed; the Keycloak scope setting (2.5) is known |
 | Monitoring (3) | No country-specific change needed; G-10 for `UG` missing evidence |
 | Platforms (4) | Facebook unavailable; others unverified; G-04 for `UG` missing evidence |
 | Environment (5) | Not created; `en-UG` pack added (migration 0039); `ug.json` provisioned end to end in the integration test (`us-pilot.test.ts`) |
-| Release (6) | Runner reports `UG` gates as missing evidence (`test_release_gates.py`) |
+| Release (6) | XT rehearsal: automated items passed on 2026-12-24, manual items open (6.0); runner reports `UG` gates as missing evidence (`test_release_gates.py`) |
