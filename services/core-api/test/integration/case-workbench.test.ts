@@ -248,6 +248,10 @@ describe('forensic web capture (review item 140)', () => {
           legal_basis, terms_reference, terms_permit_automated, terms_reviewed_on, reliability, credibility_baseline, min_interval_seconds, max_requests_per_hour, status, approved_at)
       VALUES ('e0000000-0000-0000-0000-000000000001', 'capture-news', 'News site', 'Testland News', 'news_media', 'web_page',
               'https://news.capture.test/', '{news.capture.test}', 'Public information act s.3', 'https://news.capture.test/terms', true, current_date, 'B', 3, 3600, 100, 'approved', now());
+      -- M22: forensic web capture also needs the tenant's approved ethics review (migration 0058), on top of the country's evidence rules.
+      INSERT INTO compliance.ethics_reviews (tenant_id, use_case, purpose, safeguards, reviewers, requested_by, status, decided_at)
+      VALUES ('a0000000-0000-0000-0000-000000000000', 'forensic_web_capture', 'Approved before this test (fixture of the M22 ethics gate)', 'Recorded by the fixture of this test file',
+              '{11111111-0000-0000-0000-0000000000a9}', '11111111-0000-0000-0000-0000000000a0', 'approved', now());
       SET session_replication_role = origin;`);
     const q = await http().post(`/api/v1/intelligence/cases/${caseId}/web-captures`).set(as(await custodian()))
       .send({ url: `http://news.capture.test:${sitePort}/page`, reason: 'Preserve the official notice' }).expect(201);

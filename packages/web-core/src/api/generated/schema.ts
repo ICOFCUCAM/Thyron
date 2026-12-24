@@ -9290,7 +9290,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Remove one of my passkeys */
+        /**
+         * Remove one of my passkeys
+         * @description Audited with the reason.
+         */
         post: operations["removePasskey"];
         delete?: never;
         options?: never;
@@ -43989,7 +43992,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeReason"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -44009,6 +44016,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };

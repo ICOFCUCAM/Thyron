@@ -20,6 +20,7 @@ import { TextTab } from './content/TextTab.js';
 import { VersionsTab } from './content/VersionsTab.js';
 import { NotFoundScreenBody } from './NotFound.js';
 import { ContentTypeLabel, When } from './shared.js';
+import { StoredIn } from './trust/explain.js';
 
 export interface ItemContext {
   item: ContentAsset;
@@ -85,6 +86,7 @@ export function ContentDetailScreen() {
           [t('app.content.changed'), <When value={item.status_changed_at ?? item.created_at} />],
           !!item.status_reason && [t('app.content.statusReason'), item.status_reason],
           !!current?.disclosure_label && [t('app.content.disclosure'), current.disclosure_label],
+          !!current && [t('app.trust.residency.storedIn'), <StoredIn type="content_version" id={current.id} />],
         ]} />
       </div>
       <Tabs

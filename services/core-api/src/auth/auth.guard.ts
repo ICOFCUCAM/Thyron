@@ -40,7 +40,7 @@ export class AuthGuard implements CanActivate {
     private readonly db: DbService,
     private readonly staffDb: StaffDbService,
     private readonly residency: ResidencyGuard,
-    @Optional() private readonly signIns: SignInRecorder | null = null,
+    @Optional() @Inject(SignInRecorder) private readonly signIns: SignInRecorder | null = null,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {

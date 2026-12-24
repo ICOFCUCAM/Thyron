@@ -8,6 +8,7 @@ import { filterFrom } from '../../lib/list.js';
 import type { Alert } from '../../lib/types.js';
 import { ALERT_SEVERITIES, ALERT_STATUSES, CASE_TYPES, INCIDENT_CATEGORIES, SEVERITIES } from '../../lib/vocabulary.js';
 import { When } from '../shared.js';
+import { WhyAlert } from '../trust/explain.js';
 import { IntelNav, useAction } from './common.js';
 
 type AlertStatus = (typeof ALERT_STATUSES)[number];
@@ -78,6 +79,7 @@ export function AlertsScreen() {
         {a.escalated_case_id && <> <AppLink to={`/intelligence/cases/${a.escalated_case_id}`}>{t('app.intel.alerts.case')}</AppLink></>}
         {a.indicator_id && <> <AppLink to={`/intelligence/threats/${a.indicator_id}`}>{t('app.intel.alerts.indicator')}</AppLink></>}
       </>) },
+    ...(can('explainAlert') ? [{ key: 'why', header: t('app.why.alertColumn'), cell: (a: Alert) => <WhyAlert alertId={a.id} title={a.title} /> }] : []),
     ...(triage ? [{ key: 'actions', header: t('app.common.actions'), cell: (a: Alert) => (
       <div className="cp-row">
         {a.status === 'open' && <Button size="small" loading={act.busy} onClick={() => void move(a, 'acknowledged')}>{t('app.intel.alerts.acknowledge')}</Button>}

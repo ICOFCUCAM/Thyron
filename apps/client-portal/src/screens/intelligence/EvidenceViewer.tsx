@@ -6,6 +6,7 @@ import { useQuery } from '../../lib/async.js';
 import type { Case, EvidenceItem, EvidenceView } from '../../lib/types.js';
 import { saveBlob } from './CaseWorkbench.js';
 import { useAction } from './common.js';
+import { StoredIn } from '../trust/explain.js';
 
 /** The media types shown in the page: only those the browser renders without running anything. */
 export const INLINE_TYPES: Readonly<Record<'image' | 'video' | 'audio', readonly string[]>> = {
@@ -71,6 +72,7 @@ export function EvidenceViewer({ c, item, onRedacted }: { c: Case; item: Evidenc
         [t('app.intel.viewer.mediaType'), <code dir="ltr">{v.media_type ?? '—'}</code>],
         [t('app.intel.evidence.sha256'), <code dir="ltr" className="cp-id cp-break">{v.sha256}</code>],
         [t('app.intel.evidence.size'), fmt.number(v.size_bytes)],
+        [t('app.trust.residency.storedIn'), <StoredIn type="evidence" id={item.id} />],
         !!v.derived_from && [t('app.intel.viewer.derivedFrom'), <><Id value={v.derived_from} /> <Badge tone="info">{t('app.intel.viewer.redactedCopy')}</Badge></>],
         (v.derived_copies ?? []).length > 0 && [t('app.intel.viewer.copies'), (v.derived_copies ?? []).map((d) => d.evidence_number).join(', ')],
       ]} />

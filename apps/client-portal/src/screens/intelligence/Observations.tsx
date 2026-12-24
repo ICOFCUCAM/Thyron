@@ -7,6 +7,7 @@ import { useQuery } from '../../lib/async.js';
 import type { Observation } from '../../lib/types.js';
 import { When } from '../shared.js';
 import { IntelNav, useAction } from './common.js';
+import { StoredIn } from '../trust/explain.js';
 
 /**
  * Observations (specification 19 §2 controls): counts by day, language and
@@ -91,6 +92,7 @@ function ObservationList({ task }: { task: string }) {
             [t('app.intel.obs.summaryCol'), open.summary ?? ''],
             !!open.content_sha256 && [t('app.intel.obs.fingerprint'), <code dir="ltr">{open.content_sha256}</code>],
             [t('app.intel.obs.retention'), open.retention_until],
+            [t('app.trust.residency.storedIn'), <StoredIn type="observation" id={open.id} />],
           ]} />
           <Enrichment observation={open} />
           <Button onClick={() => setOpen(null)}>{t('app.intel.obs.closeItem')}</Button>

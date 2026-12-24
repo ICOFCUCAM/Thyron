@@ -39,6 +39,7 @@ import { GuestCaseScreen, GuestCasesScreen } from '../screens/integrations/Guest
 import { IntegrationsScreen } from '../screens/integrations/Integrations.js';
 import { PersonalAlertsScreen } from '../screens/integrations/Personal.js';
 import { SharedBriefingPage } from '../screens/integrations/SharedBriefing.js';
+import { TrustCentreScreen } from '../screens/trust/TrustCentre.js';
 import { Loading, ProblemNotice } from './components.js';
 import { RuntimeContext, useRuntime, useStore } from './context.js';
 import { LocaleRoot } from './LocaleRoot.js';
@@ -141,6 +142,7 @@ function SignedInRoutes() {
       <Route path="/intelligence/settings" element={<FeaturesScreen />} />
       <Route path="/search" element={<SearchScreen />} />
       <Route path="/compliance" element={<ComplianceScreen />} />
+      <Route path="/trust" element={<TrustCentreScreen />} />
       <Route path="/settings" element={<SettingsScreen />} />
       <Route path="/settings/alerts" element={<PersonalAlertsScreen />} />
       <Route path="/settings/integrations" element={<IntegrationsScreen />} />

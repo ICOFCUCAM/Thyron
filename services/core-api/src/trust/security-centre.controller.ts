@@ -42,7 +42,7 @@ function uuidParam(field: string, v: unknown): string {
 @Controller('api/v1/security')
 export class SecurityCentreController {
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly cfg: AppConfig, @Inject(METRICS) private readonly metrics: MetricsRegistry,
-              @Optional() private readonly signIns: SignInRecorder | null = null,
+              @Optional() @Inject(SignInRecorder) private readonly signIns: SignInRecorder | null = null,
               @Optional() @Inject(IDENTITY_BROKER) private readonly broker: IdentityBroker | null = null) {}
 
   private revoked(by: 'self' | 'overseer', what: 'session' | 'device') {
@@ -187,12 +187,13 @@ export class SecurityCentreController {
 
   @Post('passkeys/:passkeyId/remove')
   @HttpCode(200)
-  async removePasskey(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('passkeyId') id: string) {
+  async removePasskey(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('passkeyId') id: string, @Body() body: unknown) {
     if (!/^[A-Za-z0-9-]{1,100}$/.test(id)) throw Problems.validation([{ field: 'passkeyId', message: 'must be a credential id' }]);
+    const b = parseBody(Reason, body);
     if (!(await this.passkeysOffered(p)) || !this.broker) throw Problems.notFound();
     if (!(await this.broker.removePasskey(p.subject, id))) throw Problems.notFound();
     await this.db.withContext(ctxOf(p), (c) => auditCustomer(c, req, p, { action: 'identity.passkey.removed', objectType: 'user', objectId: p.userId,
-      details: { credential: id } }));
+      details: { credential: id, reason: b.reason } }));
     return envelope(req, { removed: true });
   }
 

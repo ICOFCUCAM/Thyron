@@ -3,6 +3,7 @@ import { Card, EmptyState, PageHeader, ProblemReference, Skeleton, Spinner, useI
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Link as RouterLink, type LinkProps as RouterLinkProps } from 'react-router';
 import type { Access } from '../lib/permissions.js';
+import { WhyRefused } from './why-refused.js';
 
 /** Counts route changes, so that a page takes focus only after the user moved to it (not on first load). */
 export const NavigationCount = createContext<number>(0);
@@ -38,6 +39,7 @@ export function ProblemNotice({ error, title }: { error: unknown; title?: string
       <p>{text}</p>
       {isApiError(error) && error.detail && <p className="cp-problem__detail">{error.detail}</p>}
       <ProblemReference error={error} />
+      <WhyRefused error={error} />
     </div>
   );
 }

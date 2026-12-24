@@ -30,7 +30,17 @@ retention are required arguments. The applications' addresses are Keycloak
 import placeholders (${THYRON_IDP_*_URL}), set per deployment.
 
   python3 -I infra/identity/keycloak/make_production_realms.py \\
-      --locales <tags> --events-days <days> --out DIR [--conformance-clients]
+      --locales <tags> --events-days <days> --out DIR [--conformance-clients] \\
+      [--customer-passkeys off|option|default]
+
+Passkeys for customers (M22; an owner decision, off by default): "off"
+writes the realm as before (a security key is an alternative second factor);
+"option" tunes the WebAuthn policy for passkeys (platform or roaming
+authenticators, user verification required, so a passkey counts as a strong
+second factor) and lets people register one from the security centre
+(kc_action=webauthn-register); "default" also asks for a passkey, instead of
+a one-time code, at first sign-in. The client portal shows the passkey page
+only where the national environment also switches "passkeys" on.
 
 The output is checked with the conformance checker (tools/idp-conformance)
 once imported; see docs/identity/guide-keycloak.md.
@@ -105,13 +115,16 @@ def sign_in_flows(kind: str) -> list[dict]:
     return [browser, forms, second, reset, reset_second]
 
 
-def required_actions(kind: str) -> list[dict]:
+PASSKEY_MODES = ("off", "option", "default")
+
+
+def required_actions(kind: str, passkeys: str = "off") -> list[dict]:
     def action(alias: str, name: str, priority: int, default: bool) -> dict:
         return {"alias": alias, "name": name, "providerId": alias, "enabled": True, "defaultAction": default, "priority": priority, "config": {}}
     return [
         # Customers set up a one-time code at first sign-in (and may add a security key); staff register a security key.
-        action("CONFIGURE_TOTP", "Configure OTP", 10, kind == "customer"),
-        action("webauthn-register", "Webauthn Register", 20, kind == "staff"),
+        action("CONFIGURE_TOTP", "Configure OTP", 10, kind == "customer" and passkeys != "default"),
+        action("webauthn-register", "Webauthn Register", 20, kind == "staff" or (kind == "customer" and passkeys == "default")),
         action("VERIFY_EMAIL", "Verify Email", 30, True),
         action("UPDATE_PASSWORD", "Update Password", 40, False),
         action("UPDATE_PROFILE", "Update Profile", 50, False),
@@ -183,7 +196,9 @@ def conformance_clients(kind: str, audience: str) -> tuple[list[dict], list[dict
 
 
 def production_realm(kind: str, name: str, display: str, clients: list[dict], locales: list[str], events_days: int,
-                     self_registration: bool, conformance: bool = False) -> dict:
+                     self_registration: bool, conformance: bool = False, passkeys: str = "off") -> dict:
+    if passkeys not in PASSKEY_MODES:
+        raise ValueError("passkeys is off, option or default")
     r = test_site.realm(name, display, [], [harden_client(c) for c in clients])
     del r["users"]
     idle = IDLE_SECONDS[kind]
@@ -230,8 +245,17 @@ def production_realm(kind: str, name: str, display: str, clients: list[dict], lo
         "adminEventsDetailsEnabled": True,
         "authenticationFlows": sign_in_flows(kind),
         "authenticatorConfig": copy.deepcopy(AMR_CONFIG),
-        "requiredActions": required_actions(kind),
+        "requiredActions": required_actions(kind, passkeys),
     })
+    if kind == "customer" and passkeys != "off":
+        # Passkeys as a second factor: synced (platform) or hardware authenticators, with user verification, so the
+        # authenticator itself proves the person (a PIN or biometric) and amr stays "hwk". Still never passwordless.
+        r.update({
+            "webAuthnPolicyUserVerificationRequirement": "required",
+            "webAuthnPolicyAuthenticatorAttachment": "not specified",
+            "webAuthnPolicyRequireResidentKey": "not specified",
+            "webAuthnPolicyCreateTimeout": 300,
+        })
     if kind == "customer":
         r["resetCredentialsFlow"] = "thyron reset credentials"
     else:
@@ -245,14 +269,16 @@ def production_realm(kind: str, name: str, display: str, clients: list[dict], lo
 
 
 def realms(locales: list[str], events_days: int, self_registration: bool = False,
-           customer_realm: str = "thyron", staff_realm: str = "thyron-staff", conformance: bool = False) -> dict[str, dict]:
+           customer_realm: str = "thyron", staff_realm: str = "thyron-staff", conformance: bool = False,
+           customer_passkeys: str = "off") -> dict[str, dict]:
     customer_clients = [
         test_site.client("thyron-client-portal", "THYRON_IDP_CLIENT_URL", "thyron-api"),
         test_site.client("thyron-agency-portal", "THYRON_IDP_AGENCY_URL", "thyron-api"),
     ]
     staff_clients = [test_site.client("thyron-global-admin", "THYRON_IDP_ADMIN_URL", "thyron-global-admin")]
     return {
-        f"{customer_realm}.json": production_realm("customer", customer_realm, "THYRON", customer_clients, locales, events_days, self_registration, conformance),
+        f"{customer_realm}.json": production_realm("customer", customer_realm, "THYRON", customer_clients, locales, events_days, self_registration, conformance,
+                                                             customer_passkeys),
         f"{staff_realm}.json": production_realm("staff", staff_realm, "THYRON staff", staff_clients, locales, events_days, False, conformance),
     }
 
@@ -267,6 +293,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="add the weaker conformance clients, for a staging copy checked with tools/idp-conformance; never in production")
     p.add_argument("--customer-realm", default="thyron")
     p.add_argument("--staff-realm", default="thyron-staff")
+    p.add_argument("--customer-passkeys", choices=PASSKEY_MODES, default="off",
+                   help="passkeys for customers (an owner decision): off (as before), option (registered from the security centre) or default (asked for at first sign-in)")
     a = p.parse_args(argv)
     locales = [x.strip() for x in a.locales.split(",") if x.strip()]
     if not locales or any(not LOCALE.match(x) for x in locales) or len(set(locales)) != len(locales):
@@ -281,7 +309,8 @@ def main(argv: list[str] | None = None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     if a.conformance_clients:
         print("conformance clients added: for a staging copy only; remove them before production use", file=sys.stderr)
-    for name, body in realms(locales, a.events_days, a.self_registration, a.customer_realm, a.staff_realm, a.conformance_clients).items():
+    for name, body in realms(locales, a.events_days, a.self_registration, a.customer_realm, a.staff_realm, a.conformance_clients,
+                             a.customer_passkeys).items():
         (a.out / name).write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return 0
 

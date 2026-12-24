@@ -109,3 +109,17 @@ export type AutomationRun = S['AutomationRun'];
 export type WorkplaceConnector = S['WorkplaceConnector'];
 export type IdentityProvider = S['IdentityProvider'];
 export type FederationOverview = S['FederationOverview'];
+// M22: the customer trust centre.
+export type SecurityOverview = S['SecurityOverview'];
+export type SignInEvent = S['SignInEvent'];
+export type KnownDevice = S['KnownDevice'];
+export type BrokerSessions = S['BrokerSessions'];
+export type Passkeys = S['Passkeys'];
+export type RecordResidency = S['RecordResidency'];
+export type AlertExplanation = S['AlertExplanation'];
+export type EthicsReview = S['EthicsReview'];
+export type EthicsReviews = S['EthicsReviews'];
+export type TransparencyReport = S['TransparencyReport'];
+export type TransparencyReports = S['TransparencyReports'];
+export type PolicyInForce = S['PolicyInForce'];
+export type AuditChainExport = S['AuditChainExport'];

@@ -2,7 +2,7 @@
 // No React here; the React bindings are in @thyron/ui.
 
 // API client, typed from packages/contracts/openapi/thyron-api-v1.yaml
-export { createApiClient, operationInfo } from './api/client.js';
+export { createApiClient, deviceId, operationInfo } from './api/client.js';
 export type { ApiClient, ApiClientOptions, ApiLogEvent, ApiLogger, RetryPolicy } from './api/client.js';
 export { ApiError, CLIENT_ERROR_CODES, isApiError, isMfaRequired, problemToError } from './api/errors.js';
 export type { FieldError, Problem } from './api/errors.js';

@@ -10,7 +10,8 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 /** Methods the contract uses (packages/contracts/openapi/thyron-api-v1.yaml). */
 export const CORS_ALLOWED_METHODS = ['GET', 'POST', 'PUT', 'PATCH'] as const;
 /** Request headers the contract uses. Content-Type covers application/json bodies. */
-export const CORS_ALLOWED_HEADERS = ['authorization', 'content-type', 'idempotency-key', 'x-request-id', 'x-workspace-id'] as const;
+// x-thyron-device (M22): the browser's own random device identifier for the security centre's sign-in history; never a fingerprint.
+export const CORS_ALLOWED_HEADERS = ['authorization', 'content-type', 'idempotency-key', 'x-request-id', 'x-workspace-id', 'x-thyron-device'] as const;
 /** Response headers a web client may read (correlation, created resources, rate limits). */
 export const CORS_EXPOSED_HEADERS = ['X-Request-Id', 'Location', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'WWW-Authenticate', 'Thyron-Usage-Warning'] as const;
 /** How long a browser may cache a successful preflight. */

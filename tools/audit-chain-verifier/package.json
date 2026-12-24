@@ -1,0 +1,14 @@
+{
+  "name": "@thyron/audit-chain-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Checks a THYRON audit-chain export (format thyron.audit-chain/1) offline: TypeScript and Python, no dependencies",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": { "thyron-verify-audit-chain": "src/verify-audit-chain.ts" },
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "verify": "node src/verify-audit-chain.ts",
+    "test": "node --test test/*.test.ts && python3 -I test/test_verify_audit_chain.py"
+  }
+}

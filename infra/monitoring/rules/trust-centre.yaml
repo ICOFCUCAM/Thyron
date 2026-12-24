@@ -1,0 +1,41 @@
+# THYRON customer trust centre (M22 workstream A, migrations 0057-0059): a
+# spike of session revocations or risk-based step-ups, which can mean a
+# credential-stuffing or account-takeover campaign (or a broken device
+# identifier in a client release), and customer audit-chain exports whose
+# server-side check fails. services/core-api/src/trust.
+groups:
+  - name: thyron-trust-centre-alerts
+    rules:
+      - alert: ThyronSignInRiskSpike
+        expr: |
+          sum by (deployment_id) (increase(thyron_session_revocations_total[15m])) > 50
+          or
+          sum by (deployment_id) (increase(thyron_sign_in_risk_total[15m])) > 100
+        for: 5m
+        labels:
+          severity: sev3
+          page: "false"
+          team: security-on-call
+          alert_id: THY-MON-60
+          scope: deployment
+        annotations:
+          summary: "Many sessions revoked or sign-ins stepped up in {{ $labels.deployment_id }}"
+          description: "More than 50 sign-in sessions or devices were revoked in the security centre, or more than 100 sign-ins from a new device or an unusual country needed a step-up, in 15 minutes. It can be an account-takeover campaign, a customer responding to a lost device or a breach, or a client release that lost its device identifier. Revoked sessions are already refused; stepped-up sign-ins need a recent second factor."
+          runbook_url: docs/runbooks/sign-in-risk-spike.md
+
+      - alert: ThyronAuditChainExportFailing
+        expr: |
+          sum by (deployment_id) (increase(thyron_audit_chain_exports_total{result="broken"}[30m])) > 0
+          or
+          sum by (deployment_id) (increase(thyron_audit_chain_exports_total{result="error"}[30m])) > 3
+        for: 0m
+        labels:
+          severity: sev3
+          page: "false"
+          team: security-on-call
+          alert_id: THY-MON-61
+          scope: deployment
+        annotations:
+          summary: "Customer audit-chain exports failing their check in {{ $labels.deployment_id }}"
+          description: "A customer's audit-chain export did not pass THYRON's own check before it was sent (result broken), or exports kept failing (result error). A broken export also announces compliance.audit_chain.broken, which raises ALR-05 (SEV2); this alert says where it was found. Customers verify exports offline with tools/audit-chain-verifier, so a broken export would be seen by them too."
+          runbook_url: docs/runbooks/audit-chain-export-failing.md

@@ -48,6 +48,11 @@ export interface ApiClientOptions {
   onMfaRequired?: (error: ApiError) => void;
   /** The current workspace, sent as `X-Workspace-Id` to workspace-scoped operations. */
   getWorkspaceId?: () => string | null;
+  /**
+   * This browser's own random device identifier (M22, the security centre's sign-in history), sent as
+   * `X-Thyron-Device`; see {@link deviceId}. Never a fingerprint.
+   */
+  getDeviceId?: () => string | null;
   fetch?: typeof fetch;
   logger?: ApiLogger;
   retry?: Partial<RetryPolicy>;
@@ -156,7 +161,7 @@ interface LooseOptions extends CommonRequestOptions {
  * - sends the bearer token and an `X-Request-Id`, and never logs either;
  * - sends no request header beyond those the API allows through CORS
  *   (Authorization, Content-Type, Idempotency-Key, X-Request-Id,
- *   X-Workspace-Id) and the CORS-safelisted Accept.
+ *   X-Workspace-Id, X-Thyron-Device) and the CORS-safelisted Accept.
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const base = options.baseUrl.replace(/\/+$/, '');
@@ -186,6 +191,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (token) headers.set('Authorization', `Bearer ${token}`);
       if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
       if (workspaceId && (info?.workspaceScoped ?? true)) headers.set('X-Workspace-Id', workspaceId);
+      const device = options.getDeviceId?.() ?? null;
+      if (device) headers.set('X-Thyron-Device', device);
       const binary = isBinary(opts.body);
       if (opts.body !== undefined) headers.set('Content-Type', binary ? 'application/octet-stream' : 'application/json');
 
@@ -297,3 +304,25 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 }
 
 export type { RequestOptions };
+
+const DEVICE_KEY = 'thyron.device';
+/**
+ * This browser's device identifier for the security centre (M22): 24 random
+ * bytes made once and kept in local storage, so a person recognises their
+ * devices in their sign-in history and a sign-in from a new one can ask for a
+ * step-up. It identifies nothing about the person or the machine; clearing
+ * site data makes a new one. Null where storage is unavailable.
+ */
+export function deviceId(storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): string | null {
+  if (!storage) return null;
+  try {
+    const known = storage.getItem(DEVICE_KEY);
+    if (known && /^[A-Za-z0-9_-]{16,64}$/.test(known)) return known;
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(24));
+    const id = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    storage.setItem(DEVICE_KEY, id);
+    return id;
+  } catch {
+    return null;
+  }
+}

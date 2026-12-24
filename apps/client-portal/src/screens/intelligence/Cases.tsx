@@ -14,6 +14,7 @@ import { AnalysesTab, AssistantTab, BriefingsTab, CapturesTab, ChecklistTab, Not
 import { downloadJson, instant, IntelNav, sha256Hex, useAction } from './common.js';
 import { EvidenceViewer } from './EvidenceViewer.js';
 import { CaseGuests, TeamChannel } from '../integrations/Collaboration.js';
+import { StoredIn } from '../trust/explain.js';
 
 type CaseType = (typeof CASE_TYPES)[number];
 type Classification = (typeof CLASSIFICATIONS)[number];
@@ -141,6 +142,7 @@ export function CaseDetailScreen() {
         [t('app.intel.cases.myAccess'), label('caseAccess', c.my_access)],
         !!c.authorisation_id && [t('app.intel.tasks.authorisation'), <Id value={c.authorisation_id} />],
         [t('app.intel.cases.opened'), <When value={c.opened_at} />],
+        [t('app.trust.residency.storedIn'), <StoredIn type="case" id={c.id} />],
         !!c.status_reason && [t('app.intel.cases.statusReason'), c.status_reason],
         c.checklist_open_required != null && c.checklist_open_required > 0 && [t('app.intel.checklist.openRequired'), <Badge tone="warning">{c.checklist_open_required}</Badge>],
       ]} />

@@ -124,6 +124,11 @@ export interface SignInOptions {
   stepUp?: boolean;
   /** Language for the identity provider's pages (`ui_locales`). */
   uiLocales?: string[];
+  /**
+   * An application-initiated action at the identity provider (M22): `webauthn-register` registers a passkey
+   * (Keycloak's `kc_action`). Only the listed actions are sent.
+   */
+  action?: 'webauthn-register';
 }
 
 export interface InitialiseOptions {
@@ -331,6 +336,7 @@ export function createAuth(config: RuntimeConfig, deps: AuthDeps = {}): Auth {
     audienceParams(p);
     if (options.prompt) p.set('prompt', options.prompt);
     if (options.uiLocales?.length) p.set('ui_locales', options.uiLocales.join(' '));
+    if (options.action === 'webauthn-register') p.set('kc_action', options.action);
     if (pending.stepUp) {
       if (config.mfaAcrValues) p.set('acr_values', config.mfaAcrValues);
       p.set('prompt', 'login');

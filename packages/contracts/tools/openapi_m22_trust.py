@@ -56,7 +56,8 @@ op('post', '/security/sessions/revoke', 'revokeBrokerSession', 'End a live sessi
    ws=False, source=M22A, desc='`409 security.identity_provider_unavailable` where none is connected.')
 op('get', '/security/passkeys', 'listPasskeys', 'My passkeys', 'Identity', MEMBER, resp='Passkeys', ws=False, source=M22A,
    desc='Offered only where the country switched `passkeys` on (an owner decision, off by default) and the realm allows them (`--customer-passkeys`).')
-op('post', '/security/passkeys/{passkeyId}/remove', 'removePasskey', 'Remove one of my passkeys', 'Identity', MEMBER, resp='PasskeyRemoved', ws=False, source=M22A)
+op('post', '/security/passkeys/{passkeyId}/remove', 'removePasskey', 'Remove one of my passkeys', 'Identity', MEMBER, body='RevokeReason', resp='PasskeyRemoved', ws=False,
+   source=M22A, desc='Audited with the reason.')
 
 # ------------------------------------------------ residency, reports, explainability, audit chain
 S['RecordResidency'] = obj({'record_type': NUL(E('case', 'evidence', 'content_version', 'observation')), 'record_id': NUL(T('uuid')),

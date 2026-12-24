@@ -1,4 +1,4 @@
-import { createApiClient, createAuth, type ApiClient, type ApiError, type Auth, type RuntimeConfig } from '@thyron/web-core';
+import { createApiClient, createAuth, deviceId, type ApiClient, type ApiError, type Auth, type RuntimeConfig } from '@thyron/web-core';
 import { createLiveFeed, type LiveFeed } from '../lib/live.js';
 
 /** A tiny observable value, for state that lives outside React (the workspace the API client sends, a step-up request). */
@@ -48,12 +48,15 @@ export function createRuntime(config: RuntimeConfig, deps: { fetch?: typeof fetc
   const auth = deps.auth ?? createAuth(config);
   const workspace = createStore<string | null>(null);
   const stepUp = createStore<ApiError | null>(null);
+  const device = deviceId();
   const api = createApiClient({
     baseUrl: config.apiBaseUrl,
     getAccessToken: () => auth.getAccessToken(),
     onTokenExpired: () => auth.renew(),
     onMfaRequired: (e) => stepUp.set(e),
     getWorkspaceId: () => workspace.get(),
+    // The security centre's device identifier (M22): random, made once per browser.
+    getDeviceId: () => device,
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
   const fetchFn = deps.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));

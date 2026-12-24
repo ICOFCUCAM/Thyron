@@ -162,6 +162,41 @@ class ProductionRealms(unittest.TestCase):
                          {"thyron-conformance-full", "thyron-conformance-pwd", "thyron-conformance-otp"})
 
 
+class CustomerPasskeys(unittest.TestCase):
+    """M22: passkeys for customers are an owner decision, off by default."""
+
+    def actions(self, realm):
+        return {a["alias"]: a["defaultAction"] for a in realm["requiredActions"]}
+
+    def test_off_is_the_default_and_unchanged(self):
+        self.assertEqual(build(), build(customer_passkeys="off"))
+        customer, _ = build()
+        self.assertEqual(customer["webAuthnPolicyUserVerificationRequirement"], "preferred")
+        self.assertTrue(self.actions(customer)["CONFIGURE_TOTP"])
+        self.assertFalse(self.actions(customer)["webauthn-register"])
+
+    def test_option_tunes_webauthn_for_passkeys_and_keeps_the_first_sign_in(self):
+        customer, staff = build(customer_passkeys="option")
+        self.assertEqual(customer["webAuthnPolicyUserVerificationRequirement"], "required")
+        self.assertEqual(customer["webAuthnPolicyAuthenticatorAttachment"], "not specified")
+        self.assertTrue(self.actions(customer)["CONFIGURE_TOTP"])
+        self.assertFalse(self.actions(customer)["webauthn-register"])
+        self.assertEqual(staff, build()[1])
+        # Still a second factor after the password, never passwordless.
+        self.assertEqual([e.get("authenticator") or e.get("flowAlias") for e in executions(customer, "thyron forms")],
+                         ["auth-username-password-form", "thyron second factor"])
+        self.assertNotIn("webauthn-authenticator-passwordless", json.dumps(customer))
+
+    def test_default_asks_for_a_passkey_at_first_sign_in(self):
+        customer, _ = build(customer_passkeys="default")
+        self.assertFalse(self.actions(customer)["CONFIGURE_TOTP"])
+        self.assertTrue(self.actions(customer)["webauthn-register"])
+
+    def test_refuses_an_unknown_mode(self):
+        with self.assertRaises(ValueError):
+            build(customer_passkeys="always")
+
+
 class CommandLine(unittest.TestCase):
     def run_main(self, argv):
         err = io.StringIO()
@@ -192,6 +227,13 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(d)), ["thyron-staff.json", "thyron.json"])
             with open(os.path.join(d, "thyron.json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f)["defaultLocale"], "pt-BR")
+
+    def test_customer_passkeys_switch(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.run_main(["--out", d, "--events-days", "30", "--locales", "fr", "--customer-passkeys", "sometimes"])[0], 2)
+            self.assertEqual(self.run_main(["--out", d, "--events-days", "30", "--locales", "fr", "--customer-passkeys", "option"])[0], 0)
+            with open(os.path.join(d, "thyron.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["webAuthnPolicyUserVerificationRequirement"], "required")
 
 
 if __name__ == "__main__":

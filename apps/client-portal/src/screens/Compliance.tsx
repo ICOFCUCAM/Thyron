@@ -319,7 +319,8 @@ function AuditDetail({ event }: { event: AuditEvent }) {
 }
 
 /** Every request by THYRON staff for time-limited access to this tenant, with its reason and period (NFR-SE-09). */
-function StaffAccess() {
+/** THYRON staff access to the tenant, read-only; also shown in the trust centre (M22). */
+export function StaffAccess() {
   const { t, fmt } = useI18n();
   const label = useLabel();
   const { api } = useSession();

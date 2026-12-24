@@ -44,7 +44,8 @@ function useNonce(): [number, () => void] {
 }
 
 // ---------------------------------------------------------------- API keys
-function ApiKeys() {
+/** Workspace API keys (M21); also shown in the trust centre's security part (M22). */
+export function ApiKeys() {
   const { t, fmt } = useI18n();
   const { api, workspaceId } = useSession();
   const [nonce, bump] = useNonce();
