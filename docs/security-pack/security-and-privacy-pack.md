@@ -142,6 +142,8 @@ Incidents are graded SEV1 to SEV3 with response times in [specification 23 §5](
 | THY-MON-23 | ThyronTenantDataOutsideHomeRegion | SEV2 | compliance | … tenants in … (…) are homed in another region | [tenant-data-outside-home-region.md](../../docs/runbooks/tenant-data-outside-home-region.md) |
 | THY-MON-28 | ThyronUnsignedImageRefused | SEV2 | security-on-call | An unsigned or unattested image was refused in … (…) | [unsigned-image-refused.md](../../docs/runbooks/unsigned-image-refused.md) |
 | THY-MON-53 | ThyronEvidenceVerificationFailing | SEV3 | security-on-call | Evidence hash verification failing in … | [evidence-verification-failing.md](../../docs/runbooks/evidence-verification-failing.md) |
+| THY-MON-60 | ThyronSignInRiskSpike | SEV3 | security-on-call | Many sessions revoked or sign-ins stepped up in … | [sign-in-risk-spike.md](../../docs/runbooks/sign-in-risk-spike.md) |
+| THY-MON-61 | ThyronAuditChainExportFailing | SEV3 | security-on-call | Customer audit-chain exports failing their check in … | [audit-chain-export-failing.md](../../docs/runbooks/audit-chain-export-failing.md) |
 | THY-MON-62 | ThyronKeyServiceUnreachable | SEV2 | platform-on-call | Key service (…) not answering in … | [key-service-unreachable.md](../../docs/runbooks/key-service-unreachable.md) |
 | THY-MON-63 | ThyronControlEvidenceStale | SEV3 | compliance | Control evidence for … is stale in … | [control-evidence-stale.md](../../docs/runbooks/control-evidence-stale.md) |
 
@@ -276,7 +278,7 @@ Four ways THYRON is deployed. Each names the overlay and infrastructure stack th
 | `docs/spec/20-non-functional-requirements.md` | security NFRs | `ff6b686fb32d9413…` |
 | `infra/README.md` | location kinds | `f480c511f4b2d5dc…` |
 | `infra/README.md` | technical modes | `9cf9a6238c3e5862…` |
-| `infra/monitoring/rules` | security and continuity alerts | `fe7d4359ce5c7069…` |
+| `infra/monitoring/rules` | security and continuity alerts | `05329ab5e8cd9637…` |
 | `services/core-api/src/keys/keys.controller.ts` | key protection scope | `555528fb5b32a9dd…` |
 
 Paths the reference architectures name (each checked to exist): `infra/k8s/components/self-hosted-inference`, `infra/k8s/overlays/dedicated-cloud`, `infra/k8s/overlays/hybrid-plane-b`, `infra/k8s/overlays/on-premises`, `infra/k8s/overlays/private`, `infra/k8s/overlays/shared-cloud-prod`, `infra/terraform/deployments/dedicated_cloud`, `infra/terraform/deployments/hybrid`, `infra/terraform/deployments/private`, `infra/terraform/deployments/shared_cloud`, `infra/terraform/national_data_plane`, `tools/sovereign-install/sovereign_install.py`.
