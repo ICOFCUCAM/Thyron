@@ -1,7 +1,7 @@
 import * as http from 'node:http';
 import * as https from 'node:https';
 import { z } from 'zod';
-import type { GenerateRequest, GenerateResult, LlmProvider } from './gateway';
+import type { GenerateRequest, GenerateResult, LlmProvider, MediaCapability } from './gateway';
 
 /**
  * Providers that speak the chat-completions HTTP interface (M14, M19): the
@@ -57,6 +57,13 @@ export interface ChatCompletionsOptions {
   tokenField?: 'max_tokens' | 'max_completion_tokens';
   /** Sampling temperature to send; null sends none (servers that accept only their default). Default 0. */
   temperature?: number | null;
+  /**
+   * Ask for a streamed answer (server-sent events) when the caller listens (M21, spec 03 §6.6). A
+   * server that answers with a plain JSON reply instead is read as before: the non-streaming fallback.
+   */
+  streaming?: boolean;
+  /** Media the deployment allows this provider to read (AI_MEDIA_CAPABILITIES): images as image_url parts, speech as input_audio parts. */
+  mediaCapabilities?: readonly MediaCapability[];
 }
 
 /** Kept for the self-hosted provider's callers. */
@@ -81,7 +88,7 @@ const Reply = z.object({
 });
 
 type Outcome =
-  | { kind: 'response'; status: number; body: Buffer }
+  | { kind: 'response'; status: number; body: Buffer; sse?: SseReply }
   | { kind: 'error'; code: 'timeout' | 'cancelled' | 'too_large' | 'network'; retryable: boolean };
 
 export class ChatCompletionsProvider implements LlmProvider {
@@ -89,10 +96,14 @@ export class ChatCompletionsProvider implements LlmProvider {
   private readonly agent: http.Agent;
   /** How replies name the provider, e.g. "The self-hosted model". */
   private readonly Label: string;
+  readonly streaming: boolean;
+  readonly mediaCapabilities: readonly MediaCapability[];
 
   constructor(readonly name: string, private readonly label: string, readonly model: string, readonly region: string,
               private readonly opts: ChatCompletionsOptions) {
     this.Label = label.charAt(0).toUpperCase() + label.slice(1);
+    this.streaming = opts.streaming ?? false;
+    this.mediaCapabilities = opts.mediaCapabilities ?? [];
     if (!model.trim()) throw new Error(`the ${name} provider needs a model name from the deployment configuration`);
     this.url = new URL(opts.endpoint);
     if (this.url.protocol !== 'https:' && this.url.protocol !== 'http:') throw new Error('the inference endpoint must be an http(s) URL');
@@ -109,9 +120,13 @@ export class ChatCompletionsProvider implements LlmProvider {
 
   async generate<S extends z.ZodType>(r: GenerateRequest<S>): Promise<GenerateResult<z.infer<S>>> {
     const base = { model: this.model, inputTokens: 0, outputTokens: 0 };
+    if (r.media && !this.mediaCapabilities.includes(r.media.capability)) {
+      return { ok: false, reason: 'unavailable', detail: `${this.Label} is not configured for this media`, ...base };
+    }
+    const stream = this.streaming && r.onText !== undefined;
     let body: string;
     try {
-      body = JSON.stringify(this.requestBody(r));
+      body = JSON.stringify(this.requestBody(r, stream));
     } catch {
       return { ok: false, reason: 'unavailable', detail: `The request could not be prepared for ${this.label}`, ...base };
     }
@@ -120,7 +135,7 @@ export class ChatCompletionsProvider implements LlmProvider {
     let out: Outcome;
     for (;;) {
       attempt++;
-      out = await this.send(body, r.signal);
+      out = await this.send(body, r.signal, stream ? r.onText : undefined);
       const retry = attempt <= this.opts.maxRetries && !r.signal?.aborted
         && (out.kind === 'error' ? out.retryable : RETRY_STATUSES.has(out.status));
       this.opts.log?.({ provider: this.name, target: this.target, attempt, outcome: out.kind === 'error' ? out.code : out.status,
@@ -142,7 +157,8 @@ export class ChatCompletionsProvider implements LlmProvider {
     }
 
     let raw: unknown;
-    try { raw = JSON.parse(out.body.toString('utf8')); } catch { raw = undefined; }
+    if (out.sse) raw = out.sse.reply();
+    else try { raw = JSON.parse(out.body.toString('utf8')); } catch { raw = undefined; }
     const reply = Reply.safeParse(raw);
     if (!reply.success) return { ok: false, reason: 'invalid_output', detail: `${this.Label}'s reply is not a chat completion`, ...base };
     const choice = reply.data.choices[0]!;
@@ -160,21 +176,27 @@ export class ChatCompletionsProvider implements LlmProvider {
     return { ok: true, output: parsed.data as z.infer<S>, ...usage };
   }
 
-  private requestBody(r: GenerateRequest<z.ZodType>) {
+  private requestBody(r: GenerateRequest<z.ZodType>, stream: boolean) {
     const format = this.opts.structuredOutput === 'json_schema'
       ? { response_format: { type: 'json_schema', json_schema: { name: 'thyron_output', strict: true, schema: z.toJSONSchema(r.schema, { target: 'draft-7', io: 'output' }) } } }
       : this.opts.structuredOutput === 'json_object' ? { response_format: { type: 'json_object' } } : {};
+    const user = !r.media ? r.user
+      : r.media.capability === 'image_text'
+        ? [{ type: 'image_url', image_url: { url: `data:${r.media.mediaType};base64,${r.media.data.toString('base64')}` } }, { type: 'text', text: r.user }]
+        : [{ type: 'input_audio', input_audio: { data: r.media.data.toString('base64'), format: r.media.mediaType === 'audio/mpeg' ? 'mp3' : 'wav' } },
+          { type: 'text', text: r.user }];
     return {
       model: this.model,
-      messages: [{ role: 'system', content: r.system }, { role: 'user', content: r.user }],
+      messages: [{ role: 'system', content: r.system }, { role: 'user', content: user }],
       [this.opts.tokenField ?? 'max_tokens']: Math.max(1, Math.min(r.maxTokens, this.opts.maxTokens)),
       ...(this.opts.temperature === null ? {} : { temperature: this.opts.temperature ?? 0 }),
-      stream: false,
+      stream,
+      ...(stream ? { stream_options: { include_usage: true } } : {}),
       ...format,
     };
   }
 
-  private send(body: string, signal?: AbortSignal): Promise<Outcome> {
+  private send(body: string, signal?: AbortSignal, onText?: (delta: string) => void): Promise<Outcome> {
     if (signal?.aborted) return Promise.resolve({ kind: 'error', code: 'cancelled', retryable: false });
     const lib = this.url.protocol === 'https:' ? https : http;
     const max = this.opts.maxResponseBytes ?? DEFAULT_MAX_RESPONSE;
@@ -182,18 +204,22 @@ export class ChatCompletionsProvider implements LlmProvider {
       let done = false;
       let replied = false;
       const finish = (o: Outcome) => { if (!done) { done = true; clearTimeout(timer); signal?.removeEventListener('abort', onAbort); resolve(o); } };
-      const headers: Record<string, string | number> = { 'content-type': 'application/json', accept: 'application/json', 'content-length': Buffer.byteLength(body) };
+      const headers: Record<string, string | number> = { 'content-type': 'application/json', accept: onText ? 'text/event-stream, application/json' : 'application/json',
+        'content-length': Buffer.byteLength(body) };
       if (this.opts.token) headers.authorization = `Bearer ${this.opts.token}`;
       const req = lib.request(this.url, { method: 'POST', agent: this.agent, headers }, (res) => {
         replied = true;
         const chunks: Buffer[] = [];
         let size = 0;
+        // A streamed answer only on success and when the server sends events; otherwise the body is read whole (the fallback).
+        const sse = onText && (res.statusCode ?? 0) >= 200 && (res.statusCode ?? 0) < 300
+          && /^text\/event-stream\b/i.test(String(res.headers['content-type'] ?? '')) ? new SseReply(onText) : undefined;
         res.on('data', (c: Buffer) => {
           size += c.length;
           if (size > max) { finish({ kind: 'error', code: 'too_large', retryable: false }); req.destroy(); return; }
-          chunks.push(c);
+          if (sse) sse.push(c); else chunks.push(c);
         });
-        res.on('end', () => finish({ kind: 'response', status: res.statusCode ?? 0, body: Buffer.concat(chunks) }));
+        res.on('end', () => finish({ kind: 'response', status: res.statusCode ?? 0, body: Buffer.concat(chunks), sse }));
         res.on('error', () => finish({ kind: 'error', code: 'network', retryable: false }));
       });
       const timer = setTimeout(() => { finish({ kind: 'error', code: 'timeout', retryable: false }); req.destroy(); }, this.opts.timeoutMs);
@@ -206,6 +232,74 @@ export class ChatCompletionsProvider implements LlmProvider {
 }
 
 const estimate = (chars: number) => Math.ceil(chars / 4);
+
+/** One streamed chunk of a chat completion (the parts read; anything else is ignored). */
+const Chunk = z.object({
+  model: z.string().optional(),
+  choices: z.array(z.object({
+    finish_reason: z.string().nullable().optional(),
+    delta: z.object({ content: z.string().nullable().optional(), refusal: z.string().nullable().optional() }).partial().optional(),
+  })).optional(),
+  usage: z.object({ prompt_tokens: z.number().int().nonnegative(), completion_tokens: z.number().int().nonnegative() }).partial().nullable().optional(),
+});
+
+/**
+ * Reads a streamed chat completion (server-sent events, `data: {...}` lines ending with `data: [DONE]`),
+ * passing each piece of text to the listener, and builds the same reply a non-streamed call returns,
+ * so the answer is validated exactly as before. A malformed event is ignored; an answer with no
+ * readable event is not a chat completion (invalid output).
+ */
+export class SseReply {
+  private pending = '';
+  private readonly decoder = new TextDecoder('utf-8');
+  private text = '';
+  private refusal = '';
+  private finish: string | null = null;
+  private model: string | undefined;
+  private usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
+  private events = 0;
+  constructor(private readonly onText: (delta: string) => void) {}
+
+  push(c: Buffer) {
+    this.pending += this.decoder.decode(c, { stream: true });
+    let i: number;
+    while ((i = this.pending.search(/\r?\n/)) >= 0) {
+      const line = this.pending.slice(0, i);
+      this.pending = this.pending.slice(i + (this.pending[i] === '\r' ? 2 : 1));
+      this.line(line);
+    }
+  }
+
+  private line(line: string) {
+    if (!line.startsWith('data:')) return;
+    const data = line.slice(5).trim();
+    if (data === '' || data === '[DONE]') return;
+    let parsed;
+    try { parsed = Chunk.safeParse(JSON.parse(data)); } catch { return; }
+    if (!parsed.success) return;
+    this.events++;
+    const c = parsed.data;
+    if (c.model) this.model = c.model;
+    if (c.usage) this.usage = c.usage;
+    const choice = c.choices?.[0];
+    if (!choice) return;
+    if (choice.finish_reason) this.finish = choice.finish_reason;
+    if (choice.delta?.refusal) this.refusal += choice.delta.refusal;
+    const d = choice.delta?.content;
+    if (d) {
+      this.text += d;
+      try { this.onText(d); } catch { /* a listener never breaks the call */ }
+    }
+  }
+
+  /** The reply as a non-streamed chat completion, or undefined when nothing readable arrived. */
+  reply(): unknown {
+    if (this.pending.trim()) this.line(this.pending.trim());
+    this.pending = '';
+    if (this.events === 0) return undefined;
+    return { model: this.model, choices: [{ finish_reason: this.finish, message: { content: this.text, refusal: this.refusal || null } }], usage: this.usage };
+  }
+}
 
 /** The model's text as JSON; a reply wrapped in a Markdown code fence is accepted, nothing else is repaired. */
 function parseJsonAnswer(text: string): unknown {

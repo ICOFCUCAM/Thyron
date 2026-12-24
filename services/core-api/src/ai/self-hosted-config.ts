@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Logger } from '@thyron/observability';
 import type { AppConfig } from '../config/config';
+import type { MediaCapability } from './gateway';
 import { SelfHostedProvider } from './self-hosted';
 
 /**
@@ -10,7 +11,8 @@ import { SelfHostedProvider } from './self-hosted';
  * is read once at start-up. Start-up fails if the bundle cannot be read.
  */
 export function selfHostedFromConfig(c: AppConfig, env: NodeJS.ProcessEnv, logger?: Logger,
-                                     at: { model: string; region: string } = { model: c.AI_MODEL!, region: c.AI_PROVIDER_REGION! }): SelfHostedProvider {
+                                     at: { model: string; region: string } = { model: c.AI_MODEL!, region: c.AI_PROVIDER_REGION! },
+                                     extra: { streaming?: boolean; mediaCapabilities?: readonly MediaCapability[] } = {}): SelfHostedProvider {
   let ca: Buffer | undefined;
   if (c.AI_SELF_HOSTED_CA_FILE !== undefined) {
     try {
@@ -28,6 +30,7 @@ export function selfHostedFromConfig(c: AppConfig, env: NodeJS.ProcessEnv, logge
     maxRetries: c.AI_SELF_HOSTED_MAX_RETRIES,
     structuredOutput: c.AI_SELF_HOSTED_STRUCTURED_OUTPUT,
     log: logger ? (fields, msg) => logger.info(fields, msg) : undefined,
+    streaming: extra.streaming, mediaCapabilities: extra.mediaCapabilities,
   });
   logger?.info({ provider: p.name, target: p.target, region: p.region, structured_output: c.AI_SELF_HOSTED_STRUCTURED_OUTPUT }, 'self-hosted AI provider configured');
   return p;

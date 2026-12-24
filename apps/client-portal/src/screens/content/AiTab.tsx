@@ -1,8 +1,10 @@
 import { Button, Form, Select, StatusTag, TextArea, TextField, useFormErrors, useI18n, useToast } from '@thyron/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRuntime } from '../../app/context.js';
 import { AccessNotice, DataCard, Facts, ProblemNotice } from '../../app/components.js';
 import { useSession } from '../../app/session.js';
 import { collect, usePoll, useQuery } from '../../lib/async.js';
+import { readSse } from '../../lib/sse.js';
 import type { AiTask } from '../../lib/types.js';
 import type { ItemContext } from '../ContentDetail.js';
 import { When } from '../shared.js';
@@ -96,6 +98,107 @@ function RequestAiForm({ ctx, types, onCreated }: { ctx: ItemContext; types: { v
   );
 }
 
+type Citation = NonNullable<AiTask['citations']>[number];
+
+/**
+ * The draft as the provider writes it (M21, specification 03 §6.6): the task's server-sent event
+ * stream, where the API runs the task and its provider streams. Anything else (another instance, a
+ * provider that does not stream, a network that drops the stream) falls back to asking again every
+ * few seconds; the validated result replaces the preview when the task is done.
+ */
+function useLiveDraft(taskId: string, running: boolean, onDone: () => void) {
+  const runtime = useRuntime();
+  const [text, setText] = useState('');
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    if (!running) return;
+    const ctl = new AbortController();
+    setText('');
+    void (async () => {
+      const r = await runtime.openStream(`/ai/tasks/${encodeURIComponent(taskId)}/stream`, ctl.signal);
+      if (!r?.body) return;
+      setLive(true);
+      try {
+        await readSse(r.body, (e) => {
+          const d = (e.data ?? {}) as { delta?: string };
+          if (e.event === 'text' && typeof d.delta === 'string') setText((x) => x + d.delta);
+          else if (e.event === 'restart') setText('');
+          else if (e.event === 'done') onDone();
+        }, ctl.signal);
+      } catch { /* the stream dropped: asking again carries on */ }
+      if (!ctl.signal.aborted) setLive(false);
+    })();
+    return () => ctl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId, running]);
+  return { text, live };
+}
+
+/** How far the material supports the result, and what each statement rests on (M21, specification 03 §6.8). */
+function Grounding({ task }: { task: AiTask }) {
+  const { t } = useI18n();
+  const level = task.confidence ?? 'low';
+  const citations = task.citations ?? [];
+  return (
+    <div className="cp-stack" data-confidence={level}>
+      <p className="cp-row">
+        <StatusTag status={`confidence_${level}`} tone={level === 'high' ? 'success' : level === 'medium' ? 'info' : 'warning'} />
+        {task.confidence_reason && <span className="cp-muted">{task.confidence_reason}</span>}
+      </p>
+      <h3>{t('app.ai.citations')}</h3>
+      {citations.length === 0 ? <p className="cp-muted">{t('app.ai.noCitations')}</p> : (
+        <ol className="cp-list cp-citations">
+          {citations.map((c: Citation) => (
+            <li key={`${c.kind}:${c.number}`}>
+              <span className="cp-muted">{t(`app.ai.citationKind.${c.kind}`, { number: String(c.number) })}</span>{' '}
+              <strong>{c.title ?? ''}</strong>{c.publisher ? ` · ${c.publisher}` : ''}
+              {c.url && <> · <a className="thy-link" href={c.url} rel="noopener noreferrer nofollow" target="_blank" dir="ltr">{t('app.ai.openSource')}</a></>}
+              {c.supports && <span> — {c.supports}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="cp-muted">{t('app.ai.unconfirmed')}</p>
+    </div>
+  );
+}
+
+/** A thumb up or down and a comment on a result (M21, specification 03 §6.5): one per person, changed by giving it again. */
+function Feedback({ taskId }: { taskId: string }) {
+  const { t } = useI18n();
+  const { api, can, me } = useSession();
+  const toast = useToast();
+  const [nonce, setNonce] = useState(0);
+  const mine = useQuery(async (signal) => (await api.get('/ai/tasks/{taskId}/feedback', { path: { taskId }, signal })).find((f) => f.given_by === me.user.id) ?? null,
+    [taskId, nonce], can('listAiTaskFeedback'));
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  if (!can('giveAiTaskFeedback')) return null;
+  const rating = mine.data?.rating ?? null;
+  async function give(r: 'up' | 'down') {
+    setBusy(true); setError(null);
+    try {
+      await api.put('/ai/tasks/{taskId}/feedback', { path: { taskId }, body: { rating: r, comment: comment.trim() || (mine.data?.comment ?? null) } });
+      toast.show({ message: t('app.ai.feedbackThanks'), tone: 'success' });
+      setNonce((n) => n + 1);
+    } catch (e) { setError(e); }
+    setBusy(false);
+  }
+  return (
+    <div className="cp-stack" role="group" aria-labelledby={`cp-fb-${taskId}`}>
+      <h3 id={`cp-fb-${taskId}`}>{t('app.ai.feedback')}</h3>
+      <p className="cp-muted">{t('app.ai.feedbackHint')}</p>
+      <TextArea label={t('app.ai.feedbackComment')} hint={t('app.ai.feedbackCommentHint')} value={comment} rows={2} maxLength={2000} onChange={(e) => setComment(e.target.value)} />
+      <div className="cp-row">
+        <Button variant={rating === 'up' ? 'primary' : 'secondary'} aria-pressed={rating === 'up'} disabled={busy} onClick={() => void give('up')}>{t('app.ai.helpful')}</Button>
+        <Button variant={rating === 'down' ? 'primary' : 'secondary'} aria-pressed={rating === 'down'} disabled={busy} onClick={() => void give('down')}>{t('app.ai.notHelpful')}</Button>
+      </div>
+      {error ? <ProblemNotice error={error} /> : null}
+    </div>
+  );
+}
+
 /** One AI task, asked again every few seconds while it runs; its output is reviewed by a person before anything else happens. */
 function AiTaskView({ taskId, ctx }: { taskId: string; ctx: ItemContext }) {
   const { t, fmt } = useI18n();
@@ -105,6 +208,8 @@ function AiTaskView({ taskId, ctx }: { taskId: string; ctx: ItemContext }) {
   const [actionError, setActionError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const task = usePoll((signal) => api.get('/ai/tasks/{taskId}', { path: { taskId }, signal }), (x: AiTask) => RUNNING.has(x.status), POLL_MS, [taskId]);
+  const running = !!task.data && RUNNING.has(task.data.status);
+  const draft = useLiveDraft(taskId, running, () => task.reload());
 
   async function review(decision: 'approved' | 'rejected') {
     setBusy(true); setActionError(null);
@@ -131,6 +236,13 @@ function AiTaskView({ taskId, ctx }: { taskId: string; ctx: ItemContext }) {
         {x ? <><StatusTag status={x.status} /> <span>{t(`app.ai.state.${RUNNING.has(x.status) ? 'running' : x.status === 'review_required' ? 'review' : 'done'}`)}</span></> : t('ui.common.loading')}
       </div>
       {x?.error && <p className="cp-explain">{x.error}</p>}
+      {running && draft.text && (
+        <div className="cp-stack" aria-busy="true">
+          <p className="cp-notice">{t('app.ai.writing')}</p>
+          {/* The preview is not announced as it grows; the status above says when the result is ready. */}
+          <div className="cp-text__body cp-live-draft" aria-live="off" dir="auto">{draft.text}</div>
+        </div>
+      )}
       {out && (
         <div className="cp-stack">
           <p className="cp-notice">{t('app.ai.outputNotice')}</p>
@@ -140,6 +252,7 @@ function AiTaskView({ taskId, ctx }: { taskId: string; ctx: ItemContext }) {
           ]} />
           {out.title && <h3>{out.title}</h3>}
           {out.body && <div className="cp-text__body">{out.body}</div>}
+          {x && <Grounding task={x} />}
           {!!out.open_questions?.length && (
             <>
               <h3>{t('app.ai.openQuestions')}</h3>
@@ -148,6 +261,7 @@ function AiTaskView({ taskId, ctx }: { taskId: string; ctx: ItemContext }) {
           )}
         </div>
       )}
+      {x && out && !RUNNING.has(x.status) && <Feedback taskId={taskId} />}
       {actionError ? <ProblemNotice error={actionError} /> : null}
       {x?.status === 'review_required' && can('reviewAiTask') && (
         <div className="cp-stack">

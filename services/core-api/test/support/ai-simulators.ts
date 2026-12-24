@@ -52,7 +52,44 @@ export const completion = (output: unknown, o: { finish?: string; refusal?: stri
     usage: o.usage ?? { prompt_tokens: 321, completion_tokens: 123 },
   });
 
+/**
+ * A streamed chat completion (M21): server-sent events in pieces of `piece` characters, the usage in
+ * the last chunk, then `data: [DONE]`. A request that did not ask to stream gets the plain reply.
+ */
+export const streamedCompletion = (output: unknown, o: { piece?: number; usage?: { prompt_tokens: number; completion_tokens: number } } = {}): Reply =>
+  (res, body) => {
+    if (body.stream !== true) return completion(output, { usage: o.usage })(res, body);
+    const text = typeof output === 'string' ? output : JSON.stringify(output);
+    const n = o.piece ?? 12;
+    res.statusCode = 200;
+    res.setHeader('content-type', 'text/event-stream');
+    const send = (v: unknown) => res.write(`data: ${JSON.stringify(v)}\n\n`);
+    send({ id: 'chatcmpl-sim', object: 'chat.completion.chunk', model: 'sim-model', choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }] });
+    for (let i = 0; i < text.length; i += n) send({ id: 'chatcmpl-sim', object: 'chat.completion.chunk', choices: [{ index: 0, delta: { content: text.slice(i, i + n) }, finish_reason: null }] });
+    send({ id: 'chatcmpl-sim', object: 'chat.completion.chunk', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] });
+    send({ id: 'chatcmpl-sim', object: 'chat.completion.chunk', choices: [], usage: o.usage ?? { prompt_tokens: 321, completion_tokens: 123 } });
+    res.end('data: [DONE]\n\n');
+  };
+
 // ---------------------------------------------------------------- Anthropic Messages
+/** A streamed Messages reply (M21): the SDK's server-sent events, text in pieces. A request that did not ask to stream gets the plain reply. */
+export const streamedMessage = (output: unknown, o: { piece?: number } = {}): Reply =>
+  (res, body) => {
+    if (body.stream !== true) return message(output)(res, body);
+    const text = typeof output === 'string' ? output : JSON.stringify(output);
+    const n = o.piece ?? 12;
+    res.statusCode = 200;
+    res.setHeader('content-type', 'text/event-stream');
+    const ev = (type: string, v: Record<string, unknown>) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...v })}\n\n`);
+    ev('message_start', { message: { id: 'msg_sim', type: 'message', role: 'assistant', model: String(body.model ?? 'sim-model'), content: [], stop_reason: null,
+      stop_sequence: null, usage: { input_tokens: 456, output_tokens: 1 } } });
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+    for (let i = 0; i < text.length; i += n) ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: text.slice(i, i + n) } });
+    ev('content_block_stop', { index: 0 });
+    ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 78 } });
+    ev('message_stop', {});
+    res.end();
+  };
 export const message = (output: unknown, o: { stop?: string; model?: string; usage?: { input_tokens: number; output_tokens: number } } = {}): Reply =>
   (res, body) => json(res, 200, {
     id: 'msg_sim', type: 'message', role: 'assistant', model: o.model ?? String(body.model ?? 'sim-model'),

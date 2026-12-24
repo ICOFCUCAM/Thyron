@@ -25,6 +25,12 @@ export interface Runtime {
   workspace: Store<string | null>;
   /** Set when the API answered auth.mfa_required: the user must sign in again with a second factor. */
   stepUp: Store<ApiError | null>;
+  /**
+   * Opens a server-sent event stream of the API (GET, signed in, in the current workspace): the
+   * response, or null when the API answered with anything other than an event stream, so the
+   * caller falls back to asking again (M21: streamed AI drafts).
+   */
+  openStream: (path: string, signal: AbortSignal) => Promise<Response | null>;
 }
 
 export function createRuntime(config: RuntimeConfig, deps: { fetch?: typeof fetch; auth?: Auth } = {}): Runtime {
@@ -39,5 +45,16 @@ export function createRuntime(config: RuntimeConfig, deps: { fetch?: typeof fetc
     getWorkspaceId: () => workspace.get(),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
-  return { config, auth, api, workspace, stepUp };
+  const fetchFn = deps.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  const openStream = async (path: string, signal: AbortSignal): Promise<Response | null> => {
+    const token = await auth.getAccessToken();
+    const ws = workspace.get();
+    try {
+      const r = await fetchFn(`${config.apiBaseUrl}${path}`, { signal, headers: { Accept: 'text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(ws ? { 'X-Workspace-Id': ws } : {}) } });
+      return r.ok && r.body && (r.headers.get('content-type') ?? '').startsWith('text/event-stream') ? r : null;
+    } catch {
+      return null;
+    }
+  };
+  return { config, auth, api, workspace, stepUp, openStream };
 }

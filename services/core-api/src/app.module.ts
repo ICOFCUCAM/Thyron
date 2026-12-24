@@ -5,7 +5,12 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { AiController } from './ai/ai.controller';
 import { LLM_PROVIDER, type LlmProvider, type ProviderChain } from './ai/gateway';
 import { AI_SETTINGS, AiRunner, WORKER_POOL } from './ai/runner';
-import { llmChainFromConfig } from './ai/providers-config';
+import { aiResolverFromConfig } from './ai/providers-config';
+import { AiControlsController } from './ai/ai-controls.controller';
+import { AiControlsStaffController } from './global/ai-controls.controller';
+import type { AiChainResolver } from './ai/chain-resolver';
+import { AI_MEDIA_FETCHER, EgressMediaFetcher } from './ai/media';
+import { AiStreamHub } from './ai/stream-hub';
 import { ContentController } from './content/content.controller';
 import { EditorialController } from './content/editorial.controller';
 import { CampaignsController, PublishingController } from './publishing/publishing.controller';
@@ -79,7 +84,7 @@ export interface AppDeps {
   connectors?: ConnectorRegistry;
   /** AI orchestration (M6), publishing (M8) and monitoring (M9): the workers' pool (a thyron_worker login) and the LLM provider. Without the pool, both workers are off. */
   workerPool?: Pool | null;
-  llm?: LlmProvider | ProviderChain | null;
+  llm?: LlmProvider | ProviderChain | AiChainResolver | null;
   /** Evidence (M9 part 2): the write-once evidence store. Default: from configuration. */
   evidenceStore?: EvidenceStore;
   /** The partner-expiry check's own login (M16, migration 0032): the global control plane (and development). Without it, the check is off here. */
@@ -114,7 +119,7 @@ export class AppModule {
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
         TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController,
         ContractLifecycleController, CommercialLifecycleController, OwnMentionController, NotificationsController, StaffNotificationsController,
-        PlatformOperationsController, ComplianceOperationsController, EmailEventsController],
+        PlatformOperationsController, ComplianceOperationsController, EmailEventsController, AiControlsController, AiControlsStaffController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -127,7 +132,10 @@ export class AppModule {
         { provide: WORKER_POOL, useValue: deps.workerPool ?? null },
         { provide: EVIDENCE_STORE, useValue: deps.evidenceStore ?? evidenceStoreFromConfig(deps.config) },
         { provide: EVIDENCE_SETTINGS, useValue: { maxBytes: deps.config.EVIDENCE_MAX_BYTES, exportMaxBytes: deps.config.EVIDENCE_EXPORT_MAX_BYTES } },
-        { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : llmChainFromConfig(deps.config, process.env, deps.logger) },
+        { provide: LLM_PROVIDER, useValue: deps.llm !== undefined ? deps.llm : aiResolverFromConfig(deps.config, process.env, deps.logger) },
+        // Public media for speech and image text extraction (M21): fetched under the collectors' egress rules, only where the deployment allows hosts.
+        { provide: AI_MEDIA_FETCHER, useValue: (deps.config.COLLECTOR_EGRESS_ALLOWED_HOSTS ?? []).length > 0 ? new EgressMediaFetcher(collectorSettings(deps.config).policy) : null },
+        AiStreamHub,
         { provide: AI_SETTINGS, useValue: { disclosureLabel: deps.config.AI_DISCLOSURE_LABEL, runOnRequest: deps.config.AI_RUN_ON_REQUEST, shutdownGraceMs: deps.config.WORKER_SHUTDOWN_GRACE_MS } },
         { provide: METRICS, useValue: deps.metrics ?? new MetricsRegistry() },
         ResidencyGuard,

@@ -119,7 +119,9 @@ export class GlobalAdminController {
     return this.db.tx(s, async (c) => {
       const before = (await c.query(`SELECT status FROM ${table} WHERE code = $1`, [code])).rows[0];
       if (!before) throw Problems.notFound();
-      const r = (await c.query(`UPDATE ${table} SET status = $2 WHERE code = $1 RETURNING code, name, status`, [code, b.status])).rows[0];
+      // M21: the reason and time are kept on the switch, and customers see them (ai.kill_switch_status, GET /ai/status).
+      const r = (await c.query(`UPDATE ${table} SET status = $2, status_reason = $3, status_changed_at = now() WHERE code = $1 RETURNING code, name, status`,
+        [code, b.status, b.reason])).rows[0];
       await auditStaff(c, req, s, { action: `global.${kind}.${b.status === 'active' ? 'enabled' : 'disabled'}`, objectType: kind, objectId: null,
         details: { code, reason: b.reason, from: before.status, to: b.status } });
       return r;

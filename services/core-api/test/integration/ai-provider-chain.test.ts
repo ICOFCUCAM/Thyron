@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { AiChainResolver } from '../../src/ai/chain-resolver';
 import { ProviderChain } from '../../src/ai/gateway';
 import { HetznerInferenceProvider } from '../../src/ai/openai-compatible';
 import { llmChainFromConfig } from '../../src/ai/providers-config';
@@ -143,7 +144,7 @@ describe('AI provider chain', () => {
     const r = await ask();
     const swapped = runner() as unknown as { llm: unknown };
     const original = swapped.llm;
-    swapped.llm = new ProviderChain([outside]);
+    swapped.llm = AiChainResolver.fromChain(new ProviderChain([outside]));
     try { await runner().drain(); } finally { swapped.llm = original; outside.close(); }
     const t = await task(r.body.data.id);
     expect(t.status).toBe('failed');

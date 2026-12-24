@@ -5,10 +5,15 @@ import { versionEvent } from '../content/content.controller';
 import { setContext, type DbContext } from '../db/db.service';
 import { emitEvent } from '../events/outbox';
 import { LOGGER } from '../logger.provider';
-import { AGENT_INSTRUCTIONS, OUTPUT_SCHEMAS, taskMessage, TaskInput, type OutputKind, type PromptMaterial } from './agents';
+import { randomBytes } from 'node:crypto';
+import { AGENT_INSTRUCTIONS, CONFIDENCE_LEVELS, OUTPUT_SCHEMAS, taskMessage, TaskInput, withRules, type OutputKind, type PromptMaterial } from './agents';
 import { METRICS, type MetricsRegistry } from '../metrics/registry';
-import { LLM_PROVIDER, ProviderChain, type ChainResult, type LlmProvider } from './gateway';
+import { AiChainResolver } from './chain-resolver';
+import { EvalChecks, EvalInput, evalMaterial, GRADER_INSTRUCTIONS, graderMessage, RubricGrade, runChecks } from './evaluation';
+import { LLM_PROVIDER, ProviderChain, type ChainResult, type GenerateRequest, type LlmProvider, type MediaInput } from './gateway';
+import { AI_MEDIA_FETCHER, type MediaFetcher } from './media';
 import { recordGatewayMetrics } from './providers-config';
+import { AiStreamHub } from './stream-hub';
 
 export const WORKER_POOL = Symbol('WORKER_POOL');
 export const AI_SETTINGS = Symbol('AI_SETTINGS');
@@ -26,7 +31,14 @@ interface TaskRow {
   permitted_regions: string[];
   /** The customer's country code, for the gateway's metrics labels. */
   national_environment: string;
+  /** The provider chain in force when the task started (M21: the staff's approved configuration, or the deployment's). */
+  chain: ProviderChain;
+  /** The providers the customer chose (ai.permitted_ai_providers); null: any the platform offers. */
+  chosen: string[] | null;
 }
+
+/** The answer's prose field the content studio shows while it is written (M21 streaming). */
+const STREAM_FIELD: Partial<Record<OutputKind, string>> = { draft: 'body', summary: 'summary', extraction: 'text' };
 
 /** The supervisor's workflow for a content package: each step a sub-task of its own agent. */
 const PACKAGE_STEPS = ['claim_verification', 'content_draft', 'editorial_check', 'compliance_check'] as const;
@@ -51,18 +63,32 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   /** Aborted at shutdown once the grace period has passed: a model call still running is cancelled and its task fails with a reason. */
   private readonly stopping = new AbortController();
 
-  /** The deployment's providers in order (M19): a single provider is a chain of one. */
-  private readonly llm: ProviderChain | null;
+  /**
+   * The deployment's providers (M19): a single provider is a chain of one. M21: through a resolver,
+   * which applies the staff's approved configuration (within the deployment's offer) at each task start.
+   */
+  private readonly llm: AiChainResolver | null;
+  /** Whether the deployment's offer has been registered for the staff console and the database's checks. */
+  private offerRegistered = false;
 
   constructor(@Optional() @Inject(WORKER_POOL) private readonly pool: Pool | null,
-              @Optional() @Inject(LLM_PROVIDER) llm: LlmProvider | ProviderChain | null,
+              @Optional() @Inject(LLM_PROVIDER) llm: LlmProvider | ProviderChain | AiChainResolver | null,
               @Inject(AI_SETTINGS) private readonly settings: AiSettings,
               @Inject(LOGGER) private readonly logger: Logger,
-              @Optional() @Inject(METRICS) private readonly metrics: MetricsRegistry | null = null) {
-    this.llm = llm == null ? null : llm instanceof ProviderChain ? llm : new ProviderChain([llm]);
+              @Optional() @Inject(METRICS) private readonly metrics: MetricsRegistry | null = null,
+              @Optional() @Inject(AI_MEDIA_FETCHER) private readonly mediaFetcher: MediaFetcher | null = null,
+              @Optional() @Inject(AiStreamHub) private readonly hub: AiStreamHub | null = null) {
+    this.llm = llm == null ? null : llm instanceof AiChainResolver ? llm : AiChainResolver.fromChain(llm instanceof ProviderChain ? llm : new ProviderChain([llm]));
   }
 
   get enabled(): boolean { return this.pool != null && this.llm != null; }
+
+  /** Registers what the deployment offers (global.ai_provider_offer), once per process start. */
+  async registerOffer(): Promise<void> {
+    if (!this.enabled || this.offerRegistered) return;
+    await this.tx(null, (c) => this.llm!.register(c));
+    this.offerRegistered = true;
+  }
 
   /** Called when a task is queued. */
   nudge() {
@@ -101,8 +127,11 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
     if (!this.enabled) return Promise.resolve(0);
     this.chain = this.chain.catch(() => 0).then(async () => {
       let n = 0;
+      await this.registerOffer();
       // No new task is taken once shutdown has begun.
       while (n < max && !this.draining && !this.stopping.signal.aborted && (await this.runNext())) n++;
+      // Evaluation runs of prompt versions (M21) after customers' tasks.
+      while (n < max && !this.draining && !this.stopping.signal.aborted && (await this.runNextEvaluation())) n++;
       return n;
     });
     return this.chain;
@@ -151,12 +180,25 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   /** Moves a queued task to executing, in the current transaction; on refusal fails it instead. */
   private async start_(c: PoolClient, id: string): Promise<TaskRow | null> {
     await c.query('SAVEPOINT start');
-    // The first provider of the chain whose region is permitted for this customer. With none, the
-    // primary is named and the database refuses the start with its own reason (fail closed).
-    const where = (await c.query('SELECT ai.permitted_ai_regions() AS r, ai.national_environment_code() AS n')).rows[0];
+    // Where the task may be processed, and by whom: the country's regions narrowed to the registration
+    // (migration 0040), the customer's choice of providers and the provider configuration in force (M21).
+    const where = (await c.query('SELECT ai.permitted_ai_regions() AS r, ai.national_environment_code() AS n, ai.permitted_ai_providers() AS p')).rows[0];
     const permitted: string[] = where.r ?? [];
-    const first = this.llm!.permitted(permitted)[0] ?? this.llm!.primary;
+    const chosen: string[] | null = where.p ?? null;
+    let chain: ProviderChain | null = null;
     try {
+      const kind = (await c.query(`SELECT y.output_kind FROM ai.tasks t JOIN global.ai_task_types y ON y.code = t.task_type WHERE t.id = $1`, [id])).rows[0]?.output_kind;
+      const resolved = await this.llm!.resolve(c);
+      if (!resolved.chain) throw new TaskFailed(resolved.problem ?? 'ai.no_permitted_provider: no AI provider is configured');
+      chain = resolved.chain;
+      // The first provider that may serve the task; with none, the primary is named and the database
+      // refuses the start with its own reason if its region is not permitted (fail closed).
+      const media = kind === 'extraction';
+      const candidates = chain.permitted(permitted, chosen).filter((p) => !media || (p.mediaCapabilities ?? []).length > 0);
+      if (candidates.length === 0 && chosen !== null && chain.permitted(permitted).length > 0) {
+        throw new TaskFailed('ai.provider_not_chosen: none of the AI providers the customer chose processes in a permitted region');
+      }
+      const first = candidates[0] ?? chain.primary;
       await c.query(`UPDATE ai.tasks SET status = 'executing', model_provider = $2, model_name = $3, model_region = $4 WHERE id = $1`,
         [id, first.name, first.model, first.region]);
     } catch (e) {
@@ -169,7 +211,7 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
       `SELECT t.id, t.tenant_id, t.workspace_id, t.requested_by, t.parent_task_id, t.task_type, t.agent_code, t.asset_id, t.input, t.token_budget, t.status,
               y.name AS type_name, y.output_kind, y.primary_tool, g.allowed_tools
          FROM ai.tasks t JOIN global.ai_task_types y ON y.code = t.task_type JOIN global.ai_agents g ON g.code = t.agent_code WHERE t.id = $1`, [id])).rows[0];
-    return { ...row, permitted_regions: permitted, national_environment: where.n ?? 'unknown' };
+    return { ...row, permitted_regions: permitted, national_environment: where.n ?? 'unknown', chain, chosen };
   }
 
   private step(c: PoolClient, t: TaskRow, step: string, tool: string | null, model: string | null, inTok: number, outTok: number,
@@ -218,6 +260,14 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
           WHERE o.collection_task_id = $1 AND o.summary IS NOT NULL AND (NOT o.contains_personal_data OR o.anonymised_at IS NOT NULL)
           ORDER BY o.observed_at, o.id LIMIT 200`, [m.input.collection_task_id])).rows;
       }
+      // The customer's own approved documents that match the task (M21, spec 03 §6.7): this tenant's and
+      // workspace's only (row-level security), approved by a second person. Untrusted material like any other.
+      if (t.output_kind !== 'extraction' && t.output_kind !== 'summary') {
+        const title = t.asset_id ? (await c.query(`SELECT title FROM content.versions WHERE asset_id = $1 ORDER BY version_number DESC LIMIT 1`, [t.asset_id])).rows[0]?.title : null;
+        const docs = (await c.query(`SELECT document_id, title, kind, language, text FROM ai.retrieve_knowledge($1, 5)`,
+          [`${m.input.brief} ${title ?? ''}`])).rows;
+        if (docs.length) m.documents = docs.map((d) => ({ id: d.document_id, title: d.title, kind: d.kind, language: d.language, text: d.text }));
+      }
       if (t.asset_id) {
         const v = (await c.query(`SELECT id, title, body, language, version_number FROM content.versions WHERE asset_id = $1 ORDER BY version_number DESC LIMIT 1`,
           [t.asset_id])).rows[0];
@@ -231,33 +281,81 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
     });
   }
 
+  /** The agent's instructions: its released library version (recorded on the task), else THYRON's built-in ones; THYRON's rules always apply. */
+  private async instructions(t: TaskRow): Promise<string> {
+    return this.tx(this.ctxOf(t), async (c) => {
+      const v = (await c.query('SELECT id, version, instructions FROM ai.released_prompt($1)', [t.agent_code])).rows[0];
+      if (!v) {
+        const builtIn = AGENT_INSTRUCTIONS[t.agent_code];
+        if (!builtIn) throw new TaskFailed(`no instructions for the ${t.agent_code} agent`);
+        return builtIn;
+      }
+      await c.query('UPDATE ai.tasks SET prompt_version_id = $2 WHERE id = $1', [t.id, v.id]);
+      return withRules(v.instructions);
+    });
+  }
+
+  /** The public media of an extraction task, fetched under the deployment's egress rules. */
+  private async mediaOf(t: TaskRow, m: PromptMaterial): Promise<MediaInput> {
+    const url = m.input.media_url;
+    if (!url) throw new TaskFailed('ai.input_invalid: the task names no media (media_url)');
+    if (!this.mediaFetcher) throw new TaskFailed('ai.media_not_configured: this deployment fetches no media');
+    const capability = t.task_type === 'speech_transcription' ? 'speech_to_text' : 'image_text';
+    try {
+      const media = await this.mediaFetcher.fetch(url, capability, this.stopping.signal);
+      m.media = { url, mediaType: media.mediaType };
+      return media;
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      throw new TaskFailed(`ai.media_unavailable: the media could not be fetched${code ? ` (${code})` : ''}`);
+    }
+  }
+
   private async runAgent(t: TaskRow, prior: PromptMaterial['prior']): Promise<Record<string, unknown>> {
     const kind = t.output_kind as keyof typeof OUTPUT_SCHEMAS;
     const schema = OUTPUT_SCHEMAS[kind];
-    const system = AGENT_INSTRUCTIONS[t.agent_code];
-    if (!system) throw new TaskFailed(`no instructions for the ${t.agent_code} agent`);
-    const user = taskMessage(await this.material(t, prior));
+    if (!schema) throw new TaskFailed(`no output form for ${t.output_kind}`);
+    const system = await this.instructions(t);
+    const m = await this.material(t, prior);
+    const media = kind === 'extraction' ? await this.mediaOf(t, m) : undefined;
+    const user = taskMessage(m);
     let res: ChainResult<Record<string, unknown>> | null = null;
+    const field = STREAM_FIELD[kind] ?? null;
     // A reply that does not match the schema is discarded and asked for once more.
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const left = await this.tx(this.ctxOf(t), async (c) => Number((await this.step(c, t, 'budget.check', null, null, 0, 0, 'ok', {})).rows[0].left));
-      if (left <= 0) throw new TaskFailed('the task\'s token budget is spent');
-      res = await this.llm!.generate({ system, user, schema, maxTokens: Math.min(16000, left), signal: this.stopping.signal }, t.permitted_regions) as ChainResult<Record<string, unknown>>;
-      const r = res;
-      if (this.metrics) recordGatewayMetrics(this.metrics, r, t.national_environment);
-      const outcome = r.ok ? 'ok' : r.reason === 'refused' ? 'blocked_by_policy' : 'error';
-      // Which providers were asked or passed over, and which one served (ai.provider_calls; the task then names it).
-      const providers = r.attempts.map((a) => ({ position: a.position, provider: a.provider, region: a.region, outcome: a.outcome }));
-      const served = r.servedBy ? { provider: r.servedBy.provider, region: r.servedBy.region, fallback: r.attempts.some((a) => a.outcome === 'outage') } : {};
-      await this.tx(this.ctxOf(t), async (c) => {
-        for (const a of r.attempts) {
-          await c.query('SELECT ai.record_provider_call($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-            [t.id, attempt, a.position, a.provider, a.model, a.region, a.outcome, a.reason ?? null, Math.min(a.durationMs, 86_400_000)]);
-        }
-        await this.step(c, t, 'model.generate', null, r.model || null, r.inputTokens, r.outputTokens, outcome,
-          r.ok ? { attempt, ...served, providers } : { attempt, reason: r.reason, detail: r.detail, providers });
-      });
-      if (r.ok || r.reason !== 'invalid_output') break;
+    try {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const left = await this.tx(this.ctxOf(t), async (c) => {
+          // A hard workspace budget that is spent stops the work here (M21, migration 0053).
+          await c.query('SELECT ai.assert_budget($1)', [t.workspace_id]);
+          return Number((await this.step(c, t, 'budget.check', null, null, 0, 0, 'ok', {})).rows[0].left);
+        });
+        if (left <= 0) throw new TaskFailed('the task\'s token budget is spent');
+        this.hub?.open(t.id, field);
+        const req: GenerateRequest<typeof schema> = { system, user, schema, maxTokens: Math.min(16000, left), signal: this.stopping.signal,
+          ...(media ? { media } : {}),
+          ...(this.hub ? { onText: (d: string) => this.hub!.text(t.id, d), onRestart: () => this.hub!.restart(t.id) } : {}) };
+        res = await t.chain.generate(req, t.permitted_regions, t.chosen) as ChainResult<Record<string, unknown>>;
+        const r = res;
+        if (this.metrics) recordGatewayMetrics(this.metrics, r, t.national_environment);
+        const outcome = r.ok ? 'ok' : r.reason === 'refused' ? 'blocked_by_policy' : 'error';
+        // Which providers were asked or passed over, and which one served (ai.provider_calls; the task then names it).
+        const providers = r.attempts.map((a) => ({ position: a.position, provider: a.provider, region: a.region, outcome: a.outcome }));
+        const served = r.servedBy ? { provider: r.servedBy.provider, region: r.servedBy.region, fallback: r.attempts.some((a) => a.outcome === 'outage'),
+          streamed: r.streamed ?? false } : {};
+        await this.tx(this.ctxOf(t), async (c) => {
+          for (const a of r.attempts) {
+            await c.query('SELECT ai.record_provider_call($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+              [t.id, attempt, a.position, a.provider, a.model, a.region, a.outcome, a.reason ?? null, Math.min(a.durationMs, 86_400_000),
+                a.inputTokens ?? 0, a.outputTokens ?? 0]);
+          }
+          await this.step(c, t, 'model.generate', null, r.model || null, r.inputTokens, r.outputTokens, outcome,
+            r.ok ? { attempt, ...served, providers } : { attempt, reason: r.reason, detail: r.detail, providers });
+          await this.budgetThresholds(c, t);
+        });
+        if (r.ok || r.reason !== 'invalid_output') break;
+      }
+    } finally {
+      this.hub?.close(t.id);
     }
     if (!res || !res.ok) {
       const r = res!;
@@ -275,10 +373,97 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
         await this.step(c, t, held ? 'tool.requested' : 'tool.denied', tool, null, 0, 0, held ? 'ok' : 'tool_denied',
           held ? { note: 'recorded; the worker runs only the task type\'s own tool' } : { reason: 'the agent does not hold this tool', requested_by: 'model' });
       }
+      // Citations and confidence (M21): only citations of material actually given are kept.
+      const g = grounding(out, m);
+      await c.query('UPDATE ai.tasks SET confidence = $2, confidence_reason = $3, citations = $4 WHERE id = $1',
+        [t.id, g.confidence, g.reason, JSON.stringify(g.citations)]);
+      if (g.dropped > 0) await this.step(c, t, 'citations.checked', null, null, 0, 0, 'ok', { kept: g.citations.length, dropped: g.dropped });
     });
     if (kind === 'draft') return this.writeDraft(t, out as z_Draft);
     if (t.primary_tool) await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'tool.apply', t.primary_tool, null, 0, 0, 'ok', { kind }));
     return out;
+  }
+
+  /**
+   * Workspace budgets (M21, migration 0053): the thresholds this call crossed are recorded once a month
+   * and announced (ai.budget.threshold_reached; notifications to the workspace's deciders, and to the
+   * tenant owners when a hard budget is spent).
+   */
+  private async budgetThresholds(c: PoolClient, t: TaskRow) {
+    const crossed = (await c.query('SELECT * FROM ai.note_budget_thresholds($1)', [t.workspace_id])).rows;
+    for (const b of crossed) {
+      await emitEvent(c, { tenantId: t.tenant_id, workspaceId: t.workspace_id, eventType: 'ai.budget.threshold_reached', aggregateType: 'ai_budget',
+        aggregateId: b.budget_id, actorType: 'system', actorId: 'ai-worker',
+        payload: { budget_id: b.budget_id, workspace_id: t.workspace_id, threshold: b.threshold, enforcement: b.enforcement, metric: b.metric,
+          currency: b.currency, used: Number(b.used), monthly_limit: Number(b.monthly_limit) } });
+      if (b.threshold === 'limit') {
+        this.metrics?.counter('thyron_ai_budget_exhausted_total', 'Workspace AI budgets spent for the month, by metric and enforcement',
+          { metric: b.metric, enforcement: b.enforcement, national_environment: t.national_environment }).inc();
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ evaluation runs (M21, spec 03 §6.5)
+  /** Runs the next queued evaluation of a prompt version. False when none is queued. */
+  async runNextEvaluation(): Promise<boolean> {
+    const run = await this.tx(null, async (c) => (await c.query('SELECT * FROM global.next_ai_eval_run()')).rows[0]);
+    if (!run) return false;
+    let error: string | null = null;
+    try {
+      const { cases, chain } = await this.tx(null, async (c) => ({
+        cases: (await c.query(`SELECT c.id, c.task_type, c.category, c.input, c.checks, c.rubric, c.min_rubric_score, c.permitted_regions, y.name AS type_name, y.output_kind
+          FROM global.ai_eval_cases c JOIN global.ai_task_types y ON y.code = c.task_type WHERE c.agent_code = $1 AND c.status = 'active' ORDER BY c.created_at, c.id`,
+          [run.agent_code])).rows,
+        chain: (await this.llm!.resolve(c)).chain,
+      }));
+      if (!chain) throw new TaskFailed('no AI provider is configured');
+      const system = withRules(run.instructions);
+      for (const k of cases) {
+        if (this.stopping.signal.aborted) throw new TaskFailed('the worker stopped');
+        await this.evaluateCase(run.run_id, k, system, chain);
+      }
+    } catch (e) {
+      error = e instanceof TaskFailed ? e.message : 'internal error in the evaluation';
+      this.logger.warn({ run_id: run.run_id, reason: error }, 'ai evaluation run failed');
+    }
+    const status = await this.tx(null, async (c) => (await c.query('SELECT global.finish_ai_eval_run($1, $2) AS s', [run.run_id, error])).rows[0].s as string);
+    const regression = status !== 'passed'
+      && (await this.tx(null, async (c) => (await c.query('SELECT regression FROM global.ai_eval_runs WHERE id = $1', [run.run_id])).rows[0]?.regression)) === true;
+    this.metrics?.counter('thyron_ai_evaluation_runs_total', 'Evaluation runs of AI prompt versions, by agent and result',
+      { agent: run.agent_code, status, regression: String(regression) }).inc();
+    this.metrics?.gauge('thyron_ai_evaluation_release_blocked', 'Whether the latest evaluation of an agent\'s prompt version blocks its release (1) or not (0)',
+      { agent: run.agent_code }).set(status === 'passed' ? 0 : 1);
+    return true;
+  }
+
+  private async evaluateCase(runId: string, k: { id: string; task_type: string; input: unknown; checks: unknown; rubric: string | null; min_rubric_score: number | null;
+    permitted_regions: string[] | null; type_name: string; output_kind: string }, system: string, chain: ProviderChain) {
+    // THYRON's own cases are synthetic: any region of the chain. A customer's case only in its customer's permitted regions.
+    const regions = k.permitted_regions ?? chain.providers.map((p) => p.region);
+    const record = (passed: boolean, checks: unknown, score: number | null, note: string | null, served: { provider: string; region: string } | null, err: string | null) =>
+      this.tx(null, (c) => c.query('SELECT global.record_ai_eval_result($1, $2, $3, $4, $5::smallint, $6, $7, $8, $9)',
+        [runId, k.id, passed, JSON.stringify(checks ?? {}), score, note, served?.provider ?? null, served?.region ?? null, err]));
+    const schema = OUTPUT_SCHEMAS[k.output_kind as keyof typeof OUTPUT_SCHEMAS];
+    const input = EvalInput.safeParse(k.input);
+    const checks = EvalChecks.safeParse(k.checks);
+    if (!schema || !input.success || !checks.success) return record(false, {}, null, null, null, 'the case cannot be evaluated by this worker');
+    const user = taskMessage(evalMaterial(k.task_type, k.type_name, input.data));
+    const res = await chain.generate({ system, user, schema, maxTokens: 8000, signal: this.stopping.signal }, regions);
+    if (!res.ok) return record(false, {}, null, null, res.servedBy, `${res.reason}: ${res.detail}`.slice(0, 500));
+    const out = res.output as Record<string, unknown>;
+    const det = runChecks(checks.data, input.data, out);
+    let score: number | null = null;
+    let note: string | null = null;
+    if (k.rubric && k.min_rubric_score) {
+      const tag = `untrusted_${randomBytes(6).toString('hex')}`;
+      const g = await chain.generate({ system: GRADER_INSTRUCTIONS, user: graderMessage(k.rubric, user, out, tag), schema: RubricGrade, maxTokens: 2000,
+        signal: this.stopping.signal }, regions);
+      if (!g.ok) return record(false, det.results, null, null, res.servedBy, `grader: ${g.reason}: ${g.detail}`.slice(0, 500));
+      score = g.output.score;
+      note = g.output.reason;
+    }
+    const passed = det.passed && (k.min_rubric_score === null || (score !== null && score >= k.min_rubric_score));
+    return record(passed, det.results, score, note, res.servedBy, null);
   }
 
   /** draft.write: the draft becomes the content item's next version, disclosed as AI-generated (F-008). */
@@ -325,6 +510,37 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
     }
     return { steps, tokens_used_by_steps: spent };
   }
+}
+
+/**
+ * The result's confidence and citations (M21, spec 03 §6.8): a citation is kept only if it points at
+ * numbered material the model was actually given, and resolved to that material's title (and
+ * address, for a source); a result without a confidence is recorded as low.
+ */
+export function grounding(out: Record<string, unknown>, m: PromptMaterial) {
+  const conf = out.confidence as { level?: string; reason?: string } | null | undefined;
+  const level = conf && (CONFIDENCE_LEVELS as readonly string[]).includes(conf.level ?? '') ? conf.level! : 'low';
+  const reason = conf && level === conf.level ? (conf.reason ?? '').slice(0, 500) || null : 'The model gave no confidence; it is shown as low.';
+  const raw = Array.isArray(out.citations) ? out.citations as { kind: string; number: number; supports: string }[] : [];
+  const citations: Record<string, unknown>[] = [];
+  let dropped = 0;
+  const seen = new Set<string>();
+  for (const c of raw) {
+    const key = `${c.kind}:${c.number}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const i = c.number - 1;
+    if (c.kind === 'source' && m.sources?.[i]) {
+      const s = m.sources[i]!;
+      citations.push({ kind: 'source', number: c.number, title: s.title, publisher: s.publisher, url: safeUrl(s.url), supports: c.supports });
+    } else if (c.kind === 'document' && m.documents?.[i]) {
+      const d = m.documents[i]!;
+      citations.push({ kind: 'document', number: c.number, document_id: d.id ?? null, title: d.title, supports: c.supports });
+    } else if (c.kind === 'observation' && m.observations?.[i]) {
+      citations.push({ kind: 'observation', number: c.number, title: m.observations[i]!.source, supports: c.supports });
+    } else dropped++;
+  }
+  return { confidence: level, reason, citations, dropped };
 }
 
 type z_Draft = { title: string; body: string; cited_sources: { title: string; publisher: string | null; url: string | null }[] } & Record<string, unknown>;

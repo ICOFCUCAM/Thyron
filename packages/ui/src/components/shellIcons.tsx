@@ -1,6 +1,6 @@
 import {
   Activity, BadgeCheck, BellRing, Building2, CalendarDays, ChartLine, ClipboardList, Database, FileCheck, FileText, FolderSearch, Globe, Handshake,
-  Inbox, Landmark, LayoutGrid, Network, Radar, RefreshCw, Send, Settings, Share2, ShieldCheck, Siren, SlidersHorizontal, Tags, UserCheck, Users,
+  Inbox, Landmark, LayoutGrid, Network, Radar, RefreshCw, Send, Settings, Share2, ShieldCheck, Siren, SlidersHorizontal, Sparkles, Tags, UserCheck, Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -38,6 +38,7 @@ export const SHELL_ICONS = {
   approvers: UserCheck,
   operations: Activity,
   controls: SlidersHorizontal,
+  ai: Sparkles,
   empty: Inbox,
 } satisfies Record<string, LucideIcon>;
 

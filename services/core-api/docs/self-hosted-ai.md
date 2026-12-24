@@ -190,3 +190,40 @@ quantisation, returns answers that match THYRON's output schemas, follows the
 agents' rules on untrusted material (the S-010 injection cases), writes the
 site's languages acceptably, and fits the sizing above. Keep the record
 itself with the approver; the pack names it.
+
+## 5. Packaging the server in the site's cluster (M21)
+
+`infra/k8s/components/self-hosted-inference` is a reference packaging for a
+server in the same cluster as THYRON. It holds no weights and names no
+model; replace its placeholders (`.invalid` hosts, the storage class, the
+image and its arguments, the hardware request) with the site's own:
+
+- namespace `thyron-inference`, labelled `thyron.io/role=inference` so the
+  workers' `allow-inference` policy admits it, with Pod Security `restricted`;
+- `PersistentVolumeClaim/model-pack`, mounted read-only: the site copies the
+  approved pack's weights onto it and verifies them (section 3, "Operating")
+  before the server starts; the server reads the served name from the pack
+  directory, so the name the worker sends (`AI_MODEL`) is the pack's;
+- `Deployment/inference`: two replicas on separate hosts, TLS from the
+  `inference-tls` Secret (a certificate from the site CA), the bearer token
+  from `inference-token` (the same value as the workers'
+  `AI_SELF_HOSTED_TOKEN`), request logging off, read-only root file system;
+- `Service/inference` on 8443, so `AI_SELF_HOSTED_ENDPOINT` is
+  `https://inference.thyron-inference.svc:8443/v1/chat/completions`;
+- `NetworkPolicy/inference`: ingress from THYRON's workers only, no egress.
+
+Add it to the site's overlay as a resource next to `../../base`. Render and
+check it with `python3 -I infra/tools/render_kustomize.py
+infra/k8s/components/self-hosted-inference` and
+`python3 -I infra/tools/check_policies.py`.
+
+**The M21 controls with a self-hosted server.** The server is one provider of
+the chain like the others (spec 03 §6.3): the staff console can order it and
+choose among `AI_SELF_HOSTED_ALTERNATIVE_MODELS` (further approved packs the
+same server serves; none by default), and customers can choose it. List it in
+`AI_STREAMING_PROVIDERS` only if the server streams chat completions as
+server-sent events (`stream: true`, a final usage chunk); otherwise answers
+arrive whole. Speech and image text (`AI_MEDIA_CAPABILITIES`) stay off unless
+the server's model pack was evaluated for that work and the owner decided to
+offer it. Evaluation runs (spec 03 §6.5) call the server through the gateway
+like any task, so a pack's prompts can be evaluated on site before release.

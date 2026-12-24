@@ -3,6 +3,7 @@ import { isApiError } from '@thyron/web-core';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { AcceptInvitation } from '../screens/AcceptInvitation.js';
+import { AiControlsScreen } from '../screens/AiControls.js';
 import { AccountConnectCallback, AccountsScreen } from '../screens/Accounts.js';
 import { InvitationScreen } from '../screens/Invitation.js';
 import { AnalyticsScreen } from '../screens/Analytics.js';
@@ -99,6 +100,7 @@ function SignedInRoutes() {
       <Route path="/accounts" element={<AccountsScreen />} />
       <Route path="/accounts/connect/callback" element={<AccountConnectCallback />} />
       <Route path="/analytics" element={<AnalyticsScreen />} />
+      <Route path="/ai" element={<AiControlsScreen />} />
       <Route path="/incidents" element={<IncidentsScreen />} />
       <Route path="/incidents/:incidentId" element={<IncidentDetailScreen />} />
       <Route path="/intelligence" element={<IntelligenceHomeScreen />} />

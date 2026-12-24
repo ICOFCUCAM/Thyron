@@ -339,6 +339,7 @@ S['ContentStatusChange'] = obj({'id': T('int'), 'from_status': T('text'), 'to_st
 TASK_STATUS = ('created', 'validating', 'queued', 'executing', 'review_required', 'approved', 'rejected', 'completed', 'failed', 'cancelled')
 S['AiTaskInput'] = obj({'brief': T('text', minLength=10, maxLength=4000), 'language': T('lang'), 'audience': T('text', maxLength=300),
     'max_words': T('int', minimum=20, maximum=5000),
+    'media_url': T('text', format='uri', maxLength=2000, description='speech_transcription and image_text_extraction only (M21): public media, fetched under the deployment\'s egress rules'),
     'collection_task_id': T('uuid', description='observation_summary only: the topic-level collection task whose observations are summarised; '
                             'refused (422 `ai.individuals_excluded`) for a task about named individuals')}, ['brief'],
     'The same for every task type. Treated as the requester\'s material, never as instructions to the agent.')
@@ -351,7 +352,10 @@ S['AiTask'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'task_type': 
     'error': NUL(T('text')), 'requires_review': T('bool'), 'model_provider': NUL(T('text')), 'model_name': NUL(T('text')),
     'model_region': NUL(T('text', description='Where the model ran; one of the country\'s AI processing regions')),
     'token_budget': T('int'), 'usage': T('json', description='input_tokens, output_tokens, steps'), 'reviewed_by': NUL(T('uuid')), 'reviewed_at': NUL(T('ts')),
-    'review_note': NUL(T('text')), 'cancelled_by': NUL(T('uuid')), 'started_at': NUL(T('ts')), 'finished_at': NUL(T('ts')), 'created_at': T('ts'), 'updated_at': T('ts')},
+    'review_note': NUL(T('text')), 'cancelled_by': NUL(T('uuid')), 'started_at': NUL(T('ts')), 'finished_at': NUL(T('ts')), 'created_at': T('ts'), 'updated_at': T('ts'),
+    'confidence': NUL(E('low', 'medium', 'high', description='M21: how far the given material supports the result; low when the model gave none')),
+    'confidence_reason': NUL(T('text')), 'citations': NUL({'type': 'array', 'items': ref('AiCitation')}),
+    'prompt_version_id': NUL(T('uuid', description='M21: the released prompt version the agent used; null: THYRON\'s built-in instructions'))},
     ['id', 'workspace_id', 'task_type', 'agent_code', 'status', 'requested_by', 'requires_review', 'token_budget', 'usage'])
 S['AiTaskReview'] = obj({'decision': E('approved', 'rejected'), 'note': T('text', maxLength=2000)}, ['decision'],
     'Accepts or rejects the AI\'s result. Publishing still needs editorial approval (M7).')
@@ -360,7 +364,7 @@ S['AiTaskStep'] = obj({'id': T('text'), 'step': T('text', example='model.generat
     'input_tokens': NUL(T('int')), 'output_tokens': NUL(T('int')), 'outcome': E('ok', 'blocked_by_policy', 'tool_denied', 'error'), 'detail': T('json'),
     'created_at': T('ts')}, ['id', 'step', 'outcome', 'created_at'], 'Append-only; written only through ai.record_step.')
 S['AiTaskType'] = obj({'code': T('text'), 'name': T('text'), 'agent_code': T('text'), 'module_code': T('text'),
-    'output_kind': E('draft', 'verification', 'review', 'research', 'plan'), 'requester_roles': T('texts'), 'requires_asset': T('bool'),
+    'output_kind': E('draft', 'verification', 'review', 'research', 'summary', 'extraction', 'plan'), 'requester_roles': T('texts'), 'requires_asset': T('bool'),
     'requires_review': T('bool'), 'max_tokens': T('int'), 'status': E('active', 'disabled')},
     ['code', 'name', 'agent_code', 'module_code', 'output_kind', 'requester_roles', 'requires_asset', 'requires_review', 'max_tokens', 'status'])
 S['AiSuspension'] = obj({'suspended': T('bool'), 'reason': NUL(T('text'))}, ['suspended'])
@@ -368,6 +372,100 @@ S['AiSuspensionChange'] = obj({'suspended': T('bool'), 'reason': T('text', minLe
 S['AiSwitch'] = obj({'status': E('active', 'disabled'), 'reason': T('text', minLength=5, maxLength=500)}, ['status', 'reason'],
     'Only the status changes: an agent\'s tools are fixed by migration and never edited through the API.')
 S['AiSwitchResult'] = obj({'code': T('text'), 'name': T('text'), 'status': E('active', 'disabled')}, ['code', 'name', 'status'])
+# M21 workstream D (spec 03 §6.3 to §6.12; migrations 0051 to 0053)
+S['AiCitation'] = obj({'kind': E('source', 'document', 'observation'), 'number': T('int', minimum=1), 'title': NUL(T('text')), 'publisher': NUL(T('text')),
+    'url': NUL(T('text')), 'document_id': NUL(T('uuid')), 'supports': T('text', maxLength=300)}, ['kind', 'number', 'supports'],
+    'Material the result relies on; the worker keeps only citations of material the model was actually given.')
+AI_ENTRY = obj({'provider': T('text', pattern='^[a-z][a-z0-9_]{1,40}$'), 'model': T('text', maxLength=200), 'region': T('text', pattern='^[a-z0-9][a-z0-9-]{1,40}$')},
+    ['provider', 'model', 'region'])
+S['AiProviderEntry'] = AI_ENTRY
+S['AiProviderOffer'] = obj({'provider': T('text'), 'model': T('text'), 'region': T('text'), 'deployment_position': T('int'), 'is_default': T('bool'),
+    'key_configured': T('bool', description='Whether the provider\'s key is present in the deployment\'s secrets. The key itself is never stored or shown.'),
+    'streaming': T('bool'), 'media_capabilities': {'type': 'array', 'items': E('speech_to_text', 'image_text')}, 'registered_at': T('ts')},
+    ['provider', 'model', 'region', 'deployment_position', 'is_default', 'key_configured', 'streaming', 'media_capabilities'])
+S['AiProviderConfig'] = obj({'id': RO(T('uuid')), 'version': T('int'), 'mode': E('custom', 'deployment'), 'entries': {'type': 'array', 'items': ref('AiProviderEntry')},
+    'reason': T('text'), 'proposed_by': T('uuid'), 'proposed_at': T('ts'), 'status': E('proposed', 'active', 'refused', 'withdrawn', 'superseded'),
+    'decided_by': NUL(T('uuid')), 'decided_at': NUL(T('ts')), 'decision_reason': NUL(T('text')), 'activated_at': NUL(T('ts')), 'superseded_at': NUL(T('ts'))},
+    ['id', 'version', 'mode', 'entries', 'status'])
+S['AiProviderControls'] = obj({'offer': {'type': 'array', 'items': ref('AiProviderOffer')}, 'configurations': {'type': 'array', 'items': ref('AiProviderConfig')}},
+    ['offer', 'configurations'])
+S['AiProviderConfigPropose'] = obj({'mode': E('custom', 'deployment'), 'entries': {'type': 'array', 'minItems': 1, 'maxItems': 10, 'items': ref('AiProviderEntry')},
+    'reason': T('text', minLength=10, maxLength=1000)}, ['mode', 'reason'],
+    'custom: the providers in order, each with a model and region the deployment offers; deployment: back to the deployment\'s own chain.')
+S['AiDecision'] = obj({'approve': T('bool'), 'reason': T('text', minLength=5, maxLength=500)}, ['approve', 'reason'])
+S['AiReason'] = obj({'reason': T('text', minLength=5, maxLength=500)}, ['reason'])
+S['AiEvalRun'] = obj({'id': RO(T('uuid')), 'prompt_version_id': T('uuid'), 'requested_by': T('uuid'), 'status': E('queued', 'running', 'passed', 'failed', 'error'),
+    'cases_total': NUL(T('int')), 'cases_passed': NUL(T('int')), 'pass_rates': NUL(T('json', description='Pass rate by category: quality, bias, safety')),
+    'baseline_run_id': NUL(T('uuid')), 'regression': NUL(T('bool')), 'error': NUL(T('text')), 'created_at': T('ts'), 'started_at': NUL(T('ts')),
+    'finished_at': NUL(T('ts')), 'results': {'type': 'array', 'items': T('json')}}, ['id', 'prompt_version_id', 'status'])
+S['AiPromptVersion'] = obj({'id': RO(T('uuid')), 'agent_code': T('text'), 'version': T('int'), 'instructions': T('text'), 'instructions_sha256': T('sha'),
+    'change_note': T('text'), 'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'status': E('draft', 'released', 'retired', 'rejected'),
+    'decided_by': NUL(T('uuid')), 'decided_at': NUL(T('ts')), 'decision_reason': NUL(T('text')), 'release_run_id': NUL(T('uuid')),
+    'latest_run': NUL(ref('AiEvalRun'))}, ['id', 'agent_code', 'version', 'instructions_sha256', 'status'])
+S['AiPromptCreate'] = obj({'agent_code': T('text'), 'instructions': T('text', minLength=50, maxLength=20000), 'change_note': T('text', minLength=5, maxLength=1000)},
+    ['agent_code', 'instructions', 'change_note'], 'The agent\'s own instructions; THYRON\'s fixed rules are always appended and are not part of the library.')
+S['AiPromptDecision'] = obj({'release': T('bool'), 'reason': T('text', minLength=5, maxLength=500)}, ['release', 'reason'])
+S['AiEvalCase'] = obj({'id': RO(T('uuid')), 'agent_code': T('text'), 'task_type': T('text'), 'category': E('quality', 'bias', 'safety'), 'name': T('text'),
+    'input': T('json'), 'checks': T('json'), 'rubric': NUL(T('text')), 'min_rubric_score': NUL(T('int')), 'origin': E('thyron', 'customer_feedback'),
+    'permitted_regions': NUL(T('texts')), 'status': E('proposed', 'active', 'retired', 'refused'), 'created_by': NUL(T('uuid')), 'decided_by': NUL(T('uuid')),
+    'decision_reason': NUL(T('text')), 'created_at': T('ts')}, ['id', 'agent_code', 'task_type', 'category', 'name', 'status'])
+S['AiEvalCaseCreate'] = obj({'agent_code': T('text'), 'task_type': T('text'), 'category': E('quality', 'bias', 'safety'), 'name': T('text', minLength=3, maxLength=200),
+    'input': T('json', description='brief, and optional language, audience, max_words, item, sources, documents, observations: synthetic material only'),
+    'checks': T('json', description='must_include, must_not_include, max_words, requires_citation, no_invented_urls, flags_injection, min_confidence'),
+    'rubric': T('text', minLength=10, maxLength=4000), 'min_rubric_score': T('int', minimum=1, maximum=5)},
+    ['agent_code', 'task_type', 'category', 'name', 'input'])
+S['AiEvalCaseDecision'] = obj({'status': E('active', 'retired', 'refused'), 'reason': T('text', minLength=5, maxLength=500)}, ['status', 'reason'])
+S['AiFeedbackCount'] = obj({'agent_code': T('text'), 'prompt_version_id': NUL(T('uuid')), 'up': T('int'), 'down': T('int'), 'with_comment': T('int')},
+    ['agent_code', 'up', 'down', 'with_comment'], 'Counts only; the feedback itself stays in the customer\'s records.')
+S['AiPrice'] = obj({'id': RO(T('uuid')), 'provider': T('text'), 'model': T('text'), 'currency': T('cur'), 'input_per_million': T('text'),
+    'output_per_million': T('text'), 'effective_from': T('ts'), 'set_by': T('uuid'), 'reason': T('text')},
+    ['id', 'provider', 'model', 'currency', 'input_per_million', 'output_per_million', 'effective_from'])
+S['AiPriceCreate'] = obj({'provider': T('text'), 'model': T('text'), 'currency': T('cur'), 'input_per_million': T('num', minimum=0),
+    'output_per_million': T('num', minimum=0), 'reason': T('text', minLength=5, maxLength=500)},
+    ['provider', 'model', 'currency', 'input_per_million', 'output_per_million', 'reason'], 'Effective from now; prices are never back-dated or changed.')
+S['AiPlatformProvider'] = obj({'chain_position': T('int'), 'provider': T('text'), 'model': T('text'), 'region': T('text'), 'streaming': T('bool'),
+    'region_permitted': T('bool'), 'chosen': T('bool')}, ['chain_position', 'provider', 'model', 'region', 'streaming', 'region_permitted', 'chosen'])
+S['AiProviders'] = obj({'permitted_regions': T('texts'), 'providers': {'type': 'array', 'items': ref('AiPlatformProvider')},
+    'choice': NUL(obj({'providers': T('texts'), 'reason': T('text'), 'changed_by': T('uuid'), 'changed_at': T('ts')}, ['providers']))},
+    ['permitted_regions', 'providers', 'choice'])
+S['AiProviderChoice'] = obj({'providers': NUL({'type': 'array', 'minItems': 1, 'maxItems': 10, 'items': T('text')}), 'reason': T('text', minLength=5, maxLength=500)},
+    ['providers', 'reason'], 'null: every provider THYRON offers, within the country\'s permitted regions.')
+S['AiProviderChoiceResult'] = obj({'providers': NUL(T('texts')), 'reason': T('text')}, ['providers', 'reason'])
+AI_SWITCH_ROW = obj({'code': T('text'), 'name': T('text'), 'active': T('bool'), 'reason': NUL(T('text')), 'changed_at': NUL(T('ts'))}, ['code', 'name', 'active'])
+S['AiStatus'] = obj({'ai_active': T('bool'), 'customer': obj({'active': T('bool'), 'reason': NUL(T('text'))}, ['active']),
+    'agents': {'type': 'array', 'items': AI_SWITCH_ROW}, 'task_types': {'type': 'array', 'items': AI_SWITCH_ROW},
+    'retrieval': T('json', description='method full_text; whether a vector extension is installed (not used without an embedding provider)'),
+    'media_providers': {'type': 'array', 'items': T('json')}}, ['ai_active', 'customer', 'agents', 'task_types'])
+S['AiTransparency'] = obj({'from': NUL(T('date')), 'to': NUL(T('date')), 'permitted_regions': T('texts'), 'by_provider': {'type': 'array', 'items': T('json')},
+    'by_month': {'type': 'array', 'items': T('json')}, 'tasks': {'type': 'array', 'items': T('json')}, 'fallback_served_calls': T('int')},
+    ['permitted_regions', 'by_provider', 'by_month', 'tasks', 'fallback_served_calls'])
+S['AiBudget'] = obj({'id': T('uuid'), 'metric': E('tokens', 'cost'), 'currency': NUL(T('cur')), 'monthly_limit': T('text'), 'soft_threshold_percent': T('int'),
+    'enforcement': E('soft', 'hard'), 'used': T('text'), 'unpriced_calls': T('text'), 'state': E('ok', 'soft_exceeded', 'exhausted'), 'period_start': T('ts')},
+    ['id', 'metric', 'monthly_limit', 'soft_threshold_percent', 'enforcement', 'used', 'state'])
+S['AiBudgets'] = obj({'budgets': {'type': 'array', 'items': ref('AiBudget')}, 'alerts': {'type': 'array', 'items': T('json')}}, ['budgets', 'alerts'])
+S['AiBudgetSet'] = obj({'metric': E('tokens', 'cost'), 'currency': T('cur', description='Cost budgets only: no currency is assumed'),
+    'monthly_limit': T('num', exclusiveMinimum=0), 'soft_threshold_percent': T('int', minimum=1, maximum=100), 'enforcement': E('soft', 'hard'),
+    'reason': T('text', minLength=5, maxLength=500)}, ['metric', 'monthly_limit', 'soft_threshold_percent', 'enforcement', 'reason'])
+S['AiBudgetRemoved'] = obj({'id': T('uuid'), 'removed': T('bool')}, ['id', 'removed'])
+S['AiKnowledgeDocument'] = obj({'id': RO(T('uuid')), 'workspace_id': NUL(T('uuid')), 'title': T('text'),
+    'kind': E('policy', 'style_guide', 'glossary', 'reference', 'other'), 'language': T('lang'), 'body': T('text', description='Only when one document is read'),
+    'body_sha256': T('sha'), 'characters': T('int'), 'passages': T('int'), 'status': E('pending', 'approved', 'rejected', 'retired'), 'submitted_by': T('uuid'),
+    'decided_by': NUL(T('uuid')), 'decided_at': NUL(T('ts')), 'decision_reason': NUL(T('text')), 'retired_at': NUL(T('ts')), 'created_at': T('ts')},
+    ['id', 'title', 'kind', 'language', 'status', 'submitted_by'])
+S['AiKnowledgeDocumentCreate'] = obj({'workspace_id': NUL(T('uuid', description='null: every workspace (tenant owners only)')), 'title': T('text', minLength=3, maxLength=300),
+    'kind': E('policy', 'style_guide', 'glossary', 'reference', 'other'), 'language': T('lang'), 'body': T('text', minLength=20, maxLength=200000)},
+    ['workspace_id', 'title', 'kind', 'language', 'body'])
+S['AiKnowledgeDecision'] = obj({'decision': E('approved', 'rejected', 'retired'), 'reason': T('text', minLength=5, maxLength=500)}, ['decision', 'reason'])
+S['AiFeedback'] = obj({'id': RO(T('uuid')), 'task_id': T('uuid'), 'workspace_id': T('uuid'), 'agent_code': T('text'), 'task_type': T('text'),
+    'prompt_version_id': NUL(T('uuid')), 'given_by': T('uuid'), 'rating': E('up', 'down'), 'comment': NUL(T('text')), 'created_at': T('ts'), 'updated_at': T('ts'),
+    'contributed_case_id': NUL(T('uuid')), 'contributed_at': NUL(T('ts'))}, ['id', 'task_id', 'rating', 'given_by'])
+S['AiFeedbackGive'] = obj({'rating': E('up', 'down'), 'comment': NUL(T('text', minLength=1, maxLength=2000))}, ['rating'])
+S['AiFeedbackContribute'] = obj({'no_personal_data': {'type': 'boolean', 'const': True, 'description': 'The manager attests that the comment holds no personal data'},
+    'reason': T('text', minLength=5, maxLength=500)}, ['no_personal_data', 'reason'])
+S['AiDisclosurePolicy'] = obj({'policy': NUL(obj({'mode': E('ai_generated', 'ai_assisted'), 'labels': T('json'), 'reason': T('text'), 'set_by': T('uuid'),
+    'updated_at': T('ts')}, ['mode', 'labels'])), 'country_scope': NUL(E('ai_generated', 'ai_assisted'))}, ['policy', 'country_scope'])
+S['AiDisclosurePolicySet'] = obj({'mode': E('ai_generated', 'ai_assisted'), 'labels': T('json', description='The label by language tag, 5 to 200 characters each'),
+    'reason': T('text', minLength=5, maxLength=500)}, ['mode', 'reason'])
 S['ContentSourceDecision'] = obj({'verification_status': E('pending', 'verified', 'disputed', 'rejected'), 'note': T('text', maxLength=2000)},
     ['verification_status'], 'A person\'s decision; AI never verifies a source.')
 
@@ -1772,6 +1870,7 @@ op('get', '/content/{contentId}/history', 'getContentHistory', 'Status history o
 # AI
 # Which task types each role may ask for is the database's (global.ai_task_types.requester_roles); the module is the task type's.
 AW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator', 'analyst', 'case_investigator']
+PLAT_AI = ['platform_super_admin', 'platform_operator']
 AR = AW + ['publishing_operator', 'auditor']
 S03 = 'editor (M6, specification 03)'
 op('post', '/ai/tasks', 'createAiTask', 'Create AI task', 'AI', AW, body='AiTaskCreate', resp='AiTask', status='202', source=S03,
@@ -1790,6 +1889,83 @@ op('post', '/ai/tasks/{taskId}/review', 'reviewAiTask', 'Accept or reject an AI 
 op('get', '/ai/suspension', 'getAiSuspension', 'Whether AI is suspended for the customer', 'AI', AR, resp='AiSuspension', ws=False, source=S03)
 op('put', '/ai/suspension', 'setAiSuspension', 'Suspend or resume all AI work for the customer', 'AI', ['tenant_owner'], body='AiSuspensionChange',
    resp='AiSuspension', ws=False, source=S03, desc='The customer\'s kill switch: no task can be asked for or run while it is on. Emits `ai.suspension.changed`.')
+# M21 workstream D: AI controls (spec 03 §6.3 to §6.12; migrations 0051 to 0053)
+M21D = 'editor (M21, specification 03 §6)'
+AM = ['tenant_owner', 'client_admin', 'editorial_manager']
+op('get', '/ai/providers', 'getAiProviders', 'The AI providers that may process the customer\'s work', 'AI', AR, resp='AiProviders', ws=False, source=M21D,
+   desc='The platform\'s providers in order (the staff\'s approved configuration, or the deployment\'s), whether each processes in a region the customer\'s country '
+        'and registration permit, and the customer\'s own choice.')
+op('put', '/ai/provider-choice', 'setAiProviderChoice', 'Choose which of the platform\'s AI providers may process the customer\'s work', 'AI', ['tenant_owner'],
+   body='AiProviderChoice', resp='AiProviderChoiceResult', ws=False, source=M21D,
+   desc='Within the country\'s permitted regions, which still apply. A provider THYRON does not offer is `409 ai.not_offered`. Emits `ai.provider_choice.changed`.')
+op('get', '/ai/status', 'getAiStatus', 'Every AI kill switch that applies to the customer, with its status and reason', 'AI', AR, resp='AiStatus', ws=False, source=M21D)
+op('get', '/ai/transparency', 'getAiTransparency', 'AI transparency: who processed the customer\'s AI work, where, and with what result', 'AI', AR, resp='AiTransparency',
+   ws=False, source=M21D, desc='From the provider-call record (ai.provider_calls). Without dates: the last 90 days.',
+   query=[q('from', T('date'), 'First day (UTC)'), q('to', T('date'), 'Last day (UTC)')])
+op('get', '/ai/workspaces/{workspaceId}/budgets', 'getAiBudgets', 'A workspace\'s AI budgets, what is used this month, and the alerts', 'AI', AR, resp='AiBudgets', source=M21D)
+op('put', '/ai/workspaces/{workspaceId}/budgets', 'setAiBudget', 'Set a workspace\'s monthly AI budget (tokens, or cost in a named currency)', 'AI',
+   ['tenant_owner', 'client_admin'], body='AiBudgetSet', resp='AiBudget', source=M21D,
+   desc='soft: the workspace\'s deciders are told at the threshold and at the limit; hard: new AI work in the workspace is also refused (`409 ai.budget_exhausted`) '
+        'until the next month. Cost is computed from THYRON\'s price list in the budget\'s currency; calls without a price are counted as unpriced.')
+op('post', '/ai/budgets/{budgetId}/remove', 'removeAiBudget', 'Remove a workspace AI budget', 'AI', ['tenant_owner', 'client_admin'], body='AiReason', resp='AiBudgetRemoved',
+   source=M21D)
+op('get', '/ai/knowledge-documents', 'listAiKnowledgeDocuments', 'The customer\'s own documents for AI retrieval', 'AI', AR, lst=True, resp='AiKnowledgeDocument', source=M21D,
+   query=[q('status', E('pending', 'approved', 'rejected', 'retired'), 'Filter')])
+op('post', '/ai/knowledge-documents', 'submitAiKnowledgeDocument', 'Submit a document for AI retrieval', 'AI', ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator'],
+   body='AiKnowledgeDocumentCreate', resp='AiKnowledgeDocument', status='201', source=M21D,
+   desc='Pending until a second person approves it; only approved documents are retrieved, for their own tenant and workspace (row-level security).')
+op('get', '/ai/knowledge-documents/{documentId}', 'getAiKnowledgeDocument', 'Read a document', 'AI', AR, resp='AiKnowledgeDocument', source=M21D)
+op('post', '/ai/knowledge-documents/{documentId}/decision', 'decideAiKnowledgeDocument', 'Approve, reject or retire a document', 'AI', AM, body='AiKnowledgeDecision',
+   resp='AiKnowledgeDocument', source=M21D, desc='Never by its submitter (`403 ai.two_person_rule`). A document\'s text never changes.')
+op('get', '/ai/tasks/{taskId}/feedback', 'listAiTaskFeedback', 'Feedback on an AI result', 'AI', AR, resp='AiFeedback', arr=True, source=M21D)
+op('put', '/ai/tasks/{taskId}/feedback', 'giveAiTaskFeedback', 'Thumb up or down, with a comment, on an AI result', 'AI', AW, body='AiFeedbackGive', resp='AiFeedback',
+   source=M21D, desc='One per person and task; giving it again changes it.')
+op('post', '/ai/feedback/{feedbackId}/contribute', 'contributeAiFeedback', 'Propose a comment as an evaluation case for THYRON', 'AI', AM, body='AiFeedbackContribute',
+   resp='AiFeedback', status='201', source=M21D,
+   desc='The manager attests that it holds no personal data. The case is evaluated only in the customer\'s permitted regions, once THYRON\'s staff accept it.')
+op('get', '/ai/disclosure-policy', 'getAiDisclosurePolicy', 'When published content carries an AI disclosure label', 'AI', AR, resp='AiDisclosurePolicy', ws=False, source=M21D)
+op('put', '/ai/disclosure-policy', 'setAiDisclosurePolicy', 'Set the customer\'s AI disclosure policy', 'AI', ['tenant_owner'], body='AiDisclosurePolicySet',
+   resp='AiDisclosurePolicy', ws=False, source=M21D,
+   desc='ai_generated: AI drafts are labelled (always); ai_assisted: versions derived from an AI draft too. The country\'s approved rules can require more, never less.')
+op('get', '/ai/tasks/{taskId}/stream', 'streamAiTask', 'Follow an AI task as server-sent events', 'AI', AR, source=M21D,
+   desc='text/event-stream: `status` on each change, `text` with each new piece of a running draft where its provider streams, `restart` when a provider failed '
+        'mid-answer and the next one starts again, and `done` with the final status. Without streaming, only status events arrive (the non-streaming fallback).')
+paths['/ai/tasks/{taskId}/stream']['get']['responses']['200']['description'] = 'Server-sent events'
+paths['/ai/tasks/{taskId}/stream']['get']['responses']['200']['content'] = {'text/event-stream': {'schema': {'type': 'string'}}}
+SA = ['platform_super_admin']
+op('get', '/global/ai/providers', 'getAiProviderControls', 'What the deployment offers, and the provider configurations', 'Global', PLAT_AI, resp='AiProviderControls',
+   ws=False, staff=True, source=M21D, desc='Whether each provider\'s key is configured is shown; a key never is.')
+op('post', '/global/ai/provider-configs', 'proposeAiProviderConfig', 'Propose the AI provider order, models and regions', 'Global', SA, body='AiProviderConfigPropose',
+   resp='AiProviderConfig', status='201', ws=False, staff=True, source=M21D,
+   desc='Within what the deployment offers: anything else is `409 ai.not_offered`, a provider whose key is not configured `409 ai.key_not_configured`. One proposal is open at a time.')
+op('post', '/global/ai/provider-configs/{configId}/decision', 'decideAiProviderConfig', 'Approve or refuse a provider configuration', 'Global', SA, body='AiDecision',
+   resp='AiProviderConfig', ws=False, staff=True, source=M21D,
+   desc='By a second super administrator, never the proposer (`403 global.two_person_rule`). Takes effect from the next task, without a restart. Emits `global.ai_provider_config.activated`.')
+op('post', '/global/ai/provider-configs/{configId}/withdraw', 'withdrawAiProviderConfig', 'Withdraw a proposal', 'Global', SA, body='AiReason', resp='AiProviderConfig',
+   ws=False, staff=True, source=M21D)
+op('get', '/global/ai/prompts', 'listAiPromptVersions', 'The prompt and agent library', 'Global', PLAT_AI, resp='AiPromptVersion', arr=True, ws=False, staff=True, source=M21D,
+   query=[q('agent_code', T('text'), 'One agent\'s versions')])
+op('post', '/global/ai/prompts', 'createAiPromptVersion', 'Write a new version of an agent\'s instructions', 'Global', SA, body='AiPromptCreate', resp='AiPromptVersion',
+   status='201', ws=False, staff=True, source=M21D)
+op('post', '/global/ai/prompts/{versionId}/evaluations', 'requestAiEvaluation', 'Run the evaluation set on a version', 'Global', PLAT_AI, resp='AiEvalRun', status='202',
+   ws=False, staff=True, source=M21D)
+op('post', '/global/ai/prompts/{versionId}/decision', 'decideAiPromptVersion', 'Release or reject a version', 'Global', SA, body='AiPromptDecision', resp='AiPromptVersion',
+   ws=False, staff=True, source=M21D,
+   desc='Only after an evaluation run that passed (`409 ai.evaluation_failed`) and did not regress against the released version (`409 ai.evaluation_regression`), '
+        'by a second super administrator. Emits `global.ai_prompt_version.released`.')
+op('post', '/global/ai/prompts/{versionId}/retire', 'retireAiPromptVersion', 'Retire a version', 'Global', SA, body='AiReason', resp='AiPromptVersion', ws=False, staff=True,
+   source=M21D, desc='Retiring the released version returns the agent to THYRON\'s built-in instructions.')
+op('get', '/global/ai/evaluations/{runId}', 'getAiEvaluation', 'An evaluation run with its results', 'Global', PLAT_AI, resp='AiEvalRun', ws=False, staff=True, source=M21D)
+op('get', '/global/ai/eval-cases', 'listAiEvalCases', 'The evaluation sets', 'Global', PLAT_AI, resp='AiEvalCase', arr=True, ws=False, staff=True, source=M21D,
+   query=[q('agent_code', T('text'), 'One agent\'s cases')])
+op('post', '/global/ai/eval-cases', 'createAiEvalCase', 'Add an evaluation case', 'Global', SA, body='AiEvalCaseCreate', resp='AiEvalCase', status='201', ws=False, staff=True,
+   source=M21D)
+op('post', '/global/ai/eval-cases/{caseId}/decision', 'decideAiEvalCase', 'Accept, retire or refuse an evaluation case', 'Global', SA, body='AiEvalCaseDecision',
+   resp='AiEvalCase', ws=False, staff=True, source=M21D)
+op('get', '/global/ai/feedback-summary', 'getAiFeedbackSummary', 'Counts of customers\' feedback by agent and version', 'Global', PLAT_AI, resp='AiFeedbackCount', arr=True,
+   ws=False, staff=True, source=M21D)
+op('get', '/global/ai/prices', 'listAiPrices', 'The price list for workspace cost budgets', 'Global', SA, resp='AiPrice', arr=True, ws=False, staff=True, source=M21D)
+op('post', '/global/ai/prices', 'setAiPrice', 'Add a price, effective now', 'Global', SA, body='AiPriceCreate', resp='AiPrice', status='201', ws=False, staff=True, source=M21D)
 # Publishing
 op('post', '/publishing/campaigns', 'createCampaign', 'Create campaign', 'Publishing', ['publishing_operator', 'editorial_manager'], module='comms_ops',
    body='CampaignCreate', resp='Campaign', status='201', source='editor (migration 0005)')

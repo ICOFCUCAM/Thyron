@@ -26,7 +26,7 @@ const Suspension = z.strictObject({ suspended: z.boolean(), reason });
 
 const TASK = `t.id, t.workspace_id, t.task_type, t.agent_code, t.status, t.requested_by, t.parent_task_id, t.asset_id, t.input, t.output, t.error,
   t.requires_review, t.model_provider, t.model_name, t.model_region, t.token_budget, t.usage, t.reviewed_by, t.reviewed_at, t.review_note,
-  t.cancelled_by, t.started_at, t.finished_at, t.created_at, t.updated_at`;
+  t.cancelled_by, t.started_at, t.finished_at, t.created_at, t.updated_at, t.confidence, t.confidence_reason, t.citations, t.prompt_version_id`;
 // Which task types each role may ask for is the database's (global.ai_task_types.requester_roles).
 const REQUESTERS = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator', 'analyst', 'case_investigator'];
 const READERS = [...REQUESTERS, 'publishing_operator', 'auditor'];

@@ -1,0 +1,18 @@
+# Reference packaging for a site's own inference server (M21, spec 03 §6.12;
+# services/core-api/docs/self-hosted-ai.md section 5). It carries no weights
+# and names no model: the server loads the weights of the signed model pack
+# the site verified, from a volume the site fills, and serves them under the
+# name the pack records (the worker's AI_MODEL). Any OpenAI-compatible server
+# that serves /v1/chat/completions over TLS with a bearer token fits; the
+# image, its arguments and the hardware request are the site's to replace.
+#
+# Not wired into any overlay: a customer-operated overlay (on-premises,
+# private, hybrid Plane B) adds it as a resource next to ../../base when the
+# site runs inference in the same cluster. Render on its own with
+#   python3 -I infra/tools/render_kustomize.py infra/k8s/components/self-hosted-inference
+#
+# Placeholders: host names end in .invalid.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - inference.yaml

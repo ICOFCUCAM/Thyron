@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { ProviderChain } from '../../src/ai/gateway';
+import { AiChainResolver } from '../../src/ai/chain-resolver';
 import { AiRunner } from '../../src/ai/runner';
 import { SelfHostedProvider } from '../../src/ai/self-hosted';
 import { selfHostedFromConfig } from '../../src/ai/self-hosted-config';
@@ -121,7 +122,7 @@ describe('AI tasks on a self-hosted model', () => {
     const r = await ask('source_research');
     const swapped = runner() as unknown as { llm: unknown };
     const original = swapped.llm;
-    swapped.llm = new ProviderChain([elsewhere]);
+    swapped.llm = AiChainResolver.fromChain(new ProviderChain([elsewhere]));
     try { await runner().drain(); } finally { swapped.llm = original; elsewhere.close(); }
     const t = await task(r.body.data.id);
     expect(t.status).toBe('failed');

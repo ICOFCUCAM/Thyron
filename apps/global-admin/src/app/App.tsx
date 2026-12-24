@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactN
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router';
 import { appCatalogues, staffLocale } from '../i18n/locale.js';
 import { all } from '../lib/load.js';
+import { AiControls } from '../pages/AiControls.js';
 import { Approvers } from '../pages/Approvers.js';
 import { Controls } from '../pages/Controls.js';
 import { Countries } from '../pages/Countries.js';
@@ -166,6 +167,7 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/price-catalogue/:versionId" element={<PriceCatalogueVersionPage />} />
               <Route path="/operations" element={<Operations />} />
               <Route path="/controls" element={<Controls />} />
+              <Route path="/ai" element={<AiControls />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </ErrorBoundary>

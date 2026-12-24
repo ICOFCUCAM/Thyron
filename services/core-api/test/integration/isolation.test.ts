@@ -282,7 +282,7 @@ beforeAll(async () => {
     VALUES ('d1000000-0000-0000-0000-0000000e0001', '${T_X}', 'd1000000-0000-0000-0000-0000000c0001', 'subscription', 'national', 'X Ministry', 12,
             current_date - 1, (current_date - 1 + interval '12 months')::date);
     INSERT INTO commercial.module_entitlements (tenant_id, licence_id, module_code)
-    SELECT '${T_X}', 'd1000000-0000-0000-0000-0000000e0001', code FROM global.service_modules WHERE code <> 'own_mention_monitoring';`);
+    SELECT '${T_X}', 'd1000000-0000-0000-0000-0000000e0001', code FROM global.service_modules WHERE billing_class <> 'add_on';`);
 
   // Tenant A: one real row in every table a route or a reference names.
   aIds.set('organisation.organisations', A_ORG);

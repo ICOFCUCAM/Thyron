@@ -128,6 +128,10 @@ Implemented in M7 ([ADR-0030](../../../docs/spec/adr/0030-editorial-governance.m
 | `ai.task.cancelled` | Proposed (M6) | ai-orchestrator | AI workers, notifications | `task_id`, `task_type`, `from` |
 | `ai.task.reviewed` | Proposed (M6) | ai-orchestrator | content, notifications | `task_id`, `task_type`, `decision`, `asset_id` |
 | `ai.suspension.changed` | Proposed (M6) | ai-orchestrator | AI workers, notifications, operations | `suspended` |
+| `ai.provider_choice.changed` | M21 | core API (tenant owner) | AI workers (read at each task's start), operations | `providers` (empty: every offered provider) |
+| `ai.budget.threshold_reached` | M21 | AI workers | notifications, operations | `budget_id`, `workspace_id`, `threshold` (`soft` or `limit`), `enforcement`, `metric`, `currency`, `used`, `monthly_limit` |
+| `global.ai_provider_config.activated` | M21 | core API (approving super administrator) | AI workers (read at each task's start), operations | `config_id`, `version`, `mode` |
+| `global.ai_prompt_version.released` | M21 | core API (approving super administrator) | AI workers (read at each task's start), operations | `agent_code`, `version` |
 
 Implemented in M6 ([ADR-0029](../../../docs/spec/adr/0029-ai-orchestration-and-content-studio.md)): the core API emits `ai.task.created` (adding `asset_id`), `ai.task.cancelled`, `ai.task.reviewed` and `ai.suspension.changed` as the requesting person; the AI worker emits `ai.task.completed`, `ai.task.failed` and `content.version.created` for its drafts as the agent (`actor_type` `ai_agent`, `actor_id` the agent code, adding `agent_code` to the payload). `ai.task.completed` is emitted when the result is ready, with `status` `review_required` or, for a sub-task, `completed`; `output_ref` is null because the output is stored on the task. `error_code` is the problem code at the start of the task's error, such as `ai.stopped` or `ai.budget_exceeded`, else `ai.task_failed`.
 

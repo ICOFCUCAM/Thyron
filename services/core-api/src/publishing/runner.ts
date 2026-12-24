@@ -114,7 +114,9 @@ export class PublishingRunner implements OnModuleDestroy {
     return (await c.query(
       `SELECT j.id, j.tenant_id, j.workspace_id, j.status, j.created_by, j.version_id, j.account_id, j.idempotency_key, j.attempts_made, j.created_at,
               s.external_account_id,
-              p.code AS platform_code, v.title, v.body, v.ai_generated, v.disclosure_label,
+              p.code AS platform_code, v.title, v.body,
+              -- M21: the label the country's rules or the customer's policy require (content.publication_disclosure, migration 0053).
+              (v.ai_generated OR content.publication_disclosure(v.id) IS NOT NULL) AS ai_generated, content.publication_disclosure(v.id) AS disclosure_label,
               m.attribution_statement, m.paid_advertising, m.sponsor_disclosure,
               (SELECT a.token_reference FROM accounts.authorisations a WHERE a.account_id = j.account_id AND a.status = 'active'
                 ORDER BY a.created_at DESC LIMIT 1) AS token_reference

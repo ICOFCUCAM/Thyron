@@ -38,6 +38,10 @@ export const AI_FALLBACK_VARS = {
   hetzner: ['AI_HETZNER_MODEL', 'AI_HETZNER_REGION'],
   self_hosted: ['AI_SELF_HOSTED_MODEL', 'AI_SELF_HOSTED_REGION'],
 } as const satisfies Record<AiProviderName, readonly [string, string]>;
+/** Each provider's further models the staff console may choose (M21). */
+export const AI_ALTERNATIVE_MODEL_VARS = {
+  anthropic: 'AI_ANTHROPIC_ALTERNATIVE_MODELS', openai: 'AI_OPENAI_ALTERNATIVE_MODELS', hetzner: 'AI_HETZNER_ALTERNATIVE_MODELS', self_hosted: 'AI_SELF_HOSTED_ALTERNATIVE_MODELS',
+} as const satisfies Record<AiProviderName, string>;
 /** Each provider's key variable (self_hosted's only when AI_SELF_HOSTED_AUTH is bearer). Presence is checked; values never enter the configuration. */
 export const AI_KEY_VARS = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY', hetzner: 'HETZNER_INFERENCE_API_KEY', self_hosted: 'AI_SELF_HOSTED_TOKEN' } as const;
 
@@ -157,6 +161,21 @@ const schema = z.object({
   AI_SELF_HOSTED_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   AI_SELF_HOSTED_STRUCTURED_OUTPUT: z.enum(['json_schema', 'json_object', 'none']).default('json_schema'),
   AI_SELF_HOSTED_AUTH: z.enum(['none', 'bearer']).default('none'),
+  // M21 (spec 03 §6.3): further models each configured provider may serve, at its own endpoint and region,
+  // that the staff console may choose instead of the provider's AI_MODEL / AI_<PROVIDER>_MODEL. The deployment's
+  // settings are the upper bound: the console narrows them, never widens them. Comma-separated; none by default.
+  AI_ANTHROPIC_ALTERNATIVE_MODELS: commaList(modelName, 10).default([]),
+  AI_OPENAI_ALTERNATIVE_MODELS: commaList(modelName, 10).default([]),
+  AI_HETZNER_ALTERNATIVE_MODELS: commaList(modelName, 10).default([]),
+  AI_SELF_HOSTED_ALTERNATIVE_MODELS: commaList(modelName, 10).default([]),
+  // M21 (spec 03 §6.6): the configured providers that stream their answers here (server-sent events to the
+  // content studio). None by default; a provider not listed answers whole, and the studio shows the answer when done.
+  AI_STREAMING_PROVIDERS: commaList(z.string(), 4).pipe(z.array(z.enum(AI_PROVIDER_NAMES))).default([]),
+  // M21 (spec 03 §6.10): media work a configured provider may do, as provider:capability pairs
+  // (speech_to_text, image_text), comma-separated. OFF by default (an open owner decision): with none,
+  // speech and image text extraction are refused. A country must also make the ai_media_text module
+  // available and the customer hold it (migration 0053).
+  AI_MEDIA_CAPABILITIES: commaList(z.string().regex(/^[a-z_]+:(speech_to_text|image_text)$/, 'must be provider:capability pairs (speech_to_text, image_text)'), 8).default([]),
   AI_INFERENCE_GEO: z.string().regex(/^[a-z]{2,10}$/).optional(),
   AI_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
   AI_FALLBACKS: bool.default(true),
@@ -417,6 +436,22 @@ const schema = z.object({
         if (u.username || u.password) ctx.addIssue({ code: 'custom', path: [k], message: `must not carry credentials; use ${AI_KEY_VARS[e.provider]}` });
       }
     }
+  }
+  const inChain = new Set(chain.map((e) => e.provider));
+  for (const p of AI_PROVIDER_NAMES) {
+    const k = AI_ALTERNATIVE_MODEL_VARS[p];
+    if (c[k].length > 0 && !inChain.has(p)) ctx.addIssue({ code: 'custom', path: [k], message: `is only for ${p} when it is configured (AI_PROVIDER or AI_FALLBACK_PROVIDERS)` });
+  }
+  if (c.AI_ANTHROPIC_ALTERNATIVE_MODELS.some((m) => !/^[a-z0-9][a-z0-9._-]{1,100}$/.test(m))) {
+    ctx.addIssue({ code: 'custom', path: ['AI_ANTHROPIC_ALTERNATIVE_MODELS'], message: 'lists a name that is not a valid model name for this provider' });
+  }
+  for (const p of c.AI_STREAMING_PROVIDERS) {
+    if (!inChain.has(p)) ctx.addIssue({ code: 'custom', path: ['AI_STREAMING_PROVIDERS'], message: `lists ${p}, which is not configured (AI_PROVIDER or AI_FALLBACK_PROVIDERS)` });
+  }
+  for (const pair of c.AI_MEDIA_CAPABILITIES) {
+    const p = pair.split(':')[0]!;
+    if (!inChain.has(p as AiProviderName)) ctx.addIssue({ code: 'custom', path: ['AI_MEDIA_CAPABILITIES'], message: `names ${p}, which is not a configured provider` });
+    if (pair === 'anthropic:speech_to_text') ctx.addIssue({ code: 'custom', path: ['AI_MEDIA_CAPABILITIES'], message: 'anthropic reads images, not speech' });
   }
   if (chain.some((e) => e.provider === 'self_hosted')) {
     if (c.AI_SELF_HOSTED_ENDPOINT === undefined) ctx.addIssue({ code: 'custom', path: ['AI_SELF_HOSTED_ENDPOINT'], message: 'required when AI_PROVIDER is self_hosted' });

@@ -19,6 +19,26 @@ export interface GenerateRequest<S extends z.ZodType> {
   maxTokens: number;
   /** Cancels the call (worker shutdown). Providers that cannot cancel ignore it. */
   signal?: AbortSignal;
+  /**
+   * Streaming (M21, spec 03 §6.6): called with each piece of the answer's text as the provider
+   * produces it. A provider that does not stream here ignores it and answers whole; the answer is
+   * validated against the schema either way, and only the validated answer is ever used.
+   */
+  onText?: (delta: string) => void;
+  /** Called when text already streamed is void: the provider failed and the next one of the chain starts again. */
+  onRestart?: () => void;
+  /** Media to read (M21, spec 03 §6.10): only a provider the deployment allows for that capability is asked. */
+  media?: MediaInput;
+}
+
+/** What a provider may be allowed to read besides text (global.ai_provider_offer.media_capabilities). */
+export const MEDIA_CAPABILITIES = ['speech_to_text', 'image_text'] as const;
+export type MediaCapability = typeof MEDIA_CAPABILITIES[number];
+export interface MediaInput {
+  capability: MediaCapability;
+  /** image/png, image/jpeg, image/webp, image/gif; audio/mpeg, audio/wav. */
+  mediaType: string;
+  data: Buffer;
 }
 
 export type GenerateFailureReason = 'refused' | 'truncated' | 'invalid_output' | 'unavailable';
@@ -43,6 +63,10 @@ export interface LlmProvider {
   generate<S extends z.ZodType>(r: GenerateRequest<S>): Promise<GenerateResult<z.infer<S>>>;
   /** Releases connections at shutdown, where the provider holds any. */
   close?(): void;
+  /** Whether the provider streams its answer here (deployment configuration, AI_STREAMING_PROVIDERS). */
+  readonly streaming?: boolean;
+  /** Media work the deployment allows this provider to do (AI_MEDIA_CAPABILITIES); none by default. */
+  readonly mediaCapabilities?: readonly MediaCapability[];
 }
 
 export const LLM_PROVIDER = Symbol('LLM_PROVIDER');
@@ -57,24 +81,47 @@ export const LLM_PROVIDER = Symbol('LLM_PROVIDER');
 export class AnthropicProvider implements LlmProvider {
   readonly name = 'anthropic';
   private readonly client: Anthropic;
+  readonly streaming: boolean;
+  readonly mediaCapabilities: readonly MediaCapability[];
   constructor(readonly model: string, readonly region: string, private readonly opts: {
     effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max'; fallbacks: boolean; inferenceGeo?: string; timeoutMs?: number; client?: Anthropic;
+    streaming?: boolean; mediaCapabilities?: readonly MediaCapability[];
   }) {
     this.client = opts.client ?? new Anthropic({ timeout: opts.timeoutMs ?? 120_000, maxRetries: 2 });
+    this.streaming = opts.streaming ?? false;
+    // The Messages API reads images; it has no speech input, so speech is never offered here.
+    this.mediaCapabilities = (opts.mediaCapabilities ?? []).filter((m) => m === 'image_text');
   }
 
   async generate<S extends z.ZodType>(r: GenerateRequest<S>): Promise<GenerateResult<z.infer<S>>> {
     const base = { model: this.model, inputTokens: 0, outputTokens: 0 };
     try {
-      const res = await this.client.beta.messages.parse({
+      if (r.media && !this.mediaCapabilities.includes(r.media.capability)) {
+        return { ok: false, reason: 'unavailable', detail: 'The provider is not configured for this media', ...base };
+      }
+      const content = r.media
+        ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: r.media.mediaType as 'image/png', data: r.media.data.toString('base64') } },
+          { type: 'text' as const, text: r.user }]
+        : r.user;
+      const params = {
         model: this.model,
         max_tokens: r.maxTokens,
         system: r.system,
-        messages: [{ role: 'user', content: r.user }],
+        messages: [{ role: 'user' as const, content }],
         output_config: { effort: this.opts.effort, format: betaZodOutputFormat(r.schema) },
         ...(this.opts.inferenceGeo ? { inference_geo: this.opts.inferenceGeo } : {}),
         ...(this.opts.fallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
-      });
+      };
+      let res;
+      if (this.streaming && r.onText) {
+        // Streamed (spec 03 §6.6): each text delta goes to the listener; the final message is parsed and validated as usual.
+        const stream = this.client.beta.messages.stream(params as never, { signal: r.signal });
+        const onText = r.onText;
+        stream.on('text', (delta: string) => { try { onText(delta); } catch { /* a listener never breaks the call */ } });
+        res = await stream.finalMessage() as unknown as Awaited<ReturnType<typeof this.client.beta.messages.parse>>;
+      } else {
+        res = await this.client.beta.messages.parse(params as never, { signal: r.signal });
+      }
       const usage = { model: res.model, inputTokens: res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0), outputTokens: res.usage.output_tokens };
       if (res.stop_reason === 'refusal') return { ok: false, reason: 'refused', detail: 'The model declined the request', ...usage };
       if (res.stop_reason === 'max_tokens') return { ok: false, reason: 'truncated', detail: 'The output reached the token limit', ...usage };
@@ -110,10 +157,15 @@ export class AnthropicProvider implements LlmProvider {
  * "model" says, including attempts to break out of its instructions.
  */
 export class ScriptedProvider implements LlmProvider {
-  readonly model = 'scripted';
   readonly calls: GenerateRequest<z.ZodType>[] = [];
   private readonly queue: ((r: GenerateRequest<z.ZodType>) => unknown)[] = [];
-  constructor(readonly region = 'test-region', private readonly tokens = { input: 500, output: 300 }, readonly name = 'scripted') {}
+  /** Tests: stream the scripted answer in pieces, and the media this "provider" may read. */
+  streaming = false;
+  mediaCapabilities: MediaCapability[] = [];
+  constructor(readonly region = 'test-region', private readonly tokens = { input: 500, output: 300 }, readonly name = 'scripted', readonly model = 'scripted') {}
+
+  /** Tests: forgets the calls and any answers still queued. */
+  reset() { this.calls.length = 0; this.queue.length = 0; this.streaming = false; }
 
   /** Queues the next answers ('REFUSE' and 'OUTAGE' script a refusal and an outage): a value is the model's raw output, validated against the agent's schema like a real reply. */
   answer(...outputs: (unknown | ((r: GenerateRequest<z.ZodType>) => unknown))[]) {
@@ -129,6 +181,10 @@ export class ScriptedProvider implements LlmProvider {
     const raw = next(r);
     if (raw === 'REFUSE') return { ok: false, reason: 'refused', detail: 'The model declined the request', ...usage };
     if (raw === 'OUTAGE') return { ok: false, reason: 'unavailable', detail: 'The provider could not be reached', outage: true, model: this.model, inputTokens: 0, outputTokens: 0 };
+    if (this.streaming && r.onText) {
+      const text = JSON.stringify(raw);
+      for (let i = 0; i < text.length; i += 16) r.onText(text.slice(i, i + 16));
+    }
     const parsed = r.schema.safeParse(raw);
     if (!parsed.success) return { ok: false, reason: 'invalid_output', detail: 'The output did not match the schema', ...usage };
     return { ok: true, output: parsed.data, ...usage };
@@ -148,9 +204,16 @@ export interface ProviderAttempt extends ServedBy {
   outcome: 'served' | 'outage' | 'failed' | 'refused' | 'not_permitted';
   reason?: GenerateFailureReason;
   durationMs: number;
+  /** The tokens this attempt used (M21: the workspace budgets read them from ai.provider_calls). */
+  inputTokens?: number;
+  outputTokens?: number;
 }
 
-export type ChainResult<T> = GenerateResult<T> & { attempts: ProviderAttempt[]; servedBy: ServedBy | null };
+export type ChainResult<T> = GenerateResult<T> & {
+  attempts: ProviderAttempt[]; servedBy: ServedBy | null;
+  /** Whether the answer was streamed as it was produced (false: the provider answered whole, the non-streaming fallback). */
+  streamed?: boolean;
+};
 
 /** The problem code the worker records when no permitted provider could serve a call. */
 export const NO_PERMITTED_PROVIDER = 'ai.no_permitted_provider';
@@ -182,20 +245,32 @@ export class ProviderChain {
 
   get primary(): LlmProvider { return this.providers[0]!; }
 
-  /** The providers allowed to process a task whose permitted regions are these, in chain order. */
-  permitted(regions: readonly string[]): LlmProvider[] {
-    return this.providers.filter((p) => regions.includes(p.region));
+  /**
+   * The providers allowed to process a task whose permitted regions are these, in chain order; with
+   * `chosen` (the customer's choice of providers, ai.permitted_ai_providers, M21), only those.
+   */
+  permitted(regions: readonly string[], chosen: readonly string[] | null = null): LlmProvider[] {
+    return this.providers.filter((p) => regions.includes(p.region) && (chosen === null || chosen.includes(p.name)));
   }
 
-  async generate<S extends z.ZodType>(r: GenerateRequest<S>, permittedRegions: readonly string[]): Promise<ChainResult<z.infer<S>>> {
+  /**
+   * `chosen` (M21): the providers the customer allows (null: any the platform offers). A provider
+   * not chosen is passed over like one in a region that is not permitted (`not_permitted`). With
+   * `r.media`, providers not configured for that media are not part of the call at all.
+   */
+  async generate<S extends z.ZodType>(r: GenerateRequest<S>, permittedRegions: readonly string[],
+                                      chosen: readonly string[] | null = null): Promise<ChainResult<z.infer<S>>> {
     const attempts: ProviderAttempt[] = [];
     let last: GenerateResult<z.infer<S>> | null = null;
     let inputTokens = 0;
     let outputTokens = 0;
     let asked = 0;
+    let streamed = false;
+    const req: GenerateRequest<S> = r.onText ? { ...r, onText: (d) => { streamed = true; r.onText!(d); } } : r;
     for (const [i, p] of this.providers.entries()) {
       const ref = { position: i + 1, provider: p.name, model: p.model, region: p.region };
-      if (!permittedRegions.includes(p.region)) {
+      if (r.media && !(p.mediaCapabilities ?? []).includes(r.media.capability)) continue;
+      if (!permittedRegions.includes(p.region) || (chosen !== null && !chosen.includes(p.name))) {
         const a: ProviderAttempt = { ...ref, outcome: 'not_permitted', durationMs: 0 };
         attempts.push(a);
         continue;
@@ -204,7 +279,9 @@ export class ProviderChain {
       const started = Date.now();
       let res: GenerateResult<z.infer<S>>;
       try {
-        res = await p.generate(r);
+        if (streamed) r.onRestart?.();
+        streamed = false;
+        res = await p.generate(req);
       } catch {
         res = { ok: false, reason: 'unavailable', detail: 'The provider call failed', model: p.model, inputTokens: 0, outputTokens: 0 };
       }
@@ -212,15 +289,18 @@ export class ProviderChain {
       inputTokens += res.inputTokens;
       outputTokens += res.outputTokens;
       const outcome = res.ok ? 'served' : res.reason === 'refused' ? 'refused' : res.outage ? 'outage' : 'failed';
-      const a: ProviderAttempt = { ...ref, model: res.model || p.model, outcome, ...(res.ok ? {} : { reason: res.reason }), durationMs: Date.now() - started };
+      const a: ProviderAttempt = { ...ref, model: res.model || p.model, outcome, ...(res.ok ? {} : { reason: res.reason }), durationMs: Date.now() - started,
+        inputTokens: res.inputTokens, outputTokens: res.outputTokens };
       attempts.push(a);
       last = res;
-      if (res.ok) return { ...res, inputTokens, outputTokens, attempts, servedBy: { provider: a.provider, model: a.model, region: a.region } };
+      if (res.ok) return { ...res, inputTokens, outputTokens, attempts, servedBy: { provider: a.provider, model: a.model, region: a.region }, streamed };
       if (!res.outage) return { ...res, inputTokens, outputTokens, attempts, servedBy: null };
     }
     if (last === null) {
       return { ok: false, reason: 'unavailable', outage: false, model: '', inputTokens, outputTokens, attempts, servedBy: null,
-        detail: `${NO_PERMITTED_PROVIDER}: no configured AI provider processes in a region the customer's country and deployment registration allow` };
+        detail: r.media && !this.providers.some((p) => (p.mediaCapabilities ?? []).includes(r.media!.capability))
+          ? `${NO_PERMITTED_PROVIDER}: no AI provider of the deployment is configured for this media`
+          : `${NO_PERMITTED_PROVIDER}: no configured AI provider processes in a region the customer's country and deployment registration allow, among the providers the customer chose` };
     }
     if (last.ok) throw new Error('unreachable');
     // One provider asked: its own reason stands. Several: say that the chain is exhausted.

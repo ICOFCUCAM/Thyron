@@ -1,0 +1,34 @@
+# THYRON AI controls (M21, migrations 0051 to 0053): a workspace's AI budget
+# used up for the month, and an evaluation of a prompt version that fails or
+# regresses, which blocks its release. Specification 03 §6.4, §6.5 and §6.9;
+# services/core-api/src/ai/runner.ts.
+groups:
+  - name: thyron-ai-control-alerts
+    rules:
+      - alert: ThyronAiBudgetExhausted
+        expr: |
+          sum by (deployment_id, national_environment, metric, enforcement) (increase(thyron_ai_budget_exhausted_total[1h])) > 0
+        labels:
+          severity: notice
+          page: "false"
+          team: customer-notice
+          alert_id: THY-MON-56
+        annotations:
+          summary: "A workspace's AI budget ({{ $labels.metric }}, {{ $labels.enforcement }}) is used up for the month in {{ $labels.national_environment }} ({{ $labels.deployment_id }})"
+          description: "A customer workspace reached the monthly limit of its AI budget, counted from the provider-call record. With a hard budget new AI work in that workspace is refused (ai.budget_exhausted) until the next calendar month or until the customer raises or removes the budget; with a soft one the customer was only notified. The workspace's deciders (and, for a hard budget, the tenant owners) received an in-application notice."
+          runbook_url: docs/runbooks/ai-budget-exhausted.md
+
+      - alert: ThyronAiEvaluationReleaseBlocked
+        expr: |
+          max by (deployment_id, agent) (thyron_ai_evaluation_release_blocked) == 1
+        for: 5m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-team
+          alert_id: THY-MON-57
+          scope: deployment
+        annotations:
+          summary: "The prompt version under evaluation for agent {{ $labels.agent }} failed or regressed in {{ $labels.deployment_id }}: its release is blocked"
+          description: "The latest evaluation run of a draft prompt version of the agent's library failed its quality, bias or safety cases, or a category's pass rate fell below the released version's. The database refuses to release it (ai.evaluation_failed or ai.evaluation_regression); customers keep the released version or the built-in instructions, so nothing changes for them."
+          runbook_url: docs/runbooks/ai-evaluation-release-blocked.md

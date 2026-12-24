@@ -1,9 +1,49 @@
 import type { Logger } from '@thyron/observability';
-import { aiChain, AI_KEY_VARS, type AppConfig } from '../config/config';
+import { aiChain, AI_ALTERNATIVE_MODEL_VARS, AI_KEY_VARS, type AiProviderName, type AppConfig } from '../config/config';
 import type { MetricsRegistry } from '../metrics/registry';
-import { AnthropicProvider, NO_PERMITTED_PROVIDER, ProviderChain, type ChainResult, type LlmProvider } from './gateway';
+import { AiChainResolver, type OfferEntry } from './chain-resolver';
+import { AnthropicProvider, NO_PERMITTED_PROVIDER, ProviderChain, type ChainResult, type LlmProvider, type MediaCapability } from './gateway';
 import { HetznerInferenceProvider, OpenAiProvider } from './openai-compatible';
 import { selfHostedFromConfig } from './self-hosted-config';
+
+/** The media each configured provider may read (AI_MEDIA_CAPABILITIES); none by default. */
+function mediaOf(c: AppConfig, provider: AiProviderName): MediaCapability[] {
+  return c.AI_MEDIA_CAPABILITIES.filter((x) => x.startsWith(`${provider}:`)).map((x) => x.split(':')[1] as MediaCapability);
+}
+
+/** One provider at one model and region, with its key from the process environment (never logged or stored). */
+export function providerFromConfig(c: AppConfig, env: NodeJS.ProcessEnv, logger: Logger | undefined, e: { provider: AiProviderName; model: string; region: string }): LlmProvider {
+  const streaming = c.AI_STREAMING_PROVIDERS.includes(e.provider);
+  const mediaCapabilities = mediaOf(c, e.provider);
+  const hosted = { timeoutMs: c.AI_HOSTED_TIMEOUT_MS, maxTokens: c.AI_HOSTED_MAX_TOKENS, maxRetries: c.AI_HOSTED_MAX_RETRIES, streaming, mediaCapabilities,
+    log: logger ? (fields: Record<string, unknown>, msg: string) => logger.info(fields, msg) : undefined };
+  switch (e.provider) {
+    case 'anthropic':
+      return new AnthropicProvider(e.model, e.region, { effort: c.AI_EFFORT, fallbacks: c.AI_FALLBACKS, inferenceGeo: c.AI_INFERENCE_GEO, streaming, mediaCapabilities });
+    case 'openai':
+      return new OpenAiProvider(e.model, e.region, { ...hosted, endpoint: c.AI_OPENAI_ENDPOINT!, apiKey: env[AI_KEY_VARS.openai] ?? '', structuredOutput: 'json_schema' });
+    case 'hetzner':
+      return new HetznerInferenceProvider(e.model, e.region, { ...hosted, endpoint: c.AI_HETZNER_ENDPOINT!, apiKey: env[AI_KEY_VARS.hetzner] ?? '',
+        structuredOutput: c.AI_HETZNER_STRUCTURED_OUTPUT });
+    case 'self_hosted':
+      return selfHostedFromConfig(c, env, logger, { model: e.model, region: e.region }, { streaming, mediaCapabilities });
+  }
+}
+
+/**
+ * What the deployment offers the staff console (M21, spec 03 §6.3): each configured provider at its
+ * own model and region (the deployment's chain), and at each of its AI_<PROVIDER>_ALTERNATIVE_MODELS.
+ * Whether its key is configured is presence only; the key itself is never part of the offer.
+ */
+export function aiOfferFromConfig(c: AppConfig, env: NodeJS.ProcessEnv): OfferEntry[] {
+  return aiChain(c).flatMap((e, i) => {
+    const keyed = e.provider === 'self_hosted' && c.AI_SELF_HOSTED_AUTH !== 'bearer' ? true : Boolean(env[AI_KEY_VARS[e.provider]]);
+    const base = { provider: e.provider, region: e.region!, position: i + 1, key_configured: keyed,
+      streaming: c.AI_STREAMING_PROVIDERS.includes(e.provider), media_capabilities: mediaOf(c, e.provider) };
+    const models = [e.model!, ...c[AI_ALTERNATIVE_MODEL_VARS[e.provider]].filter((m) => m !== e.model)];
+    return models.map((model, j) => ({ ...base, model, is_default: j === 0 }));
+  });
+}
 
 /**
  * Builds the deployment's AI provider chain from validated configuration
@@ -18,26 +58,22 @@ import { selfHostedFromConfig } from './self-hosted-config';
 export function llmChainFromConfig(c: AppConfig, env: NodeJS.ProcessEnv, logger?: Logger): ProviderChain | null {
   const entries = aiChain(c);
   if (entries.length === 0) return null;
-  const providers: LlmProvider[] = entries.map((e) => {
-    const model = e.model!;
-    const region = e.region!;
-    const hosted = { timeoutMs: c.AI_HOSTED_TIMEOUT_MS, maxTokens: c.AI_HOSTED_MAX_TOKENS, maxRetries: c.AI_HOSTED_MAX_RETRIES,
-      log: logger ? (fields: Record<string, unknown>, msg: string) => logger.info(fields, msg) : undefined };
-    switch (e.provider) {
-      case 'anthropic':
-        return new AnthropicProvider(model, region, { effort: c.AI_EFFORT, fallbacks: c.AI_FALLBACKS, inferenceGeo: c.AI_INFERENCE_GEO });
-      case 'openai':
-        return new OpenAiProvider(model, region, { ...hosted, endpoint: c.AI_OPENAI_ENDPOINT!, apiKey: env[AI_KEY_VARS.openai] ?? '', structuredOutput: 'json_schema' });
-      case 'hetzner':
-        return new HetznerInferenceProvider(model, region, { ...hosted, endpoint: c.AI_HETZNER_ENDPOINT!, apiKey: env[AI_KEY_VARS.hetzner] ?? '',
-          structuredOutput: c.AI_HETZNER_STRUCTURED_OUTPUT });
-      case 'self_hosted':
-        return selfHostedFromConfig(c, env, logger, { model, region });
-    }
-  });
+  const providers: LlmProvider[] = entries.map((e) => providerFromConfig(c, env, logger, { provider: e.provider, model: e.model!, region: e.region! }));
   const chain = new ProviderChain(providers);
-  logger?.info({ providers: providers.map((p, i) => ({ position: i + 1, provider: p.name, region: p.region })) }, 'AI provider chain configured');
+  logger?.info({ providers: providers.map((p, i) => ({ position: i + 1, provider: p.name, region: p.region, streaming: p.streaming ?? false,
+    media: p.mediaCapabilities ?? [] })) }, 'AI provider chain configured');
   return chain;
+}
+
+/**
+ * The deployment's chain as a resolver (M21, spec 03 §6.3): the staff console's approved
+ * configuration, within this deployment's offer, applies from the next task without a restart.
+ */
+export function aiResolverFromConfig(c: AppConfig, env: NodeJS.ProcessEnv, logger?: Logger): AiChainResolver | null {
+  const chain = llmChainFromConfig(c, env, logger);
+  if (!chain) return null;
+  return new AiChainResolver(aiOfferFromConfig(c, env), (e) => providerFromConfig(c, env, logger, e as { provider: AiProviderName; model: string; region: string }),
+    chain.providers);
 }
 
 /**

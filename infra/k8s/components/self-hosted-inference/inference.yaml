@@ -1,0 +1,134 @@
+# The namespace the worker's allow-inference policy admits (thyron.io/role=inference).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: thyron-inference
+  labels:
+    thyron.io/role: inference
+    pod-security.kubernetes.io/enforce: restricted
+---
+# The weights of the approved model pack, copied in and verified by the site
+# (thyron-release model-pack verify) before the server starts. Read-only to it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-pack
+  namespace: thyron-inference
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: site-model-packs
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference
+  namespace: thyron-inference
+  labels:
+    app.kubernetes.io/name: inference
+    app.kubernetes.io/part-of: thyron
+spec:
+  # Two replicas on separate hosts, so a failure or a model update does not stop AI work.
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: inference
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: inference
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: inference
+      containers:
+        - name: server
+          # The site's chosen OpenAI-compatible inference server, loaded into the site's registry.
+          image: registry.site.example.invalid/site/inference-server:site-approved
+          args:
+            - --weights-dir=/srv/models/pack
+            - --served-name-file=/srv/models/pack/served-name
+            - --port=8443
+            - --tls-cert=/etc/inference/tls/tls.crt
+            - --tls-key=/etc/inference/tls/tls.key
+            - --api-key-file=/etc/inference/token/token
+            # Prompts hold customer material: no request or prompt logging (spec 22).
+            - --disable-request-logging
+          ports:
+            - { name: https, containerPort: 8443, protocol: TCP }
+          readinessProbe:
+            httpGet: { path: /health, port: 8443, scheme: HTTPS }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8443, scheme: HTTPS }
+            initialDelaySeconds: 300
+            periodSeconds: 30
+          resources:
+            requests: { cpu: "4", memory: 32Gi }
+            limits: { memory: 64Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: model-pack, mountPath: /srv/models/pack, readOnly: true }
+            - { name: tls, mountPath: /etc/inference/tls, readOnly: true }
+            - { name: token, mountPath: /etc/inference/token, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: model-pack
+          persistentVolumeClaim: { claimName: model-pack, readOnly: true }
+        # A certificate from the site's private CA (the worker trusts it through AI_SELF_HOSTED_CA_FILE).
+        - name: tls
+          secret: { secretName: inference-tls }
+        # The same bearer token the workers hold as AI_SELF_HOSTED_TOKEN, from the site's secret store.
+        - name: token
+          secret: { secretName: inference-token }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference
+  namespace: thyron-inference
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: inference
+  ports:
+    - { name: https, port: 8443, targetPort: 8443, protocol: TCP }
+---
+# Only THYRON's workers reach the server, and the server reaches nothing:
+# it needs no route out once the weights are on the volume.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inference
+  namespace: thyron-inference
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: inference
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: thyron
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: worker
+      ports:
+        - { protocol: TCP, port: 8443 }
+  egress: []

@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { ProviderChain, ScriptedProvider } from '../../src/ai/gateway';
+import { AiChainResolver } from '../../src/ai/chain-resolver';
 import { AiRunner } from '../../src/ai/runner';
 import { startHarness, T_A, W_A1, W_A2, W_B1, type Harness } from './harness';
 
@@ -161,7 +162,7 @@ describe('AI tasks', () => {
     const swapped = runner() as unknown as { llm: unknown };
     const original = swapped.llm;
     await runner().drain();
-    swapped.llm = new ProviderChain([costly]);
+    swapped.llm = AiChainResolver.fromChain(new ProviderChain([costly]));
     let id = '';
     try {
       id = (await ask('source_research', undefined, { token_budget: 1000 })).body.data.id;
@@ -217,7 +218,7 @@ describe('AI tasks', () => {
     const r = await ask('source_research');
     const swapped = runner() as unknown as { llm: unknown };
     const original = swapped.llm;
-    swapped.llm = new ProviderChain([elsewhere]);
+    swapped.llm = AiChainResolver.fromChain(new ProviderChain([elsewhere]));
     try { await runner().drain(); } finally { swapped.llm = original; }
     const t = await task(r.body.data.id);
     expect(t.status).toBe('failed');

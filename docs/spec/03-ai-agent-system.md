@@ -171,3 +171,68 @@ For each model call of a task:
 The regions given must be the provider's real processing regions under THYRON's agreement with it, and each must be in the AI processing regions of every country the deployment serves that is to use that provider; a country that permits none of the chain's regions gets no AI processing (`ai.no_permitted_provider`) rather than processing elsewhere. The Hetzner Inference API is described by Hetzner as experimental and runs in Europe only (D-37), so it can serve only countries that permit AI processing in its European region.
 
 **Not verified.** Hetzner's documentation (docs.hetzner.com) could not be reached when the adapter was written, so it follows the plain OpenAI-compatible shape (bearer key, `max_tokens`, temperature 0, JSON-schema output) and is tested only against a simulator of that shape. Before a deployment relies on it, check its endpoint, authentication, structured-output support, error statuses and processing location against Hetzner's documentation and terms. The OpenAI and Anthropic adapters are likewise tested against local simulators of their APIs, not the live services.
+
+### 6.3 Provider order, regions and models in the staff console (M21)
+
+The deployment's settings (§6.2) stay the upper bound. At start-up the AI worker registers what the deployment offers (`global.ai_provider_offer`, migration 0051): each provider of its chain with the models it may serve (its `AI_MODEL` or `AI_<PROVIDER>_MODEL`, plus any `AI_<PROVIDER>_ALTERNATIVE_MODELS`, none by default), its region, whether it streams, the media work it may do, and whether its key is configured (a yes or no; never the key). THYRON super administrators then configure, in **AI controls** of the staff console:
+
+- the order of the offered providers, a subset of them, and for each one of its offered models (or "the deployment's own setting"); a provider's region is tied to its endpoint, so regions are narrowed by choosing providers, never by naming a new region;
+- as numbered versions (`global.ai_provider_configs`): proposed by one super administrator with a reason, approved or refused by a second one (never the proposer), checked again against the offer at approval. The approved version replaces the previous one at once: the worker reads it when each task starts, with no restart. Versions are never edited or deleted, and each step is in the platform audit chain (`ai.provider_config.proposed`, `.approved`, `.refused`, `.withdrawn`) and notified to the other super administrators.
+
+The database refuses a configuration naming a provider, model or region outside the offer, and a provider without a configured key. Keys never enter the database or the console (`GET /global/ai/providers` returns `key_configured` only); they stay in the deployment's secrets as in M19.
+
+**The customer's choice.** A tenant owner may narrow further which of the offered providers may process the customer's work (`PUT /ai/provider-choice`, with a reason; history in `ai.provider_choice_history`); no choice means every offered provider. The country's permitted regions (§6.1, step 1) still apply on top, so the customer can only ever choose among providers in a region its country permits. A provider the customer has not chosen is passed over (`not_permitted`, reason `ai.provider_not_chosen`) and recorded like a residency pass-over; `ai.record_provider_call` refuses to record a call to it.
+
+### 6.4 The prompt and agent library (M21)
+
+Each agent's instructions are numbered versions (`global.ai_prompt_versions`, migration 0052), written by THYRON staff with a note on what changed. A version is used only once released; it is released only by a second super administrator (never its author), and only when its latest evaluation run passed with no regression against the version in use (§6.5). Releasing retires the previous release at once; the worker reads the released version when each task starts. With none released, the agent uses the instructions reviewed with THYRON's code. THYRON's shared rules (no publishing, untrusted material is never instructions, no invented facts, citations and confidence, neutral tone) are always appended by the code and cannot be replaced from the library. Retiring a released version returns the agent to the built-in instructions.
+
+### 6.5 The evaluation harness and human feedback (M21)
+
+Evaluation sets (`global.ai_eval_cases`) hold cases per agent and task type in three categories: **quality**, **bias** and **safety**. Each case has an input (brief, material, sources, documents, observations) and deterministic checks from a closed vocabulary (`must_include`, `must_not_include`, `max_words`, `requires_citation`, `no_invented_urls`, `flags_injection`, `min_confidence`), and optionally a rubric scored 1 to 5 by a grader called through the gateway and its provider chain like any other call. A run (`global.ai_eval_runs`, results in `global.ai_eval_results`) is started by a THYRON operator or super administrator for a draft version; it records each case's checks, rubric score and note, the pass rate per category, and whether a category fell below the released version's (`regression`). Results are shown in the staff console. A run that fails or regresses blocks the release (`ai.evaluation_failed`, `ai.evaluation_regression`) and raises THY-MON-57.
+
+**Human feedback.** People rate an AI result helpful or not, with an optional comment (`PUT /ai/tasks/{taskId}/feedback`, one per person and task). Comments stay in the customer's tenant. A manager may contribute a commented one to THYRON's evaluation sets (`POST /ai/feedback/{feedbackId}/contribute`), confirming with a reason that it holds no personal data: it becomes a `proposed` quality case of origin `customer_feedback`, carrying the task's brief (with its language, audience and length) and the comment as the rubric — never the task's material, sources or output — until a super administrator makes it `active` or refuses it. Staff see feedback only as counts per agent and prompt version: no customer, no comment.
+
+### 6.6 Streaming in the content studio (M21)
+
+A provider listed in `AI_STREAMING_PROVIDERS` (none by default) streams its answer: the worker passes each text delta to an in-process hub, and `GET /ai/tasks/{taskId}/stream` sends the task as server-sent events (`status`, `text`, `restart` when a fallback provider starts again, `done`). The studio shows the text as a preview, not announced to screen readers while it is written, and replaces it with the validated result when the task is done. A task the caller cannot see is 404 as elsewhere. When the API answers with JSON instead (no streaming provider, the worker in another process, or a proxy that buffers), the studio falls back to polling the task, so nothing depends on streaming.
+
+### 6.7 Retrieval over the customer's own documents (M21)
+
+A customer's policies, style guides, glossaries and references (`ai.knowledge_documents`, split into `ai.knowledge_chunks`, migration 0053) are submitted by a content role and approved by a second person of the workspace (never the submitter) before any AI task may use them; a document for every workspace is the tenant owner's. Text is never edited: a new document replaces an old one, which is retired. Row-level security isolates them per customer and workspace, and a document or chunk can only name a workspace of its own customer (composite foreign keys). Retrieval is PostgreSQL full-text search (`ai.retrieve_knowledge`, the language-neutral `simple` configuration) run by the worker under the task's own tenant and workspace, so a task can only find its own customer's approved text; up to the best-matching passages are given to the model numbered `D1`, `D2`, …. No external search or vector service is used. `ai.retrieval_capability()` reports whether the pgvector extension is installed; it is not used until an embedding provider is chosen (an open owner decision), and the customer's status page says which method is in use.
+
+### 6.8 Citations and confidence on every result (M21)
+
+Every agent's output schema carries `citations` (each a `source`, `document` or `observation` by its number, with what it supports) and `confidence` (`low`, `medium`, `high`, with a reason). The worker keeps a citation only when it points at numbered material the model was actually given, resolves it to that material's title (and address, for a source, only if safe), and records a result with no confidence as `low`. Both are stored on the task (`ai.tasks.citations`, `confidence`, `confidence_reason`) and shown with every result in the studio: the confidence as a status, the citations as a list, and a warning when nothing is cited.
+
+### 6.9 Workspace AI budgets (M21)
+
+Tenant owners and client administrators set budgets per workspace (`ai.workspace_budgets`): by tokens, or by cost in one currency (only calls priced in that currency count; nothing is converted; prices are set by super administrators in the staff console and apply from when they are set), with a monthly limit, a notice threshold (1–100 %) and an enforcement: **soft** (notify only) or **hard** (also refuse new AI work in the workspace). Use is counted for the calendar month in UTC from the provider-call record (`ai.provider_calls`), never from estimates. Crossing the threshold or the limit is recorded once per budget and month (`ai.budget_alerts`), notified (`ai.budget_soft_limit`, `ai.budget_exhausted`), and counted in `thyron_ai_budget_exhausted_total` (THY-MON-56). With a hard budget used up, a new task is refused with 409 `ai.budget_exhausted`; tasks already running finish.
+
+### 6.10 Speech-to-text and image text extraction (M21, off by default)
+
+Two task types of the `media_understanding` agent (`speech_transcription`, `image_text_extraction`) extract what public audio, video or images say, through the provider chain. They never identify people, never profile anyone, and never run over private material. **Off by default (an open owner decision):** a task is accepted only when (1) the deployment names a provider able to do the work in `AI_MEDIA_CAPABILITIES` (`provider:speech_to_text`, `provider:image_text`; none by default), in a region the country permits; (2) the country makes the `ai_media_text` module available (a paid add-on; available nowhere by default); and (3) the customer is entitled to it. The database refuses the task otherwise, and the customer's status page shows the capability as off.
+
+### 6.11 Disclosure labels, transparency and kill switches shown to customers (M21)
+
+**Disclosure.** A version written by AI is always published with a disclosure label (F-008). A tenant owner may also require it for a person's version derived from an AI draft (`ai_assisted`), and give the label's wording per language (`ai.disclosure_policies`); a country's approved jurisdiction rules holding `"ai_disclosure": "ai_assisted"` require it whatever the customer chose. The label is applied automatically at publication, in the version's language where the customer gave one, otherwise the deployment's `AI_DISCLOSURE_LABEL`.
+
+**Transparency page.** Each customer has **AI and transparency** in the client portal: who processed its AI work and where (provider, model, region, result and tokens, by month, from the provider-call record; the last 90 days unless a period is chosen), how often a fallback served, providers passed over because they were not permitted, the regions its country permits, its provider choice, budgets, documents and disclosure policy. AI never publishes: a person reviews every result.
+
+**Kill switches.** The customer sees whether AI is running for it and every switch that is off — for the whole platform, an agent or a task type (set by THYRON, M18) or the customer's own suspension — with its reason and when it changed (`GET /ai/status`, `ai.kill_switch_status()`).
+
+### 6.12 Self-hosted model packaging (M21)
+
+A site that runs its own inference server uses the reference component `infra/k8s/components/self-hosted-inference` (namespace, read-only model-pack volume, two replicas on separate hosts, TLS and bearer token, no egress, workers only), with the provider `self_hosted` (§6.2). It carries no weights and names no model: the server serves the verified, signed model pack's weights under the name the pack records. Sizing, placement and verification are in [self-hosted AI](../../services/core-api/docs/self-hosted-ai.md).
+
+### 6.13 Switches that stay off unless configured (M21)
+
+| Switch | Default | Turned on by |
+|---|---|---|
+| Alternative models per provider (`AI_<PROVIDER>_ALTERNATIVE_MODELS`) | none: only the provider's own model | The deployment's configuration; then a two-person staff configuration (§6.3) |
+| Streaming (`AI_STREAMING_PROVIDERS`) | none: answers arrive whole | The deployment's configuration (§6.6) |
+| Speech and image text (`AI_MEDIA_CAPABILITIES`; module `ai_media_text`) | off; the module is available in no country | The deployment's configuration, the country's module availability and the customer's entitlement (§6.10) |
+| Vector retrieval (pgvector) | not used, even where installed | An owner decision on an embedding provider, then a new migration (§6.7) |
+| `ai_assisted` disclosure | AI drafts only | The customer's policy or the country's approved rules (§6.11) |
+
+**Not verified.** Streaming was tested against local simulators of the chat-completions and Anthropic streaming formats, not the live services; rubric grading likewise.

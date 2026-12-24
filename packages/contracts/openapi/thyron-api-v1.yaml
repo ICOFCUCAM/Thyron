@@ -10335,6 +10335,1718 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /ai/providers:
+    get:
+      operationId: getAiProviders
+      summary: The AI providers that may process the customer's work
+      description: The platform's providers in order (the staff's approved configuration, or the deployment's), whether each processes in a region
+        the customer's country and registration permit, and the customer's own choice.
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProvidersEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/provider-choice:
+    put:
+      operationId: setAiProviderChoice
+      summary: Choose which of the platform's AI providers may process the customer's work
+      description: Within the country's permitted regions, which still apply. A provider THYRON does not offer is `409 ai.not_offered`. Emits
+        `ai.provider_choice.changed`.
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiProviderChoice'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProviderChoiceResultEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/status:
+    get:
+      operationId: getAiStatus
+      summary: Every AI kill switch that applies to the customer, with its status and reason
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiStatusEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/transparency:
+    get:
+      operationId: getAiTransparency
+      summary: 'AI transparency: who processed the customer''s AI work, where, and with what result'
+      description: 'From the provider-call record (ai.provider_calls). Without dates: the last 90 days.'
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: First day (UTC)
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Last day (UTC)
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiTransparencyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/workspaces/{workspaceId}/budgets:
+    get:
+      operationId: getAiBudgets
+      summary: A workspace's AI budgets, what is used this month, and the alerts
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiBudgetsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: setAiBudget
+      summary: Set a workspace's monthly AI budget (tokens, or cost in a named currency)
+      description: 'soft: the workspace''s deciders are told at the threshold and at the limit; hard: new AI work in the workspace is also refused
+        (`409 ai.budget_exhausted`) until the next month. Cost is computed from THYRON''s price list in the budget''s currency; calls without
+        a price are counted as unpriced.'
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiBudgetSet'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiBudgetEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/budgets/{budgetId}/remove:
+    post:
+      operationId: removeAiBudget
+      summary: Remove a workspace AI budget
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: budgetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiBudgetRemovedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/knowledge-documents:
+    get:
+      operationId: listAiKnowledgeDocuments
+      summary: The customer's own documents for AI retrieval
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+          - retired
+        description: Filter
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiKnowledgeDocumentListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: submitAiKnowledgeDocument
+      summary: Submit a document for AI retrieval
+      description: Pending until a second person approves it; only approved documents are retrieved, for their own tenant and workspace (row-level
+        security).
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiKnowledgeDocumentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiKnowledgeDocumentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/knowledge-documents/{documentId}:
+    get:
+      operationId: getAiKnowledgeDocument
+      summary: Read a document
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiKnowledgeDocumentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/knowledge-documents/{documentId}/decision:
+    post:
+      operationId: decideAiKnowledgeDocument
+      summary: Approve, reject or retire a document
+      description: Never by its submitter (`403 ai.two_person_rule`). A document's text never changes.
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiKnowledgeDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiKnowledgeDocumentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/tasks/{taskId}/feedback:
+    get:
+      operationId: listAiTaskFeedback
+      summary: Feedback on an AI result
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiFeedbackListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: giveAiTaskFeedback
+      summary: Thumb up or down, with a comment, on an AI result
+      description: One per person and task; giving it again changes it.
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiFeedbackGive'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiFeedbackEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/feedback/{feedbackId}/contribute:
+    post:
+      operationId: contributeAiFeedback
+      summary: Propose a comment as an evaluation case for THYRON
+      description: The manager attests that it holds no personal data. The case is evaluated only in the customer's permitted regions, once THYRON's
+        staff accept it.
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: feedbackId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiFeedbackContribute'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiFeedbackEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/disclosure-policy:
+    get:
+      operationId: getAiDisclosurePolicy
+      summary: When published content carries an AI disclosure label
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDisclosurePolicyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: setAiDisclosurePolicy
+      summary: Set the customer's AI disclosure policy
+      description: 'ai_generated: AI drafts are labelled (always); ai_assisted: versions derived from an AI draft too. The country''s approved
+        rules can require more, never less.'
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiDisclosurePolicySet'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDisclosurePolicyEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /ai/tasks/{taskId}/stream:
+    get:
+      operationId: streamAiTask
+      summary: Follow an AI task as server-sent events
+      description: 'text/event-stream: `status` on each change, `text` with each new piece of a running draft where its provider streams, `restart`
+        when a provider failed mid-answer and the next one starts again, and `done` with the final status. Without streaming, only status events
+        arrive (the non-streaming fallback).'
+      tags:
+      - AI
+      x-thyron-roles:
+      - tenant_owner
+      - client_admin
+      - editorial_manager
+      - content_creator
+      - analyst
+      - case_investigator
+      - publishing_operator
+      - auditor
+      x-thyron-source: editor (M21, specification 03 §6)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Server-sent events
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/providers:
+    get:
+      operationId: getAiProviderControls
+      summary: What the deployment offers, and the provider configurations
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: |-
+        Whether each provider's key is configured is shown; a key never is.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProviderControlsEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/provider-configs:
+    post:
+      operationId: proposeAiProviderConfig
+      summary: Propose the AI provider order, models and regions
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: |-
+        Within what the deployment offers: anything else is `409 ai.not_offered`, a provider whose key is not configured `409 ai.key_not_configured`. One proposal is open at a time.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiProviderConfigPropose'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProviderConfigEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/provider-configs/{configId}/decision:
+    post:
+      operationId: decideAiProviderConfig
+      summary: Approve or refuse a provider configuration
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: |-
+        By a second super administrator, never the proposer (`403 global.two_person_rule`). Takes effect from the next task, without a restart. Emits `global.ai_provider_config.activated`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: configId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProviderConfigEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/provider-configs/{configId}/withdraw:
+    post:
+      operationId: withdrawAiProviderConfig
+      summary: Withdraw a proposal
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: configId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProviderConfigEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/prompts:
+    get:
+      operationId: listAiPromptVersions
+      summary: The prompt and agent library
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: agent_code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: One agent's versions
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiPromptVersionListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createAiPromptVersion
+      summary: Write a new version of an agent's instructions
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiPromptCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiPromptVersionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/prompts/{versionId}/evaluations:
+    post:
+      operationId: requestAiEvaluation
+      summary: Run the evaluation set on a version
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiEvalRunEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/prompts/{versionId}/decision:
+    post:
+      operationId: decideAiPromptVersion
+      summary: Release or reject a version
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: |-
+        Only after an evaluation run that passed (`409 ai.evaluation_failed`) and did not regress against the released version (`409 ai.evaluation_regression`), by a second super administrator. Emits `global.ai_prompt_version.released`.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiPromptDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiPromptVersionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/prompts/{versionId}/retire:
+    post:
+      operationId: retireAiPromptVersion
+      summary: Retire a version
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: |-
+        Retiring the released version returns the agent to THYRON's built-in instructions.
+
+        THYRON staff only (global control plane, ADR-0025): the token must come from THYRON's own identity provider (`staffBearer`); customer tokens are refused. Audited in the platform audit chain.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiReason'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiPromptVersionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/evaluations/{runId}:
+    get:
+      operationId: getAiEvaluation
+      summary: An evaluation run with its results
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiEvalRunEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/eval-cases:
+    get:
+      operationId: listAiEvalCases
+      summary: The evaluation sets
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: agent_code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: One agent's cases
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiEvalCaseListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createAiEvalCase
+      summary: Add an evaluation case
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiEvalCaseCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiEvalCaseEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/eval-cases/{caseId}/decision:
+    post:
+      operationId: decideAiEvalCase
+      summary: Accept, retire or refuse an evaluation case
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiEvalCaseDecision'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiEvalCaseEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/feedback-summary:
+    get:
+      operationId: getAiFeedbackSummary
+      summary: Counts of customers' feedback by agent and version
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      - platform_operator
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiFeedbackCountListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /global/ai/prices:
+    get:
+      operationId: listAiPrices
+      summary: The price list for workspace cost budgets
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiPriceListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: setAiPrice
+      summary: Add a price, effective now
+      tags:
+      - Global
+      x-thyron-roles:
+      - platform_super_admin
+      x-thyron-source: editor (M21, specification 03 §6)
+      security:
+      - staffBearer: []
+      description: 'THYRON staff only (global control plane, ADR-0025): the token must come from THYRON''s own identity provider (`staffBearer`);
+        customer tokens are refused. Audited in the platform audit chain.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiPriceCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiPriceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /publishing/campaigns:
     post:
       operationId: createCampaign
@@ -23375,6 +25087,11 @@ components:
           type: integer
           minimum: 20
           maximum: 5000
+        media_url:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: 'speech_transcription and image_text_extraction only (M21): public media, fetched under the deployment''s egress rules'
         collection_task_id:
           type: string
           format: uuid
@@ -23519,6 +25236,32 @@ components:
         updated_at:
           type: string
           format: date-time
+        confidence:
+          type:
+          - string
+          - 'null'
+          enum:
+          - low
+          - medium
+          - high
+          - null
+          description: 'M21: how far the given material supports the result; low when the model gave none'
+        confidence_reason:
+          type:
+          - string
+          - 'null'
+        citations:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/AiCitation'
+        prompt_version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'M21: the released prompt version the agent used; null: THYRON''s built-in instructions'
       required:
       - id
       - workspace_id
@@ -23615,6 +25358,8 @@ components:
           - verification
           - review
           - research
+          - summary
+          - extraction
           - plan
         requester_roles:
           type: array
@@ -23701,6 +25446,1219 @@ components:
       - code
       - name
       - status
+      additionalProperties: false
+    AiCitation:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - source
+          - document
+          - observation
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type:
+          - string
+          - 'null'
+        publisher:
+          type:
+          - string
+          - 'null'
+        url:
+          type:
+          - string
+          - 'null'
+        document_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        supports:
+          type: string
+          maxLength: 300
+      required:
+      - kind
+      - number
+      - supports
+      description: Material the result relies on; the worker keeps only citations of material the model was actually given.
+      additionalProperties: false
+    AiProviderEntry:
+      type: object
+      properties:
+        provider:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,40}$
+        model:
+          type: string
+          maxLength: 200
+        region:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,40}$
+      required:
+      - provider
+      - model
+      - region
+      additionalProperties: false
+    AiProviderOffer:
+      type: object
+      properties:
+        provider:
+          type: string
+        model:
+          type: string
+        region:
+          type: string
+        deployment_position:
+          type: integer
+        is_default:
+          type: boolean
+        key_configured:
+          type: boolean
+          description: Whether the provider's key is present in the deployment's secrets. The key itself is never stored or shown.
+        streaming:
+          type: boolean
+        media_capabilities:
+          type: array
+          items:
+            type: string
+            enum:
+            - speech_to_text
+            - image_text
+        registered_at:
+          type: string
+          format: date-time
+      required:
+      - provider
+      - model
+      - region
+      - deployment_position
+      - is_default
+      - key_configured
+      - streaming
+      - media_capabilities
+      additionalProperties: false
+    AiProviderConfig:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: integer
+        mode:
+          type: string
+          enum:
+          - custom
+          - deployment
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiProviderEntry'
+        reason:
+          type: string
+        proposed_by:
+          type: string
+          format: uuid
+        proposed_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - proposed
+          - active
+          - refused
+          - withdrawn
+          - superseded
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        activated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        superseded_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - version
+      - mode
+      - entries
+      - status
+      additionalProperties: false
+    AiProviderControls:
+      type: object
+      properties:
+        offer:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiProviderOffer'
+        configurations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiProviderConfig'
+      required:
+      - offer
+      - configurations
+      additionalProperties: false
+    AiProviderConfigPropose:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - custom
+          - deployment
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/AiProviderEntry'
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
+      required:
+      - mode
+      - reason
+      description: 'custom: the providers in order, each with a model and region the deployment offers; deployment: back to the deployment''s
+        own chain.'
+      additionalProperties: false
+    AiDecision:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - approve
+      - reason
+      additionalProperties: false
+    AiReason:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    AiEvalRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        prompt_version_id:
+          type: string
+          format: uuid
+        requested_by:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - passed
+          - failed
+          - error
+        cases_total:
+          type:
+          - integer
+          - 'null'
+        cases_passed:
+          type:
+          - integer
+          - 'null'
+        pass_rates:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+          description: 'Pass rate by category: quality, bias, safety'
+        baseline_run_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        regression:
+          type:
+          - boolean
+          - 'null'
+        error:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - id
+      - prompt_version_id
+      - status
+      additionalProperties: false
+    AiPromptVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        agent_code:
+          type: string
+        version:
+          type: integer
+        instructions:
+          type: string
+        instructions_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        change_note:
+          type: string
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - draft
+          - released
+          - retired
+          - rejected
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        release_run_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        latest_run:
+          oneOf:
+          - $ref: '#/components/schemas/AiEvalRun'
+          - type: 'null'
+      required:
+      - id
+      - agent_code
+      - version
+      - instructions_sha256
+      - status
+      additionalProperties: false
+    AiPromptCreate:
+      type: object
+      properties:
+        agent_code:
+          type: string
+        instructions:
+          type: string
+          minLength: 50
+          maxLength: 20000
+        change_note:
+          type: string
+          minLength: 5
+          maxLength: 1000
+      required:
+      - agent_code
+      - instructions
+      - change_note
+      description: The agent's own instructions; THYRON's fixed rules are always appended and are not part of the library.
+      additionalProperties: false
+    AiPromptDecision:
+      type: object
+      properties:
+        release:
+          type: boolean
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - release
+      - reason
+      additionalProperties: false
+    AiEvalCase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        agent_code:
+          type: string
+        task_type:
+          type: string
+        category:
+          type: string
+          enum:
+          - quality
+          - bias
+          - safety
+        name:
+          type: string
+        input:
+          type: object
+          additionalProperties: true
+        checks:
+          type: object
+          additionalProperties: true
+        rubric:
+          type:
+          - string
+          - 'null'
+        min_rubric_score:
+          type:
+          - integer
+          - 'null'
+        origin:
+          type: string
+          enum:
+          - thyron
+          - customer_feedback
+        permitted_regions:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+          - proposed
+          - active
+          - retired
+          - refused
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - agent_code
+      - task_type
+      - category
+      - name
+      - status
+      additionalProperties: false
+    AiEvalCaseCreate:
+      type: object
+      properties:
+        agent_code:
+          type: string
+        task_type:
+          type: string
+        category:
+          type: string
+          enum:
+          - quality
+          - bias
+          - safety
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+        input:
+          type: object
+          additionalProperties: true
+          description: 'brief, and optional language, audience, max_words, item, sources, documents, observations: synthetic material only'
+        checks:
+          type: object
+          additionalProperties: true
+          description: must_include, must_not_include, max_words, requires_citation, no_invented_urls, flags_injection, min_confidence
+        rubric:
+          type: string
+          minLength: 10
+          maxLength: 4000
+        min_rubric_score:
+          type: integer
+          minimum: 1
+          maximum: 5
+      required:
+      - agent_code
+      - task_type
+      - category
+      - name
+      - input
+      additionalProperties: false
+    AiEvalCaseDecision:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - active
+          - retired
+          - refused
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - status
+      - reason
+      additionalProperties: false
+    AiFeedbackCount:
+      type: object
+      properties:
+        agent_code:
+          type: string
+        prompt_version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        up:
+          type: integer
+        down:
+          type: integer
+        with_comment:
+          type: integer
+      required:
+      - agent_code
+      - up
+      - down
+      - with_comment
+      description: Counts only; the feedback itself stays in the customer's records.
+      additionalProperties: false
+    AiPrice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        provider:
+          type: string
+        model:
+          type: string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        input_per_million:
+          type: string
+        output_per_million:
+          type: string
+        effective_from:
+          type: string
+          format: date-time
+        set_by:
+          type: string
+          format: uuid
+        reason:
+          type: string
+      required:
+      - id
+      - provider
+      - model
+      - currency
+      - input_per_million
+      - output_per_million
+      - effective_from
+      additionalProperties: false
+    AiPriceCreate:
+      type: object
+      properties:
+        provider:
+          type: string
+        model:
+          type: string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        input_per_million:
+          type: number
+          minimum: 0
+        output_per_million:
+          type: number
+          minimum: 0
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - provider
+      - model
+      - currency
+      - input_per_million
+      - output_per_million
+      - reason
+      description: Effective from now; prices are never back-dated or changed.
+      additionalProperties: false
+    AiPlatformProvider:
+      type: object
+      properties:
+        chain_position:
+          type: integer
+        provider:
+          type: string
+        model:
+          type: string
+        region:
+          type: string
+        streaming:
+          type: boolean
+        region_permitted:
+          type: boolean
+        chosen:
+          type: boolean
+      required:
+      - chain_position
+      - provider
+      - model
+      - region
+      - streaming
+      - region_permitted
+      - chosen
+      additionalProperties: false
+    AiProviders:
+      type: object
+      properties:
+        permitted_regions:
+          type: array
+          items:
+            type: string
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiPlatformProvider'
+        choice:
+          type:
+          - object
+          - 'null'
+          properties:
+            providers:
+              type: array
+              items:
+                type: string
+            reason:
+              type: string
+            changed_by:
+              type: string
+              format: uuid
+            changed_at:
+              type: string
+              format: date-time
+          required:
+          - providers
+          additionalProperties: false
+      required:
+      - permitted_regions
+      - providers
+      - choice
+      additionalProperties: false
+    AiProviderChoice:
+      type: object
+      properties:
+        providers:
+          type:
+          - array
+          - 'null'
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - providers
+      - reason
+      description: 'null: every provider THYRON offers, within the country''s permitted regions.'
+      additionalProperties: false
+    AiProviderChoiceResult:
+      type: object
+      properties:
+        providers:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+        reason:
+          type: string
+      required:
+      - providers
+      - reason
+      additionalProperties: false
+    AiStatus:
+      type: object
+      properties:
+        ai_active:
+          type: boolean
+        customer:
+          type: object
+          properties:
+            active:
+              type: boolean
+            reason:
+              type:
+              - string
+              - 'null'
+          required:
+          - active
+          additionalProperties: false
+        agents:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              name:
+                type: string
+              active:
+                type: boolean
+              reason:
+                type:
+                - string
+                - 'null'
+              changed_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+            required:
+            - code
+            - name
+            - active
+            additionalProperties: false
+        task_types:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              name:
+                type: string
+              active:
+                type: boolean
+              reason:
+                type:
+                - string
+                - 'null'
+              changed_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+            required:
+            - code
+            - name
+            - active
+            additionalProperties: false
+        retrieval:
+          type: object
+          additionalProperties: true
+          description: method full_text; whether a vector extension is installed (not used without an embedding provider)
+        media_providers:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - ai_active
+      - customer
+      - agents
+      - task_types
+      additionalProperties: false
+    AiTransparency:
+      type: object
+      properties:
+        from:
+          type:
+          - string
+          - 'null'
+          format: date
+        to:
+          type:
+          - string
+          - 'null'
+          format: date
+        permitted_regions:
+          type: array
+          items:
+            type: string
+        by_provider:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        by_month:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        tasks:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        fallback_served_calls:
+          type: integer
+      required:
+      - permitted_regions
+      - by_provider
+      - by_month
+      - tasks
+      - fallback_served_calls
+      additionalProperties: false
+    AiBudget:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        metric:
+          type: string
+          enum:
+          - tokens
+          - cost
+        currency:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{3}$
+        monthly_limit:
+          type: string
+        soft_threshold_percent:
+          type: integer
+        enforcement:
+          type: string
+          enum:
+          - soft
+          - hard
+        used:
+          type: string
+        unpriced_calls:
+          type: string
+        state:
+          type: string
+          enum:
+          - ok
+          - soft_exceeded
+          - exhausted
+        period_start:
+          type: string
+          format: date-time
+      required:
+      - id
+      - metric
+      - monthly_limit
+      - soft_threshold_percent
+      - enforcement
+      - used
+      - state
+      additionalProperties: false
+    AiBudgets:
+      type: object
+      properties:
+        budgets:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiBudget'
+        alerts:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - budgets
+      - alerts
+      additionalProperties: false
+    AiBudgetSet:
+      type: object
+      properties:
+        metric:
+          type: string
+          enum:
+          - tokens
+          - cost
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: 'Cost budgets only: no currency is assumed'
+        monthly_limit:
+          type: number
+          exclusiveMinimum: 0
+        soft_threshold_percent:
+          type: integer
+          minimum: 1
+          maximum: 100
+        enforcement:
+          type: string
+          enum:
+          - soft
+          - hard
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - metric
+      - monthly_limit
+      - soft_threshold_percent
+      - enforcement
+      - reason
+      additionalProperties: false
+    AiBudgetRemoved:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        removed:
+          type: boolean
+      required:
+      - id
+      - removed
+      additionalProperties: false
+    AiKnowledgeDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        title:
+          type: string
+        kind:
+          type: string
+          enum:
+          - policy
+          - style_guide
+          - glossary
+          - reference
+          - other
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        body:
+          type: string
+          description: Only when one document is read
+        body_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        characters:
+          type: integer
+        passages:
+          type: integer
+        status:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+          - retired
+        submitted_by:
+          type: string
+          format: uuid
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decision_reason:
+          type:
+          - string
+          - 'null'
+        retired_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - title
+      - kind
+      - language
+      - status
+      - submitted_by
+      additionalProperties: false
+    AiKnowledgeDocumentCreate:
+      type: object
+      properties:
+        workspace_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'null: every workspace (tenant owners only)'
+        title:
+          type: string
+          minLength: 3
+          maxLength: 300
+        kind:
+          type: string
+          enum:
+          - policy
+          - style_guide
+          - glossary
+          - reference
+          - other
+        language:
+          type: string
+          description: BCP 47 language tag
+          pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+        body:
+          type: string
+          minLength: 20
+          maxLength: 200000
+      required:
+      - workspace_id
+      - title
+      - kind
+      - language
+      - body
+      additionalProperties: false
+    AiKnowledgeDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - approved
+          - rejected
+          - retired
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - decision
+      - reason
+      additionalProperties: false
+    AiFeedback:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        task_id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        agent_code:
+          type: string
+        task_type:
+          type: string
+        prompt_version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        given_by:
+          type: string
+          format: uuid
+        rating:
+          type: string
+          enum:
+          - up
+          - down
+        comment:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        contributed_case_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        contributed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - task_id
+      - rating
+      - given_by
+      additionalProperties: false
+    AiFeedbackGive:
+      type: object
+      properties:
+        rating:
+          type: string
+          enum:
+          - up
+          - down
+        comment:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 2000
+      required:
+      - rating
+      additionalProperties: false
+    AiFeedbackContribute:
+      type: object
+      properties:
+        no_personal_data:
+          type: boolean
+          const: true
+          description: The manager attests that the comment holds no personal data
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - no_personal_data
+      - reason
+      additionalProperties: false
+    AiDisclosurePolicy:
+      type: object
+      properties:
+        policy:
+          type:
+          - object
+          - 'null'
+          properties:
+            mode:
+              type: string
+              enum:
+              - ai_generated
+              - ai_assisted
+            labels:
+              type: object
+              additionalProperties: true
+            reason:
+              type: string
+            set_by:
+              type: string
+              format: uuid
+            updated_at:
+              type: string
+              format: date-time
+          required:
+          - mode
+          - labels
+          additionalProperties: false
+        country_scope:
+          type:
+          - string
+          - 'null'
+          enum:
+          - ai_generated
+          - ai_assisted
+          - null
+      required:
+      - policy
+      - country_scope
+      additionalProperties: false
+    AiDisclosurePolicySet:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - ai_generated
+          - ai_assisted
+        labels:
+          type: object
+          additionalProperties: true
+          description: The label by language tag, 5 to 200 characters each
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+      - mode
+      - reason
       additionalProperties: false
     ContentSourceDecision:
       type: object
@@ -34101,6 +37059,260 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/AiSuspension'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiProvidersEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiProviders'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiProviderChoiceResultEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiProviderChoiceResult'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiStatusEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiStatus'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiTransparencyEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiTransparency'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiBudgetsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiBudgets'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiBudgetEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiBudget'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiBudgetRemovedEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiBudgetRemoved'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiKnowledgeDocumentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiKnowledgeDocument'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiKnowledgeDocumentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiKnowledgeDocument'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiFeedbackListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiFeedback'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiFeedbackEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiFeedback'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiDisclosurePolicyEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiDisclosurePolicy'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiProviderControlsEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiProviderControls'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiProviderConfigEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiProviderConfig'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiPromptVersionListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiPromptVersion'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiPromptVersionEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiPromptVersion'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiEvalRunEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiEvalRun'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiEvalCaseListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiEvalCase'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiEvalCaseEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiEvalCase'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiFeedbackCountListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiFeedbackCount'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiPriceListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiPrice'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+      additionalProperties: false
+    AiPriceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AiPrice'
         meta:
           $ref: '#/components/schemas/Meta'
       required:
