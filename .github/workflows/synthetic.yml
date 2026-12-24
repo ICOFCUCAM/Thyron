@@ -1,0 +1,55 @@
+name: synthetic journeys
+
+# M22: the synthetic journeys (sign-in, dashboard, alert, incident, case,
+# publish approval, website; tests/e2e/synthetic/journeys.mjs) every 15
+# minutes against the configured target, with the dedicated synthetic
+# account. Nothing runs until the repository variable
+# THYRON_SYNTHETIC_APP_URL names a target; the account's credentials are
+# secrets (THYRON_SYNTHETIC_USERNAME, THYRON_SYNTHETIC_PASSWORD,
+# THYRON_SYNTHETIC_TOTP_SECRET) and the results are recorded where
+# THYRON_RELIABILITY_DATABASE_URL (a secret) names the database. GitHub's
+# runners are one place to run them; an in-region runner of the deployment is
+# better for the latency SLO (specification 23).
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synthetic-journeys
+  cancel-in-progress: false
+
+jobs:
+  journeys:
+    if: vars.THYRON_SYNTHETIC_APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: synthetic
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+      - name: Install the browser and the recorder's client
+        run: |
+          npm ci --prefix tests/e2e
+          npx --prefix tests/e2e playwright install --with-deps chromium
+          sudo apt-get install -y postgresql-client python3-yaml
+      - name: Run the journeys
+        env:
+          THYRON_SYNTHETIC_APP_URL: ${{ vars.THYRON_SYNTHETIC_APP_URL }}
+          THYRON_SYNTHETIC_WEBSITE_URL: ${{ vars.THYRON_SYNTHETIC_WEBSITE_URL }}
+          THYRON_SYNTHETIC_ENVIRONMENT: ${{ vars.THYRON_SYNTHETIC_ENVIRONMENT }}
+          THYRON_SYNTHETIC_PATHS: ${{ vars.THYRON_SYNTHETIC_PATHS }}
+          THYRON_SYNTHETIC_SIGN_IN: oidc
+          THYRON_SYNTHETIC_USERNAME: ${{ secrets.THYRON_SYNTHETIC_USERNAME }}
+          THYRON_SYNTHETIC_PASSWORD: ${{ secrets.THYRON_SYNTHETIC_PASSWORD }}
+          THYRON_SYNTHETIC_TOTP_SECRET: ${{ secrets.THYRON_SYNTHETIC_TOTP_SECRET }}
+          THYRON_RELIABILITY_DATABASE_URL: ${{ secrets.THYRON_RELIABILITY_DATABASE_URL }}
+          THYRON_DEPLOYMENT_CODE: ${{ vars.THYRON_DEPLOYMENT_CODE }}
+        run: node tests/e2e/synthetic/journeys.mjs

@@ -1,0 +1,12 @@
+# Scheduled restore test (M22): restores the newest backup into a scratch
+# database and runs the restore check, every day, recording the result
+# (THY-MON-11; the staff console's Reliability page). An overlay adds it as a
+# resource next to ../../base (as shared-cloud-staging does).
+# The CronJob starts suspended: an overlay sets spec.suspend to false once
+# the scratch cluster, its credentials (thyron/restore-test) and the backup
+# volume exist. Render on its own with
+#   python3 -I infra/tools/render_kustomize.py infra/k8s/components/restore-test
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - restore-test.yaml

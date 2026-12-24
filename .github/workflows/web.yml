@@ -87,6 +87,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Type-check the e2e suite
         run: npx tsc -p tests/e2e/tsconfig.json
+      - name: Synthetic journeys - configuration and one-time codes (M22; the journeys themselves run on a schedule, synthetic.yml)
+        run: node --test tests/e2e/synthetic/journeys.test.mjs
       - name: End-to-end tests (PostgreSQL, dev sign-in provider, core API, nginx with infra/web)
         working-directory: tests/e2e
         env:

@@ -17,6 +17,19 @@ national environment; a shared-cloud deployment serves several countries.
 
 The last restore verification failed, or no sample restore has passed for 35 days (monthly sample restore, specification 23 §7; NFR-RL-07; S-009).
 
+Since M22 a scheduled restore test (`check="scheduled_restore"`) restores the
+newest backup into a scratch database every night (CronJob `restore-test`,
+`infra/k8s/components/restore-test`, running `infra/migrate/restore-test.sh`)
+and the alert also fires when none has passed for 2 days. Its runs, with
+duration, backup age and size, are in the staff console (Reliability) and in
+`operations.reliability_runs` (`kind = 'restore_test'`). The CronJob ships
+suspended: an operator unsuspends it once the backups volume and the
+`thyron/restore-test` secret exist in the deployment. Each run restores into a
+new scratch database `thyron_restore_scheduled_<time>` and drops it
+afterwards, passed or failed; to look at a failed restore, run the script by
+hand in the migrate image with `verify-restore.sh --keep` and drop the
+database when done.
+
 ## Impact
 
 Backups that cannot be shown to restore are not a recovery point. The disaster-recovery release gate (G-08) cannot be signed for the next release.

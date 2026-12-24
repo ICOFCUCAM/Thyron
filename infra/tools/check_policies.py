@@ -102,6 +102,13 @@ Kubernetes invariants (checked on every rendered overlay):
       every control-plane overlay's WEB_ALLOWED_ORIGINS lists the staff host
       names
 
+Reliability invariants (M22, checked on every rendered overlay):
+  R1  every rolling Deployment has minReadySeconds of at least 5 and a
+      progressDeadlineSeconds of 60-1800 (readiness gates for zero-downtime
+      rollouts; infra/tools/rollout.sh and canary.py wait on them)
+  R2  every CronJob names its timeZone, forbids concurrent runs and bounds
+      its Job with activeDeadlineSeconds (the scheduled restore test)
+
 Terraform invariants (checked on the source):
   T1  every deployment stack exports deployment_registration from the
       contract module, whose keys equal the columns of
@@ -292,6 +299,30 @@ def check_pod(r, where, pod):
                 r.fail("K5", cw, f"env {e.get('name')} has a literal value; reference a secret")
 
 
+def check_reliability(r, where, by_kind):
+    """R1 readiness gates on every rolling Deployment; R2 the shape of every CronJob (M22)."""
+    for d in by_kind.get("Deployment", []):
+        spec = d.get("spec") or {}
+        w = f"{where} {name_of(d)}"
+        if (spec.get("strategy") or {}).get("type") != "RollingUpdate":
+            continue
+        if not isinstance(spec.get("minReadySeconds"), int) or spec["minReadySeconds"] < 5:
+            r.fail("R1", w, "minReadySeconds must be at least 5: a new pod must stay ready before the rollout counts it")
+        pd = spec.get("progressDeadlineSeconds")
+        if not isinstance(pd, int) or not 60 <= pd <= 1800:
+            r.fail("R1", w, "progressDeadlineSeconds must be 60-1800, so a stuck rollout fails instead of hanging")
+    for cj in by_kind.get("CronJob", []):
+        spec = cj.get("spec") or {}
+        w = f"{where} {name_of(cj)}"
+        if not spec.get("timeZone"):
+            r.fail("R2", w, "a CronJob names its timeZone (no cluster-local default)")
+        if spec.get("concurrencyPolicy") != "Forbid":
+            r.fail("R2", w, "concurrencyPolicy must be Forbid")
+        job = (spec.get("jobTemplate") or {}).get("spec") or {}
+        if not isinstance(job.get("activeDeadlineSeconds"), int):
+            r.fail("R2", w, "the Job needs activeDeadlineSeconds")
+
+
 def check_overlay(r, overlay, docs):
     where = f"overlay {overlay}"
     namespaces = {d["metadata"]["name"]: d for d in docs if d.get("kind") == "Namespace"}
@@ -396,6 +427,8 @@ def check_overlay(r, overlay, docs):
     # K17
     for d in image_policies(docs):
         check_image_policy(r, f"{where} {name_of(d)}", d, overlay)
+    # R1, R2 (M22)
+    check_reliability(r, where, by_kind)
 
     # K9
     if overlay == "hybrid-plane-b":

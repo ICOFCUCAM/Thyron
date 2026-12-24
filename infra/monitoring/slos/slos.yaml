@@ -173,3 +173,14 @@ slos:
       kind: event_count
       records: []
     alerts: [ThyronDataExportOverdue]
+
+  - id: synthetic-journeys
+    nfr: [NFR-AV-05]
+    description: "Synthetic journey runs that pass (sign-in, dashboard, alert, incident, case, publish approval, website; every 15 minutes with the dedicated synthetic account), per journey."
+    objective: 0.999
+    window: 30d
+    labels: [deployment_id, region, environment, journey]
+    sli:
+      kind: success_ratio
+      records: [slo:synthetic_journeys:success_ratio_30d]
+    alerts: [ThyronSyntheticJourneyFailing]

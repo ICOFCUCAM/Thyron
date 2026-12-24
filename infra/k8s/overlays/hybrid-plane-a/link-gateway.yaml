@@ -242,6 +242,9 @@ metadata:
 spec:
   replicas: 2
   revisionHistoryLimit: 5
+  # Readiness gates (M22, R1).
+  minReadySeconds: 10
+  progressDeadlineSeconds: 600
   selector:
     matchLabels:
       app.kubernetes.io/name: link-gateway

@@ -3,6 +3,8 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+  # The scheduled restore test (M22), suspended until the scratch cluster and backup volume exist.
+  - ../../components/restore-test
 images:
   # The release pipeline sets the tag (or digest) of the build being deployed.
   - name: registry.example.invalid/thyron/core-api
@@ -15,6 +17,20 @@ images:
     newName: 222222222222.dkr.ecr.us-east-1.amazonaws.com/thyron/web
     newTag: 0.1.0
 patches:
+  # The restore test's scratch cluster and the recording database, in the data-tier subnets.
+  - target: { kind: NetworkPolicy, name: allow-restore-test-database }
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock: { cidr: 10.20.64.0/20 }
+          - ipBlock: { cidr: 10.20.80.0/20 }
+          - ipBlock: { cidr: 10.20.96.0/20 }
+  - target: { kind: ConfigMap, name: restore-test-config }
+    patch: |-
+      - op: replace
+        path: /data/RESTORE_ENVIRONMENT
+        value: staging
   # Database egress to the data-tier subnets (Terraform output data_subnet_cidrs).
   - target: { kind: NetworkPolicy, name: allow-database }
     patch: |-
