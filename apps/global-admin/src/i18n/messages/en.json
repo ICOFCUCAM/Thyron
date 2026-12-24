@@ -1395,5 +1395,21 @@
   "ga.overview.openCountries": "Open countries",
   "ga.overview.capacityTitle": "Capacity: highest use per customer",
   "ga.overview.capacityHelp": "For each active or onboarding customer (at most {count}), the licensed limit closest to being reached.",
-  "ga.overview.capacityNone": "No usage limits recorded"
+  "ga.overview.capacityNone": "No usage limits recorded",
+  "ga.nav.identityProviders": "Single sign-on",
+  "ga.idp.title": "Single sign-on requests",
+  "ga.idp.intro": "Customers ask to sign in through their own identity provider. A super administrator decides; an approved provider is applied to the identity broker at once.",
+  "ga.idp.list": "Identity providers",
+  "ga.idp.none": "No requests.",
+  "ga.idp.tenant": "Customer",
+  "ga.idp.provider": "Provider",
+  "ga.idp.domains": "E-mail domains",
+  "ga.idp.requested": "Requested",
+  "ga.idp.approve": "Approve",
+  "ga.idp.approveTitle": "Approve {name}",
+  "ga.idp.approveHint": "Check the issuer and the e-mail domains belong to the customer. The provider is applied to the broker at once.",
+  "ga.idp.refuse": "Refuse",
+  "ga.idp.refuseTitle": "Refuse {name}",
+  "ga.idp.apply": "Apply again",
+  "ga.idp.applyTitle": "Apply {name} to the identity broker"
 }

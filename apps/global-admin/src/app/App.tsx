@@ -12,6 +12,7 @@ import { NotFound } from '../pages/NotFound.js';
 import { Operations } from '../pages/Operations.js';
 import { Overview } from '../pages/Overview.js';
 import { Finance } from '../pages/Finance.js';
+import { IdentityProviders } from '../pages/IdentityProviders.js';
 import { PriceCatalogue, PriceCatalogueVersionPage } from '../pages/PriceCatalogue.js';
 import { PartnerPage, Partners } from '../pages/Partners.js';
 import { RegistrationPage, Registrations } from '../pages/Registrations.js';
@@ -155,6 +156,7 @@ function SignedIn({ api, language, onLanguage, onPacks }: { api: ApiClient; lang
               <Route path="/tenants/:tenantId/contracts/:contractId" element={<ContractPage />} />
               <Route path="/renewals" element={<Renewals />} />
               <Route path="/approvers" element={<Approvers />} />
+              <Route path="/identity-providers" element={<IdentityProviders />} />
               <Route path="/registrations" element={<Registrations />} />
               <Route path="/registrations/:registrationId" element={<RegistrationPage />} />
               <Route path="/partners" element={<Partners />} />

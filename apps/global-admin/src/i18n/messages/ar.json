@@ -1395,5 +1395,21 @@
   "ga.overview.openCountries": "فتح الدول",
   "ga.overview.capacityTitle": "السعة: أعلى استخدام لكل عميل",
   "ga.overview.capacityHelp": "لكل عميل نشط أو قيد الإعداد (بحد أقصى {count})، حد الترخيص الأقرب إلى البلوغ.",
-  "ga.overview.capacityNone": "لا توجد حدود استخدام مسجَّلة"
+  "ga.overview.capacityNone": "لا توجد حدود استخدام مسجَّلة",
+  "ga.nav.identityProviders": "تسجيل الدخول الموحد",
+  "ga.idp.title": "طلبات تسجيل الدخول الموحد",
+  "ga.idp.intro": "يطلب العملاء تسجيل الدخول عبر مزود هويتهم. يقرر مسؤول أعلى؛ ويُطبَّق المزود المعتمد على وسيط الهوية فورًا.",
+  "ga.idp.list": "مزودو الهوية",
+  "ga.idp.none": "لا طلبات.",
+  "ga.idp.tenant": "العميل",
+  "ga.idp.provider": "المزود",
+  "ga.idp.domains": "نطاقات البريد",
+  "ga.idp.requested": "تاريخ الطلب",
+  "ga.idp.approve": "موافقة",
+  "ga.idp.approveTitle": "الموافقة على {name}",
+  "ga.idp.approveHint": "تحقق من أن المُصدِر والنطاقات تخص العميل. يُطبَّق المزود على الوسيط فورًا.",
+  "ga.idp.refuse": "رفض",
+  "ga.idp.refuseTitle": "رفض {name}",
+  "ga.idp.apply": "تطبيق مرة أخرى",
+  "ga.idp.applyTitle": "تطبيق {name} على وسيط الهوية"
 }
