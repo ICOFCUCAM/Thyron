@@ -25,6 +25,14 @@ export interface Runtime {
   workspace: Store<string | null>;
   /** Set when the API answered auth.mfa_required: the user must sign in again with a second factor. */
   stepUp: Store<ApiError | null>;
+  /** The fetch the API client uses: unauthenticated calls (a shared briefing's secret link, M21). */
+  fetch: typeof fetch;
+  /**
+   * A GET of the API with the member's token and workspace, for the answers the
+   * API client does not read: a team channel's event stream and watermarked
+   * file exports (M21). The token never leaves this module.
+   */
+  authorisedGet: (path: string, init?: { accept?: string; signal?: AbortSignal }) => Promise<Response>;
 }
 
 export function createRuntime(config: RuntimeConfig, deps: { fetch?: typeof fetch; auth?: Auth } = {}): Runtime {
@@ -39,5 +47,14 @@ export function createRuntime(config: RuntimeConfig, deps: { fetch?: typeof fetc
     getWorkspaceId: () => workspace.get(),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
-  return { config, auth, api, workspace, stepUp };
+  const fetchImpl = deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+  const authorisedGet = async (path: string, init: { accept?: string; signal?: AbortSignal } = {}) => {
+    const token = await auth.getAccessToken();
+    const ws = workspace.get();
+    return fetchImpl(`${config.apiBaseUrl}${path}`, {
+      ...(init.signal ? { signal: init.signal } : {}),
+      headers: { ...(init.accept ? { accept: init.accept } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(ws ? { 'x-workspace-id': ws } : {}) },
+    });
+  };
+  return { config, auth, api, workspace, stepUp, fetch: fetchImpl, authorisedGet };
 }

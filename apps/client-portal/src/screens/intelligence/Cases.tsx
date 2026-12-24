@@ -11,6 +11,7 @@ import { ACCESS_LEVELS, CASE_STATUSES, CASE_TYPES, CLASSIFICATIONS, CONFIDENCE, 
 import { NotFoundScreenBody } from '../NotFound.js';
 import { When } from '../shared.js';
 import { downloadJson, instant, IntelNav, sha256Hex, useAction } from './common.js';
+import { CaseGuests, TeamChannel } from '../integrations/Collaboration.js';
 
 type CaseType = (typeof CASE_TYPES)[number];
 type Classification = (typeof CLASSIFICATIONS)[number];
@@ -123,6 +124,8 @@ export function CaseDetailScreen() {
         !!c.status_reason && [t('app.intel.cases.statusReason'), c.status_reason],
       ]} />
       <Tabs label={t('app.intel.cases.parts')} tabs={tabs} />
+      {can('listCaseChannelMessages') && <TeamChannel subject="case" id={c.id} closed={c.status !== 'open'} />}
+      {can('listCaseGuests') && <CaseGuests caseId={c.id} />}
     </Page>
   );
 }
