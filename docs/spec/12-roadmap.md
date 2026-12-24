@@ -92,6 +92,7 @@ Notes:
 | M17 | Working product (D-33) |
 | M18 | Gap closure (D-34) |
 | M19 | Production providers (D-38) |
+| M20 | Brand and experience (proposed, awaiting the owner's approval) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -151,6 +152,24 @@ On 2026-12-23 the owner chose the production providers (D-37) and started M19 to
 | Contabo infrastructure | The provider-neutral infrastructure contracts (M16) implemented for Contabo: servers for the global control plane, a self-run Kubernetes cluster and PostgreSQL with replicas and backups, object storage, and a check that its object lock meets the evidence rules (ADR-0033) or a documented alternative; countries that refuse Contabo keep their data plane in-country (M14) |
 | FlyttMail e-mail | A FlyttMail adapter for notification e-mail (its `/v1/emails` API, bearer key, idempotency keys), delivery events from its signed webhooks, and a simulator from its published contract; off until a deployment configures it |
 | Release signing | The key ceremony and runbooks updated for Wankong Inc as the holder of the release-signing keys; the HSM device and named holders remain the owner's choice |
+
+### 2.6 Milestone M20 (proposed, awaiting the owner's approval)
+
+The premium upgrade review of 2026-12-24 ([audit](../audit/2026-12-24/premium-upgrade.md)) found the engine ahead of competitors but the presentation behind them: a provisional colour theme, no logo mark, a website of text in boxes, crowded application headers and no charts, maps or timelines anywhere. M20 turns THYRON's look and daily use into a premium product without weakening any rule: no country defaults, no invented customers, figures or certifications, and every action still governed and audited. It covers review items 1–125.
+
+| Workstream | Build | Review items |
+|---|---|---|
+| Brand and design system | The brand identity (logo mark and icon set, palette with a signature accent and colour-blind-safe chart colours, licensed typefaces covering every script in use, motion rules) turned into one design-token package that replaces `provisional.css`; light, dark and high-contrast themes; a density setting; skeleton loaders; a component gallery; branded PDF and e-mail templates | 1–24 |
+| Application shell | A collapsible side navigation with module icons; a compact top bar with workspace switcher, global search, a notification bell with an unread count and a user menu holding language, theme and density; a command palette and keyboard shortcuts; data grids with saved views; designed empty states; role-based first-run checklists; plain-language labels for technical codes | 81–100 |
+| Dashboards and visualisation | One accessible charting and mapping layer on the design tokens, with a data table and text summary behind every chart; role dashboards with trends, sparklines and drill-down; incident and case timelines; a situational map where location is lawful and present; a publishing calendar; the staff console's deployment map, revenue and capacity charts; a wallboard mode | 101–125 |
+| Website rebuild | The public site on the new brand: opening in the visitor's browser language with no language splash page; a hero with a truthful product visual; module tour pages with screenshots and diagrams; an interactive platform diagram; a trust centre; sector and use-case pages; a procurement hub; demonstration and pilot requests into commercial administration; Core Web Vitals in the green on mobile; an external WCAG 2.2 AA audit | 25–80 |
+
+| Decide first | Why |
+|---|---|
+| Who creates the brand identity | A designer or brand agency should own the logo mark, palette and typefaces; engineering then builds them into the tokens. Without one, engineering proposes a provisional identity for the owner to approve |
+| Typeface licences | Display and text faces must cover Latin, Arabic and the scripts of each launch country, licensed for web, apps and PDF |
+| Product imagery | The website may show only real screens of THYRON with synthetic data, never invented customers |
+| Map data | The map layer needs a tile source that is licensed and, in sovereign installations, served in the country |
 
 ---
 
