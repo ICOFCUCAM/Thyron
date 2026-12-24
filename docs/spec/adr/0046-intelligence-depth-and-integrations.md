@@ -60,7 +60,7 @@ The owner adopted M21, "Intelligence depth and integrations" (D-43; [roadmap §2
    - **Briefing notes** are drafted from released findings and go through editorial approval.
    - **Imports and exports.** Licensed feeds are imported with their licence recorded. Case events reach the customer's own systems through signed webhooks.
    - **Legal authorisations.** An expiry calendar with renewal.
-3. **Content studio and media** (migrations 0048–0050; [spec 04 §9](../04-content-studio.md), spec 06).
+3. **Content studio and media** (migrations 0048–0050; [spec 04 §9](../04-accounts-connectors-publishing.md), spec 06).
    - **Editor and co-editing.**
      - A structured editor that never stores raw HTML.
      - Several people can edit at once, with presence. It works over plain HTTP across replicas, so it needs no sticky sessions.
