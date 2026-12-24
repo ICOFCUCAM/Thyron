@@ -4,10 +4,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (implemented in M21; awaiting the owner's decision) |
+| Status | Accepted (owner decision D-44, 2026-12-24; implemented in M21) |
 | Date | 2026-12-24 |
 | Reconciliation item | — |
-| Deciders | THYRON owner, on THYRON engineering's proposal |
+| Deciders | THYRON owner (D-44), on THYRON engineering's proposal |
 
 ## Context
 

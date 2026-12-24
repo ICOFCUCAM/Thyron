@@ -77,4 +77,4 @@ ADR-0020 records R-20, as migration 0008 cites.
 | [ADR-0043](0043-gap-closure.md) | Gap closure: the contract lifecycle, money and capacity, the intelligence workspace, platform operations, the public website, and Uganda (M18) | — | Accepted (D-36) |
 | [ADR-0044](0044-production-providers.md) | Production providers: AI providers with fallback, Contabo infrastructure, FlyttMail e-mail, and release signing by Wankong Inc (M19) | — | Accepted (D-39) |
 | [ADR-0045](0045-brand-and-experience.md) | Brand and experience: the THYRON identity in code, the application shell, dashboards and charts, and the website rebuild (M20) | — | Accepted (D-42) |
-| [ADR-0046](0046-intelligence-depth-and-integrations.md) | Intelligence depth and integrations: live intelligence and search, cases and evidence, the content studio and media, AI controls, and mobile, collaboration and integrations (M21) | — | Proposed |
+| [ADR-0046](0046-intelligence-depth-and-integrations.md) | Intelligence depth and integrations: live intelligence and search, cases and evidence, the content studio and media, AI controls, and mobile, collaboration and integrations (M21) | — | Accepted (D-44) |
