@@ -81,6 +81,5 @@ Earlier draft of this section: two products (THYRON Intelligence, THYRON Respons
 ## Open decisions
 
 - [ ] Final adoption of the name (after clearance)
-- [ ] Wordmark and logo (shield motif is an obvious candidate; avoid literal medieval shields)
-- [ ] Colour palette and typography (the applications use a provisional theme, `packages/ui/src/themes/provisional.css`, until this is decided; a final theme fills the same tokens and must pass the contrast test)
+- [x] Wordmark, logo, colour palette, typography and icons: the interim visual identity was approved on 2026-12-24 (D-41) and is specified in [brand/BRAND.md](brand/BRAND.md). It replaces the provisional theme during M20; a brand designer may refine it through the same tokens
 - [ ] Whether to publish the *thyreos* origin story on the website
