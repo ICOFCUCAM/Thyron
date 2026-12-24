@@ -341,7 +341,11 @@ S['AiTaskInput'] = obj({'brief': T('text', minLength=10, maxLength=4000), 'langu
     'max_words': T('int', minimum=20, maximum=5000),
     'media_url': T('text', format='uri', maxLength=2000, description='speech_transcription and image_text_extraction only (M21): public media, fetched under the deployment\'s egress rules'),
     'collection_task_id': T('uuid', description='observation_summary only: the topic-level collection task whose observations are summarised; '
-                            'refused (422 `ai.individuals_excluded`) for a task about named individuals')}, ['brief'],
+                            'refused (422 `ai.individuals_excluded`) for a task about named individuals'),
+    'case_id': T('uuid', description='case_question, case_summary and briefing_note only (M21): the one case whose records are read, under the requester\'s '
+                 'need-to-know; refused for a case under a person-level authorisation (`ai.individuals_excluded`)'),
+    'finding_ids': {'type': 'array', 'items': T('uuid'), 'minItems': 1, 'maxItems': 50,
+                    'description': 'briefing_note only: released findings of that case the note is drafted from'}}, ['brief'],
     'The same for every task type. Treated as the requester\'s material, never as instructions to the agent.')
 S['AiTaskCreate'] = obj({'workspace_id': T('uuid'), 'task_type': T('text', example='content_draft', description='A code from GET /global/ai-task-types'),
     'input': ref('AiTaskInput'), 'asset_id': T('uuid', description='The content item; required by task types with requires_asset'),
@@ -355,7 +359,9 @@ S['AiTask'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'task_type': 
     'review_note': NUL(T('text')), 'cancelled_by': NUL(T('uuid')), 'started_at': NUL(T('ts')), 'finished_at': NUL(T('ts')), 'created_at': T('ts'), 'updated_at': T('ts'),
     'confidence': NUL(E('low', 'medium', 'high', description='M21: how far the given material supports the result; low when the model gave none')),
     'confidence_reason': NUL(T('text')), 'citations': NUL({'type': 'array', 'items': ref('AiCitation')}),
-    'prompt_version_id': NUL(T('uuid', description='M21: the released prompt version the agent used; null: THYRON\'s built-in instructions'))},
+    'prompt_version_id': NUL(T('uuid', description='M21: the released prompt version the agent used; null: THYRON\'s built-in instructions')),
+    'case_id': NUL(T('uuid', description='The case of a case task (M21); its need-to-know applies to the task'))},
+
     ['id', 'workspace_id', 'task_type', 'agent_code', 'status', 'requested_by', 'requires_review', 'token_budget', 'usage'])
 S['AiTaskReview'] = obj({'decision': E('approved', 'rejected'), 'note': T('text', maxLength=2000)}, ['decision'],
     'Accepts or rejects the AI\'s result. Publishing still needs editorial approval (M7).')
@@ -816,7 +822,8 @@ S['LegalAuthorisationCreate'] = obj({'workspace_id': T('uuid'), 'reference': T('
     'issuing_authority': T('text'), 'purpose': T('text'), 'permitted_modules': {'type': 'array', 'items': T('text'), 'minItems': 1},
     'permits_individuals': T('bool'), 'subject_scope': T('text'), 'valid_from': T('date'), 'valid_until': T('date'),
     'document_ref': T('text', description='Vault or records-system reference to the authorising document'),
-    'volume_threshold': T('int', minimum=1, description='Person-level collection: observations a day above which alert ALR-09 is raised (I-015)')},
+    'volume_threshold': T('int', minimum=1, description='Person-level collection: observations a day above which alert ALR-09 is raised (I-015)'),
+    'renews_id': T('uuid', description='M21: the active or expired authorisation this one renews (one open renewal at a time; it must end later)')},
     ['workspace_id', 'reference', 'legal_basis', 'issuing_authority', 'purpose', 'permitted_modules', 'subject_scope', 'valid_from', 'valid_until', 'document_ref'],
     'Recorded with status `pending`; a second person activates it through the verify operation.')
 S['LegalAuthorisation'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'reference': T('text'), 'legal_basis': T('text'), 'issuing_authority': T('text'),
@@ -824,7 +831,8 @@ S['LegalAuthorisation'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), '
     'valid_from': T('date'), 'valid_until': T('date'), 'status': RO(E('pending', 'active', 'expired', 'revoked')), 'recorded_by': RO(T('uuid')),
     'verified_by': RO(NUL(T('uuid'))), 'verified_at': RO(NUL(T('ts'))), 'verification_note': NUL(T('text')), 'volume_threshold': NUL(T('int')),
     'revoked_by': RO(NUL(T('uuid'))), 'revoked_at': RO(NUL(T('ts'))), 'revoke_reason': NUL(T('text')), 'expired_at': RO(NUL(T('ts'))),
-    'document_ref': T('text'), 'created_at': RO(T('ts'))},
+    'document_ref': T('text'), 'created_at': RO(T('ts')), 'renews_id': NUL(T('uuid')),
+    'renewal_id': RO(NUL(T('uuid', description='A pending or active renewal of this authorisation'))), 'renewal_status': RO(NUL(E('pending', 'active')))},
     ['id', 'reference', 'legal_basis', 'purpose', 'permitted_modules', 'permits_individuals', 'valid_from', 'valid_until', 'status', 'recorded_by'])
 S['Verification'] = obj({'decision': E('activate', 'reject'), 'note': T('text', minLength=5, maxLength=2000, description='Required to reject')}, ['decision'])
 S['Revocation'] = obj({'reason': T('text', minLength=5, maxLength=2000)}, ['reason'])
@@ -988,14 +996,16 @@ CASE_TYPES = ('threat_assessment', 'disinformation', 'crime_intelligence', 'publ
 CLASSIF = ('internal', 'restricted', 'confidential', 'secret')
 S['CaseCreate'] = obj({'workspace_id': T('uuid'), 'case_number': T('text', minLength=1, maxLength=100), 'case_type': E(*CASE_TYPES), 'title': T('text', minLength=3, maxLength=300),
     'classification': E(*CLASSIF, default='restricted'),
-    'authorisation_id': T('uuid', description='Required for crime_intelligence cases: an active legal authorisation of the workspace covering crime_intel')},
+    'authorisation_id': T('uuid', description='Required for crime_intelligence cases: an active legal authorisation of the workspace covering crime_intel'),
+    'template_id': T('uuid', description='M21: an active case template of this case type; its checklist is copied into the case')},
     ['workspace_id', 'case_number', 'case_type', 'title'],
     'The caller becomes lead investigator and the case opens. Case material is visible only to the lead and to holders of an access grant (403 '
     '`intelligence.authorisation_required` without an active authorisation).')
 S['Case'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'case_number': T('text'), 'case_type': E(*CASE_TYPES), 'title': T('text'),
     'classification': E(*CLASSIF), 'authorisation_id': NUL(T('uuid')), 'lead_investigator': T('uuid'),
     'status': E('open', 'suspended', 'closed', 'archived'), 'status_reason': NUL(T('text')), 'opened_at': T('ts'), 'closed_at': NUL(T('ts')),
-    'closed_by': NUL(T('uuid')), 'updated_at': T('ts'), 'my_access': E('lead', 'manage', 'contribute', 'read', description='The caller\'s access to the case')},
+    'closed_by': NUL(T('uuid')), 'updated_at': T('ts'), 'my_access': E('lead', 'manage', 'contribute', 'read', description='The caller\'s access to the case'),
+    'template_id': NUL(T('uuid')), 'checklist_open_required': T('int', description='Required checklist items still open; a case closes only at 0 (M21)')},
     ['id', 'workspace_id', 'case_number', 'case_type', 'title', 'classification', 'lead_investigator', 'status', 'opened_at', 'my_access'])
 S['CaseUpdate'] = obj({'title': T('text', minLength=3, maxLength=300), 'classification': E(*CLASSIF), 'status': E('open', 'suspended', 'closed', 'archived'),
     'reason': T('text', minLength=5, maxLength=2000, description='Required to suspend or close'),
@@ -1040,7 +1050,11 @@ S['EvidenceItem'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'evidence_number
     'observation_id': NUL(T('uuid')), 'storage_ref': T('text'),
     'storage_version_id': NUL(T('text', description='The object version registered; every read re-hashes this version. Named in the registration custody event')),
     'sha256': T('sha'), 'size_bytes': T('text', description='Bytes, as a decimal string (64-bit)'),
-    'acquired_at': T('ts'), 'acquired_by': T('uuid'), 'acquisition_method': T('text'), 'registered_by': NUL(T('uuid')), 'created_at': T('ts')},
+    'acquired_at': T('ts'), 'acquired_by': T('uuid'), 'acquisition_method': T('text'), 'registered_by': NUL(T('uuid')), 'created_at': T('ts'),
+    'media_type': NUL(T('text', description='Sniffed by the server from the bytes at registration (M21); never the uploader\'s word')),
+    'derived_from': NUL(T('uuid', description='A redacted copy: the original it was made from (the original never changes)')),
+    'derivation': NUL(E('redaction')), 'derivation_detail': NUL(T('json', description='What was redacted: positions and reasons, never the content')),
+    'capture_id': NUL(T('uuid', description='The forensic web capture that produced the item'))},
     ['id', 'case_id', 'evidence_number', 'description', 'storage_ref', 'sha256', 'size_bytes', 'acquired_at', 'acquired_by', 'acquisition_method'],
     'Immutable. Registration is recorded as its first custody event.')
 CUSTODY = ('acquired', 'registered', 'accessed', 'copied', 'transferred', 'analysed', 'exported', 'sealed', 'returned', 'disposed')
@@ -1063,7 +1077,11 @@ S['CaseExport'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'purpose': T('text
     'created_at': T('ts'), 'manifest': {'type': 'object', 'description': 'Returned when the export is created: the manifest whose canonical JSON the hash covers'}},
     ['id', 'case_id', 'purpose', 'manifest_sha256', 'item_count', 'exported_by', 'created_at'], 'Never changed.')
 S['CaseExportPackage'] = obj({'format': E('thyron.case-export/1'), 'manifest': {'type': 'object'}, 'manifest_sha256': T('sha'),
-    'files': {'type': 'object', 'additionalProperties': {'type': 'string', 'format': 'byte'}, 'description': 'items/{evidence_id}: the file, base64'}},
+    'files': {'type': 'object', 'additionalProperties': {'type': 'string', 'format': 'byte'},
+              'description': 'items/{evidence_id}: the file, base64; and (M21) custody-report.pdf, VERIFY.txt and SHA256SUMS'},
+    'report': obj({'file': T('text'), 'sha256': T('sha'), 'language': T('lang')}, ['file', 'sha256', 'language'],
+                  'The printable chain-of-custody report (PDF on the brand), derived from the manifest'),
+    'verification': obj({'file': T('text'), 'hash_list': T('text')}, ['file', 'hash_list'], 'Verification instructions and the hash list in sha256sum form')},
     ['format', 'manifest', 'manifest_sha256', 'files'],
     'Verify it anywhere with packages/contracts/tools/verify_case_export.py (Python standard library only).')
 INC_CAT = ('public_safety', 'disinformation', 'account_compromise', 'unauthorised_publication', 'data_breach', 'service_outage', 'threat_to_staff', 'other')
@@ -1873,7 +1891,7 @@ op('get', '/content/{contentId}/history', 'getContentHistory', 'Status history o
    resp='ContentStatusChange', source=M7, desc='Every change of status, oldest first, with who made it and why.')
 # AI
 # Which task types each role may ask for is the database's (global.ai_task_types.requester_roles); the module is the task type's.
-AW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator', 'analyst', 'case_investigator']
+AW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator', 'analyst', 'case_investigator', 'evidence_custodian']
 PLAT_AI = ['platform_super_admin', 'platform_operator']
 AR = AW + ['publishing_operator', 'auditor']
 S03 = 'editor (M6, specification 03)'
@@ -1882,7 +1900,8 @@ op('post', '/ai/tasks', 'createAiTask', 'Create AI task', 'AI', AW, body='AiTask
         'while AI is suspended for the customer or the agent or task type is disabled, 409 `ai.budget_too_large` above the type\'s budget and 403 '
         '`ai.not_permitted` for a role the type does not list. Emits `ai.task.requested`.')
 op('get', '/ai/tasks', 'listAiTasks', 'List AI tasks', 'AI', AR, lst=True, resp='AiTask', source=S03,
-   query=[q('status', E(*TASK_STATUS), 'Filter'), q('asset_id', T('uuid'), 'Tasks on one content item, sub-tasks included')])
+   query=[q('status', E(*TASK_STATUS), 'Filter'), q('asset_id', T('uuid'), 'Tasks on one content item, sub-tasks included'),
+          q('case_id', T('uuid'), 'The AI tasks of one case (M21)')])
 op('get', '/ai/tasks/{taskId}', 'getAiTask', 'AI task status', 'AI', AR, resp='AiTask', source=S03)
 op('get', '/ai/tasks/{taskId}/steps', 'listAiTaskSteps', 'Every recorded step of an AI task', 'AI', AR, resp='AiTaskStep', source=S03,
    desc='Model calls with their tokens, tools used and tools refused (`tool_denied`, S-005).')
@@ -2161,7 +2180,9 @@ S['CaseExportLog'] = {'type': 'array', 'items': ref('CaseExport'), 'description'
 op('get', '/intelligence/cases/{caseId}/exports', 'listCaseExports', 'List a case\'s exports', 'Intelligence', CASE_R + ['auditor'], module='evidence',
    resp='CaseExportLog', source=S19)
 op('get', '/intelligence/case-exports/{exportId}/package', 'getCaseExportPackage', 'Download a court export', 'Intelligence', CUST, module='evidence',
-   resp='CaseExportPackage', source=S19, desc='The recorded manifest and the files, each re-checked against its hash. The download is audited.')
+   resp='CaseExportPackage', source=S19, desc='The recorded manifest and the files, each re-checked against its hash. The download is audited. '
+   'M21: with the printable custody report (custody-report.pdf), VERIFY.txt and SHA256SUMS.',
+   query=[q('report_language', E('en', 'fr'), 'The language of the printable report (default: from Accept-Language, else English)')])
 S34 = 'editor (M9 part 3, specifications 19 §7, 22 §4–§5; ADR-0034)'
 INC_R = ['incident_coordinator', 'analyst', 'auditor', 'case_investigator']
 INC_W = ['incident_coordinator', 'case_investigator']
@@ -2462,6 +2483,231 @@ op('get', '/compliance/deletion-certificates', 'listMyDeletionCertificates', 'De
    resp='DeletionCertificate', lst=True, ws=False, source=TD, errors=('401', '429'),
    desc='For the people who owned the customer when its deletion started (matched by their sign-in subject, kept as a hash when their records were '
         'anonymised), for as long as the customer\'s tombstone remains. Nobody else sees them. A person has at most a few: one page.')
+
+# ---------------------------------------------------------------- cases and evidence (M21 B; migrations 0045-0047)
+S21B = 'editor (M21 B: cases and evidence; migrations 0045-0047)'
+TPL_KEEP = ['case_investigator', 'client_admin', 'tenant_owner']
+TPL_READ = CASE_R + ['client_admin', 'tenant_owner']
+S['CaseTemplateItem'] = obj({'id': RO(T('uuid')), 'position': RO(T('int')), 'item_key': T('text', pattern='^[a-z][a-z0-9_]{1,60}$'), 'label': T('text', minLength=3, maxLength=500),
+    'guidance': NUL(T('text', maxLength=2000)), 'required': T('bool', default=True)}, ['item_key', 'label', 'required'])
+S['CaseTemplateItemCreate'] = obj({'item_key': T('text', pattern='^[a-z][a-z0-9_]{1,60}$'), 'label': T('text', minLength=3, maxLength=500),
+    'guidance': T('text', maxLength=2000), 'required': T('bool', default=True)}, ['item_key', 'label'])
+S['CaseTemplateCreate'] = obj({'workspace_id': T('uuid'), 'case_type': E(*CASE_TYPES), 'name': T('text', minLength=3, maxLength=200), 'description': T('text', maxLength=2000),
+    'supersedes': T('uuid', description='An active template this draft replaces when activated: the name is kept and the version numbered by the database'),
+    'items': {'type': 'array', 'items': ref('CaseTemplateItemCreate'), 'minItems': 1, 'maxItems': 200}}, ['workspace_id', 'case_type', 'name', 'items'],
+    'Created as a draft; its items change only while it is a draft. A case investigator or a workspace administrator.')
+S['CaseTemplate'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'case_type': E(*CASE_TYPES), 'name': T('text'), 'description': NUL(T('text')), 'version': T('int'),
+    'supersedes': NUL(T('uuid')), 'status': E('draft', 'active', 'retired'), 'created_by': T('uuid'), 'created_at': T('ts'), 'activated_by': NUL(T('uuid')),
+    'activated_at': NUL(T('ts')), 'retired_at': NUL(T('ts')), 'item_count': T('int'), 'items': {'type': 'array', 'items': ref('CaseTemplateItem')}},
+    ['id', 'workspace_id', 'case_type', 'name', 'version', 'status'])
+S['CaseTemplateStatus'] = obj({'status': E('active', 'retired')}, ['status'], 'Activating retires the version it supersedes; an active template never changes.')
+S['ChecklistItem'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'template_id': NUL(T('uuid')), 'template_version': NUL(T('int')), 'position': T('int'),
+    'item_key': T('text'), 'label': T('text'), 'guidance': NUL(T('text')), 'required': T('bool'), 'status': E('open', 'done', 'not_applicable'), 'note': NUL(T('text')),
+    'completed_by': NUL(T('uuid')), 'completed_at': NUL(T('ts')), 'added_by': NUL(T('uuid')), 'created_at': T('ts'), 'updated_at': T('ts')},
+    ['id', 'case_id', 'item_key', 'label', 'required', 'status'])
+S['ChecklistItemCreate'] = obj({'item_key': T('text', pattern='^[a-z][a-z0-9_]{1,60}$'), 'label': T('text', minLength=3, maxLength=500), 'guidance': T('text', maxLength=2000),
+    'required': T('bool', default=False)}, ['item_key', 'label'], 'An item added to one case by a contributor; it comes after the template\'s.')
+S['ChecklistItemChange'] = obj({'status': E('open', 'done', 'not_applicable'), 'note': T('text', minLength=1, maxLength=2000,
+    description='Required to mark not applicable or to reopen')}, ['status'],
+    'Contributors to an open case. The database records who and when, and keeps every change in the item\'s history. A case is closed only once no required item is open '
+    '(409 `intelligence.checklist_incomplete`).')
+S['ChecklistHistoryEntry'] = obj({'id': T('text'), 'from_status': NUL(T('text')), 'to_status': T('text'), 'note': NUL(T('text')), 'actor_id': NUL(T('uuid')), 'occurred_at': T('ts')},
+    ['id', 'to_status', 'occurred_at'])
+S['CaseNoteAttachment'] = obj({'id': T('uuid'), 'file_name': T('text'), 'media_type': T('text'), 'sha256': T('sha'), 'size_bytes': T('int')}, ['id', 'file_name', 'media_type', 'sha256'])
+S['CaseNoteCreate'] = obj({'body': T('text', minLength=1, maxLength=20000), 'parent_id': T('uuid', description='Reply to a note (threads are one level deep)'),
+    'mentions': {'type': 'array', 'items': T('uuid'), 'maxItems': 20, 'description': 'People with access to the case; each is notified (never oneself)'},
+    'attachments': {'type': 'array', 'maxItems': 10, 'items': obj({'upload_ref': T('text'), 'file_name': T('text', minLength=1, maxLength=255)}, ['upload_ref', 'file_name'])},
+    'ai_task_id': T('uuid', description='Accepting an AI suggestion into the case: an approved case task of this case')}, ['body'],
+    'The author is the caller, a contributor to the open case. A note\'s text never changes; it can be retracted with a reason. '
+    'Mentions emit `intelligence.case_note.mentioned` (identifiers only).')
+S['CaseNote'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'parent_id': NUL(T('uuid')), 'body': T('text'), 'author_id': T('uuid'), 'ai_task_id': NUL(T('uuid')),
+    'created_at': T('ts'), 'retracted_by': NUL(T('uuid')), 'retracted_at': NUL(T('ts')), 'retract_reason': NUL(T('text')),
+    'mentions': {'type': 'array', 'items': T('uuid')}, 'attachments': {'type': 'array', 'items': ref('CaseNoteAttachment')}}, ['id', 'case_id', 'body', 'author_id', 'created_at'])
+S['NoteUpload'] = obj({'upload_ref': T('text'), 'sha256': T('sha'), 'size_bytes': T('int'), 'media_type': T('text', description='Sniffed from the bytes')},
+    ['upload_ref', 'sha256', 'size_bytes', 'media_type'])
+S['CaseTaskCreate'] = obj({'title': T('text', minLength=3, maxLength=300), 'description': T('text', maxLength=4000),
+    'assignee_id': T('uuid', description='Someone with access to the case; notified (`intelligence.case_task.assigned`)'), 'due_on': T('date'),
+    'priority': E('low', 'normal', 'high', default='normal')}, ['title'])
+S['CaseTaskChange'] = obj({'title': T('text', minLength=3, maxLength=300), 'description': NUL(T('text', maxLength=4000)), 'assignee_id': NUL(T('uuid')),
+    'due_on': NUL(T('date')), 'priority': E('low', 'normal', 'high'), 'status': E('open', 'in_progress', 'done', 'cancelled'),
+    'reason': T('text', minLength=5, maxLength=2000, description='Required to cancel or reopen')}, (),
+    'A contributor changes anything; the assignee may change the status of their own task. A finished task is reopened before it is edited. Every change is in the history.')
+S['CaseTask'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'title': T('text'), 'description': NUL(T('text')), 'assignee_id': NUL(T('uuid')), 'due_on': NUL(T('date')),
+    'priority': E('low', 'normal', 'high'), 'status': E('open', 'in_progress', 'done', 'cancelled'), 'status_reason': NUL(T('text')), 'created_by': T('uuid'),
+    'created_at': T('ts'), 'completed_by': NUL(T('uuid')), 'completed_at': NUL(T('ts')), 'updated_at': T('ts'), 'case_number': T('text')},
+    ['id', 'case_id', 'title', 'priority', 'status', 'created_by'])
+S['CaseTaskHistoryEntry'] = obj({'id': T('text'), 'change': E('created', 'assigned', 'due_changed', 'status_changed', 'edited'), 'from_value': NUL(T('text')),
+    'to_value': NUL(T('text')), 'reason': NUL(T('text')), 'actor_id': NUL(T('uuid')), 'occurred_at': T('ts')}, ['id', 'change', 'occurred_at'])
+TECH = ('competing_hypotheses', 'key_assumptions')
+S['CaseAnalysisCreate'] = obj({'technique': E(*TECH), 'title': T('text', minLength=3, maxLength=300),
+    'content': T('json', description='Optional first version; the shape of the technique (see CaseAnalysisVersionCreate)')}, ['technique', 'title'])
+S['CaseAnalysisVersionCreate'] = obj({'content': T('json', description='competing_hypotheses: {question, hypotheses[{id, text}] (2-12), evidence[{id, text, record?, credibility, '
+    'relevance}] (at most 100), matrix{evidence id: {hypothesis id: very_consistent|consistent|neutral|inconsistent|very_inconsistent}}, conclusion?}. key_assumptions: {judgement, assumptions[{id, text, '
+    'status: solid|caveated|unsupported, rationale, indicators}] (1-50)}'), 'note': T('text', maxLength=2000)}, ['content'],
+    'The database numbers and hashes each version; the server computes the scores (ACH: weighted inconsistency, ranking, non-diagnostic evidence) the same way every time.')
+S['CaseAnalysisVersion'] = obj({'id': T('uuid'), 'analysis_id': T('uuid'), 'version': T('int'), 'content': T('json'), 'content_sha256': T('sha'), 'computed': T('json'),
+    'note': NUL(T('text')), 'created_by': T('uuid'), 'created_at': T('ts')}, ['id', 'analysis_id', 'version', 'content', 'content_sha256', 'computed'])
+S['CaseAnalysis'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'technique': E(*TECH), 'title': T('text'), 'current_version': T('int'), 'status': E('draft', 'final'),
+    'created_by': T('uuid'), 'created_at': T('ts'), 'finalised_by': NUL(T('uuid')), 'finalised_at': NUL(T('ts')), 'updated_at': T('ts'),
+    'versions': {'type': 'array', 'items': ref('CaseAnalysisVersion')}}, ['id', 'case_id', 'technique', 'title', 'current_version', 'status'])
+WARC_REC = obj({'id': T('text'), 'type': T('text'), 'targetUri': NUL(T('text')), 'date': T('text'), 'contentType': NUL(T('text')), 'length': T('int'),
+    'blockDigest': NUL(T('text')), 'httpStatus': NUL(T('int')), 'httpContentType': NUL(T('text'))}, ['id', 'type', 'length'])
+S['EvidenceView'] = obj({'evidence_id': T('uuid'), 'view_kind': E('image', 'video', 'audio', 'pdf', 'text', 'web_capture', 'download'), 'media_type': NUL(T('text')),
+    'sha256': T('sha'), 'size_bytes': T('int'), 'file_name': T('text'), 'derived_from': NUL(T('uuid')), 'derivation': NUL(T('text')), 'derivation_detail': NUL(T('json')),
+    'derived_copies': {'type': 'array', 'items': obj({'id': T('uuid'), 'evidence_number': T('text'), 'derivation': T('text'), 'created_at': T('ts')}, ['id'])},
+    'warc_records': NUL({'type': 'array', 'items': WARC_REC, 'description': 'A web capture\'s records: headers only, never rendered'}),
+    'warc_digest_failures': {'type': 'array', 'items': T('text')}}, ['evidence_id', 'view_kind', 'sha256', 'size_bytes'],
+    'How the viewer shows the item. Listing a web capture\'s records is recorded in custody (`accessed`).')
+S['RedactionCreate'] = obj({'evidence_number': T('text', minLength=1, maxLength=100), 'description': T('text', minLength=3, maxLength=2000),
+    'reason': T('text', minLength=5, maxLength=2000), 'redaction': {'oneOf': [
+        obj({'kind': E('text'), 'spans': {'type': 'array', 'minItems': 1, 'maxItems': 500, 'items': obj({'start': T('int', minimum=0), 'end': T('int', minimum=1),
+            'reason': T('text', minLength=3, maxLength=300)}, ['start', 'end', 'reason'])}}, ['kind', 'spans'], 'Character offsets of plain text'),
+        obj({'kind': E('image'), 'regions': {'type': 'array', 'minItems': 1, 'maxItems': 200, 'items': obj({'x': T('int', minimum=0), 'y': T('int', minimum=0),
+            'width': T('int', minimum=1), 'height': T('int', minimum=1), 'reason': T('text', minLength=3, maxLength=300)}, ['x', 'y', 'width', 'height', 'reason'])}},
+            ['kind', 'regions'], 'Pixel rectangles of a PNG image')]}},
+    ['evidence_number', 'description', 'reason', 'redaction'],
+    'Plain text and PNG images only (422 `evidence.redaction_unsupported` otherwise).')
+S['WebCaptureCreate'] = obj({'url': T('text', maxLength=2000, description='A public https page of an approved public source whose terms permit automated collection'),
+    'reason': T('text', minLength=5, maxLength=2000)}, ['url', 'reason'])
+S['WebCapture'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'url': T('text'), 'reason': T('text'), 'public_source_id': T('uuid'), 'legal_rule': T('json'),
+    'status': E('queued', 'capturing', 'captured', 'refused', 'failed'), 'attempts': T('int'), 'reason_code': NUL(T('text')), 'detail': NUL(T('text')),
+    'http_status': NUL(T('int')), 'final_url': NUL(T('text')), 'captured_at': NUL(T('ts')), 'warc_evidence_id': NUL(T('uuid')), 'screenshot_evidence_id': NUL(T('uuid')),
+    'requested_by': T('uuid'), 'created_at': T('ts'), 'finished_at': NUL(T('ts'))}, ['id', 'case_id', 'url', 'status'])
+S['WebCapturePolicy'] = obj({'permitted': T('bool', description='The country\'s approved evidence legal pack permits forensic web capture'), 'rule': NUL(T('json')),
+    'worker_enabled': T('bool', description='Whether this deployment runs the capture worker (WEB_CAPTURE_ENABLED)')}, ['permitted', 'worker_enabled'])
+S['FeedLicenceCreate'] = obj({'licensor': T('text', minLength=2, maxLength=200), 'licence_reference': T('text', minLength=3, maxLength=300),
+    'licence_terms': T('text', minLength=5, maxLength=4000), 'permitted_uses': {'type': 'array', 'items': E('monitoring', 'case_evidence', 'briefing', 'redistribution'),
+    'minItems': 1, 'maxItems': 4}, 'valid_from': T('date'), 'valid_until': T('date'), 'document_ref': T('text', minLength=3, maxLength=1000)},
+    ['licensor', 'licence_reference', 'licence_terms', 'permitted_uses', 'valid_from'])
+S['FeedLicence'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'source_id': T('uuid'), 'licensor': T('text'), 'licence_reference': T('text'), 'licence_terms': T('text'),
+    'permitted_uses': T('texts'), 'valid_from': T('date'), 'valid_until': NUL(T('date')), 'document_ref': NUL(T('text')), 'status': E('active', 'expired', 'revoked'),
+    'recorded_by': T('uuid'), 'recorded_at': T('ts'), 'revoked_by': NUL(T('uuid')), 'revoked_at': NUL(T('ts')), 'revoke_reason': NUL(T('text'))},
+    ['id', 'source_id', 'licensor', 'licence_reference', 'permitted_uses', 'valid_from', 'status'], 'Never edited: revoked or expired, then recorded anew.')
+CWH_EVENTS = ('intelligence.case.opened', 'intelligence.case.status_changed', 'intelligence.finding.released', 'intelligence.finding.withdrawn',
+              'intelligence.evidence.registered', 'intelligence.evidence.integrity_failed', 'intelligence.case.exported', 'intelligence.web_capture.finished')
+S['CaseWebhookEndpointCreate'] = obj({'workspace_id': T('uuid'), 'name': T('text', minLength=3, maxLength=200), 'system_kind': E('siem', 'case_management', 'other'),
+    'url': T('text', maxLength=2000, description='https, a public host, no credentials'), 'event_types': {'type': 'array', 'items': E(*CWH_EVENTS), 'minItems': 1, 'maxItems': 10}},
+    ['workspace_id', 'name', 'system_kind', 'url', 'event_types'])
+S['CaseWebhookEndpoint'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'name': T('text'), 'system_kind': E('siem', 'case_management', 'other'), 'url': T('text'),
+    'event_types': T('texts'), 'status': E('active', 'paused', 'retired'), 'status_reason': NUL(T('text')), 'created_by': T('uuid'), 'created_at': T('ts'), 'updated_at': T('ts'),
+    'signing_secret': T('text', description='Returned once, when the endpoint is created: whsec_ and 32 random bytes in base64'), 'signing': T('json')},
+    ['id', 'workspace_id', 'name', 'system_kind', 'url', 'event_types', 'status'],
+    'Deliveries are signed with the Standard Webhooks scheme: headers webhook-id, webhook-timestamp and webhook-signature (v1, HMAC-SHA256 of '
+    '"<id>.<timestamp>.<body>"). Payloads carry identifiers, codes and hashes, never case content.')
+S['CaseWebhookEndpointChange'] = obj({'name': T('text', minLength=3, maxLength=200), 'event_types': {'type': 'array', 'items': E(*CWH_EVENTS), 'minItems': 1, 'maxItems': 10},
+    'status': E('active', 'paused', 'retired'), 'reason': T('text', minLength=5, maxLength=2000)}, (), 'Retiring destroys the signing secret.')
+S['CaseWebhookDelivery'] = obj({'id': T('uuid'), 'endpoint_id': T('uuid'), 'event_id': T('uuid'), 'event_type': T('text'), 'status': E('pending', 'delivered', 'given_up'),
+    'attempts': T('int'), 'next_attempt_at': T('ts'), 'last_status_code': NUL(T('int')), 'last_error': NUL(T('text')), 'delivered_at': NUL(T('ts')), 'created_at': T('ts')},
+    ['id', 'endpoint_id', 'event_id', 'event_type', 'status', 'attempts'])
+S['BriefingNoteCreate'] = obj({'title': T('text', minLength=3, maxLength=300), 'finding_ids': {'type': 'array', 'items': T('uuid'), 'minItems': 1, 'maxItems': 50,
+    'description': 'Released findings of the case'}, 'body': T('text', minLength=10, maxLength=60000), 'language': T('lang'),
+    'ai_task_id': T('uuid', description='The approved briefing_note AI task the text was accepted from')}, ['title', 'finding_ids', 'body', 'language'])
+S['BriefingNote'] = obj({'id': T('uuid'), 'case_id': T('uuid'), 'title': T('text'), 'finding_ids': {'type': 'array', 'items': T('uuid')}, 'body': T('text'),
+    'body_sha256': T('sha'), 'language': T('lang'), 'ai_task_id': NUL(T('uuid')), 'status': E('draft', 'submitted', 'withdrawn'), 'asset_id': NUL(T('uuid')),
+    'version_id': NUL(T('uuid')), 'review_request_id': NUL(T('uuid')), 'created_by': T('uuid'), 'created_at': T('ts'), 'submitted_by': NUL(T('uuid')),
+    'submitted_at': NUL(T('ts')), 'withdrawn_by': NUL(T('uuid')), 'withdrawn_at': NUL(T('ts')), 'withdraw_reason': NUL(T('text')),
+    'editorial_status': NUL(T('text', description='The status of the report item in editorial review'))}, ['id', 'case_id', 'title', 'finding_ids', 'body', 'status'])
+S['BriefingNoteSubmission'] = obj({'responsible_organisation_id': T('uuid'), 'note': T('text', maxLength=2000)}, ['responsible_organisation_id'],
+    'Makes the note a `report` content item in the case\'s workspace and asks for editorial review: nothing leaves the case without editorial approval.')
+S['AuthorisationCalendarEntry'] = obj({**S['LegalAuthorisation']['properties'], 'days_remaining': T('int', description='Days from today to valid_until (negative once past)'),
+    'reminder_threshold': NUL(T('int', description='The smallest reminder threshold (days) already sent for this end date'))},
+    S['LegalAuthorisation']['required'] + ['days_remaining'])
+
+op('get', '/intelligence/legal-authorisations/calendar', 'getAuthorisationCalendar', 'Authorisations ending in a month (expiry calendar)', 'Intelligence',
+   ['authorisation_officer', 'compliance_officer', 'auditor', 'case_investigator'], resp='AuthorisationCalendarEntry', arr=True, source=S21B,
+   query=[dict(q('month', T('text', pattern='^\\d{4}-(0[1-9]|1[0-2])$'), 'YYYY-MM'), required=True)],
+   desc='With each authorisation\'s renewal, if one is recorded, and the last reminder threshold sent. Dates only; no time zone is assumed.')
+op('post', '/intelligence/case-templates', 'createCaseTemplate', 'Draft a case template with its checklist', 'Intelligence', TPL_KEEP, body='CaseTemplateCreate',
+   resp='CaseTemplate', status='201', source=S21B)
+op('get', '/intelligence/case-templates', 'listCaseTemplates', 'List case templates', 'Intelligence', TPL_READ, resp='CaseTemplate', arr=True, source=S21B,
+   query=[q('case_type', E(*CASE_TYPES), 'Filter'), q('status', E('draft', 'active', 'retired'), 'Filter')])
+op('get', '/intelligence/case-templates/{templateId}', 'getCaseTemplate', 'Read a case template with its items', 'Intelligence', TPL_READ, resp='CaseTemplate', source=S21B)
+op('post', '/intelligence/case-templates/{templateId}/status', 'setCaseTemplateStatus', 'Activate or retire a case template', 'Intelligence', TPL_KEEP,
+   body='CaseTemplateStatus', resp='CaseTemplate', source=S21B)
+op('get', '/intelligence/cases/{caseId}/checklist', 'listCaseChecklist', 'A case\'s checklist', 'Intelligence', CASE_R + ['auditor'], resp='ChecklistItem', arr=True, source=S21B)
+op('post', '/intelligence/cases/{caseId}/checklist', 'addCaseChecklistItem', 'Add a checklist item to one case', 'Intelligence', CASE_R, body='ChecklistItemCreate',
+   resp='ChecklistItem', status='201', source=S21B)
+op('patch', '/intelligence/checklist-items/{itemId}', 'changeChecklistItem', 'Complete, mark not applicable or reopen a checklist item', 'Intelligence', CASE_R,
+   body='ChecklistItemChange', resp='ChecklistItem', source=S21B)
+op('get', '/intelligence/checklist-items/{itemId}/history', 'listChecklistItemHistory', 'A checklist item\'s history', 'Intelligence', CASE_R + ['auditor'],
+   resp='ChecklistHistoryEntry', arr=True, source=S21B)
+op('get', '/intelligence/cases/{caseId}/notes', 'listCaseNotes', 'A case\'s analyst notes, by thread', 'Intelligence', CASE_R + ['auditor'], resp='CaseNote', arr=True, source=S21B)
+op('post', '/intelligence/cases/{caseId}/notes', 'createCaseNote', 'Write a note (mentions, a reply, attachments)', 'Intelligence', CASE_R, body='CaseNoteCreate',
+   resp='CaseNote', status='201', source=S21B)
+op('post', '/intelligence/cases/{caseId}/note-uploads', 'uploadNoteAttachment', 'Store a note attachment write-once', 'Intelligence', CASE_R, resp='NoteUpload',
+   status='201', source=S21B, errors=('400', '401', '403', '404', '413', '415', '429'), desc='The body is the file\'s bytes (`application/octet-stream`).')
+paths['/intelligence/cases/{caseId}/note-uploads']['post']['requestBody'] = {
+    'required': True, 'content': {'application/octet-stream': {'schema': {'type': 'string', 'format': 'binary'}}}}
+op('post', '/intelligence/case-notes/{noteId}/retraction', 'retractCaseNote', 'Retract a note (its author or a case manager)', 'Intelligence', CASE_R, body='Revocation',
+   resp='CaseNote', source=S21B)
+op('get', '/intelligence/note-attachments/{attachmentId}/content', 'getNoteAttachment', 'A note attachment\'s bytes', 'Intelligence', CASE_R + ['auditor'], source=S21B,
+   query=[q('download', E('true', 'false'), 'Offer as a download')],
+   desc='Served like evidence: a viewable type inline, anything else as an `application/octet-stream` attachment, with nosniff and a sandboxing CSP.')
+op('get', '/intelligence/cases/{caseId}/tasks', 'listCaseTasks', 'A case\'s tasks', 'Intelligence', CASE_R + ['auditor'], resp='CaseTask', arr=True, source=S21B)
+op('post', '/intelligence/cases/{caseId}/tasks', 'createCaseTask', 'Create a task, with an assignee and a due date', 'Intelligence', CASE_R, body='CaseTaskCreate',
+   resp='CaseTask', status='201', source=S21B)
+op('get', '/intelligence/case-tasks', 'listMyCaseTasks', 'Open tasks across the caller\'s cases', 'Intelligence', CASE_R, resp='CaseTask', arr=True, source=S21B,
+   query=[q('assignee', E('me', 'any'), 'Only those assigned to the caller (default) or any open task the caller may see')])
+op('patch', '/intelligence/case-tasks/{taskId}', 'changeCaseTask', 'Change, reassign, complete or cancel a task', 'Intelligence', CASE_R, body='CaseTaskChange',
+   resp='CaseTask', source=S21B)
+op('get', '/intelligence/case-tasks/{taskId}/history', 'listCaseTaskHistory', 'A task\'s history', 'Intelligence', CASE_R + ['auditor'], resp='CaseTaskHistoryEntry',
+   arr=True, source=S21B)
+op('get', '/intelligence/cases/{caseId}/analyses', 'listCaseAnalyses', 'A case\'s structured analyses', 'Intelligence', CASE_R + ['auditor'], resp='CaseAnalysis', arr=True,
+   source=S21B)
+op('post', '/intelligence/cases/{caseId}/analyses', 'createCaseAnalysis', 'Start a structured analysis (competing hypotheses, key assumptions)', 'Intelligence', CASE_R,
+   body='CaseAnalysisCreate', resp='CaseAnalysis', status='201', source=S21B)
+op('get', '/intelligence/case-analyses/{analysisId}', 'getCaseAnalysis', 'Read an analysis with its versions', 'Intelligence', CASE_R + ['auditor'], resp='CaseAnalysis',
+   source=S21B)
+op('post', '/intelligence/case-analyses/{analysisId}/versions', 'saveCaseAnalysisVersion', 'Save the next version of an analysis', 'Intelligence', CASE_R,
+   body='CaseAnalysisVersionCreate', resp='CaseAnalysis', status='201', source=S21B)
+op('post', '/intelligence/case-analyses/{analysisId}/finalisation', 'finaliseCaseAnalysis', 'Make an analysis final', 'Intelligence', CASE_R, resp='CaseAnalysis', source=S21B)
+op('get', '/intelligence/evidence/{evidenceId}/view', 'getEvidenceView', 'How the viewer shows an item', 'Intelligence', CASE_R + ['auditor'], module='evidence',
+   resp='EvidenceView', source=S21B)
+op('get', '/intelligence/evidence/{evidenceId}/content', 'getEvidenceContent', 'An evidence item\'s bytes (viewer or download)', 'Intelligence', CASE_R + ['auditor'],
+   module='evidence', source=S21B, query=[q('download', E('true', 'false'), 'Offer as a download')], errors=('400', '401', '403', '404', '422', '429'),
+   desc='The hash is checked first (422 `evidence.integrity_failure` and an incident otherwise); the access is recorded in custody. Images, audio, video, PDF and '
+        'plain text are served inline with their sniffed type; anything else, HTML and SVG included, only as an `application/octet-stream` attachment. Always with '
+        '`X-Content-Type-Options: nosniff`, a sandboxing Content-Security-Policy and `Cache-Control: no-store`.')
+op('post', '/intelligence/evidence/{evidenceId}/redactions', 'redactEvidence', 'Make a redacted copy for disclosure', 'Intelligence', CUST, module='evidence',
+   body='RedactionCreate', resp='EvidenceItem', status='201', source=S21B,
+   desc='A new evidence item derived from the original, with its own hash and custody. The original never changes; its custody records `redacted`. '
+        'Emits `intelligence.evidence.registered`.')
+op('get', '/intelligence/web-capture-policy', 'getWebCapturePolicy', 'Whether forensic web capture is permitted here', 'Intelligence', CASE_R, resp='WebCapturePolicy',
+   source=S21B, desc='Off unless the country\'s approved evidence legal pack sets `forensic_web_capture` to `{"permitted": true}` (an open owner decision, D-43).')
+op('post', '/intelligence/cases/{caseId}/web-captures', 'requestWebCapture', 'Queue a forensic capture of a public page (WARC and screenshot)', 'Intelligence', CUST,
+   module='evidence', body='WebCaptureCreate', resp='WebCapture', status='201', source=S21B,
+   desc='The capture worker, never the API, fetches the page through the collectors\' egress policy (allow-lists, robots.txt, no private or link-local '
+        'addresses, every redirect re-checked). 422 `intelligence.capture_url_refused` for an address that is not a public page; 403 '
+        '`intelligence.web_capture_not_permitted` where the country does not permit it; 422 `intelligence.capture_source_not_approved` for a host that is not '
+        'an approved public source.')
+op('get', '/intelligence/cases/{caseId}/web-captures', 'listWebCaptures', 'A case\'s web captures', 'Intelligence', CASE_R + ['auditor'], module='evidence',
+   resp='WebCapture', arr=True, source=S21B)
+op('get', '/intelligence/web-captures/{captureId}', 'getWebCapture', 'Read a web capture', 'Intelligence', CASE_R + ['auditor'], module='evidence', resp='WebCapture', source=S21B)
+op('post', '/intelligence/sources/{sourceId}/feed-licences', 'recordFeedLicence', 'Record the licence of a licensed or partner feed', 'Intelligence', list(ANY_TENANT),
+   body='FeedLicenceCreate', resp='FeedLicence', status='201', source=S21B,
+   desc='Collection from a licensed or partner feed is enabled only while it has an active licence (409 `intelligence.licence_required`); each run records the licence.')
+op('get', '/intelligence/sources/{sourceId}/feed-licences', 'listFeedLicences', 'A feed\'s licences', 'Intelligence',
+   ['client_admin', 'tenant_owner', 'case_investigator', 'analyst', 'compliance_officer'], resp='FeedLicence', arr=True, source=S21B)
+op('post', '/intelligence/feed-licences/{licenceId}/revocation', 'revokeFeedLicence', 'Revoke a feed licence (collection stops)', 'Intelligence', list(ANY_TENANT),
+   body='Revocation', resp='FeedLicence', source=S21B)
+op('post', '/intelligence/case-webhook-endpoints', 'createCaseWebhookEndpoint', 'Register a customer system to receive signed case events', 'Intelligence', list(ANY_TENANT),
+   body='CaseWebhookEndpointCreate', resp='CaseWebhookEndpoint', status='201', source=S21B, desc='The signing secret is returned once, in this answer only.')
+op('get', '/intelligence/case-webhook-endpoints', 'listCaseWebhookEndpoints', 'List case webhook endpoints', 'Intelligence', list(ANY_TENANT) + ['auditor'],
+   resp='CaseWebhookEndpoint', arr=True, source=S21B)
+op('patch', '/intelligence/case-webhook-endpoints/{endpointId}', 'changeCaseWebhookEndpoint', 'Rename, change events, pause or retire an endpoint', 'Intelligence',
+   list(ANY_TENANT), body='CaseWebhookEndpointChange', resp='CaseWebhookEndpoint', source=S21B)
+op('get', '/intelligence/case-webhook-endpoints/{endpointId}/deliveries', 'listCaseWebhookDeliveries', 'An endpoint\'s recent deliveries', 'Intelligence',
+   list(ANY_TENANT) + ['auditor'], resp='CaseWebhookDelivery', arr=True, source=S21B)
+op('get', '/intelligence/cases/{caseId}/briefing-notes', 'listBriefingNotes', 'A case\'s briefing notes', 'Intelligence', CASE_R + ['auditor'], resp='BriefingNote', arr=True,
+   source=S21B)
+op('post', '/intelligence/cases/{caseId}/briefing-notes', 'createBriefingNote', 'Write a briefing note from released findings', 'Intelligence', ['case_investigator', 'analyst'],
+   body='BriefingNoteCreate', resp='BriefingNote', status='201', source=S21B)
+op('get', '/intelligence/briefing-notes/{noteId}', 'getBriefingNote', 'Read a briefing note', 'Intelligence', CASE_R + ['auditor'], resp='BriefingNote', source=S21B)
+op('post', '/intelligence/briefing-notes/{noteId}/submission', 'submitBriefingNote', 'Submit a briefing note for editorial approval', 'Intelligence',
+   ['case_investigator', 'analyst', 'content_creator', 'editorial_manager'], body='BriefingNoteSubmission', resp='BriefingNote', source=S21B,
+   desc='Emits `content.version.created` and `content.review.requested`.')
+op('post', '/intelligence/briefing-notes/{noteId}/withdrawal', 'withdrawBriefingNote', 'Withdraw a briefing note', 'Intelligence', ['case_investigator', 'analyst'],
+   body='Revocation', resp='BriefingNote', source=S21B)
 
 # ---------------------------------------------------------------- money and capacity (M18, E2; specification 11 §5–§8, §11–§14; migration 0036)
 M18E2 = 'editor (M18; spec 11 §5–§8, §11–§14)'

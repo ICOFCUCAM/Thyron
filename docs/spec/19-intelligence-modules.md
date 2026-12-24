@@ -343,6 +343,28 @@ stateDiagram-v2
   released --> withdrawn: correction or new information
 ```
 
+### 6.3 Case workbench and evidence handling (M21 workstream B)
+
+Built in M21 (migrations 0045 to 0047; database tests 38 and 40; `services/core-api/test/integration/case-workbench.test.ts`). Everything here reads and writes under the case's need-to-know (`security.has_case_access`, `security.case_access_at_least`): someone without access to a case sees none of it.
+
+| Part | Rule |
+|---|---|
+| Case templates and checklists | A template (per case type) is drafted, then activated; activating a new version retires the one it supersedes, and an active template never changes. A case opened from a template gets a copy of its checklist. Each item records who completed it, when, and why it was marked not applicable or reopened, in an append-only history. A case is closed only once no required item is open (409 `intelligence.checklist_incomplete`). |
+| Notes | Threads one level deep, mentions and write-once attachments. A note's text never changes; its author or a case manager retracts it with a reason. Only people with access to the case can be mentioned, only by the author and only within ten minutes of writing; each is notified (`case.mentioned`, identifiers only, never the text). |
+| Tasks | Title, assignee (someone with access), due date and priority; the assignee is notified (`case.task_assigned`). Every change is in the task's history. |
+| Structured analytic techniques | Analysis of competing hypotheses (2 to 12 hypotheses, at most 100 items of evidence, each rated very_consistent, consistent, neutral, inconsistent or very_inconsistent; ranked by weighted inconsistency, with non-diagnostic evidence shown) and the key assumptions check. Every saved version is numbered and hashed by the database; the server computes the scores the same way every time. |
+| Evidence viewer | The API re-checks the hash before sending bytes and records `accessed` in custody. Images, audio, video and plain text are served inline with the type sniffed from the bytes (never the uploader's word); anything else, HTML and SVG included, only as an `application/octet-stream` attachment. Always `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; …; sandbox`, `Cache-Control: no-store`. The portal never renders HTML, PDF, office documents or web captures in the page; a web capture lists its WARC records. |
+| Redaction | A redaction is a new evidence item derived from the original (`derived_from`, `derivation = 'redaction'`), with its own hash and custody; the original never changes and its custody records `redacted`. Plain text (spans become █, line breaks kept) and PNG images (opaque rectangles) only; other types are refused (422 `evidence.redaction_unsupported`). |
+| Forensic web capture | **Off by default.** Permitted only where the country's approved evidence legal pack sets `forensic_web_capture` to `{"permitted": true}` and the deployment runs the capture worker (`WEB_CAPTURE_ENABLED`). Only public pages of approved public sources whose terms permit automated collection. The API refuses non-https, credentials, IP literals, private host names and non-default ports (422 `intelligence.capture_url_refused`); the worker, a process of its own that never runs in the API, fetches through the collectors' egress policy (allow-list, robots.txt, DNS checked and pinned, no private or link-local addresses, every redirect re-checked). The result is a WARC 1.1 file (and, where a headless renderer is installed, a PNG screenshot), timestamped and registered as evidence with custody. |
+| Court bundles | The package adds a printable chain-of-custody report (`custody-report.pdf`, PDF on the THYRON brand, no active content), `VERIFY.txt` (instructions) and `SHA256SUMS`; `verify_case_export.py --extract DIR` writes the files so that `sha256sum -c SHA256SUMS` checks each. |
+| Case assistant | `case_question` and `case_summary` AI tasks name one case; the AI worker reads only that case's records the requester may see (case header, findings not withdrawn, evidence metadata, notes not retracted, tasks, checklist and analyses), numbered `[R n]` in an untrusted block. Points without a valid citation are set aside. The answer is a suggestion: it enters the case only as a note or finding with `ai_task_id`, after the requester accepts it. A case under an authorisation that permits individuals is never sent to AI (`ai.individuals_excluded`). |
+| Briefing notes | Drafted from released findings of the case (optionally from an approved `briefing_note` AI task), then submitted as a `report` content item for editorial review; nothing leaves the case without editorial approval. |
+| Licensed and partner feeds | A `licensed_feed` or `partner_feed` source collects only while it has an active licence (licensor, reference, terms, permitted uses, period), recorded by a workspace administrator and never edited. |
+| Exports to customers' systems | Case events (case opened or changed, finding released or withdrawn, evidence registered or failing integrity, case exported, web capture finished) to registered https endpoints, signed with the Standard Webhooks scheme (`webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<HMAC-SHA256 of id.timestamp.body>`). The secret is shown once and kept in the vault; payloads carry identifiers, codes and hashes, never case content. Off unless `CASE_WEBHOOKS_ENABLED`. |
+| Authorisation expiry calendar | `GET /intelligence/legal-authorisations/calendar?month=YYYY-MM`: authorisations by the day they end, with their renewal (`renews_id`: a new authorisation, verified by a second person like any other) and the last reminder sent. Reminders go 30 and 7 days before the end (the M18 expiry check) and stop once a renewal is active. |
+
+Alerts: THY-MON-52 (capture worker failing) and THY-MON-53 (evidence hash verification failing), in `infra/monitoring/rules/cases-evidence.yaml`.
+
 ---
 
 ## 7. Module: Incident Management and Coordination (`incident`)
@@ -457,6 +479,13 @@ Paths follow F's style ([07 §2](07-api-contracts.md)). **Implemented in M9 part
 | `POST /intelligence/cases/:id/findings` · `POST /intelligence/findings/:id/review` | Findings | `finding.write` / second person |
 | `POST /intelligence/cases/:id/evidence` · `POST /intelligence/evidence/:id/custody-events` · `GET /intelligence/evidence/:id/custody/verify` | Evidence | `evidence.*`, `custody.write` |
 | `POST /incidents` · `POST /incidents/:id/actions` | Incidents | `incident.*` |
+| `POST /intelligence/case-templates` · `…/:id/status` · `GET /intelligence/cases/:id/checklist` · `PATCH /intelligence/checklist-items/:id` | Templates and checklists (M21) | case investigator, workspace admin / case contributors |
+| `…/cases/:id/notes` · `…/note-uploads` · `…/cases/:id/tasks` · `PATCH /intelligence/case-tasks/:id` · `…/cases/:id/analyses` | Collaboration (M21) | case contributors |
+| `GET /intelligence/evidence/:id/view` · `…/content` · `POST …/redactions` | Evidence viewer and redaction (M21) | case readers / custodian |
+| `POST /intelligence/cases/:id/web-captures` · `GET /intelligence/web-capture-policy` | Forensic web capture (M21) | evidence custodian |
+| `…/cases/:id/briefing-notes` · `POST /intelligence/briefing-notes/:id/submission` | Briefing notes (M21) | investigator, analyst / content roles |
+| `…/sources/:id/feed-licences` · `…/case-webhook-endpoints` | Feed licences and case webhooks (M21) | workspace admin |
+| `GET /intelligence/legal-authorisations/calendar` | Expiry calendar (M21) | authorisation officers, compliance, auditors, investigators |
 
 ### 11.2 Events ◆
 
@@ -501,3 +530,7 @@ The database suite also checks one case that 13 §8 does not list: an authorised
 4. Coordinated-activity detection (§3.2, M21): which countries' intelligence-law profiles should permit it (`coordinated_activity_detection: permitted`)? It stays off everywhere until a profile says so and a tenant owner switches it on. Recommended: counsel's review per country before any profile permits it.
 5. Machine translation, speech and image providers (§3.2, M21): which provider, in which processing regions, for which countries? Translation stays off unless a national environment or a tenant switches it on, and it uses the deployment's AI provider chain only. Recommended: decide per national environment with the AI processing regions already approved.
 6. AI entity extraction (§3.2, M21): on by default where the deployment has a permitted AI provider (`ENRICHMENT_AI_EXTRACTION`), with rules as the fallback. Should it instead be off until a tenant asks for it? Items with personal data are never sent either way.
+7. (M21) Forensic web capture, per country: does the evidence law permit THYRON to capture public pages for a customer's case, and on what basis? Off until counsel approves the country's evidence legal pack with `forensic_web_capture: {"permitted": true, "basis": …}`.
+8. (M21) Should cases under an authorisation for named individuals stay excluded from the case assistant? Recommended: yes (built so); lifting it needs a country rule and a DPIA.
+9. (M21) The PDF custody report uses the standard PDF fonts (Latin script only; other scripts print as `?`). Licensing the brand fonts for embedding would print every language; until then the report is offered in English and French.
+10. (M21) Screenshots of captured pages need a headless browser on the capture worker's image (`WEB_CAPTURE_SCREENSHOTS=headless`, optional `playwright`); without it captures hold the WARC only. Approve the dependency and its image, and the capture worker's deployment manifest.

@@ -10,7 +10,9 @@ import type { Case, CaseAccessGrant, CaseExport, EvidenceItem, Finding } from '.
 import { ACCESS_LEVELS, CASE_STATUSES, CASE_TYPES, CLASSIFICATIONS, CONFIDENCE, CUSTODY_ACTIONS } from '../../lib/vocabulary.js';
 import { NotFoundScreenBody } from '../NotFound.js';
 import { When } from '../shared.js';
+import { AnalysesTab, AssistantTab, BriefingsTab, CapturesTab, ChecklistTab, NotesTab, saveBlob, TasksTab, TemplatesPanel } from './CaseWorkbench.js';
 import { downloadJson, instant, IntelNav, sha256Hex, useAction } from './common.js';
+import { EvidenceViewer } from './EvidenceViewer.js';
 
 type CaseType = (typeof CASE_TYPES)[number];
 type Classification = (typeof CLASSIFICATIONS)[number];
@@ -27,6 +29,7 @@ export function CasesScreen() {
   const [params] = useSearchParams();
   const [status, setStatus] = useState<(typeof CASE_STATUSES)[number] | ''>(() => filterFrom(params, 'status', CASE_STATUSES, 'open'));
   const [opening, setOpening] = useState(false);
+  const [templates, setTemplates] = useState(false);
   const list = useCursorPagination((cursor) => api.page('/intelligence/cases', { query: { limit: 20, ...(cursor ? { cursor } : {}), ...(status ? { status } : {}) } }), [status]);
   if (!can('listCases')) return <Page title={t('app.intel.cases.title')}><IntelNav /><AccessNotice access={access('listCases')} /></Page>;
   const columns: Column<Case>[] = [
@@ -40,8 +43,12 @@ export function CasesScreen() {
   ];
   return (
     <Page title={t('app.intel.cases.title')} intro={t('app.intel.cases.intro')}
-      actions={can('openCase') && !opening ? <Button variant="primary" onClick={() => setOpening(true)}>{t('app.intel.cases.open')}</Button> : undefined}>
+      actions={<div className="cp-row">
+        {can('listCaseTemplates') && <Button aria-expanded={templates} onClick={() => setTemplates(!templates)}>{t('app.intel.templates.title')}</Button>}
+        {can('openCase') && !opening && <Button variant="primary" onClick={() => setOpening(true)}>{t('app.intel.cases.open')}</Button>}
+      </div>}>
       <IntelNav />
+      {templates && <TemplatesPanel />}
       {opening && <OpenCase onDone={() => { setOpening(false); list.reload(); }} />}
       <div className="cp-filters">
         <Select label={t('app.common.status')} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}
@@ -65,13 +72,15 @@ function OpenCase({ onDone }: { onDone: () => void }) {
   const [type, setType] = useState<CaseType | ''>('');
   const [classification, setClassification] = useState<Classification>('restricted');
   const [authorisation, setAuthorisation] = useState('');
+  const [template, setTemplate] = useState('');
+  const templates = useQuery((signal) => (type ? api.get('/intelligence/case-templates', { query: { case_type: type, status: 'active' }, signal }) : Promise.resolve([])), [type]);
   const act = useAction();
-  const errors = useFormErrors(act.error, { case_number: 'cp-case-number', title: 'cp-case-title', case_type: 'cp-case-type', classification: 'cp-case-class', authorisation_id: 'cp-case-auth' });
+  const errors = useFormErrors(act.error, { case_number: 'cp-case-number', title: 'cp-case-title', case_type: 'cp-case-type', classification: 'cp-case-class', authorisation_id: 'cp-case-auth', template_id: 'cp-case-template' });
   async function submit() {
     let id = '';
     if (await act.run(async () => {
       id = (await api.post('/intelligence/cases', { body: { workspace_id: workspaceId!, case_number: number.trim(), title: title.trim(), case_type: type as CaseType, classification,
-        ...(authorisation.trim() ? { authorisation_id: authorisation.trim() } : {}) } })).id;
+        ...(authorisation.trim() ? { authorisation_id: authorisation.trim() } : {}), ...(template ? { template_id: template } : {}) } })).id;
     })) { toast.show({ message: t('app.intel.cases.openedToast'), tone: 'success' }); onDone(); void navigate(`/intelligence/cases/${id}`); }
   }
   return (
@@ -81,6 +90,10 @@ function OpenCase({ onDone }: { onDone: () => void }) {
       <TextField id="cp-case-title" label={t('app.intel.cases.caseTitle')} required value={title} error={errors.fieldError('title')} onChange={(e) => setTitle(e.target.value)} />
       <Select id="cp-case-type" label={t('app.intel.cases.type')} required value={type} placeholder={t('app.intel.cases.chooseType')} error={errors.fieldError('case_type')}
         onChange={(e) => setType(e.target.value as CaseType)} options={CASE_TYPES.map((c) => ({ value: c, label: label('intelCaseType', c) }))} />
+      {(templates.data ?? []).length > 0 && (
+        <Select id="cp-case-template" label={t('app.intel.templates.choose')} hint={t('app.intel.templates.chooseHint')} value={template} onChange={(e) => setTemplate(e.target.value)}
+          options={[{ value: '', label: t('app.intel.templates.none') }, ...(templates.data ?? []).map((x) => ({ value: x.id, label: `${x.name} (v${x.version})` }))]} />
+      )}
       <Select id="cp-case-class" label={t('app.intel.cases.classification')} value={classification} onChange={(e) => setClassification(e.target.value as Classification)}
         options={CLASSIFICATIONS.map((c) => ({ value: c, label: label('classification', c) }))} />
       <TextField id="cp-case-auth" label={t('app.intel.tasks.authorisation')} hint={t('app.intel.cases.authorisationHint')} dir="ltr" value={authorisation} error={errors.fieldError('authorisation_id')} onChange={(e) => setAuthorisation(e.target.value)} />
@@ -105,7 +118,14 @@ export function CaseDetailScreen() {
   const c = q.data;
   const tabs = [
     { id: 'findings', label: t('app.intel.findings.title'), content: <Findings c={c} /> },
+    ...(can('listCaseChecklist') ? [{ id: 'checklist', label: t('app.intel.checklist.title'), content: <ChecklistTab c={c} /> }] : []),
+    ...(can('listCaseNotes') ? [{ id: 'notes', label: t('app.intel.notes.title'), content: <NotesTab c={c} /> }] : []),
+    ...(can('listCaseTasks') ? [{ id: 'tasks', label: t('app.intel.caseTasks.title'), content: <TasksTab c={c} /> }] : []),
+    ...(can('listCaseAnalyses') ? [{ id: 'analyses', label: t('app.intel.analyses.title'), content: <AnalysesTab c={c} /> }] : []),
+    ...(can('listAiTasks') ? [{ id: 'assistant', label: t('app.intel.assistant.title'), content: <AssistantTab c={c} /> }] : []),
     ...(can('listEvidence') ? [{ id: 'evidence', label: t('app.intel.evidence.title'), content: <Evidence c={c} /> }] : []),
+    ...(can('listWebCaptures') ? [{ id: 'captures', label: t('app.intel.captures.title'), content: <CapturesTab c={c} /> }] : []),
+    ...(can('listBriefingNotes') ? [{ id: 'briefings', label: t('app.intel.briefings.title'), content: <BriefingsTab c={c} /> }] : []),
     ...(can('listCaseExports') ? [{ id: 'exports', label: t('app.intel.exports.title'), content: <Exports c={c} /> }] : []),
     { id: 'access', label: t('app.intel.grants.title'), content: <Grants c={c} onChanged={() => setNonce((n) => n + 1)} /> },
   ];
@@ -121,6 +141,7 @@ export function CaseDetailScreen() {
         !!c.authorisation_id && [t('app.intel.tasks.authorisation'), <Id value={c.authorisation_id} />],
         [t('app.intel.cases.opened'), <When value={c.opened_at} />],
         !!c.status_reason && [t('app.intel.cases.statusReason'), c.status_reason],
+        c.checklist_open_required != null && c.checklist_open_required > 0 && [t('app.intel.checklist.openRequired'), <Badge tone="warning">{c.checklist_open_required}</Badge>],
       ]} />
       <Tabs label={t('app.intel.cases.parts')} tabs={tabs} />
     </Page>
@@ -205,7 +226,7 @@ function Evidence({ c }: { c: Case }) {
   const columns: Column<EvidenceItem>[] = [
     { key: 'number', header: t('app.intel.evidence.number'), rowHeader: true, cell: (e) => (
       <Button variant="ghost" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)}>{e.evidence_number}</Button>) },
-    { key: 'description', header: t('app.intel.evidence.description'), cell: (e) => e.description },
+    { key: 'description', header: t('app.intel.evidence.description'), cell: (e) => <>{e.description}{e.derived_from ? <> <Badge tone="info">{t('app.intel.viewer.redactedCopy')}</Badge></> : null}{e.capture_id ? <> <Badge tone="info">{t('app.intel.viewer.kinds.web_capture')}</Badge></> : null}</> },
     { key: 'sha', header: t('app.intel.evidence.sha256'), cell: (e) => <code dir="ltr" className="cp-id" title={e.sha256}>{e.sha256.slice(0, 16)}</code> },
     { key: 'size', header: t('app.intel.evidence.size'), cell: (e) => fmt.number(Number(e.size_bytes)) },
     { key: 'acquired', header: t('app.intel.evidence.acquired'), cell: (e) => <When value={e.acquired_at} /> },
@@ -217,6 +238,7 @@ function Evidence({ c }: { c: Case }) {
       <DataCard title={t('app.intel.evidence.title')} query={list} empty={(d) => d.length === 0}>
         {(d) => <Table caption={t('app.intel.evidence.title')} columns={columns} rows={d} rowKey={(e) => e.id} />}
       </DataCard>
+      {item && <EvidenceViewer c={c} item={item} onRedacted={() => setNonce((n) => n + 1)} />}
       {item && <Custody item={item} />}
       {can('uploadEvidence') && c.status === 'open' && c.my_access !== 'read' && <RegisterEvidence c={c} onDone={() => setNonce((n) => n + 1)} />}
     </div>
@@ -344,9 +366,16 @@ function Exports({ c }: { c: Case }) {
     { key: 'items', header: t('app.intel.exports.items'), cell: (x) => fmt.number(x.item_count) },
     { key: 'manifest', header: t('app.intel.exports.manifest'), cell: (x) => <code dir="ltr" className="cp-id" title={x.manifest_sha256}>{x.manifest_sha256.slice(0, 16)}</code> },
     ...(can('getCaseExportPackage') ? [{ key: 'download', header: t('app.common.actions'), cell: (x: CaseExport) => (
+      <div className="cp-row">
       <Button size="small" loading={dl.busy} onClick={() => void dl.run(async () => {
         downloadJson(`${c.case_number}-export-${x.id.slice(0, 8)}.json`, await api.get('/intelligence/case-exports/{exportId}/package', { path: { exportId: x.id } }));
-      })}>{t('app.intel.exports.download')}</Button>) }] : []),
+      })}>{t('app.intel.exports.download')}</Button>
+      <Button size="small" loading={dl.busy} onClick={() => void dl.run(async () => {
+        const pkg = await api.get('/intelligence/case-exports/{exportId}/package', { path: { exportId: x.id } });
+        const b64 = pkg.files['custody-report.pdf'];
+        if (b64) saveBlob(`${c.case_number}-custody-report.pdf`, new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))]));
+      })}>{t('app.intel.exports.report')}</Button>
+      </div>) }] : []),
   ];
   return (
     <div className="cp-stack">

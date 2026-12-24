@@ -16,7 +16,7 @@ const TYPES: Record<string, string> = {
 };
 
 export function contentSecurityPolicy(connectOrigins: string[]): string {
-  return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; `
+  return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; `
     + `connect-src 'self' ${connectOrigins.join(' ')}; manifest-src 'self'; worker-src 'self'; frame-src 'none'; `
     + `object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 }

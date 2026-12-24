@@ -83,3 +83,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Intelligence enrichment failing](intelligence-enrichment-failing.md) | `ThyronIntelligenceEnrichmentFailing` | THY-MON-51 | SEV3 | platform-on-call |
 | [A workspace's AI budget is used up for the month](ai-budget-exhausted.md) | `ThyronAiBudgetExhausted` | THY-MON-56 | Notice | customer-notice |
 | [An AI prompt version failed its evaluation: release blocked](ai-evaluation-release-blocked.md) | `ThyronAiEvaluationReleaseBlocked` | THY-MON-57 | SEV3 | platform-team |
+| [Forensic web-capture worker failing](web-capture-worker-failing.md) | `ThyronWebCaptureWorkerFailing` | THY-MON-52 | SEV3 | platform-on-call |
+| [Evidence hash verification failing](evidence-verification-failing.md) | `ThyronEvidenceVerificationFailing` | THY-MON-53 | SEV3 | security-on-call |

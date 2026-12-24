@@ -26,9 +26,9 @@ const Suspension = z.strictObject({ suspended: z.boolean(), reason });
 
 const TASK = `t.id, t.workspace_id, t.task_type, t.agent_code, t.status, t.requested_by, t.parent_task_id, t.asset_id, t.input, t.output, t.error,
   t.requires_review, t.model_provider, t.model_name, t.model_region, t.token_budget, t.usage, t.reviewed_by, t.reviewed_at, t.review_note,
-  t.cancelled_by, t.started_at, t.finished_at, t.created_at, t.updated_at, t.confidence, t.confidence_reason, t.citations, t.prompt_version_id`;
+  t.cancelled_by, t.started_at, t.finished_at, t.created_at, t.updated_at, t.confidence, t.confidence_reason, t.citations, t.prompt_version_id, t.case_id`;
 // Which task types each role may ask for is the database's (global.ai_task_types.requester_roles).
-const REQUESTERS = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator', 'analyst', 'case_investigator'];
+const REQUESTERS = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator', 'analyst', 'case_investigator', 'evidence_custodian'];
 const READERS = [...REQUESTERS, 'publishing_operator', 'auditor'];
 
 const ctxOf = (p: Principal): DbContext => ({ tenantId: p.tenantId, workspaceId: p.workspaceId, actorId: p.userId, scope: p.scope });
@@ -64,7 +64,7 @@ export class AiController {
       await c.query(`UPDATE ai.tasks SET status = 'queued' WHERE id = $1`, [id]);
       const t = await this.task(c, id);
       await auditCustomer(c, req, p, { action: 'ai.task.created', objectType: 'ai_task', objectId: id, workspaceId: t.workspace_id,
-        details: { task_type: t.task_type, agent_code: t.agent_code, asset_id: t.asset_id, token_budget: t.token_budget },
+        details: { task_type: t.task_type, agent_code: t.agent_code, asset_id: t.asset_id, token_budget: t.token_budget, case_id: t.case_id },
         event: { type: 'ai.task.created', aggregateId: id, payload: { task_id: id, workspace_id: t.workspace_id, task_type: t.task_type, agent_code: t.agent_code,
           requested_by: t.requested_by, asset_id: t.asset_id } } });
       return t;
@@ -82,9 +82,12 @@ export class AiController {
     const status = q.status === undefined ? null : String(q.status);
     if (status !== null && !(STATUS as readonly string[]).includes(status)) throw Problems.validation([{ field: '/status', message: 'is not a task status' }]);
     const asset = q.asset_id === undefined ? null : uuidParam('/asset_id', String(q.asset_id));
+    // A case's AI work (M21): the case's need-to-know applies to its tasks too (migration 0047).
+    const caseId = q.case_id === undefined ? null : uuidParam('/case_id', String(q.case_id));
     const rows = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
       `SELECT ${TASK} FROM ai.tasks t WHERE ($1::uuid IS NULL OR t.id > $1::uuid) AND ($2::text IS NULL OR t.status = $2)
-          AND ($3::uuid IS NULL OR t.asset_id = $3::uuid) ORDER BY t.id LIMIT $4`, [after, status, asset, limit + 1])).rows);
+          AND ($3::uuid IS NULL OR t.asset_id = $3::uuid) AND ($5::uuid IS NULL OR t.case_id = $5::uuid) ORDER BY t.id LIMIT $4`,
+      [after, status, asset, limit + 1, caseId])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
     return envelope(req, page, { nextCursor });
   }

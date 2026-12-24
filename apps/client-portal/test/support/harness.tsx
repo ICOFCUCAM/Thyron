@@ -21,8 +21,8 @@ export const VERSION = '00000000-0000-4000-8000-0000000000f1';
 export const SHA = 'a'.repeat(64);
 
 export interface Recorded { method: string; path: string; query: URLSearchParams; headers: Headers; body: unknown }
-/** `raw` answers with a body as is, or with a response of the test's own (server-sent events, M21). */
-export type Handler = (r: Recorded) => { status?: number; body?: unknown; raw?: string | Response; contentType?: string } | undefined;
+/** `raw` answers with a body as is (a string, or bytes with their content type: file downloads), or with a response of the test's own (server-sent events, M21). */
+export type Handler = (r: Recorded) => { status?: number; body?: unknown; raw?: string | Response | { bytes: string | Uint8Array; contentType: string }; contentType?: string } | undefined;
 
 const meta = { request_id: 'req-test-1' };
 export const one = (data: unknown) => ({ body: { data, meta } });
@@ -72,8 +72,9 @@ export function fakeFetch(routes: Record<string, Handler>) {
     if (answer?.raw instanceof Response) return answer.raw;
     // Anything not in the table is an empty page (lists) or a 404 problem (items).
     const fallback: { status?: number; body?: unknown } = req.method === 'GET' ? list([]) : problem(404, 'common.not_found');
-    const { status = 200, body, raw, contentType } = (answer ?? fallback) as { status?: number; body?: unknown; raw?: string; contentType?: string };
-    if (raw !== undefined) return new Response(raw, { status, headers: { 'content-type': contentType ?? 'text/plain', 'x-request-id': 'req-test-1' } });
+    const { status = 200, body, raw, contentType } = (answer ?? fallback) as { status?: number; body?: unknown; raw?: string | { bytes: string | Uint8Array; contentType: string }; contentType?: string };
+    if (typeof raw === 'string') return new Response(raw, { status, headers: { 'content-type': contentType ?? 'text/plain', 'x-request-id': 'req-test-1' } });
+    if (raw) return new Response(raw.bytes as BodyInit, { status, headers: { 'content-type': raw.contentType, 'x-request-id': 'req-test-1' } });
     return new Response(body === undefined ? null : JSON.stringify(body), {
       status, headers: { 'content-type': status >= 400 ? 'application/problem+json' : 'application/json', 'x-request-id': 'req-test-1' },
     });

@@ -364,7 +364,6 @@
   "ui.status.not_permitted": "Non autorisé",
   "ui.status.configured": "Configurée",
   "ui.status.not_configured": "Non configurée",
-  "ui.status.proposed": "Proposé",
   "ui.status.passed": "Réussi",
   "ui.status.regression": "Régression",
   "ui.status.error": "Erreur",
@@ -378,5 +377,11 @@
   "ui.notifications.kind.ai.budget_exhausted": "Un espace de travail a épuisé son budget d'IA",
   "ui.notifications.kind.ai.provider_config.proposed": "Un changement de fournisseurs d'IA attend votre approbation",
   "ui.notifications.kind.ai.provider_config.approved": "Votre changement de fournisseurs d'IA a été approuvé",
-  "ui.notifications.kind.ai.provider_config.refused": "Votre changement de fournisseurs d'IA a été refusé"
+  "ui.notifications.kind.ai.provider_config.refused": "Votre changement de fournisseurs d'IA a été refusé",
+  "ui.status.not_applicable": "Sans objet",
+  "ui.status.capturing": "Capture en cours",
+  "ui.status.captured": "Capturée",
+  "ui.status.final": "Définitive",
+  "ui.status.submitted": "Soumise",
+  "ui.status.given_up": "Abandonnée"
 }

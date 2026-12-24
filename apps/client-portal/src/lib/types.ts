@@ -72,3 +72,13 @@ export type IntelligenceFeature = S['IntelligenceFeature'];
 export type OnCallSchedule = S['OnCallSchedule'];
 export type OnCallShift = S['OnCallShift'];
 export type EscalationPolicy = S['EscalationPolicy'];
+// M21 workstream B: cases and evidence.
+export type CaseTemplate = S['CaseTemplate'];
+export type ChecklistItem = S['ChecklistItem'];
+export type CaseNote = S['CaseNote'];
+export type CaseTask = S['CaseTask'];
+export type CaseAnalysis = S['CaseAnalysis'];
+export type EvidenceView = S['EvidenceView'];
+export type WebCapture = S['WebCapture'];
+export type BriefingNote = S['BriefingNote'];
+export type AuthorisationCalendarEntry = S['AuthorisationCalendarEntry'];

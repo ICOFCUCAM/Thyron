@@ -229,6 +229,28 @@ const schema = z.object({
   COLLECTOR_ALLOW_PRIVATE_ADDRESSES: bool.default(false),
   /** Development and tests only: the platform code (global.platforms) the simulated public-data API answers for. Refused in production. */
   COLLECTOR_SIMULATED_PLATFORM: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).optional(),
+  /**
+   * Forensic web capture (M21, migration 0046): off unless set. Captures run
+   * only in the capture worker's own process (npm run capture-worker), never
+   * in the API, through the collectors' egress policy (allow-listed hosts,
+   * robots.txt, no private addresses or redirects into them). A capture also
+   * needs the country's evidence legal pack to permit it.
+   */
+  WEB_CAPTURE_ENABLED: bool.default(false),
+  WEB_CAPTURE_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(30000),
+  WEB_CAPTURE_BATCH: z.coerce.number().int().min(1).max(20).default(3),
+  /** How the screenshot is taken: none, or a headless browser (scripts off, every request through the egress policy). */
+  WEB_CAPTURE_SCREENSHOTS: z.enum(['none', 'headless']).default('none'),
+  /**
+   * Signed webhooks of case events to customers' systems (M21): off unless
+   * set. Sent by the workers' login, https and public addresses only.
+   */
+  CASE_WEBHOOKS_ENABLED: bool.default(false),
+  CASE_WEBHOOKS_INTERVAL_MS: z.coerce.number().int().min(1000).max(3600000).default(15000),
+  CASE_WEBHOOKS_BATCH: z.coerce.number().int().min(1).max(100).default(20),
+  CASE_WEBHOOKS_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  /** Development and tests only (refused in production): plain http and private addresses for webhook endpoints. */
+  CASE_WEBHOOKS_ALLOW_INSECURE: bool.default(false),
   /** Object-lock retention of collected content on the s3 evidence store, in days: required there when collectors run. */
   COLLECTED_CONTENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).optional(),
   /** Deletion after exit (M14; NFR-PO-04): how often the deletion worker looks for due deletions, and the most rows one batch deletes from one table. */
@@ -505,6 +527,15 @@ const schema = z.object({
       ctx.addIssue({ code: 'custom', path: ['COLLECTED_CONTENT_RETENTION_DAYS'], message: 'required for the s3 evidence store when collectors run' });
     }
   }
+  if (c.WEB_CAPTURE_ENABLED) {
+    if (c.WORKER_DATABASE_URL === undefined) ctx.addIssue({ code: 'custom', path: ['WORKER_DATABASE_URL'], message: 'required when WEB_CAPTURE_ENABLED: captures run on the workers\' login' });
+    if ((c.COLLECTOR_EGRESS_ALLOWED_HOSTS ?? []).length === 0) ctx.addIssue({ code: 'custom', path: ['COLLECTOR_EGRESS_ALLOWED_HOSTS'], message: 'required when WEB_CAPTURE_ENABLED: the hosts captures may reach' });
+    if (c.THYRON_PLANE === 'control') ctx.addIssue({ code: 'custom', path: ['WEB_CAPTURE_ENABLED'], message: 'the control plane runs no tenant work: captures run on data planes' });
+  }
+  if (c.CASE_WEBHOOKS_ENABLED) {
+    if (c.WORKER_DATABASE_URL === undefined) ctx.addIssue({ code: 'custom', path: ['WORKER_DATABASE_URL'], message: 'required when CASE_WEBHOOKS_ENABLED: webhooks are sent on the workers\' login' });
+    if (c.THYRON_PLANE === 'control') ctx.addIssue({ code: 'custom', path: ['CASE_WEBHOOKS_ENABLED'], message: 'the control plane runs no tenant work' });
+  }
   if (c.EVIDENCE_STORE === 's3') {
     for (const k of ['EVIDENCE_S3_BUCKET', 'EVIDENCE_S3_REGION', 'EVIDENCE_RETENTION_DAYS', 'DATA_EXPORT_RETENTION_DAYS'] as const) {
       if (c[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required for the s3 evidence store' });
@@ -527,7 +558,7 @@ const schema = z.object({
     if (c.EVIDENCE_STORE !== 's3' && c.THYRON_PLANE !== 'control') ctx.addIssue({ code: 'custom', path: ['EVIDENCE_STORE'], message: 'must be s3 (object-locked storage) in production' });
     if (c.EVIDENCE_STORE === 's3' && c.EVIDENCE_S3_KMS_KEY_ID === undefined) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_S3_KMS_KEY_ID'], message: 'is required in production' });
     if (c.EVIDENCE_S3_ENDPOINT !== undefined && !c.EVIDENCE_S3_ENDPOINT.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['EVIDENCE_S3_ENDPOINT'], message: 'must use https in production' });
-    for (const k of ['COLLECTOR_ALLOW_HTTP', 'COLLECTOR_ALLOW_PRIVATE_ADDRESSES'] as const) {
+    for (const k of ['COLLECTOR_ALLOW_HTTP', 'COLLECTOR_ALLOW_PRIVATE_ADDRESSES', 'CASE_WEBHOOKS_ALLOW_INSECURE'] as const) {
       if (c[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'is for development and tests only, never production' });
     }
     if (c.COLLECTOR_SIMULATED_PLATFORM !== undefined) ctx.addIssue({ code: 'custom', path: ['COLLECTOR_SIMULATED_PLATFORM'], message: 'the simulated platform is for development and tests only' });

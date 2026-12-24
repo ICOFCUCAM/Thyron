@@ -1,8 +1,9 @@
-import { Badge, Button, Checkbox, ConfirmAction, Form, StatusTag, Table, TextArea, TextField, useCursorPagination, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
+import { Badge, Button, CalendarMonth, Checkbox, ConfirmAction, Form, StatusTag, Table, TextArea, TextField, useCursorPagination, useFormErrors, useI18n, useToast, type Column } from '@thyron/ui';
 import { useState } from 'react';
 import { AccessNotice, Facts, Id, Page, ProblemNotice, useLabel } from '../../app/components.js';
 import { useSession } from '../../app/session.js';
-import type { LegalAuthorisation } from '../../lib/types.js';
+import { useQuery } from '../../lib/async.js';
+import type { AuthorisationCalendarEntry, LegalAuthorisation } from '../../lib/types.js';
 import { INTEL_MODULES } from '../../lib/vocabulary.js';
 import { When } from '../shared.js';
 import { IntelNav, useAction } from './common.js';
@@ -30,6 +31,7 @@ export function AuthorisationsScreen() {
   const label = useLabel();
   const { api, can, access, me } = useSession();
   const [recording, setRecording] = useState(false);
+  const [renewing, setRenewing] = useState<LegalAuthorisation | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const list = useCursorPagination((cursor) => api.page('/intelligence/legal-authorisations', { query: { limit: 20, ...(cursor ? { cursor } : {}) } }), []);
   if (!can('listLegalAuthorisations')) return <Page title={t('app.intel.auth.title')}><IntelNav /><AccessNotice access={access('listLegalAuthorisations')} /></Page>;
@@ -48,15 +50,18 @@ export function AuthorisationsScreen() {
       actions={can('recordLegalAuthorisation') && !recording ? <Button variant="primary" onClick={() => setRecording(true)}>{t('app.intel.auth.record')}</Button> : undefined}>
       <IntelNav />
       {recording && <RecordForm onDone={() => { setRecording(false); list.reload(); }} />}
+      {renewing && <RecordForm key={renewing.id} renews={renewing} onDone={() => { setRenewing(null); list.reload(); }} />}
+      {can('getAuthorisationCalendar') && <ExpiryCalendar onOpen={(id) => setOpen(id)} />}
       {list.error ? <ProblemNotice error={list.error} /> : (
         <Table caption={t('app.intel.auth.caption')} columns={columns} rows={list.items} rowKey={(a) => a.id} loading={list.loading} pagination={list.pagination} empty={t('app.intel.auth.empty')} />
       )}
-      {selected && <AuthorisationDetail a={selected} mine={selected.recorded_by === me.user.id} onChanged={() => list.reload()} />}
+      {selected && <AuthorisationDetail a={selected} mine={selected.recorded_by === me.user.id} onChanged={() => list.reload()}
+        onRenew={can('recordLegalAuthorisation') ? () => setRenewing(selected) : undefined} />}
     </Page>
   );
 }
 
-function AuthorisationDetail({ a, mine, onChanged }: { a: LegalAuthorisation; mine: boolean; onChanged: () => void }) {
+function AuthorisationDetail({ a, mine, onChanged, onRenew }: { a: LegalAuthorisation; mine: boolean; onChanged: () => void; onRenew?: () => void }) {
   const { t } = useI18n();
   const { api, can } = useSession();
   const toast = useToast();
@@ -80,7 +85,12 @@ function AuthorisationDetail({ a, mine, onChanged }: { a: LegalAuthorisation; mi
         !!a.verified_by && [t('app.intel.auth.verifiedBy'), <><Id value={a.verified_by} /> <When value={a.verified_at} /></>],
         !!a.verification_note && [t('app.intel.auth.verificationNote'), a.verification_note],
         !!a.revoked_at && [t('app.intel.auth.revoked'), <><When value={a.revoked_at} /> {a.revoke_reason}</>],
+        !!a.renews_id && [t('app.intel.auth.renews'), <Id value={a.renews_id} />],
+        !!a.renewal_id && [t('app.intel.auth.renewal'), <><Id value={a.renewal_id} /> {a.renewal_status ? <StatusTag status={a.renewal_status} /> : null}</>],
       ]} />
+      {onRenew && (a.status === 'active' || a.status === 'expired') && !a.renewal_id && (
+        <Button onClick={onRenew}>{t('app.intel.auth.renew')}</Button>
+      )}
       {a.status === 'pending' && can('verifyLegalAuthorisation') && (mine
         ? <p className="cp-explain">{t('app.intel.auth.secondPerson')}</p>
         : (
@@ -105,14 +115,17 @@ function AuthorisationDetail({ a, mine, onChanged }: { a: LegalAuthorisation; mi
   );
 }
 
-function RecordForm({ onDone }: { onDone: () => void }) {
+function RecordForm({ onDone, renews }: { onDone: () => void; renews?: LegalAuthorisation }) {
   const { t } = useI18n();
   const label = useLabel();
   const { api, workspaceId } = useSession();
   const toast = useToast();
-  const [f, setF] = useState({ reference: '', legal_basis: '', issuing_authority: '', purpose: '', subject_scope: '', valid_from: '', valid_until: '', document_ref: '', volume_threshold: '' });
-  const [modules, setModules] = useState<string[]>([]);
-  const [individuals, setIndividuals] = useState(false);
+  const [f, setF] = useState(renews
+    ? { reference: '', legal_basis: renews.legal_basis, issuing_authority: renews.issuing_authority ?? '', purpose: renews.purpose, subject_scope: renews.subject_scope ?? '',
+        valid_from: renews.valid_until, valid_until: '', document_ref: '', volume_threshold: renews.volume_threshold != null ? String(renews.volume_threshold) : '' }
+    : { reference: '', legal_basis: '', issuing_authority: '', purpose: '', subject_scope: '', valid_from: '', valid_until: '', document_ref: '', volume_threshold: '' });
+  const [modules, setModules] = useState<string[]>(renews ? [...renews.permitted_modules] : []);
+  const [individuals, setIndividuals] = useState(renews?.permits_individuals ?? false);
   const act = useAction();
   const ids = { reference: 'cp-la-ref', legal_basis: 'cp-la-basis', issuing_authority: 'cp-la-authority', purpose: 'cp-la-purpose', subject_scope: 'cp-la-scope',
     valid_from: 'cp-la-from', valid_until: 'cp-la-until', document_ref: 'cp-la-doc', volume_threshold: 'cp-la-threshold', permitted_modules: 'cp-la-mod-0' };
@@ -124,14 +137,14 @@ function RecordForm({ onDone }: { onDone: () => void }) {
       await api.post('/intelligence/legal-authorisations', { body: {
         workspace_id: workspaceId!, reference: f.reference.trim(), legal_basis: f.legal_basis.trim(), issuing_authority: f.issuing_authority.trim(), purpose: f.purpose.trim(),
         permitted_modules: modules as never, permits_individuals: individuals, subject_scope: f.subject_scope.trim(), valid_from: f.valid_from, valid_until: f.valid_until,
-        document_ref: f.document_ref.trim(), ...(f.volume_threshold ? { volume_threshold: Number(f.volume_threshold) } : {}),
+        document_ref: f.document_ref.trim(), ...(f.volume_threshold ? { volume_threshold: Number(f.volume_threshold) } : {}), ...(renews ? { renews_id: renews.id } : {}),
       } });
     })) { toast.show({ message: t('app.intel.auth.recorded'), tone: 'success' }); onDone(); }
   }
   return (
     <Form onSubmit={() => void submit()} errors={errors} aria-labelledby="cp-la-new" className="cp-panel">
-      <h2 id="cp-la-new">{t('app.intel.auth.recordTitle')}</h2>
-      <p className="cp-muted">{t('app.intel.auth.recordHelp')}</p>
+      <h2 id="cp-la-new">{renews ? t('app.intel.auth.renewTitle', { reference: renews.reference }) : t('app.intel.auth.recordTitle')}</h2>
+      <p className="cp-muted">{t(renews ? 'app.intel.auth.renewHelp' : 'app.intel.auth.recordHelp')}</p>
       <TextField id={ids.reference} label={t('app.intel.auth.reference')} required dir="ltr" value={f.reference} error={errors.fieldError('reference')} onChange={set('reference')} />
       <TextField id={ids.legal_basis} label={t('app.intel.auth.legalBasis')} required value={f.legal_basis} error={errors.fieldError('legal_basis')} onChange={set('legal_basis')} />
       <TextField id={ids.issuing_authority} label={t('app.intel.auth.authority')} required value={f.issuing_authority} error={errors.fieldError('issuing_authority')} onChange={set('issuing_authority')} />
@@ -155,5 +168,30 @@ function RecordForm({ onDone }: { onDone: () => void }) {
         <Button onClick={onDone} disabled={act.busy}>{t('app.common.cancel')}</Button>
       </div>
     </Form>
+  );
+}
+
+/**
+ * The expiry calendar (M21; review item 148): authorisations by the day
+ * they end, with their renewal. Reminders go 30 and 7 days before the end
+ * (check_authorisation_expiry), until a renewal is active; a renewal is a new
+ * authorisation, verified by a second person like any other.
+ */
+function ExpiryCalendar({ onOpen }: { onOpen: (id: string) => void }) {
+  const { t, fmt } = useI18n();
+  const { api } = useSession();
+  const today = fmt.dayKey(new Date());
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const q = useQuery((signal) => api.get('/intelligence/legal-authorisations/calendar', { query: { month }, signal }), [month]);
+  const entries = (q.data ?? []) as AuthorisationCalendarEntry[];
+  const tone = (e: AuthorisationCalendarEntry) => (e.renewal_status === 'active' ? 'success' : e.days_remaining <= 7 ? 'danger' : e.days_remaining <= 30 ? 'warning' : 'info') as 'success' | 'danger' | 'warning' | 'info';
+  const status = (e: AuthorisationCalendarEntry) => (e.renewal_status === 'active' ? t('app.intel.auth.renewed') : e.renewal_status === 'pending' ? t('app.intel.auth.renewalPending')
+    : e.status === 'active' ? t('app.intel.auth.renewalNeeded') : t(`ui.status.${e.status}`));
+  return (
+    <CalendarMonth title={t('app.intel.auth.calendarTitle')} description={t('app.intel.auth.calendarHelp')} month={month} onMonthChange={setMonth} today={today}
+      loading={q.loading} error={q.error} onRetry={q.reload}
+      events={entries.map((e) => ({ id: e.id, at: e.valid_until.slice(0, 10), title: e.reference, tone: tone(e), statusLabel: status(e),
+        renderLink: (children) => <Button variant="ghost" size="small" onClick={() => onOpen(e.id)}>{children}</Button> }))}
+      emptyTitle={t('app.intel.auth.calendarEmpty')} />
   );
 }

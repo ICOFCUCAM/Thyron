@@ -26,7 +26,10 @@ const AuthorisationCreate = z.strictObject({
   permitted_modules: z.array(z.enum(MODULES)).min(1).max(5).refine((a) => new Set(a).size === a.length, 'must not repeat a module'),
   permits_individuals: z.boolean().default(false), subject_scope: text(1, 2000), valid_from: date, valid_until: date, document_ref: text(1, 500),
   volume_threshold: z.number().int().min(1).max(10_000_000).optional(),
+  /** A renewal names the authorisation it renews (migration 0047): one open renewal at a time, ending after it. */
+  renews_id: z.guid().optional(),
 }).refine((b) => b.valid_until >= b.valid_from, { path: ['valid_until'], message: 'must not be before valid_from' });
+const CalendarQuery = z.strictObject({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'must be YYYY-MM') });
 const Verification = z.strictObject({ decision: z.enum(['activate', 'reject']), note: text(5, 2000).optional() })
   .refine((b) => b.decision === 'activate' || b.note !== undefined, { path: ['note'], message: 'a rejection gives its reason' });
 const Revocation = z.strictObject({ reason: text(5, 2000) });
@@ -68,7 +71,9 @@ const Escalation = z.strictObject({
 
 const AUTH = `a.id, a.workspace_id, a.reference, a.legal_basis, a.issuing_authority, a.purpose, a.permitted_modules, a.permits_individuals, a.subject_scope,
   a.valid_from, a.valid_until, a.volume_threshold, a.status, a.recorded_by, a.verified_by, a.verified_at, a.verification_note, a.revoked_by, a.revoked_at,
-  a.revoke_reason, a.expired_at, a.document_ref, a.created_at`;
+  a.revoke_reason, a.expired_at, a.document_ref, a.created_at, a.renews_id,
+  (SELECT r.id FROM intelligence.legal_authorisations r WHERE r.renews_id = a.id AND r.status IN ('pending', 'active') ORDER BY r.created_at DESC LIMIT 1) AS renewal_id,
+  (SELECT r.status FROM intelligence.legal_authorisations r WHERE r.renews_id = a.id AND r.status IN ('pending', 'active') ORDER BY r.created_at DESC LIMIT 1) AS renewal_status`;
 const SOURCE = `s.id, s.workspace_id, s.source_type, s.name, s.access_terms, s.reliability, s.status, s.created_by, s.created_at, s.updated_at,
   s.public_source_id, s.collection_enabled, s.collection_enabled_by, s.collection_enabled_at`;
 const TASK = `t.id, t.workspace_id, t.module_code, t.purpose, t.query_definition, t.targets_individuals, t.authorisation_id, t.starts_at, t.ends_at, t.status,
@@ -115,12 +120,14 @@ export class IntelligenceController {
     const b = parseBody(AuthorisationCreate, body);
     return envelope(req, await this.db.withContext(ctxOf(p), async (c) => {
       const id = (await c.query(`INSERT INTO intelligence.legal_authorisations (tenant_id, workspace_id, reference, legal_basis, issuing_authority, purpose,
-          permitted_modules, permits_individuals, subject_scope, valid_from, valid_until, document_ref, volume_threshold, recorded_by)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+          permitted_modules, permits_individuals, subject_scope, valid_from, valid_until, document_ref, volume_threshold, recorded_by, renews_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
         [p.tenantId, b.workspace_id, b.reference, b.legal_basis, b.issuing_authority, b.purpose, b.permitted_modules, b.permits_individuals, b.subject_scope,
-         b.valid_from, b.valid_until, b.document_ref, b.volume_threshold ?? null, p.userId])).rows[0].id;
-      await auditCustomer(c, req, p, { action: 'intelligence.authorisation.recorded', objectType: 'legal_authorisation', objectId: id, workspaceId: b.workspace_id,
-        details: { reference: b.reference, permitted_modules: b.permitted_modules, permits_individuals: b.permits_individuals, valid_until: b.valid_until } });
+         b.valid_from, b.valid_until, b.document_ref, b.volume_threshold ?? null, p.userId, b.renews_id ?? null])).rows[0].id;
+      await auditCustomer(c, req, p, { action: b.renews_id ? 'intelligence.authorisation.renewal_recorded' : 'intelligence.authorisation.recorded',
+        objectType: 'legal_authorisation', objectId: id, workspaceId: b.workspace_id,
+        details: { reference: b.reference, permitted_modules: b.permitted_modules, permits_individuals: b.permits_individuals, valid_until: b.valid_until,
+          renews_id: b.renews_id ?? null } });
       return one(c, `SELECT ${AUTH} FROM intelligence.legal_authorisations a WHERE a.id = $1`, id);
     }));
   }
@@ -136,6 +143,25 @@ export class IntelligenceController {
         ORDER BY a.id LIMIT $3`, [after, status, limit + 1])).rows);
     const { page, nextCursor } = pageOf(rows, limit, (r) => r.id);
     return envelope(req, page, { nextCursor });
+  }
+
+  /**
+   * The expiry calendar (M21, review item 150): for a month, the
+   * authorisations of the caller's workspaces that end in it, with their
+   * renewal (if one is recorded) and whether a reminder was sent. Dates
+   * only: no time zone is assumed.
+   */
+  @Get('legal-authorisations/calendar')
+  @Roles(...AUTH_READERS, 'case_investigator')
+  async calendar(@Req() req: Request, @CurrentPrincipal() p: Principal, @Query() q: Record<string, unknown>) {
+    const { month } = parseBody(CalendarQuery, q);
+    const from = `${month}-01`;
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(
+      `SELECT ${AUTH}, (a.valid_until - current_date) AS days_remaining,
+              (SELECT min(n.threshold_days) FROM intelligence.authorisation_expiry_notices n WHERE n.authorisation_id = a.id AND n.valid_until = a.valid_until) AS reminder_threshold
+         FROM intelligence.legal_authorisations a
+        WHERE a.valid_until >= $1::date AND a.valid_until < ($1::date + interval '1 month') AND a.status IN ('pending', 'active', 'expired')
+        ORDER BY a.valid_until, a.reference LIMIT 500`, [from])).rows));
   }
 
   @Get('legal-authorisations/:authorisationId')

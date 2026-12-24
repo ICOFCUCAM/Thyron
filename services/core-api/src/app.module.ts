@@ -22,6 +22,10 @@ import { ComplianceController } from './compliance/compliance.controller';
 import { EVIDENCE_SETTINGS, EVIDENCE_STORE, type EvidenceStore } from './intelligence/evidence-store';
 import { evidenceStoreFromConfig } from './intelligence/evidence-backends';
 import { IntelligenceController } from './intelligence/intelligence.controller';
+import { CaseCollaborationController } from './intelligence/case-collaboration.controller';
+import { CaseIntegrationsController } from './intelligence/case-integrations.controller';
+import { BriefingNotesController } from './intelligence/briefing-notes.controller';
+import { CASE_WEBHOOK_SENDER, CASE_WEBHOOK_SETTINGS, CaseWebhookRunner, CaseWebhookSubscriber, HttpsWebhookSender, type WebhookSender } from './intelligence/case-webhooks';
 import { MONITORING_SETTINGS, MonitoringRunner } from './intelligence/monitoring.runner';
 import { CollectionController } from './intelligence/collection.controller';
 import { ThreatController } from './intelligence/threat.controller';
@@ -106,6 +110,8 @@ export interface AppDeps {
   eventSubscribers?: EventSubscriber[];
   /** Notification e-mail (M18). Default: the adapter NOTIFICATION_EMAIL_PROVIDER names (M19: flyttmail), or none: then no e-mail is queued or sent. */
   emailAdapter?: EmailAdapter | null;
+  /** Case-event webhooks to customers' systems (M21). Default: the built-in https sender. */
+  webhookSender?: WebhookSender;
 }
 
 /**
@@ -126,7 +132,8 @@ export class AppModule {
         TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController,
         ContractLifecycleController, CommercialLifecycleController, OwnMentionController, NotificationsController, StaffNotificationsController,
         PlatformOperationsController, ComplianceOperationsController, EmailEventsController, AiControlsController, AiControlsStaffController,
-        LiveController, SearchController, EnrichmentController, AlertingController],
+        LiveController, SearchController, EnrichmentController, AlertingController],,
+        CaseCollaborationController, CaseIntegrationsController, BriefingNotesController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -172,8 +179,14 @@ export class AppModule {
         { provide: RELAY_SETTINGS, useValue: { batch: deps.config.RELAY_BATCH, maxAttempts: deps.config.RELAY_MAX_ATTEMPTS, backoffSeconds: deps.config.RELAY_BACKOFF_SECONDS } },
         { provide: EVENT_SUBSCRIBERS, useValue: [
           ...(deps.workerPool ? [new NotificationsSubscriber(deps.workerPool, emailAdapter !== null, deps.logger), new LiveChangeSubscriber(deps.workerPool, metrics)] : []),
+          // Case-event webhooks (M21) are queued only where the deployment switched them on.
+          ...(deps.workerPool && deps.config.CASE_WEBHOOKS_ENABLED ? [new CaseWebhookSubscriber(deps.workerPool)] : []),
           ...(deps.eventSubscribers ?? []),
         ] },
+        { provide: CASE_WEBHOOK_SETTINGS, useValue: { enabled: deps.config.CASE_WEBHOOKS_ENABLED, batch: deps.config.CASE_WEBHOOKS_BATCH } },
+        { provide: CASE_WEBHOOK_SENDER, useValue: deps.webhookSender ?? new HttpsWebhookSender({ timeoutMs: deps.config.CASE_WEBHOOKS_TIMEOUT_MS,
+          allowInsecure: deps.config.CASE_WEBHOOKS_ALLOW_INSECURE, userAgent: 'thyron-webhooks/1.0' }) },
+        CaseWebhookRunner,
         OutboxRelay,
         { provide: LIVE_SETTINGS, useValue: { pollMs: deps.config.LIVE_POLL_MS, heartbeatMs: deps.config.LIVE_HEARTBEAT_MS, maxSeconds: deps.config.LIVE_MAX_SECONDS } },
         LiveHub,

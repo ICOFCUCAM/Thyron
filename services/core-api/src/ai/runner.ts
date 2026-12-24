@@ -6,7 +6,8 @@ import { setContext, type DbContext } from '../db/db.service';
 import { emitEvent } from '../events/outbox';
 import { LOGGER } from '../logger.provider';
 import { randomBytes } from 'node:crypto';
-import { AGENT_INSTRUCTIONS, CONFIDENCE_LEVELS, OUTPUT_SCHEMAS, taskMessage, TaskInput, withRules, type OutputKind, type PromptMaterial } from './agents';
+import { AGENT_INSTRUCTIONS, CASE_ANSWER_SCHEMA, CASE_TASK_RULES, CONFIDENCE_LEVELS, isCaseTask, OUTPUT_SCHEMAS, taskMessage, TaskInput, withRules, type CaseAnswer, type OutputKind, type PromptMaterial } from './agents';
+import { caseRecords, checkCaseAnswer, type CaseRecord } from './case-material';
 import { METRICS, type MetricsRegistry } from '../metrics/registry';
 import { AiChainResolver } from './chain-resolver';
 import { EvalChecks, EvalInput, evalMaterial, GRADER_INSTRUCTIONS, graderMessage, RubricGrade, runChecks } from './evaluation';
@@ -62,6 +63,8 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
   private draining = false;
   /** Aborted at shutdown once the grace period has passed: a model call still running is cancelled and its task fails with a reason. */
   private readonly stopping = new AbortController();
+  /** The records each running case task was given, to check its citations against (M21). */
+  private readonly caseRecordsOf = new Map<string, CaseRecord[]>();
 
   /**
    * The deployment's providers (M19): a single provider is a chain of one. M21: through a resolver,
@@ -260,9 +263,13 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
           WHERE o.collection_task_id = $1 AND o.summary IS NOT NULL AND (NOT o.contains_personal_data OR o.anonymised_at IS NOT NULL)
           ORDER BY o.observed_at, o.id LIMIT 200`, [m.input.collection_task_id])).rows;
       }
-      // The customer's own approved documents that match the task (M21, spec 03 §6.7): this tenant's and
-      // workspace's only (row-level security), approved by a second person. Untrusted material like any other.
-      if (t.output_kind !== 'extraction' && t.output_kind !== 'summary') {
+      if (isCaseTask(t.task_type)) {
+        // One case's records, read as the requester under the case's need-to-know (M21).
+        const records = await caseRecords(c, t.task_type, m.input);
+        this.caseRecordsOf.set(t.id, records);
+        m.caseRecords = records.map(({ kind, label, text }) => ({ kind, label, text }));
+      } else if (t.output_kind !== 'extraction' && t.output_kind !== 'summary') {
+        // Not for case tasks: they read that one case's records only.
         const title = t.asset_id ? (await c.query(`SELECT title FROM content.versions WHERE asset_id = $1 ORDER BY version_number DESC LIMIT 1`, [t.asset_id])).rows[0]?.title : null;
         const docs = (await c.query(`SELECT document_id, title, kind, language, text FROM ai.retrieve_knowledge($1, 5)`,
           [`${m.input.brief} ${title ?? ''}`])).rows;
@@ -313,11 +320,13 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
 
   private async runAgent(t: TaskRow, prior: PromptMaterial['prior']): Promise<Record<string, unknown>> {
     const kind = t.output_kind as keyof typeof OUTPUT_SCHEMAS;
-    const schema = OUTPUT_SCHEMAS[kind];
+    const caseTask = isCaseTask(t.task_type);
+    const schema = caseTask ? CASE_ANSWER_SCHEMA : OUTPUT_SCHEMAS[kind];
     if (!schema) throw new TaskFailed(`no output form for ${t.output_kind}`);
-    const system = await this.instructions(t);
+    const base = await this.instructions(t);
+    const system = caseTask ? `${base}\n${CASE_TASK_RULES}` : base;
     const m = await this.material(t, prior);
-    const media = kind === 'extraction' ? await this.mediaOf(t, m) : undefined;
+    const media = kind === 'extraction' && !caseTask ? await this.mediaOf(t, m) : undefined;
     const user = taskMessage(m);
     let res: ChainResult<Record<string, unknown>> | null = null;
     const field = STREAM_FIELD[kind] ?? null;
@@ -380,6 +389,15 @@ export class AiRunner implements OnModuleDestroy, BeforeApplicationShutdown {
       if (g.dropped > 0) await this.step(c, t, 'citations.checked', null, null, 0, 0, 'ok', { kept: g.citations.length, dropped: g.dropped });
     });
     if (kind === 'draft') return this.writeDraft(t, out as z_Draft);
+    if (caseTask) {
+      const records = this.caseRecordsOf.get(t.id) ?? [];
+      this.caseRecordsOf.delete(t.id);
+      const checked = checkCaseAnswer(TaskInput.parse(t.input).case_id!, out as unknown as CaseAnswer, records);
+      if (checked.points.length === 0) throw new TaskFailed('the answer cited none of the case records');
+      if (t.primary_tool) await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'tool.apply', t.primary_tool, null, 0, 0, 'ok', { kind, citations: checked.citations.length,
+        unsupported: checked.unsupported_points.length }));
+      return checked as unknown as Record<string, unknown>;
+    }
     if (t.primary_tool) await this.tx(this.ctxOf(t), (c) => this.step(c, t, 'tool.apply', t.primary_tool, null, 0, 0, 'ok', { kind }));
     return out;
   }

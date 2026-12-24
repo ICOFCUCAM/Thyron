@@ -1,0 +1,43 @@
+# THYRON cases and evidence (M21 workstream B, migrations 0045-0047): the
+# forensic web-capture worker failing, and evidence hash verification that
+# cannot confirm an item's integrity. Specification 19 §4.7; I-010, I-011;
+# services/core-api/src/intelligence/web-capture.ts and cases.controller.ts.
+groups:
+  - name: thyron-cases-evidence-alerts
+    rules:
+      - alert: ThyronWebCaptureWorkerFailing
+        expr: |
+          sum by (deployment_id, region) (increase(thyron_web_capture_runs_total{outcome="failed"}[1h])) > 2
+          or
+          sum by (deployment_id, region) (increase(thyron_web_capture_worker_errors_total[15m])) > 0
+          or
+          (time() - max by (deployment_id, region) (thyron_web_capture_worker_last_run_timestamp_seconds)) > 900
+          or
+          max by (deployment_id, region) (thyron_web_capture_oldest_queued_seconds) > 3600
+        for: 15m
+        labels:
+          severity: sev3
+          page: "false"
+          team: platform-on-call
+          alert_id: THY-MON-52
+        annotations:
+          summary: "The forensic web-capture worker is failing in {{ $labels.deployment_id }}"
+          description: "Where forensic web capture is enabled (WEB_CAPTURE_ENABLED, and permitted by the country's evidence legal pack), the capture worker failed more than two captures in an hour, raised errors, has not completed a round for 15 minutes, or a capture has waited more than an hour. Captures that sites refuse (robots.txt, terms, private addresses) are refusals, not failures, and do not count. Pages investigators asked to preserve may change or disappear before they are captured."
+          runbook_url: docs/runbooks/web-capture-worker-failing.md
+
+      - alert: ThyronEvidenceVerificationFailing
+        expr: |
+          sum by (deployment_id, region) (increase(thyron_evidence_verifications_total{outcome!="intact"}[30m])) > 0
+          or
+          sum by (deployment_id, region) (increase(thyron_evidence_integrity_failures_total[30m])) > 0
+        for: 0m
+        labels:
+          severity: sev3
+          page: "false"
+          team: security-on-call
+          alert_id: THY-MON-53
+          notify: compliance
+        annotations:
+          summary: "Evidence hash verification failing in {{ $labels.deployment_id }}"
+          description: "A verification on demand, or a read for the evidence viewer, redaction or a court bundle, could not confirm an evidence item: the stored object was unreadable, its hash differed from the registered one, or its custody chain was broken. A hash mismatch also raises THY-MON-09 (SEV2, paged) through the integrity incident; this alert adds the cases THY-MON-09 does not see, chiefly an evidence store that cannot be read."
+          runbook_url: docs/runbooks/evidence-verification-failing.md

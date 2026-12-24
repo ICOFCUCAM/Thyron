@@ -364,7 +364,6 @@
   "ui.status.not_permitted": "غير مسموح",
   "ui.status.configured": "مُعدّ",
   "ui.status.not_configured": "غير مُعدّ",
-  "ui.status.proposed": "مقترح",
   "ui.status.passed": "ناجح",
   "ui.status.regression": "تراجع",
   "ui.status.error": "خطأ",
@@ -378,5 +377,11 @@
   "ui.notifications.kind.ai.budget_exhausted": "استنفدت مساحة عمل ميزانية الذكاء الاصطناعي",
   "ui.notifications.kind.ai.provider_config.proposed": "تغيير في مزوّدي الذكاء الاصطناعي بانتظار موافقتك",
   "ui.notifications.kind.ai.provider_config.approved": "تمت الموافقة على تغيير مزوّدي الذكاء الاصطناعي الذي اقترحته",
-  "ui.notifications.kind.ai.provider_config.refused": "رُفض تغيير مزوّدي الذكاء الاصطناعي الذي اقترحته"
+  "ui.notifications.kind.ai.provider_config.refused": "رُفض تغيير مزوّدي الذكاء الاصطناعي الذي اقترحته",
+  "ui.status.not_applicable": "لا ينطبق",
+  "ui.status.capturing": "جارٍ الالتقاط",
+  "ui.status.captured": "مُلتقطة",
+  "ui.status.final": "نهائي",
+  "ui.status.submitted": "مُرسلة",
+  "ui.status.given_up": "توقفت المحاولات"
 }

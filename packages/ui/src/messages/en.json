@@ -364,7 +364,6 @@
   "ui.status.not_permitted": "Not permitted",
   "ui.status.configured": "Configured",
   "ui.status.not_configured": "Not configured",
-  "ui.status.proposed": "Proposed",
   "ui.status.passed": "Passed",
   "ui.status.regression": "Regression",
   "ui.status.error": "Error",
@@ -378,5 +377,11 @@
   "ui.notifications.kind.ai.budget_exhausted": "A workspace used up its AI budget",
   "ui.notifications.kind.ai.provider_config.proposed": "An AI provider change waits for your approval",
   "ui.notifications.kind.ai.provider_config.approved": "Your AI provider change was approved",
-  "ui.notifications.kind.ai.provider_config.refused": "Your AI provider change was refused"
+  "ui.notifications.kind.ai.provider_config.refused": "Your AI provider change was refused",
+  "ui.status.not_applicable": "Not applicable",
+  "ui.status.capturing": "Capturing",
+  "ui.status.captured": "Captured",
+  "ui.status.final": "Final",
+  "ui.status.submitted": "Submitted",
+  "ui.status.given_up": "Given up"
 }
