@@ -7,6 +7,7 @@ import { useQuery } from '../../lib/async.js';
 import { listOf } from '../../lib/list.js';
 import type { ItemContext } from '../ContentDetail.js';
 import { When } from '../shared.js';
+import { RepublishCorrection } from './PlatformResults.js';
 
 const MIN = 5;
 
@@ -108,6 +109,7 @@ export function CorrectionsTab({ ctx }: { ctx: ItemContext }) {
               <li key={c.id}>
                 <StatusTag status={c.status} /> <When value={c.created_at} />
                 <Facts items={[[t('ui.confirm.reasonLabel'), c.reason], [t('app.corrections.publicNotice'), c.public_notice]]} />
+                {c.status === 'closed' && can('republishCorrection') && <RepublishCorrection ctx={ctx} correctionId={c.id} />}
               </li>
             ))}
           </ul>

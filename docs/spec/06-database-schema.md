@@ -579,3 +579,7 @@ For 1,000+ accounts:
 - S3-compatible object storage for media.
 
 Do not place large video files directly in PostgreSQL.
+
+### 9.x Content studio and media (M21, migrations 0048–0050)
+
+`content.media_assets` (extended), `media_renditions`, `media_captions`, `media_jobs`; `content.version_media`; `content.templates`; `content.style_guides`, `style_checks`; `content.drafts`, `draft_updates`, `draft_presence`; `content.comments`; `content.claim_sources`; `content.variant_groups`, `variants`; `publishing.campaign_plans`, `campaign_content`; `accounts.inbox_items`; token refresh columns on `accounts.social_accounts`. All are tenant-scoped with forced row-level security; worker functions run as the owner and restore the caller's tenant context. See specification 04 §9.

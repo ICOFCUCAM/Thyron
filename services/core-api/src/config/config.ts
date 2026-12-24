@@ -264,6 +264,47 @@ const schema = z.object({
   EVIDENCE_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(26214400),
   EVIDENCE_EXPORT_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(209715200),
   /**
+   * The content studio's media library (M21). Uploads go to the evidence
+   * store (the tenant's object storage, in its data region) with their own
+   * retention, MEDIA_RETENTION_DAYS (required for the s3 store: the period
+   * is the deployment's decision). MEDIA_MAX_BYTES caps one upload.
+   * Processing (measuring, re-encoding without metadata, per-platform
+   * renditions) runs on the workers with ffmpeg and ffprobe at the absolute
+   * paths given; without them, uploads wait as processing and the queue
+   * alert (THY-MON-54) fires. Media reach a platform only through signed,
+   * expiring addresses under MEDIA_DELIVERY_BASE_URL (this API's own public
+   * address), signed with MEDIA_DELIVERY_SIGNING_KEY; without both, versions
+   * with media are not published to platforms that need media.
+   */
+  MEDIA_MAX_BYTES: z.coerce.number().int().min(1024).max(2147483647).default(104857600),
+  MEDIA_RETENTION_DAYS: z.coerce.number().int().min(1).max(36500).optional(),
+  MEDIA_FFMPEG_PATH: z.string().regex(/^\/[A-Za-z0-9._/-]{1,250}$/, 'must be an absolute path').optional(),
+  MEDIA_FFPROBE_PATH: z.string().regex(/^\/[A-Za-z0-9._/-]{1,250}$/, 'must be an absolute path').optional(),
+  MEDIA_PROCESS_TIMEOUT_MS: z.coerce.number().int().min(1000).max(3600000).default(600000),
+  MEDIA_DELIVERY_BASE_URL: z.string().url().optional(),
+  MEDIA_DELIVERY_SIGNING_KEY: z.string().min(32).max(512).optional(),
+  MEDIA_DELIVERY_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(3600),
+  /**
+   * The studio worker (M21): media processing, the scheduled token refresh
+   * (a token is refreshed TOKEN_REFRESH_WINDOW_SECONDS before it expires) and
+   * the social inbox. The inbox reads replies and mentions of connected
+   * official accounts only when INBOX_RETENTION_DAYS is set: what people
+   * wrote is personal data, kept that many days and then anonymised. No
+   * default: the period is the deployment's legal decision, so the inbox is
+   * off until it is set.
+   */
+  STUDIO_INTERVAL_MS: z.coerce.number().int().min(500).max(600000).default(15000),
+  TOKEN_REFRESH_WINDOW_SECONDS: z.coerce.number().int().min(60).max(2592000).default(3600),
+  INBOX_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).optional(),
+  INBOX_SYNC_INTERVAL_SECONDS: z.coerce.number().int().min(60).max(86400).default(300),
+  /**
+   * Step-up for approval decisions and withdrawals (M21; RFC 9470): the
+   * decider's sign-in must be this recent (and multi-factor where
+   * REQUIRE_MFA), else the API answers auth.mfa_required with max_age and
+   * the app asks the person to sign in again. 0 turns it off.
+   */
+  APPROVAL_STEP_UP_MAX_AGE_SECONDS: z.coerce.number().int().min(0).max(86400).default(900),
+  /**
    * Regions (M15, multi-region control plane). THYRON_PLANE says what this
    * process is: 'data' serves the tenants of the national environments whose
    * data region is THYRON_REGION (and, with THYRON_DEPLOYMENT_CODE, whose
@@ -455,6 +496,15 @@ const schema = z.object({
     if (c.EVIDENCE_STORE === 's3' && c.COLLECTED_CONTENT_RETENTION_DAYS === undefined) {
       ctx.addIssue({ code: 'custom', path: ['COLLECTED_CONTENT_RETENTION_DAYS'], message: 'required for the s3 evidence store when collectors run' });
     }
+  }
+  if ((c.MEDIA_DELIVERY_BASE_URL === undefined) !== (c.MEDIA_DELIVERY_SIGNING_KEY === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['MEDIA_DELIVERY_SIGNING_KEY'], message: 'MEDIA_DELIVERY_BASE_URL and MEDIA_DELIVERY_SIGNING_KEY are set together' });
+  }
+  if (c.NODE_ENV === 'production' && c.MEDIA_DELIVERY_BASE_URL !== undefined && !c.MEDIA_DELIVERY_BASE_URL.startsWith('https://')) {
+    ctx.addIssue({ code: 'custom', path: ['MEDIA_DELIVERY_BASE_URL'], message: 'must use https in production' });
+  }
+  if ((c.MEDIA_FFMPEG_PATH === undefined) !== (c.MEDIA_FFPROBE_PATH === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['MEDIA_FFPROBE_PATH'], message: 'MEDIA_FFMPEG_PATH and MEDIA_FFPROBE_PATH are set together' });
   }
   if (c.EVIDENCE_STORE === 's3') {
     for (const k of ['EVIDENCE_S3_BUCKET', 'EVIDENCE_S3_REGION', 'EVIDENCE_RETENTION_DAYS', 'DATA_EXPORT_RETENTION_DAYS'] as const) {

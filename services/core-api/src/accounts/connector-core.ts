@@ -55,6 +55,14 @@ export interface LookupHint {
 /** The account the call is about, when the platform needs it (a page, an organisation). */
 export interface AccountContext { externalAccountId?: string | null }
 
+/**
+ * A reply, mention or comment addressed to the institution's own official
+ * account (M21 social inbox). Only what the platform's official API returns
+ * for the account itself: no search, no monitoring of other people.
+ */
+export interface Interaction { id: string; kind: 'reply' | 'mention' | 'comment'; text: string; authorHandle: string | null; inReplyTo: string | null; receivedAt: Date }
+export type InteractionsResult = { result: 'ok'; items: Interaction[] } | { result: 'unsupported' } | { result: 'failed'; detail: string };
+
 export interface SocialConnector {
   readonly platform: string;
   readonly defaultScopes: string[];
@@ -72,6 +80,8 @@ export interface SocialConnector {
   /** Looks for a publication made with this idempotency key (or, where the platform has no such lookup, matching the hint). */
   findPublication(accessToken: string, idempotencyKey: string, hint?: LookupHint): Promise<LookupResult>;
   deletePublication(accessToken: string, externalId: string, ctx?: AccountContext): Promise<TakedownResult>;
+  /** Replies and mentions of the account since a time, where the profile configures the platform's endpoint for them (M21). */
+  listInteractions?(accessToken: string, since: Date, ctx?: AccountContext): Promise<InteractionsResult>;
 }
 
 export interface PublishingCapabilities {
@@ -101,6 +111,13 @@ export interface PublishingConfig {
   recentLookup?: RecentPostsLookup;
   deleteUrl?: string;
   maxTextLength?: number;
+  /** Replies and mentions of the account (template with {account}, {since} or {since_iso}), for the social inbox (M21). */
+  interactions?: InteractionsLookup;
+}
+
+export interface InteractionsLookup {
+  url: string; listField: string; idField: string; textField: string; timeField: string;
+  authorField?: string; replyToField?: string; kind: Interaction['kind'];
 }
 
 export interface OAuthConnectorConfig {
@@ -362,6 +379,36 @@ export class OAuthConnector implements SocialConnector {
     } catch {
       return { result: 'failed', detail: 'The platform did not answer' };
     }
+  }
+
+  async listInteractions(accessToken: string, since: Date, ctx?: AccountContext): Promise<InteractionsResult> {
+    const l = this.cfg.publishing?.interactions;
+    if (!l) return { result: 'unsupported' };
+    const url = fillAccount(l.url, ctx?.externalAccountId);
+    if (url === null) return { result: 'failed', detail: `The account's ${this.platform} id is not known` };
+    let res: Response;
+    try {
+      res = await this.call(fillSince(url, since), { method: 'GET', accessToken });
+    } catch {
+      return { result: 'failed', detail: 'The platform did not answer' };
+    }
+    if (!res.ok) return { result: 'failed', detail: `HTTP ${res.status}` };
+    const list = pick(await res.json().catch(() => null), l.listField);
+    if (list === undefined || list === null) return { result: 'ok', items: [] };
+    if (!Array.isArray(list)) return { result: 'failed', detail: 'The answer had no list' };
+    const items: Interaction[] = [];
+    for (const x of list.slice(0, 200)) {
+      const id = pick(x, l.idField);
+      const text = pick(x, l.textField);
+      const time = Date.parse(String(pick(x, l.timeField)));
+      if ((typeof id !== 'string' && typeof id !== 'number') || typeof text !== 'string' || !Number.isFinite(time)) continue;
+      const author = l.authorField ? pick(x, l.authorField) : null;
+      const reply = l.replyToField ? pick(x, l.replyToField) : null;
+      items.push({ id: String(id).slice(0, 300), kind: l.kind, text: text.slice(0, 10000), receivedAt: new Date(time),
+        authorHandle: typeof author === 'string' || typeof author === 'number' ? String(author).slice(0, 200) : null,
+        inReplyTo: typeof reply === 'string' || typeof reply === 'number' ? String(reply).slice(0, 300) : null });
+    }
+    return { result: 'ok', items };
   }
 
   async disconnect(token: string) {

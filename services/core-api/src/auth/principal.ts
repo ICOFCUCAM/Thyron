@@ -29,6 +29,8 @@ export interface Principal {
   membershipIds: string[];
   /** Set when a tenant-level role names a workspace it holds no membership in: the guard checks it exists. */
   workspaceNeedsCheck: boolean;
+  /** How and when the person signed in (from the token), for step-up on binding decisions (M21). */
+  signIn?: { mfa: boolean; authTime: number | null };
 }
 
 /** Roles above workspace level (tenant, national, platform) apply to the whole tenant. */

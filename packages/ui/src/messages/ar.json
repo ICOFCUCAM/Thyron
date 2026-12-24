@@ -352,5 +352,9 @@
   "ui.chart.calendar.next": "الشهر التالي",
   "ui.chart.calendar.more": "{count} أخرى",
   "ui.chart.calendar.none": "لا شيء مجدول هذا الشهر.",
-  "ui.chart.calendar.tableCaption": "المجدول في {month}"
+  "ui.chart.calendar.tableCaption": "المجدول في {month}",
+  "ui.status.answered": "تم الرد",
+  "ui.status.assigned": "مُسند",
+  "ui.status.new": "جديد",
+  "ui.status.processing": "قيد المعالجة"
 }

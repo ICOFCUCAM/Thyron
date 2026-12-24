@@ -243,3 +243,32 @@ The publishing engine needs queues, deduplication, rate-limit awareness, retries
 ### 8.3 Scale distinction (source A)
 
 A 1,000-account load test must distinguish between 1,000 registered accounts, 1,000 active connections and 1,000 simultaneously publishing accounts. These are three different engineering capabilities.
+
+## 9. Content studio and media (M21, workstream C)
+
+Built in M21 (review items 151–170). Database: migrations 0048–0050; API: `services/core-api/src/studio/`; portal: `apps/client-portal/src/screens/content/` (editor, comparison, previews, quality, languages, platform results), `MediaLibrary.tsx`, `Templates.tsx`, `Inbox.tsx`, `Approvals.tsx`, `Campaigns.tsx`.
+
+### 9.1 Editing and approval
+
+- A version may carry a structured document (`{type: "doc", schema: 1, blocks}`: headings, paragraphs, lists, quotations, tables, media with required alternative text, footnotes; inline bold, italic, https/mailto links, claim marks and footnote references). It is validated and sanitised on the server; raw HTML is never accepted or stored. Its plain text and SHA-256 are what approvals bind to.
+- Co-editing: each item has one shared working draft, a Yjs (CRDT) document. Editors append updates (`POST /content/{id}/draft/updates`) and read the others' after a sequence number (`GET /content/{id}/draft?after=`); updates merge in any order, so any API replica behind any proxy serves them (no sticky sessions, no WebSocket needed). Presence is a heartbeat with a block and an offset, never text. Saving (`POST /content/{id}/draft/versions`) writes a new version; approvals are given to saved versions only, never to the draft.
+- Comments and suggestions are anchored to quoted text; review cannot be requested while any is open, while a marked claim has no source, or while a language variant is missing (the database refuses it).
+- Deciding on a review (`POST /content/{id}/approvals`) and withdrawing need a recent sign-in with a second factor: older than `APPROVAL_STEP_UP_MAX_AGE_SECONDS` (default 900) the API answers `401 auth.mfa_required` with `max_age`, and the portal asks for a step-up sign-in. The pending approvals screen is laid out for phones.
+
+### 9.2 Media
+
+Uploads are sniffed from their bytes (never the name or declared type), limited by `MEDIA_MAX_BYTES`, refused when they hold active content (scripts in PDFs, unknown types), and stored in the deployment's evidence store (purpose `media`, the same residency as evidence). The studio worker makes the platform renditions with `ffmpeg`/`ffprobe` run without a shell (metadata stripped; `MEDIA_FFMPEG_PATH`, `MEDIA_FFPROBE_PATH`, `MEDIA_PROCESS_TIMEOUT_MS`); without both paths media stays in processing. Captions and subtitles are uploaded (WebVTT/SRT, validated); there is no speech-to-text. Media attached to a version is published with it through signed, expiring delivery URLs (`MEDIA_DELIVERY_BASE_URL`, `MEDIA_DELIVERY_SIGNING_KEY`, `MEDIA_DELIVERY_TTL_SECONDS`); without them, image and video platforms refuse with `publishing.media_delivery_not_configured`. Expired rights block publication.
+
+### 9.3 Templates, variants, quality, campaigns, inbox, corrections
+
+- Templates, approved message blocks and holding statements per crisis scenario need a second person's approval; a draft made from one goes through review and approval again.
+- Language variants are linked across the tenant's configured languages (no default language) and reviewed together. Nothing is translated by machine.
+- Style checks are deterministic (the workspace's style guide: terms to avoid, required phrases, sentence and paragraph length, LIX readability per language). AI suggestions use the AI gateway's `editorial_check` task, only where AI is configured for the customer, and are never applied automatically.
+- Campaign plans hold objectives on reported metrics and audiences described as groups, never individuals. Reports and the best time to publish come only from the platforms' reports for the workspace's own accounts, in the time zone the request names (required); with too little data no time is suggested.
+- The social inbox holds replies and mentions of the institution's own official accounts as the platforms' APIs report them; authors' handles are personal data, removed after `INBOX_RETENTION_DAYS`. The inbox is off until a deployment sets that retention (there is no default period). Nobody else is monitored. `INBOX_SYNC_INTERVAL_SECONDS` sets how often each account is read.
+- A closed correction is published to every platform where the item was, in one action (`POST /content/{id}/corrections/{cid}/republish`), with the public notice first and a result per platform; earlier posts are taken down when asked.
+- Platform authorisations are refreshed before they expire (`TOKEN_REFRESH_WINDOW_SECONDS`); a refusal marks the account as needing attention. Tokens are never logged. Alerts THY-MON-54 (media processing stuck) and THY-MON-55 (token refresh failing).
+
+### 9.4 Open owner decisions (D-43)
+
+Translation, speech-to-text and image-generation providers are not chosen. None is built in: there is no machine translation, captions come only from uploads, and no image is generated. Adding one is an owner decision; it would be switched on per environment and tenant through the existing AI gateway and its residency rules. The core API image must include `ffmpeg` for media processing (a deployment decision).

@@ -5,6 +5,7 @@ import { collect, useQuery } from '../../lib/async.js';
 import { listOf } from '../../lib/list.js';
 import type { ItemContext } from '../ContentDetail.js';
 import { JobList, PublishForm, useAccounts } from '../publishing-parts.js';
+import { PlatformResults } from './PlatformResults.js';
 
 /** How many jobs are read to find this item's: the API has no filter by item yet (README, gap G-4). */
 const JOB_SCAN_LIMIT = 500;
@@ -31,6 +32,7 @@ export function PublishTab({ ctx }: { ctx: ItemContext }) {
         publishable && approval ? <PublishForm item={item} approvalId={approval.id} onQueued={ctx.refresh} />
           : <p className="cp-muted">{t('app.publishing.needsApproval')}</p>
       ) : <AccessNotice access={access('createPublishingJobs')} />}
+      {can('listPlatformResults') && <PlatformResults ctx={ctx} />}
       {can('listPublishingJobs') && (
         <DataCard title={t('app.publishing.itemJobs')} query={jobs} actions={<Button size="small" onClick={ctx.refresh}>{t('app.common.refresh')}</Button>}>
           {(list) => <JobList jobs={list} accounts={accounts.data} onChanged={ctx.refresh}

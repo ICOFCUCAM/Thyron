@@ -10,6 +10,9 @@ import type { ContentAsset, ContentVersion } from '../lib/types.js';
 import { AiTab } from './content/AiTab.js';
 import { CorrectionsTab } from './content/CorrectionsTab.js';
 import { HistoryTab } from './content/HistoryTab.js';
+import { LanguagesTab } from './content/LanguagesTab.js';
+import { PreviewsTab } from './content/PreviewsTab.js';
+import { QualityTab } from './content/QualityTab.js';
 import { PublishTab } from './content/PublishTab.js';
 import { ReviewTab } from './content/ReviewTab.js';
 import { SourcesTab } from './content/SourcesTab.js';
@@ -27,7 +30,7 @@ export interface ItemContext {
   revision: number;
 }
 
-const TABS = ['text', 'versions', 'review', 'ai', 'publishing', 'corrections', 'sources', 'history'] as const;
+const TABS = ['text', 'versions', 'review', 'quality', 'previews', 'languages', 'ai', 'publishing', 'corrections', 'sources', 'history'] as const;
 type TabId = (typeof TABS)[number];
 
 /** One content item of the Editorial Studio: its text, versions, review, AI help, publishing, corrections, sources and history. */
@@ -59,6 +62,9 @@ export function ContentDetailScreen() {
     text: () => <TextTab ctx={ctx} />,
     versions: () => <VersionsTab ctx={ctx} />,
     review: () => <ReviewTab ctx={ctx} />,
+    quality: () => <QualityTab ctx={ctx} />,
+    previews: () => <PreviewsTab ctx={ctx} />,
+    languages: () => <LanguagesTab ctx={ctx} />,
     ai: () => <AiTab ctx={ctx} />,
     publishing: () => <PublishTab ctx={ctx} />,
     corrections: () => <CorrectionsTab ctx={ctx} />,

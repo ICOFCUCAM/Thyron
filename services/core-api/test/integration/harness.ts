@@ -160,7 +160,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   return {
     app, logs, issued, admin,
     async token(sub, extra = {}, opts = {}) {
-      const jwt = new SignJWT({ amr: opts.amr ?? ['pwd', 'otp'], ...extra })
+      const jwt = new SignJWT({ amr: opts.amr ?? ['pwd', 'otp'], auth_time: Math.floor(Date.now() / 1000), ...extra })
         .setProtectedHeader({ alg: 'RS256', kid: 'it-1' }).setSubject(sub).setIssuer(`${base}/`).setAudience('thyron-api')
         .setIssuedAt(opts.expiresAt ? opts.expiresAt - 600 : undefined)
         .setExpirationTime(opts.expiresAt ?? '5m');

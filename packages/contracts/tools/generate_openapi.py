@@ -291,19 +291,21 @@ S['ContentAsset'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'conten
     'created_by': RO(NUL(T('uuid'))), 'created_at': RO(T('ts')), 'current_version': RO(ref('ContentVersion'))}, ['id', 'workspace_id', 'content_type', 'responsible_organisation_id', 'status'])
 S['ContentCreate'] = obj({'workspace_id': T('uuid'), 'content_type': E(*CTYPES), 'responsible_organisation_id': T('uuid'), 'language': T('lang'),
     'title': T('text', maxLength=500), 'body': T('text', maxLength=200000), 'ai_generated': T('bool'), 'ai_task_id': T('uuid'),
-    'disclosure_label': T('text', description='Required when ai_generated is true')},
+    'disclosure_label': T('text', description='Required when ai_generated is true'), 'document': ref('ContentDocument'), 'template_id': T('uuid')},
     ['workspace_id', 'content_type', 'responsible_organisation_id', 'language'],
     'Creates the asset and version 1. Response `requires_review` is always true: nothing publishes without approval.')
 S['ContentCreated'] = obj({'id': T('uuid'), 'version': T('int'), 'version_id': T('uuid'), 'status': E('draft'), 'requires_review': {'type': 'boolean', 'const': True}},
     ['id', 'version', 'version_id', 'status', 'requires_review'])
 S['ContentVersion'] = obj({'id': RO(T('uuid')), 'asset_id': T('uuid'), 'version_number': T('int', minimum=1), 'title': NUL(T('text')), 'body': NUL(T('text')),
     'language': T('lang'), 'ai_generated': T('bool'), 'ai_task_id': NUL(T('uuid')), 'disclosure_label': NUL(T('text')), 'created_by': NUL(T('uuid')),
-    'content_sha256': RO(T('sha', description='SHA-256 of title, U+001F, body. Approvals bind to this value')), 'created_at': RO(T('ts'))},
+    'content_sha256': RO(T('sha', description='SHA-256 of title, U+001F, body and, when the version has a structured document, U+001F and the document. Approvals bind to this value')),
+    'created_at': RO(T('ts')), 'document': NUL(ref('ContentDocument')), 'template_id': NUL(T('uuid'))},
     ['id', 'asset_id', 'version_number', 'language', 'ai_generated', 'content_sha256'], 'Immutable once written; a change is a new version.')
 S['ContentVersionCreate'] = obj({'title': T('text', maxLength=500), 'body': T('text', maxLength=200000), 'language': T('lang'), 'ai_generated': T('bool'),
     'ai_task_id': T('uuid', description='An AI task of this item that has finished, when a person edits its draft'),
-    'disclosure_label': T('text', description='Required when ai_generated is true or ai_task_id is given')}, ['language'],
-    'The database numbers the version (one after the last) and records the author.')
+    'disclosure_label': T('text', description='Required when ai_generated is true or ai_task_id is given'),
+    'document': ref('ContentDocument'), 'template_id': T('uuid', description='An approved template, message block or holding statement of the workspace')}, ['language'],
+    'The database numbers the version (one after the last) and records the author. With `document`, `body` is its plain-text rendering (send one of them).')
 S['ContentSource'] = obj({'id': RO(T('uuid')), 'version_id': T('uuid'), 'source_url': NUL(T('text', format='uri')), 'source_title': NUL(T('text')),
     'publisher': NUL(T('text')), 'retrieved_at': NUL(T('ts')), 'verification_status': RO(E('pending', 'verified', 'disputed', 'rejected')),
     'verified_by': RO(NUL(T('uuid'))), 'verified_at': RO(NUL(T('ts'))), 'verification_note': NUL(T('text')), 'ai_task_id': RO(NUL(T('uuid'))),
@@ -2535,6 +2537,247 @@ op('get', '/compliance/staff-access-grants', 'listTenantStaffAccess', 'THYRON st
    resp='TenantStaffAccessGrant', arr=True, ws=False, source=PO, desc='Every request and grant, with its reason and period (NFR-SE-09).')
 
 # ---------------------------------------------------------------- document
+
+# ---------------------------------------------------------------- M21 workstream C: content studio and media
+SCW = ['tenant_owner', 'client_admin', 'editorial_manager', 'content_creator']
+SCR = SCW + ['publishing_operator', 'auditor']
+SDEC = ['editorial_manager']
+C21 = 'editor (M21 workstream C, migrations 0048-0050)'
+S['ContentDocument'] = obj({'type': E('doc'), 'schema': {'type': 'integer', 'const': 1},
+    'blocks': {'type': 'array', 'maxItems': 2000, 'items': T('json', description='heading (level 1-3), paragraph, list_item (bullet or ordered), quote, table '
+        '(header_row, rows of cells of inline runs), media (media_id, alt, caption) or footnote; inline runs are text (with marks bold, italic, link with an https '
+        'or mailto href, claim with a claim_id) or footnote_ref')}}, ['type', 'schema', 'blocks'],
+    'A version as a structured, sanitised document: never HTML. Control characters and bidirectional overrides are removed; links are https or mailto only.')
+S['DraftState'] = obj({'reset': T('bool', description='With `after`: the draft was compacted past it; reload without `after`'), 'seq': T('int'),
+    'state': T('text', description='The whole draft as one Yjs update, base64 (without `after`)'), 'document': ref('ContentDocument'),
+    'status': T('text'), 'updates': {'type': 'array', 'items': obj({'seq': T('int'), 'update': T('text'), 'client_id': T('text'), 'author_id': NUL(T('uuid'))})},
+    'presence': {'type': 'array', 'items': ref('DraftPresence')}}, ['reset', 'seq'])
+S['DraftUpdate'] = obj({'client_id': T('text', pattern='^[A-Za-z0-9_-]{8,64}$'), 'update': T('text', description='A Yjs update, base64, at most 256 KiB')}, ['client_id', 'update'])
+S['DraftUpdated'] = obj({'seq': T('int')}, ['seq'])
+S['DraftPresenceIn'] = obj({'client_id': T('text', pattern='^[A-Za-z0-9_-]{8,64}$'), 'cursor': obj({'block_id': T('text'), 'offset': T('int', minimum=0)}, ['block_id', 'offset'])},
+    ['client_id'])
+S['DraftPresence'] = obj({'user_id': T('uuid'), 'display_name': T('text'), 'client_id': T('text'), 'cursor': NUL(T('json')), 'seen_at': T('ts')}, ['user_id', 'client_id', 'seen_at'])
+S['DraftSave'] = obj({'title': T('text', maxLength=500), 'language': T('lang'), 'ai_generated': T('bool'), 'ai_task_id': T('uuid'), 'disclosure_label': T('text'),
+    'template_id': T('uuid'), 'seq': T('int', minimum=0, description='Save the draft as it was at this update (the one the person saw)')}, ['language'])
+S['ContentComment'] = obj({'id': RO(T('uuid')), 'asset_id': T('uuid'), 'version_id': NUL(T('uuid')), 'parent_id': NUL(T('uuid')), 'kind': E('comment', 'suggestion'),
+    'anchor': NUL(T('json')), 'body': T('text'), 'suggested_text': NUL(T('text')), 'status': E('open', 'resolved', 'accepted', 'rejected'), 'created_by': NUL(T('uuid')),
+    'author_name': NUL(T('text')), 'created_at': T('ts'), 'resolved_by': NUL(T('uuid')), 'resolved_at': NUL(T('ts')), 'resolution_note': NUL(T('text'))},
+    ['id', 'asset_id', 'kind', 'body', 'status'])
+S['ContentCommentCreate'] = obj({'kind': E('comment', 'suggestion'), 'version_id': T('uuid'), 'parent_id': T('uuid', description='A reply (one level)'),
+    'anchor': obj({'block_id': T('text'), 'start': T('int', minimum=0), 'end': T('int', minimum=0), 'quote': T('text', maxLength=1000)}, ['block_id', 'start', 'end', 'quote']),
+    'body': T('text', maxLength=4000), 'suggested_text': T('text', maxLength=20000)}, ['body'])
+S['ContentCommentDecision'] = obj({'status': E('resolved', 'accepted', 'rejected', description='A comment is resolved; a suggestion accepted or rejected'),
+    'resolution_note': T('text', maxLength=2000)}, ['status'])
+S['ContentClaims'] = obj({'version_id': NUL(T('uuid')), 'claims': {'type': 'array', 'items': obj({'claim_id': T('text'), 'text': T('text'),
+    'sources': {'type': 'array', 'items': obj({'source_id': T('uuid'), 'source_title': NUL(T('text')), 'source_url': NUL(T('text')), 'verification_status': T('text')})}})}},
+    ['claims'])
+S['ClaimSourceLink'] = obj({'version_id': T('uuid'), 'source_id': T('uuid')}, ['version_id', 'source_id'])
+S['ClaimSource'] = obj({'id': T('uuid'), 'version_id': T('uuid'), 'claim_id': T('text'), 'source_id': T('uuid'), 'linked_by': NUL(T('uuid')), 'created_at': T('ts')},
+    ['id', 'version_id', 'claim_id', 'source_id'])
+S['PlatformPreviews'] = obj({'version_id': T('uuid'), 'previews': {'type': 'array', 'items': obj({'account_id': T('uuid'), 'platform_code': T('text'),
+    'display_name': NUL(T('text')), 'text': T('text'), 'title': NUL(T('text')), 'characters': T('int'), 'counted_characters': T('int'), 'max_characters': NUL(T('int')),
+    'links': {'type': 'array', 'items': T('json')}, 'media': {'type': 'array', 'items': T('json')}, 'devices': {'type': 'array', 'items': obj({'device': E('phone', 'desktop'),
+    'visible_text': T('text'), 'folded': T('bool')})}, 'facts_verified': T('bool', description='False while the platform facts are not checked against its live documentation'),
+    'problems': {'type': 'array', 'items': obj({'code': T('text'), 'detail': T('text'), 'blocking': T('bool')})}})}}, ['version_id', 'previews'])
+S['StyleCheckRequest'] = obj({'version_id': T('uuid', description='Default: the latest version')})
+S['StyleCheck'] = obj({'id': T('uuid'), 'version_id': T('uuid'), 'style_guide_id': T('uuid'), 'style_guide': T('json'), 'error_count': T('int'), 'warning_count': T('int'),
+    'issues': {'type': 'array', 'items': T('json')}, 'metrics': T('json'), 'checked_by': NUL(T('uuid')), 'created_at': T('ts')}, ['id', 'version_id', 'error_count', 'warning_count'])
+S['PlatformResult'] = obj({'job_id': T('uuid'), 'account_id': T('uuid'), 'platform_code': T('text'), 'display_name': NUL(T('text')), 'version_id': T('uuid'),
+    'version_number': T('int'), 'job_status': T('text'), 'last_error': NUL(T('text')), 'correction_id': NUL(T('uuid')), 'created_at': T('ts'), 'receipt_id': NUL(T('uuid')),
+    'external_post_id': NUL(T('text')), 'external_url': NUL(T('text')), 'published_at': NUL(T('ts')), 'takedown_status': NUL(T('text')), 'takedown_error': NUL(T('text')),
+    'withdrawn_at': NUL(T('ts'))}, ['job_id', 'account_id', 'platform_code', 'job_status'])
+S['CorrectionRepublish'] = obj({'account_ids': {'type': 'array', 'items': T('uuid'), 'maxItems': 50, 'description': 'Default: every account an earlier version was published to'},
+    'take_down_earlier': T('bool', description='Default true: mark the earlier posts for takedown where the platform allows it')})
+S['CorrectionRepublished'] = obj({'correction_id': T('uuid'), 'version_id': T('uuid'), 'results': {'type': 'array', 'items': obj({'account_id': T('uuid'),
+    'job_id': NUL(T('uuid')), 'job': E('queued', 'existing', 'refused', 'not_created'), 'error': T('text'), 'takedowns': {'type': 'array', 'items': T('json')}})}},
+    ['correction_id', 'version_id', 'results'])
+TKINDS = ('template', 'message_block', 'holding_statement')
+S['ContentTemplate'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'kind': E(*TKINDS), 'name': T('text'), 'scenario': NUL(T('text')), 'content_type': NUL(T('text')),
+    'language': T('lang'), 'title': NUL(T('text')), 'document': ref('ContentDocument'), 'body': T('text'), 'status': E('draft', 'approved', 'retired'),
+    'supersedes_id': NUL(T('uuid')), 'created_by': NUL(T('uuid')), 'approved_by': NUL(T('uuid')), 'approved_at': NUL(T('ts')), 'retired_by': NUL(T('uuid')),
+    'retired_at': NUL(T('ts')), 'retired_reason': NUL(T('text')), 'content_sha256': T('sha'), 'created_at': T('ts')}, ['id', 'workspace_id', 'kind', 'name', 'language', 'status'])
+S['ContentTemplateCreate'] = obj({'workspace_id': T('uuid'), 'kind': E(*TKINDS), 'name': T('text', maxLength=200), 'scenario': T('text', description='Required for a holding statement'),
+    'content_type': E(*CTYPES), 'language': T('lang'), 'title': T('text', maxLength=500), 'document': ref('ContentDocument'), 'supersedes_id': T('uuid')},
+    ['workspace_id', 'kind', 'name', 'language', 'document'])
+S['ContentTemplateRetire'] = obj({'reason': T('text', minLength=5, maxLength=500)}, ['reason'])
+S['StyleGuide'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'revision': T('int'), 'name': T('text'), 'rules': T('json'), 'created_by': NUL(T('uuid')), 'created_at': T('ts')},
+    ['id', 'workspace_id', 'revision', 'name', 'rules'])
+S['StyleGuideCreate'] = obj({'workspace_id': T('uuid'), 'name': T('text', maxLength=200), 'rules': T('json', description='max_sentence_words, max_paragraph_words, '
+    'max_heading_chars, max_lix (per language tag), avoid ([{term, instead, reason, severity}]), require (per language tag)')}, ['workspace_id', 'name', 'rules'])
+S['VariantGroupSummary'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'name': T('text'), 'variants': T('int'), 'created_by': NUL(T('uuid')), 'created_at': T('ts')}, ['id', 'name'])
+S['VariantGroup'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'name': T('text'), 'created_by': NUL(T('uuid')), 'created_at': T('ts'),
+    'variants': {'type': 'array', 'items': T('json')}, 'missing_languages': T('texts')}, ['id', 'name', 'variants'])
+S['VariantGroupCreate'] = obj({'workspace_id': T('uuid'), 'name': T('text', maxLength=200)}, ['workspace_id', 'name'])
+S['VariantAdd'] = obj({'asset_id': T('uuid'), 'language': T('lang', description='One of the tenant\'s configured languages')}, ['asset_id', 'language'])
+S['VariantReview'] = obj({'group_id': T('uuid'), 'review_requests': {'type': 'array', 'items': obj({'asset_id': T('uuid'), 'language': T('lang'), 'version_id': T('uuid'),
+    'review_request_id': T('uuid')})}}, ['group_id', 'review_requests'])
+S['TenantLanguages'] = obj({'languages': T('texts', description='The national environment\'s default and additional languages; nothing is assumed')}, ['languages'])
+S['MediaAsset'] = obj({'id': RO(T('uuid')), 'workspace_id': T('uuid'), 'media_type': E('image', 'video', 'document'), 'mime_type': T('text'), 'title': T('text'),
+    'alt_text': NUL(T('text')), 'tags': T('texts'), 'rights_holder': T('text'), 'licence': T('text'), 'rights_expires_at': NUL(T('ts')), 'rights_expired': T('bool'),
+    'size_bytes': T('int'), 'width': NUL(T('int')), 'height': NUL(T('int')), 'duration_ms': NUL(T('int')), 'status': E('processing', 'ready', 'rejected', 'retired'),
+    'rejection_reason': NUL(T('text')), 'retired_reason': NUL(T('text')), 'content_sha256': T('sha'), 'contains_personal_data': T('bool'), 'ai_generated': T('bool'),
+    'disclosure_label': NUL(T('text')), 'uploaded_by': NUL(T('uuid')), 'created_at': T('ts'), 'updated_at': T('ts'), 'storage_key': T('text'),
+    'renditions': {'type': 'array', 'items': T('json')}, 'captions': {'type': 'array', 'items': T('json')}}, ['id', 'workspace_id', 'media_type', 'title', 'status'])
+S['MediaUpdate'] = obj({'title': T('text', maxLength=300), 'alt_text': T('text', maxLength=1000), 'tags': T('texts'), 'rights_holder': T('text'), 'licence': T('text'),
+    'rights_expires_at': NUL(T('ts')), 'contains_personal_data': T('bool')})
+S['MediaRetire'] = obj({'reason': T('text', minLength=5, maxLength=500)}, ['reason'])
+S['MediaCaption'] = obj({'id': T('uuid'), 'media_id': T('uuid'), 'language': T('lang'), 'kind': E('captions', 'subtitles'), 'format': E('vtt'), 'cue_count': T('int'),
+    'size_bytes': T('int'), 'content_sha256': T('sha'), 'created_by': NUL(T('uuid')), 'created_at': T('ts')}, ['id', 'media_id', 'language', 'kind'])
+S['CampaignDetail'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'name': T('text'), 'objective': NUL(T('text')), 'attribution_statement': T('text'),
+    'paid_advertising': T('bool'), 'sponsor_disclosure': NUL(T('text')), 'created_by': NUL(T('uuid')), 'created_at': T('ts'), 'plan': NUL(T('json')),
+    'content': {'type': 'array', 'items': T('json')}}, ['id', 'workspace_id', 'name'])
+S['CampaignPlanSet'] = obj({'objectives': {'type': 'array', 'maxItems': 20, 'items': obj({'text': T('text'), 'metric': E('impressions', 'engagements', 'reach', 'followers'),
+    'target': T('num')}, ['text', 'metric'])}, 'audiences': {'type': 'array', 'maxItems': 20, 'items': obj({'name': T('text'), 'description': T('text')}, ['name'],
+    'A group described in words: never a person or a list of people')}, 'starts_on': T('date'), 'ends_on': T('date'),
+    'status': E('planned', 'active', 'completed', 'cancelled')}, ['objectives', 'audiences'])
+S['CampaignContentLink'] = obj({'asset_id': T('uuid')}, ['asset_id'])
+S['CampaignReport'] = obj({'campaign_id': T('uuid'), 'time_zone': T('text'), 'period': T('json'), 'totals': T('json', description='Per metric; null where no platform reported it'),
+    'series': {'type': 'array', 'items': T('json')}, 'posts_by_platform': {'type': 'array', 'items': T('json')}, 'objectives': {'type': 'array', 'items': T('json')}},
+    ['campaign_id', 'time_zone', 'totals', 'series', 'objectives'])
+S['BestTimes'] = obj({'account_id': T('uuid'), 'time_zone': T('text'), 'days': T('int'), 'posts': T('int'), 'measured_posts': T('int'),
+    'overall_median_engagements': NUL(T('num')), 'enough_data': T('bool'), 'min_posts_per_slot': T('int'), 'best': {'type': 'array', 'items': T('json')},
+    'slots': {'type': 'array', 'items': T('json')}, 'explanation': T('json')}, ['account_id', 'time_zone', 'enough_data', 'best', 'slots', 'explanation'])
+S['InboxItem'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'account_id': T('uuid'), 'platform_code': T('text'), 'account_name': NUL(T('text')),
+    'platform_item_id': T('text'), 'kind': E('reply', 'mention', 'comment'), 'text': NUL(T('text')), 'author_handle': NUL(T('text', description='Personal data: removed at the end of retention')),
+    'contains_personal_data': T('bool'), 'in_reply_to_post_id': NUL(T('text')), 'receipt_id': NUL(T('uuid')), 'received_at': T('ts'),
+    'status': E('new', 'assigned', 'in_progress', 'answered', 'closed', 'dismissed'), 'assigned_to': NUL(T('uuid')), 'assignee_name': NUL(T('text')),
+    'status_note': NUL(T('text')), 'reply_asset_id': NUL(T('uuid')), 'retention_until': T('ts'), 'anonymised_at': NUL(T('ts')), 'changed_by': NUL(T('uuid')),
+    'updated_at': T('ts')}, ['id', 'account_id', 'kind', 'status'])
+S['InboxSummary'] = obj({'by_status': T('json'), 'assigned_to_me': T('int')}, ['by_status', 'assigned_to_me'])
+S['InboxItemUpdate'] = obj({'status': E('new', 'assigned', 'in_progress', 'answered', 'closed', 'dismissed'), 'assigned_to': NUL(T('uuid')),
+    'status_note': T('text', description='Required to dismiss'), 'reply_asset_id': NUL(T('uuid'))})
+S['InboxItemHandled'] = obj({'id': T('uuid'), 'workspace_id': T('uuid'), 'status': T('text'), 'assigned_to': NUL(T('uuid')), 'status_note': NUL(T('text')),
+    'reply_asset_id': NUL(T('uuid')), 'changed_by': NUL(T('uuid')), 'updated_at': T('ts')}, ['id', 'status'])
+S['PendingApproval'] = obj({'review_request_id': T('uuid'), 'asset_id': T('uuid'), 'version_id': T('uuid'), 'requested_by': NUL(T('uuid')), 'requested_by_name': NUL(T('text')),
+    'note': NUL(T('text')), 'created_at': T('ts'), 'content_type': T('text'), 'workspace_id': T('uuid'), 'version_number': T('int'), 'title': NUL(T('text')),
+    'excerpt': NUL(T('text')), 'language': T('lang'), 'content_sha256': T('sha', description='What the decision binds to'), 'ai_generated': T('bool'), 'media': T('int'),
+    'unverified_sources': T('int')}, ['review_request_id', 'asset_id', 'version_id', 'content_sha256'])
+
+def req_q(name, schema, desc):
+    d = q(name, schema, desc); d['required'] = True; return d
+def text_param(path, method, name, pattern):
+    for prm in paths[path][method]['parameters']:
+        if prm.get('name') == name: prm['schema'] = {'type': 'string', 'pattern': pattern}
+def binary_body(path, method='post'):
+    paths[path][method]['requestBody'] = {'required': True, 'content': {'application/octet-stream': {'schema': {'type': 'string', 'format': 'binary'}}}}
+def binary_response(path, method='get'):
+    paths[path][method]['responses']['200'] = {'description': 'The file, with its sniffed type, nosniff and a sandboxing content security policy',
+        'content': {'*/*': {'schema': {'type': 'string', 'format': 'binary'}}}}
+
+op('get', '/content/{contentId}/draft', 'getContentDraft', 'The working draft (co-editing)', 'Content', SCR, module='comms_ops', resp='DraftState', source=C21,
+   query=[q('after', T('int', minimum=0), 'Only the updates after this sequence number (polling)')],
+   desc='The draft is a Yjs document shared by every editor: updates are appended in the database, so every API replica serves the same draft through any '
+        'proxy. The first editor to open it seeds it from the latest version. Saving it writes an immutable version; approvals bind to versions, never to the draft.')
+op('post', '/content/{contentId}/draft/updates', 'appendContentDraftUpdate', 'Send a change to the draft', 'Content', SCW, module='comms_ops', body='DraftUpdate',
+   resp='DraftUpdated', status='201', source=C21, desc='Refused (422) when the update is not a valid change of the draft or makes it too long.')
+op('put', '/content/{contentId}/draft/presence', 'heartbeatContentDraft', 'Who else is editing', 'Content', SCW, module='comms_ops', body='DraftPresenceIn',
+   resp='DraftPresence', arr=True, source=C21, desc='A heartbeat with the caller\'s position (a block and an offset, never text); returns who was seen in the last minute.')
+op('post', '/content/{contentId}/draft/versions', 'saveContentDraft', 'Save the draft as a new version', 'Content', SCW, module='comms_ops', body='DraftSave',
+   resp='ContentVersion', status='201', source=C21, desc='Validates and sanitises the draft\'s document; refused with 409 `content.media_not_ready`, `media.rights_expired` '
+        'or `content.alt_text_required` for media that cannot be published. Emits `content.version.created`.')
+op('get', '/content/{contentId}/comments', 'listContentComments', 'Comments and suggestions', 'Content', SCR, module='comms_ops', resp='ContentComment', arr=True,
+   source=C21, query=[q('status', E('open', 'resolved', 'accepted', 'rejected'), 'Filter')])
+op('post', '/content/{contentId}/comments', 'addContentComment', 'Comment on or suggest a change to text', 'Content', SCW, module='comms_ops', body='ContentCommentCreate',
+   resp='ContentComment', status='201', source=C21, desc='Anchored to a span of a block. Open comments and suggestions block a review request (409 `editorial.comments_open`).')
+op('patch', '/content/{contentId}/comments/{commentId}', 'decideContentComment', 'Resolve a comment, accept or reject a suggestion', 'Content', SCW, module='comms_ops',
+   body='ContentCommentDecision', resp='ContentComment', source=C21, desc='Final: a decision never changes. Accepting records the decision; the editor applies the text in the draft.')
+op('get', '/content/{contentId}/claims', 'listContentClaims', 'Claims and their sources', 'Content', SCR, module='comms_ops', resp='ContentClaims', source=C21,
+   query=[q('version_id', T('uuid'), 'Default: the latest version')], desc='Every marked claim must be linked to a source before review and approval (`editorial.claims_unsourced`).')
+op('post', '/content/{contentId}/claims/{claimId}/sources', 'linkClaimSource', 'Link a claim to a source', 'Content', SCW, module='comms_ops', body='ClaimSourceLink',
+   resp='ClaimSource', status='201', source=C21, desc='A source of the same version; only while the item is a draft.')
+text_param('/content/{contentId}/claims/{claimId}/sources', 'post', 'claimId', '^[A-Za-z0-9_-]{4,64}$')
+op('delete', '/content/{contentId}/claims/{claimId}/sources/{sourceId}', 'unlinkClaimSource', 'Remove a claim\'s source', 'Content', SCW, module='comms_ops', status='204',
+   source=C21, query=[req_q('version_id', T('uuid'), 'The version')])
+text_param('/content/{contentId}/claims/{claimId}/sources/{sourceId}', 'delete', 'claimId', '^[A-Za-z0-9_-]{4,64}$')
+op('get', '/content/{contentId}/previews', 'getPlatformPreviews', 'Previews per connected account, phone and desktop', 'Content', SCR, module='comms_ops',
+   resp='PlatformPreviews', source=C21, query=[q('version_id', T('uuid'), 'Default: the latest version'), q('campaign_id', T('uuid'), 'Include the campaign\'s attribution')],
+   desc='From the platform profiles\' limits and the configured connectors: the text as published, where it folds, how links appear, which media are published, '
+        'and what would stop publication. Nothing is sent to a platform.')
+op('post', '/content/{contentId}/style-checks', 'runStyleCheck', 'Check a version against the style guide', 'Content', SCW, module='comms_ops', body='StyleCheckRequest',
+   resp='StyleCheck', status='201', source=C21, desc='Deterministic (no AI). AI suggestions are a separate AI task (`editorial_check`) where AI is configured.')
+op('get', '/content/{contentId}/style-checks', 'listStyleChecks', 'Style checks of an item', 'Content', SCR, module='comms_ops', resp='StyleCheck', arr=True, source=C21)
+op('get', '/content/{contentId}/platform-results', 'listPlatformResults', 'Results at each platform', 'Content', SCR, module='comms_ops', resp='PlatformResult', arr=True,
+   source=C21, desc='Every publishing job of the item with its post and takedown status: the per-platform result of a withdrawal or a correction.')
+op('post', '/content/{contentId}/corrections/{correctionId}/republish', 'republishCorrection', 'Publish a correction everywhere in one action', 'Content',
+   ['publishing_operator'], module='comms_ops', body='CorrectionRepublish', resp='CorrectionRepublished', status='202', idem=True, source=C21,
+   desc='For an approved correction: queues the corrected version, with the correction\'s public notice, to every account an earlier version was published to, and marks '
+        'the earlier posts for takedown where the platform allows it. Returns a result per account.')
+op('get', '/content-templates', 'listContentTemplates', 'Templates, message blocks and holding statements', 'Content', SCR, module='comms_ops', lst=True,
+   resp='ContentTemplate', source=C21, query=[q('kind', E(*TKINDS), 'Filter'), q('status', E('draft', 'approved', 'retired'), 'Filter'), q('scenario', T('text'), 'Search the scenario')])
+op('get', '/content-templates/{templateId}', 'getContentTemplate', 'Read a template', 'Content', SCR, module='comms_ops', resp='ContentTemplate', source=C21)
+op('post', '/content-templates', 'createContentTemplate', 'Write a template', 'Content', SCW, module='comms_ops', body='ContentTemplateCreate', resp='ContentTemplate',
+   status='201', source=C21, desc='A holding statement names its crisis scenario. Content made from an approved template still goes through review and approval.')
+op('post', '/content-templates/{templateId}/approve', 'approveContentTemplate', 'Approve a template', 'Content', SDEC, module='comms_ops', resp='ContentTemplate', source=C21,
+   desc='By a person holding approval.decide who did not write it; retires the template it supersedes.')
+op('post', '/content-templates/{templateId}/retire', 'retireContentTemplate', 'Retire a template', 'Content', SDEC + ['client_admin', 'tenant_owner'], module='comms_ops',
+   body='ContentTemplateRetire', resp='ContentTemplate', source=C21)
+op('get', '/style-guides', 'listStyleGuides', 'The current style guide of each workspace', 'Content', SCR, module='comms_ops', resp='StyleGuide', arr=True, source=C21,
+   query=[q('workspace_id', T('uuid'), 'One workspace')])
+op('post', '/style-guides', 'reviseStyleGuide', 'Write a new revision of the style guide', 'Content', ['editorial_manager', 'client_admin', 'tenant_owner'], module='comms_ops',
+   body='StyleGuideCreate', resp='StyleGuide', status='201', source=C21)
+op('get', '/content-variants', 'listVariantGroups', 'Language variant groups', 'Content', SCR, module='comms_ops', lst=True, resp='VariantGroupSummary', source=C21)
+op('get', '/content-variants/languages', 'listTenantLanguages', 'The tenant\'s configured languages', 'Content', SCR, module='comms_ops', resp='TenantLanguages', source=C21)
+op('get', '/content-variants/{groupId}', 'getVariantGroup', 'A group of language variants', 'Content', SCR, module='comms_ops', resp='VariantGroup', source=C21)
+op('post', '/content-variants', 'createVariantGroup', 'Link items as language variants', 'Content', SCW, module='comms_ops', body='VariantGroupCreate', resp='VariantGroup',
+   status='201', source=C21)
+op('post', '/content-variants/{groupId}/variants', 'addVariant', 'Add a language variant', 'Content', SCW, module='comms_ops', body='VariantAdd', resp='VariantGroup',
+   status='201', source=C21, desc='One item per configured language; only drafts join. Nothing is translated automatically (the translation provider is an open owner decision).')
+op('post', '/content-variants/{groupId}/review-requests', 'requestVariantsReview', 'Ask for review of every variant together', 'Content', SCW, module='comms_ops',
+   resp='VariantReview', status='201', source=C21, desc='One transaction: a variant is never reviewed alone (409 `editorial.variants_not_together`).')
+op('get', '/media', 'listMedia', 'The media library', 'Content', SCR, module='comms_ops', lst=True, resp='MediaAsset', source=C21,
+   query=[q('tag', T('text'), 'Filter'), q('media_type', E('image', 'video', 'document'), 'Filter'), q('status', E('processing', 'ready', 'rejected', 'retired'), 'Filter'),
+          q('q', T('text'), 'Search title and alternative text')])
+op('get', '/media/{mediaId}', 'getMedia', 'Read a media file\'s record', 'Content', SCR, module='comms_ops', resp='MediaAsset', source=C21)
+op('post', '/media', 'uploadMedia', 'Upload a media file', 'Content', SCW, module='comms_ops', resp='MediaAsset', status='201', source=C21,
+   errors=('400', '401', '403', '404', '413', '415', '422', '429'),
+   query=[req_q('workspace_id', T('uuid'), 'The workspace'), req_q('title', T('text'), 'Title'), q('alt_text', T('text'), 'Required for images and videos'),
+          req_q('rights_holder', T('text'), 'Who holds the rights'), req_q('licence', T('text'), 'Under which licence'), q('rights_expires_at', T('ts'), 'When the rights end'),
+          q('tags', T('text'), 'Comma-separated'), q('contains_personal_data', E('true', 'false'), 'Flag personal data (people shown or named)'),
+          q('ai_generated', E('true', 'false'), 'Made with AI'), q('disclosure_label', T('text'), 'Required for AI-generated media')],
+   desc='The body is the file (`application/octet-stream`, at most MEDIA_MAX_BYTES). The type is read from the bytes: JPEG, PNG, WebP, MP4, WebM or PDF only (415 '
+        '`media.type_not_accepted`); a PDF with active content is refused (422 `media.active_content`). Stored in the tenant\'s object store; the media worker then '
+        'measures it, removes its metadata and makes the renditions.')
+binary_body('/media')
+op('patch', '/media/{mediaId}', 'describeMedia', 'Change a media file\'s description, tags or rights', 'Content', SCW, module='comms_ops', body='MediaUpdate', resp='MediaAsset', source=C21)
+op('post', '/media/{mediaId}/retire', 'retireMedia', 'Retire a media file', 'Content', SCW, module='comms_ops', body='MediaRetire', resp='MediaAsset', source=C21,
+   desc='A retired file can no longer be placed, and an item using it cannot be submitted or approved.')
+op('get', '/media/{mediaId}/file', 'getMediaFile', 'The file or one of its renditions', 'Content', SCR, module='comms_ops', source=C21,
+   query=[q('rendition', T('text', pattern='^[a-z][a-z0-9_]{1,40}$'), 'web, or a platform code')])
+binary_response('/media/{mediaId}/file')
+op('post', '/media/{mediaId}/captions', 'addMediaCaptions', 'Add captions or subtitles to a video', 'Content', SCW, module='comms_ops', resp='MediaCaption', status='201',
+   source=C21, errors=('400', '401', '403', '404', '413', '415', '422', '429'),
+   query=[req_q('language', T('lang'), 'One of the tenant\'s configured languages'), q('kind', E('captions', 'subtitles'), 'Default captions')],
+   desc='WebVTT or SubRip (`application/octet-stream`, at most 2 MiB), stored as clean WebVTT: timings checked, markup removed.')
+binary_body('/media/{mediaId}/captions')
+op('get', '/media/{mediaId}/captions/{captionId}/file', 'getMediaCaptionFile', 'A captions file (WebVTT)', 'Content', SCR, module='comms_ops', source=C21)
+binary_response('/media/{mediaId}/captions/{captionId}/file')
+PLAN = ['publishing_operator', 'editorial_manager', 'client_admin', 'tenant_owner']
+op('get', '/publishing/campaigns/{campaignId}', 'getCampaign', 'A campaign with its plan and content', 'Publishing', PLAN + ['analyst', 'auditor'], module='comms_ops',
+   resp='CampaignDetail', source=C21)
+op('put', '/publishing/campaigns/{campaignId}/plan', 'planCampaign', 'Set the campaign\'s objectives, audiences and dates', 'Publishing', PLAN, module='comms_ops',
+   body='CampaignPlanSet', resp='CampaignDetail', source=C21, desc='Audiences are groups described in words; nothing identifying a person is accepted (spec 09).')
+op('post', '/publishing/campaigns/{campaignId}/content', 'linkCampaignContent', 'Link content to the campaign', 'Publishing', PLAN, module='comms_ops',
+   body='CampaignContentLink', resp='CampaignDetail', status='201', source=C21)
+op('get', '/publishing/campaigns/{campaignId}/report', 'getCampaignReport', 'Measured results of the campaign', 'Publishing', PLAN + ['analyst', 'auditor'], module='analytics',
+   resp='CampaignReport', source=C21, query=[req_q('time_zone', T('text'), 'IANA time zone the days are counted in (no default)')],
+   desc='From the metrics the platforms reported for the workspace\'s own accounts and the campaign\'s posts; a metric no platform reported is null.')
+op('get', '/analytics/best-times', 'getBestTimes', 'When posts on an account did best', 'Analytics', ['analyst', 'editorial_manager', 'publishing_operator'], module='analytics',
+   resp='BestTimes', source=C21, query=[req_q('account_id', T('uuid'), 'The official account'), req_q('time_zone', T('text'), 'IANA time zone (no default)'),
+   q('days', T('int', minimum=14, maximum=730), 'How far back (default 180)')],
+   desc='Median engagements in the week after publication of the account\'s own posts, by weekday and hour; a slot is suggested only with at least three posts. '
+        'Where the data is too thin the answer says so.')
+INB = ['publishing_operator', 'editorial_manager', 'content_creator', 'client_admin', 'tenant_owner']
+op('get', '/inbox', 'listInbox', 'Replies and mentions of the official accounts', 'Accounts', INB + ['auditor'], module='comms_ops', lst=True, resp='InboxItem', source=C21,
+   query=[q('status', E('new', 'assigned', 'in_progress', 'answered', 'closed', 'dismissed'), 'Filter'), q('account_id', T('uuid'), 'Filter'),
+          q('assigned', E('me'), 'Only items assigned to the caller')],
+   desc='Only what the platforms\' official APIs report for the institution\'s own accounts; the author is the public handle, removed at the end of retention.')
+op('get', '/inbox/summary', 'getInboxSummary', 'Inbox counts', 'Accounts', INB + ['auditor'], module='comms_ops', resp='InboxSummary', source=C21)
+op('patch', '/inbox/{itemId}', 'handleInboxItem', 'Assign or move an inbox item', 'Accounts', INB, module='comms_ops', body='InboxItemUpdate', resp='InboxItemHandled',
+   source=C21, desc='Assignees are members of the workspace; dismissing says why; what the platform reported never changes.')
+op('get', '/approvals/pending', 'listPendingApprovals', 'Decisions waiting for the caller', 'Content', SDEC, module='comms_ops', lst=True, resp='PendingApproval', source=C21,
+   desc='Open review requests the caller may decide (not their own), with the exact version and hash. The decision is POST /content/{contentId}/approvals, '
+        'which asks for a recent sign-in (step-up, `401 auth.mfa_required` with max_age).')
+
 doc = OrderedDict()
 doc['openapi'] = '3.1.0'
 doc['info'] = {

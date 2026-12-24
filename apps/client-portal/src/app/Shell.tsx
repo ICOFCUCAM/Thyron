@@ -16,8 +16,12 @@ interface Section { href: string; key: string; op: OperationId | readonly Operat
 export const SECTIONS: readonly Section[] = [
   { href: '/', key: 'app.nav.dashboard', op: 'getMe', match: (p) => p === '/', icon: 'dashboard', shortcut: 'd', group: 'home' },
   { href: '/content', key: 'app.nav.editorial', op: 'listContent', match: (p) => p.startsWith('/content'), icon: 'content', shortcut: 'e', group: 'communications' },
+  { href: '/approvals', key: 'app.nav.approvals', op: 'listPendingApprovals', match: (p) => p.startsWith('/approvals'), icon: 'approvals', shortcut: 'v', group: 'communications' },
+  { href: '/templates', key: 'app.nav.templates', op: 'listContentTemplates', match: (p) => p.startsWith('/templates'), icon: 'templates', shortcut: 'l', group: 'communications' },
+  { href: '/media', key: 'app.nav.media', op: 'listMedia', match: (p) => p.startsWith('/media'), icon: 'media', shortcut: 'm', group: 'communications' },
   { href: '/publishing', key: 'app.nav.publishing', op: 'listPublishingJobs', match: (p) => p.startsWith('/publishing'), icon: 'publishing', shortcut: 'p', group: 'communications' },
   { href: '/accounts', key: 'app.nav.accounts', op: 'listAccounts', match: (p) => p.startsWith('/accounts'), icon: 'accounts', shortcut: 'a', group: 'communications' },
+  { href: '/inbox', key: 'app.nav.inbox', op: 'listInbox', match: (p) => p.startsWith('/inbox'), icon: 'inbox', shortcut: 'x', group: 'communications' },
   { href: '/analytics', key: 'app.nav.analytics', op: 'getAnalyticsOverview', match: (p) => p.startsWith('/analytics'), icon: 'analytics', shortcut: 'n', group: 'communications' },
   { href: '/incidents', key: 'app.nav.incidents', op: 'listIncidents', match: (p) => p.startsWith('/incidents'), icon: 'incidents', shortcut: 'i', group: 'protection' },
   { href: '/intelligence', key: 'app.nav.intelligence', op: INTEL_OPS, match: (p) => p.startsWith('/intelligence'), icon: 'intelligence', shortcut: 't', group: 'protection' },
@@ -128,6 +132,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const commands: PaletteCommand[] = [
     ...INTEL_PARTS.filter((p) => can(p.op) && (p.href !== '/intelligence/oversight' || oversightRole(me.roles)))
       .map((p): PaletteCommand => ({ id: p.href, group: 'page', label: t(p.key), href: p.href, hint: intelligence, icon: 'intelligence' })),
+    ...(can('listCampaigns') ? [{ id: 'campaigns', group: 'page' as const, label: t('app.campaigns.title'), href: '/publishing/campaigns', hint: t('app.nav.publishing'), icon: 'publishing' as const }] : []),
     ...(can('createContent') ? [{ id: 'new-draft', group: 'action' as const, label: t('app.editorial.createDraft'), href: '/content/new', icon: 'content' as const }] : []),
   ];
   const role = me.roles.map((r) => (translator.has(`app.role.${r}`) ? t(`app.role.${r}`) : r))[0];

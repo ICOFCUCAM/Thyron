@@ -65,6 +65,11 @@ import { EMAIL_ADAPTER, NotificationsSubscriber, type EmailAdapter } from './not
 import { NotificationsController, StaffNotificationsController } from './notifications/notifications.controller';
 import { EmailEventsController } from './notifications/email-events.controller';
 import { flyttmailFromConfig } from './notifications/flyttmail';
+import { CommentsController, DraftController, StudioController } from './studio/studio.controller';
+import { StyleGuidesController, TemplatesController, VariantsController } from './studio/library.controller';
+import { MediaController, MediaDeliveryController } from './studio/media.controller';
+import { BestTimesController, CampaignPlannerController, InboxController, PendingApprovalsController } from './studio/planner.controller';
+import { STUDIO_SETTINGS, StudioRunner } from './studio/studio.runner';
 
 export interface AppDeps {
   config: AppConfig;
@@ -114,7 +119,9 @@ export class AppModule {
         AnalyticsController, IntelligenceController, CasesController, IncidentsController, ComplianceController, DeploymentRegistrationsController, PortabilityController,
         TenantDeletionsController, PartnersController, PublicSourcesController, CollectionController, ThreatController, FinanceController, CapacityController,
         ContractLifecycleController, CommercialLifecycleController, OwnMentionController, NotificationsController, StaffNotificationsController,
-        PlatformOperationsController, ComplianceOperationsController, EmailEventsController],
+        PlatformOperationsController, ComplianceOperationsController, EmailEventsController,
+        DraftController, CommentsController, StudioController, TemplatesController, StyleGuidesController, VariantsController, MediaController,
+        MediaDeliveryController, CampaignPlannerController, BestTimesController, InboxController, PendingApprovalsController],
       providers: [
         { provide: APP_CONFIG, useValue: deps.config },
         { provide: LOGGER, useValue: deps.logger },
@@ -134,7 +141,15 @@ export class AppModule {
         DbService,
         StaffDbService,
         AiRunner,
-        { provide: PUBLISHING_SETTINGS, useValue: { runOnRequest: deps.config.PUBLISHING_RUN_ON_REQUEST } },
+        { provide: PUBLISHING_SETTINGS, useValue: { runOnRequest: deps.config.PUBLISHING_RUN_ON_REQUEST,
+          mediaDelivery: deps.config.MEDIA_DELIVERY_BASE_URL && deps.config.MEDIA_DELIVERY_SIGNING_KEY
+            ? { baseUrl: deps.config.MEDIA_DELIVERY_BASE_URL, key: deps.config.MEDIA_DELIVERY_SIGNING_KEY, ttlSeconds: deps.config.MEDIA_DELIVERY_TTL_SECONDS } : null } },
+        { provide: STUDIO_SETTINGS, useValue: {
+          tools: deps.config.MEDIA_FFMPEG_PATH && deps.config.MEDIA_FFPROBE_PATH
+            ? { ffmpeg: deps.config.MEDIA_FFMPEG_PATH, ffprobe: deps.config.MEDIA_FFPROBE_PATH, timeoutMs: deps.config.MEDIA_PROCESS_TIMEOUT_MS } : null,
+          refreshWindowSeconds: deps.config.TOKEN_REFRESH_WINDOW_SECONDS, inboxRetentionDays: deps.config.INBOX_RETENTION_DAYS ?? null,
+          inboxIntervalSeconds: deps.config.INBOX_SYNC_INTERVAL_SECONDS } },
+        StudioRunner,
         PublishingRunner,
         { provide: MONITORING_SETTINGS, useValue: { runOnRequest: deps.config.MONITORING_RUN_ON_REQUEST, maintenanceIntervalMs: deps.config.MONITORING_MAINTENANCE_INTERVAL_MS } },
         MonitoringRunner,

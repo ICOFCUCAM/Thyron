@@ -56,3 +56,10 @@ export type AuditEvent = S['AuditEvent'];
 export type SubjectLocation = S['SubjectLocation'];
 export type DsrAction = S['DsrAction'];
 export type TenantStaffAccessGrant = S['TenantStaffAccessGrant'];
+// M21: content studio and media.
+export type MediaAsset = S['MediaAsset'];
+export type ContentTemplate = S['ContentTemplate'];
+export type ContentComment = S['ContentComment'];
+export type InboxItem = S['InboxItem'];
+export type PendingApproval = S['PendingApproval'];
+export type PlatformResult = S['PlatformResult'];

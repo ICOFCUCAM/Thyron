@@ -79,3 +79,5 @@ region or time zone. The alert's labels (`deployment_id`, `region`,
 | [Dead letters left unresolved for a day](dead-letters-unresolved.md) | `ThyronDeadLettersUnresolved` | THY-MON-47 | SEV3 | platform-on-call |
 | [AI provider failing, tasks moving to a fallback](ai-provider-failing.md) | `ThyronAiProviderFailing` | THY-MON-48 | Notice | platform-on-call |
 | [AI tasks failing: no permitted provider could serve them](ai-providers-unavailable.md) | `ThyronAiProvidersUnavailable` | THY-MON-49 | SEV3 | platform-on-call |
+| [Media processing stuck](media-processing-stuck.md) | `ThyronMediaProcessingStuck` | THY-MON-54 | SEV3 | platform-on-call |
+| [Platform token refresh failing](token-refresh-failing.md) | `ThyronTokenRefreshFailing` | THY-MON-55 | SEV3 | platform-on-call |

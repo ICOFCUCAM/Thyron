@@ -352,5 +352,9 @@
   "ui.chart.calendar.next": "Next month",
   "ui.chart.calendar.more": "{count} more",
   "ui.chart.calendar.none": "Nothing scheduled this month.",
-  "ui.chart.calendar.tableCaption": "Scheduled in {month}"
+  "ui.chart.calendar.tableCaption": "Scheduled in {month}",
+  "ui.status.answered": "Answered",
+  "ui.status.assigned": "Assigned",
+  "ui.status.new": "New",
+  "ui.status.processing": "Processing"
 }

@@ -23,6 +23,12 @@ const SCREENS: [path: string, heading: RegExp | string][] = [
   ['/incidents', 'Incidents'],
   ['/compliance', 'Compliance'],
   ['/settings', 'Settings'],
+  // M21 workstream C.
+  ['/approvals', 'Approvals'],
+  ['/templates', 'Templates and crisis kit'],
+  ['/media', 'Media library'],
+  ['/inbox', 'Social inbox'],
+  ['/publishing/campaigns', 'Campaigns'],
   ['/no/such/page', 'Page not found'],
 ];
 
@@ -48,9 +54,9 @@ test('every screen has a heading, a page title and no serious accessibility viol
   // The seeded item, each of its sections.
   await go(page, SEEDED_ITEM);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  for (const tab of ['Text', 'Versions', 'Review', 'AI assistance', 'Publishing', 'Corrections', 'Sources', 'History']) {
-    await page.getByRole('tab', { name: tab }).click();
-    await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+  for (const tab of ['Text', 'Versions', 'Review', 'Quality', 'Appearance', 'Languages', 'AI assistance', 'Publishing', 'Corrections', 'Sources', 'History']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click();
+    await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
     await page.waitForLoadState('networkidle');
     await expectAccessible(page);
   }

@@ -30,3 +30,25 @@ export function diffLines(before: string, after: string, maxCells = 4_000_000): 
   while (j < m) out.push({ kind: 'added', text: b[j++]! });
   return out;
 }
+
+/** One row of a side-by-side comparison: the earlier line, the later line, or both when unchanged. */
+export interface SideRow { kind: 'same' | 'changed' | 'removed' | 'added'; left: string | null; right: string | null }
+
+/**
+ * The comparison as two columns (M21): unchanged lines side by side; a run
+ * of removed lines next to the run of added lines that replaced it.
+ */
+export function sideBySide(lines: readonly DiffLine[]): SideRow[] {
+  const out: SideRow[] = [];
+  for (let i = 0; i < lines.length;) {
+    if (lines[i]!.kind === 'same') { out.push({ kind: 'same', left: lines[i]!.text, right: lines[i]!.text }); i++; continue; }
+    const removed: string[] = [], added: string[] = [];
+    while (i < lines.length && lines[i]!.kind === 'removed') removed.push(lines[i++]!.text);
+    while (i < lines.length && lines[i]!.kind === 'added') added.push(lines[i++]!.text);
+    for (let k = 0; k < Math.max(removed.length, added.length); k++) {
+      const left = removed[k] ?? null, right = added[k] ?? null;
+      out.push({ kind: left !== null && right !== null ? 'changed' : left !== null ? 'removed' : 'added', left, right });
+    }
+  }
+  return out;
+}

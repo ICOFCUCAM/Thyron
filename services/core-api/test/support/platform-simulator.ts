@@ -50,6 +50,8 @@ export interface Simulator {
   requests: { method: string; path: string }[];
   /** Media files the simulator serves (THYRON's media store stand-in), by name. */
   mediaUrl(name: string): string;
+  /** Someone mentions the X account (simulated; no real person). */
+  mention(text: string, authorId?: string): string;
   close(): Promise<void>;
 }
 
@@ -70,6 +72,8 @@ export async function startSimulator(opts: SimOptions = {}): Promise<Simulator> 
   const accounts: Record<SimPlatform, string> = { facebook: '100200300400', instagram: '17841400000000001', x: '1500000000000000001',
     linkedin: 'urn:li:organization:5550001', youtube: 'UCsimTHYRONtestChannel01', tiktok: `open-${rnd()}` };
   const person = 'person-1';
+  /** Mentions of the X account by other users (the social inbox, M21), added with mention(). */
+  const mentions: { id: string; text: string; author_id: string; created_at: string }[] = [];
   const codes = new Map<string, Code>();
   const tokens = new Map<string, Token>();
   const refresh = new Map<string, { family: Family; subject: string; scopes: string[] }>();
@@ -272,6 +276,11 @@ export async function startSimulator(opts: SimOptions = {}): Promise<Simulator> 
     const tok = bearer(req, 'x');
     if (!tok) return send(401, { title: 'Unauthorized', status: 401 });
     if (u.pathname === '/2/users/me') return send(200, { data: { id: accounts.x, name: 'Ministry (test)', username: 'ministry_test' } });
+    if (u.pathname === `/2/users/${accounts.x}/mentions` && req.method === 'GET') {
+      const since = Date.parse(u.searchParams.get('start_time') ?? '');
+      const data = mentions.filter((m) => !Number.isFinite(since) || Date.parse(m.created_at) >= since);
+      return send(200, data.length ? { data, meta: { result_count: data.length } } : { meta: { result_count: 0 } });
+    }
     if (u.pathname === '/2/tweets' && req.method === 'POST') {
       if (!tok.scopes.includes('tweet.write')) return send(403, { title: 'Forbidden' });
       const f = takeFault('x');
@@ -521,6 +530,11 @@ export async function startSimulator(opts: SimOptions = {}): Promise<Simulator> 
     revokeAll(platform) { for (const t of tokens.values()) if (t.family === FAMILY[platform]) t.revoked = true; for (const [k, r] of refresh) if (r.family === FAMILY[platform]) refresh.delete(k); },
     posts: (platform) => posts.filter((p) => !platform || p.platform === platform),
     mediaUrl: (name) => `${base}/media/${encodeURIComponent(name)}`,
+    mention: (text, authorId = '9000000000000000001') => {
+      const mid = `m${Date.now()}${Math.floor(Math.random() * 1000)}`;
+      mentions.push({ id: mid, text, author_id: authorId, created_at: new Date().toISOString() });
+      return mid;
+    },
     close: () => new Promise((r) => server.close(() => r())),
   };
 }

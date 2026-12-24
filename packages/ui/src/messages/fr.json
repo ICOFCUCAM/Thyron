@@ -352,5 +352,9 @@
   "ui.chart.calendar.next": "Mois suivant",
   "ui.chart.calendar.more": "{count} de plus",
   "ui.chart.calendar.none": "Rien de programmé ce mois-ci.",
-  "ui.chart.calendar.tableCaption": "Programmé en {month}"
+  "ui.chart.calendar.tableCaption": "Programmé en {month}",
+  "ui.status.answered": "Répondu",
+  "ui.status.assigned": "Attribué",
+  "ui.status.new": "Nouveau",
+  "ui.status.processing": "En traitement"
 }
