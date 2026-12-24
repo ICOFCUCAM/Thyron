@@ -92,7 +92,7 @@ Notes:
 | M17 | Working product (D-33) |
 | M18 | Gap closure (D-34) |
 | M19 | Production providers (D-38) |
-| M20 | Brand and experience (proposed, awaiting the owner's approval) |
+| M20 | Brand and experience (D-40) |
 
 Note: the directive lists Identity and Access Management fifth, while M1 includes "identity … foundations". Read together: M1 delivers authentication, users and memberships; the full role model, ABAC and least-privilege rules follow once tenants, organisations and entitlements exist (M4).
 
@@ -153,7 +153,7 @@ On 2026-12-23 the owner chose the production providers (D-37) and started M19 to
 | FlyttMail e-mail | A FlyttMail adapter for notification e-mail (its `/v1/emails` API, bearer key, idempotency keys), delivery events from its signed webhooks, and a simulator from its published contract; off until a deployment configures it |
 | Release signing | The key ceremony and runbooks updated for Wankong Inc as the holder of the release-signing keys; the HSM device and named holders remain the owner's choice |
 
-### 2.6 Milestone M20 (proposed, awaiting the owner's approval)
+### 2.6 Milestone M20 (approved by the owner, D-40)
 
 The premium upgrade review of 2026-12-24 ([audit](../audit/2026-12-24/premium-upgrade.md)) found the engine ahead of competitors but the presentation behind them: a provisional colour theme, no logo mark, a website of text in boxes, crowded application headers and no charts, maps or timelines anywhere. M20 turns THYRON's look and daily use into a premium product without weakening any rule: no country defaults, no invented customers, figures or certifications, and every action still governed and audited. It covers review items 1–125.
 
