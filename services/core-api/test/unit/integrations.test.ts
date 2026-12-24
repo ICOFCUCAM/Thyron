@@ -311,3 +311,15 @@ describe('live channel, simulators and rate limits', () => {
     expect((await c.take('5a1d8f0e-0000-4000-8000-000000000002', 2)).allowed).toBe(true);
   });
 });
+
+describe('the deployment VAPID key script', () => {
+  it('prints a valid pair that the sender accepts (and nothing else)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { execFileSync } = require('node:child_process') as typeof import('node:child_process');
+    const out = execFileSync(process.execPath, [require('node:path').join(__dirname, '../../scripts/vapid-keys.mjs')], { encoding: 'utf8' });
+    const lines = out.trim().split('\n');
+    expect(lines.map((l) => l.split('=')[0])).toEqual(['WEB_PUSH_VAPID_PUBLIC_KEY', 'WEB_PUSH_VAPID_PRIVATE_KEY']);
+    const [publicKey, privateKey] = lines.map((l) => l.slice(l.indexOf('=') + 1));
+    expect(() => assertVapidKeys({ publicKey: publicKey!, privateKey: privateKey!, subject: 'mailto:ops@example.org' })).not.toThrow();
+  });
+});

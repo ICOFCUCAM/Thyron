@@ -30,3 +30,12 @@ jobs:
               jsonschema.validate(e, s)
           print('envelope valid')
           PY
+      # M21: the public API document and its SDKs are generated; regenerating must change nothing.
+      - name: Public API document and SDKs are up to date
+        run: |
+          python packages/contracts/tools/generate_openapi.py packages/contracts/openapi/thyron-api-v1.yaml
+          python -c "import yaml; from openapi_spec_validator import validate; validate(yaml.safe_load(open('packages/contracts/openapi/thyron-public-api-v1.yaml'))); print('public openapi valid')"
+          python packages/contracts/tools/generate_sdks.py --check
+          git diff --exit-code -- packages/contracts
+      - name: SDK tests (Python against a stub)
+        run: python -I packages/contracts/tools/test_sdks.py
