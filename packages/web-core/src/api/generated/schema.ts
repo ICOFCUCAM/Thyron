@@ -15170,11 +15170,23 @@ export interface components {
             /** @description OIDC client secret: kept in the credential vault, never returned */
             client_secret?: string;
             email_domains?: string[];
+        };
+        StaffIdentityProviderRequest: {
+            /** @enum {string} */
+            protocol: "oidc" | "saml";
+            display_name: string;
+            /** @description OIDC: issuer, client_id (https); SAML: entity_id, sso_url, signing_certificate */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** @description OIDC client secret: kept in the credential vault, never returned */
+            client_secret?: string;
+            email_domains?: string[];
             /**
              * Format: uuid
-             * @description Staff requests only
+             * @description The customer tenant the provider is for
              */
-            tenant_id?: string;
+            tenant_id: string;
         };
         IdentityProviderDecision: {
             approve: boolean;
@@ -32238,7 +32250,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["IdentityProviderRequest"];
+                "application/json": components["schemas"]["StaffIdentityProviderRequest"];
             };
         };
         responses: {

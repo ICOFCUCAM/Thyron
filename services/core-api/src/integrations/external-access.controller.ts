@@ -142,7 +142,8 @@ export class ExternalAccessController {
   @Roles('case_investigator', 'evidence_custodian', 'compliance_officer', 'tenant_owner', 'auditor')
   async caseGuests(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('caseId') id: string) {
     uuidParam('caseId', id);
-    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(`SELECT ${GRANT} FROM intelligence.case_guest_grants g
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await one(c, 'SELECT id FROM intelligence.cases WHERE id = $1', id),
+      await c.query(`SELECT ${GRANT} FROM intelligence.case_guest_grants g
       WHERE g.case_id = $1 ORDER BY g.requested_at DESC LIMIT 100`, [id])).rows));
   }
 

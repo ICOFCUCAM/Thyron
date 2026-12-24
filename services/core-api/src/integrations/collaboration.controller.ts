@@ -165,7 +165,8 @@ export class CollaborationController {
   @Roles(...INCIDENT_READERS)
   async meetings(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('incidentId') id: string) {
     uuidParam('incidentId', id);
-    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(`SELECT g.id, g.incident_id, g.title, g.join_url, g.starts_at, g.ends_at,
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await one(c, 'SELECT id FROM intelligence.incidents WHERE id = $1', id),
+      await c.query(`SELECT g.id, g.incident_id, g.title, g.join_url, g.starts_at, g.ends_at,
         g.status, g.created_by, g.created_at,
         (SELECT jsonb_build_object('version', n.version, 'body', n.body, 'recorded_by', n.recorded_by, 'recorded_at', n.recorded_at) FROM intelligence.meeting_minutes n
           WHERE n.meeting_id = g.id ORDER BY n.version DESC LIMIT 1) AS latest_minutes
@@ -203,7 +204,8 @@ export class CollaborationController {
   @Roles(...INCIDENT_READERS)
   async minutes(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('meetingId') id: string) {
     uuidParam('meetingId', id);
-    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(`SELECT n.id, n.meeting_id, n.version, n.body, n.recorded_by, n.recorded_at
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await one(c, 'SELECT id FROM intelligence.incident_meetings WHERE id = $1', id),
+      await c.query(`SELECT n.id, n.meeting_id, n.version, n.body, n.recorded_by, n.recorded_at
       FROM intelligence.meeting_minutes n WHERE n.meeting_id = $1 ORDER BY n.version DESC`, [id])).rows));
   }
 

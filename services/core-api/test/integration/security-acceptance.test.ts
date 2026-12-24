@@ -113,6 +113,9 @@ describe('S-002: expired or invalid authentication is refused on every route', (
         if (header) req = req.set('Authorization', `Bearer ${header}`);
         const res = await req.send({});
         n++;
+        // Secret-URL routes (a calendar feed, a shared briefing) answer 404 for a token that is not theirs, and so does the
+        // partner portal while no partner sign-in is configured (as here): neither reveals whether the route exists for someone else.
+        if (op.credential && res.status === 404 && (op.path.includes('{token}') || op.path.startsWith('/partner-portal'))) continue;
         if (res.status !== 401) failures.push(`${label}: ${op.method.toUpperCase()} ${op.path} -> ${res.status} ${res.body.code}`);
       }
     }
@@ -123,8 +126,9 @@ describe('S-002: expired or invalid authentication is refused on every route', (
 
 describe('S-003: revoked access ends at once', () => {
   // Routes for any signed-in person (`signed_in`) need no membership by design: a former owner's deletion certificates (tenant-deletion.test.ts).
+  // Credential routes (M21) do not take a person's token at all: a revoked member's token is refused there with 401 or 404 (checked below).
   const lists = () => live.filter((o) => o.method === 'get' && o.params.length === 0 && !o.staff && !o.roles.includes('any_authenticated')
-    && !o.roles.includes('signed_in'));
+    && !o.roles.includes('signed_in') && !o.credential);
 
   it('a revoked member\'s unexpired token reaches nothing, and a suspended member cannot restore itself', async () => {
     const token = await h.token('idp|leaver');   // issued before the revocation, valid for five minutes
@@ -140,6 +144,10 @@ describe('S-003: revoked access ends at once', () => {
     for (const op of lists()) {
       const res = await call(op).set(as(token));
       if (res.status !== 403) failures.push(`${op.path} -> ${res.status} ${res.body.code}`);
+    }
+    for (const op of live.filter((o) => o.method === 'get' && o.params.length === 0 && o.credential)) {
+      const res = await call(op).set(as(token));
+      if (![401, 404].includes(res.status)) failures.push(`${op.path} -> ${res.status} ${res.body.code}`);
     }
     for (const p of ['/identity/me', '/workspaces', '/global/agents']) {
       const res = await http().get(`/api/v1${p}`).set(as(token));

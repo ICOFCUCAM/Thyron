@@ -250,8 +250,10 @@ S['IdentityProvider'] = obj({'id': RO(T('uuid')), 'tenant_id': T('uuid'), 'tenan
 S['IdentityProviderRequest'] = obj({'protocol': E('oidc', 'saml'), 'display_name': T('text', minLength=2, maxLength=100),
     'settings': {'type': 'object', 'additionalProperties': True, 'description': 'OIDC: issuer, client_id (https); SAML: entity_id, sso_url, signing_certificate'},
     'client_secret': T('text', minLength=8, maxLength=500, description='OIDC client secret: kept in the credential vault, never returned'),
-    'email_domains': {'type': 'array', 'maxItems': 20, 'items': T('text')}, 'tenant_id': T('uuid', description='Staff requests only')},
+    'email_domains': {'type': 'array', 'maxItems': 20, 'items': T('text')}},
     ['protocol', 'display_name', 'settings'])
+S['StaffIdentityProviderRequest'] = obj({**S['IdentityProviderRequest']['properties'], 'tenant_id': T('uuid', description='The customer tenant the provider is for')},
+    ['tenant_id', 'protocol', 'display_name', 'settings'])
 S['IdentityProviderDecision'] = obj({'approve': T('bool'), 'note': REASON}, ['approve', 'note'])
 S['ScimToken'] = obj({'id': RO(T('uuid')), 'identity_provider_id': T('uuid'), 'token_prefix': T('text'), 'created_by': T('uuid'), 'created_at': T('ts'),
     'last_used_at': NUL(T('ts')), 'revoked_at': NUL(T('ts')), 'revoke_reason': NUL(T('text')),
@@ -279,7 +281,7 @@ SSO_STAFF = ['platform_super_admin', 'platform_operator']
 op('get', '/global/identity-providers', 'listIdentityProviderRequests', 'Customers\' single sign-on requests', 'Global', SSO_STAFF, resp='IdentityProvider', arr=True,
    ws=False, staff=True, source=M21, query=[q('status', E('requested', 'approved', 'refused', 'active', 'failed', 'disabled'), 'Filter')])
 op('post', '/global/identity-providers', 'requestIdentityProviderForTenant', 'Set up single sign-on for a customer', 'Global', ['platform_super_admin'],
-   body='IdentityProviderRequest', resp='IdentityProvider', ws=False, staff=True, source=M21, desc='A second super administrator decides.')
+   body='StaffIdentityProviderRequest', resp='IdentityProvider', ws=False, staff=True, source=M21, desc='A second super administrator decides.')
 op('post', '/global/identity-providers/{providerId}/decision', 'decideIdentityProvider', 'Approve or refuse single sign-on', 'Global', ['platform_super_admin'],
    body='IdentityProviderDecision', resp='IdentityProvider', ws=False, staff=True, source=M21, desc='An approval is applied to the identity broker at once; a failure is '
    'recorded (`failed`) and counted for THY-MON-59.')

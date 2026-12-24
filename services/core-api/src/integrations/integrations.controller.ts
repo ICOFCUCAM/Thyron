@@ -211,7 +211,8 @@ export class IntegrationsController {
   @Roles(...ADMINS)
   async deliveries(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('endpointId') id: string) {
     uuidParam('endpointId', id);
-    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(`SELECT d.id, d.event_id, d.event_type, d.origin, d.status, d.attempts,
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await one(c, 'SELECT id FROM events.webhook_endpoints WHERE id = $1', id),
+      await c.query(`SELECT d.id, d.event_id, d.event_type, d.origin, d.status, d.attempts,
       d.next_attempt_at, d.last_status_code, d.last_error, d.created_at, d.delivered_at,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('attempt', a.attempt_no, 'at', a.attempted_at, 'status_code', a.status_code, 'duration_ms', a.duration_ms,
         'outcome', a.outcome, 'error', a.error) ORDER BY a.id) FROM events.webhook_attempts a WHERE a.delivery_id = d.id), '[]') AS attempts_log
@@ -267,7 +268,8 @@ export class IntegrationsController {
   @Roles(...ADMINS, 'compliance_officer', 'auditor')
   async runs(@Req() req: Request, @CurrentPrincipal() p: Principal, @Param('ruleId') id: string) {
     uuidParam('ruleId', id);
-    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await c.query(`SELECT u.id, u.rule_id, u.event_id, u.outcome, u.detail, u.ran_at
+    return envelope(req, await this.db.withContext(ctxOf(p), async (c) => (await one(c, 'SELECT id FROM organisation.automation_rules WHERE id = $1', id),
+      await c.query(`SELECT u.id, u.rule_id, u.event_id, u.outcome, u.detail, u.ran_at
       FROM organisation.automation_runs u WHERE u.rule_id = $1 ORDER BY u.ran_at DESC LIMIT 200`, [id])).rows));
   }
 

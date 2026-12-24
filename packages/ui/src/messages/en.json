@@ -235,6 +235,7 @@
   "ui.status.blocked": "Blocked",
   "ui.status.executed": "Executed",
   "ui.status.scheduled": "Scheduled",
+  "ui.status.held": "Held",
   "ui.status.false_positive": "False positive",
   "ui.status.collected": "Collected",
   "ui.status.not_modified": "Not modified",
