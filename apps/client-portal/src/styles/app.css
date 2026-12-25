@@ -39,6 +39,8 @@
 .cp-loading { display: grid; gap: var(--thy-space-3); padding: var(--thy-space-4); }
 
 .cp-list { margin: 0; padding-inline-start: var(--thy-space-4); display: grid; gap: var(--thy-space-2); }
+/* A link that leads a list item is a target of at least 24×24 CSS px (WCAG 2.5.8). */
+.cp-list > li > a:first-child { display: inline-block; min-block-size: 24px; line-height: 24px; }
 .cp-facts { display: grid; gap: var(--thy-space-1); margin: 0; }
 .cp-facts__row { display: flex; flex-wrap: wrap; column-gap: var(--thy-space-3); }
 /* The value moves under its name when both do not fit on one line (phones). */

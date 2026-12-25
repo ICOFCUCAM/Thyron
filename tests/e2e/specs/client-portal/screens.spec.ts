@@ -93,7 +93,8 @@ test.describe('Arabic, right to left (beta)', () => {
     await go(page, SEEDED_ITEM);
     await page.getByRole('tab', { name: 'النسخ' }).click();
     await expectAccessible(page);
-    // Switching language changes direction at once and is kept for this user.
+    // Switching language changes direction at once and is kept for this user (the switch is in the account menu, M22).
+    await page.getByRole('button', { name: /قائمة الحساب/ }).click();
     await page.getByRole('combobox', { name: 'اللغة' }).selectOption('en');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('tab', { name: 'Versions' })).toBeVisible();

@@ -66,7 +66,6 @@ test.describe(PHONE_320.name, () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectTargetSizes(page);
     await expectAccessible(page);
@@ -74,6 +73,12 @@ test.describe(PHONE_320.name, () => {
     await page.keyboard.press('Escape');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toBeFocused();
+    // Signing out is in the account menu of the top bar (M22), which fits the phone too.
+    await page.getByRole('button', { name: /Account menu/ }).click();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectTargetSizes(page);
+    await page.keyboard.press('Escape');
     // Following a link closes the menu and moves focus to the new screen's heading.
     await toggle.click();
     await nav.getByRole('link', { name: 'Publishing' }).tap();
@@ -150,10 +155,10 @@ test.describe('Arabic, right to left, on a phone', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('[data-synthetic="dashboard-ready"]')).toBeVisible();
     const toggle = menuButton(page, 'القائمة');
-    // The brand is at the inline start (the right), the menu button at the end (the left).
-    const brand = (await page.locator('.thy-shell__brand').boundingBox())!;
+    // The top bar is mirrored: the menu button leads it (M22), so it is at the inline start (the right), the brand after it.
+    const brand = (await page.locator('.thy-topbar__brand').boundingBox())!;
     const button = (await toggle.boundingBox())!;
-    expect(button.x).toBeLessThan(brand.x);
+    expect(button.x).toBeGreaterThan(brand.x);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
     await toggle.click();

@@ -19,9 +19,11 @@ test('a reload keeps the session; no token is stored; signing out ends it', asyn
   await signInAs(page, stack.appUrl, 'idp|reviewer', { startPath: '/compliance' });
   await expect(page.getByRole('heading', { level: 1, name: 'Compliance' })).toBeVisible();
 
-  // Only the non-secret restore marker is kept by the app in web storage.
+  // Only non-secret values are kept by the app in web storage: the restore marker, and this browser's
+  // random device identifier for the security centre (M22, web-core deviceId), which identifies nothing.
   const stored = await page.evaluate(() => [...Object.keys(sessionStorage), ...Object.keys(localStorage)]);
-  expect(stored.filter((k) => k.startsWith('thyron.'))).toEqual(['thyron.session.active']);
+  expect(stored.filter((k) => k.startsWith('thyron.')).sort()).toEqual(['thyron.device', 'thyron.session.active']);
+  expect(await page.evaluate(() => localStorage.getItem('thyron.device'))).toMatch(/^[A-Za-z0-9_-]{32}$/);
   const values = await page.evaluate(() => [...Object.values(sessionStorage), ...Object.values(localStorage)].join(' '));
   expect(values).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\./); // no JWT
 
@@ -36,6 +38,7 @@ test('a reload keeps the session; no token is stored; signing out ends it', asyn
   await page.keyboard.press('Escape');
   await expectAccessible(page);
 
+  await page.getByRole('button', { name: /Account menu/ }).click();
   await page.getByRole('button', { name: 'Sign out' }).first().click();
   await page.waitForURL((u) => u.origin === new URL(stack.appUrl).origin);
   await page.goto(new URL('/compliance', stack.appUrl).toString());
