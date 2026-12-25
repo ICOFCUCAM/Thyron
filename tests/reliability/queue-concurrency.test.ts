@@ -29,7 +29,9 @@ let accounts: string[];
 beforeAll(async () => {
   await platform.start();
   h = await startHarness({ worker: true, vault, connectors: registry([['facebook', connector('facebook', platform)]]),
-    env: { PUBLISHING_RUN_ON_REQUEST: 'false' } });
+    // The burst is one customer's hundreds of requests in seconds: the per-customer API limit (M18,
+    // its own tests in core-api) would refuse most of them, and the queue is what is under test here.
+    env: { PUBLISHING_RUN_ON_REQUEST: 'false', API_RATE_LIMIT_BACKEND: 'off' } });
   await seedPublisher(h);
   accounts = await seedAccounts(h, vault, 'facebook', TASKS);
   pool = workerPool(DB, POOL);
