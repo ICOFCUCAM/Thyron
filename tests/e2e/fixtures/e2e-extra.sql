@@ -35,4 +35,7 @@ SELECT 'a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-0000000e
 INSERT INTO identity.invitations (tenant_id, workspace_id, email, role_code, token_sha256, expires_at, invited_by)
 VALUES ('a0000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000a001', 'invitee@a.test', 'content_creator',
         encode(sha256(convert_to('e2e-invitee-test-token-not-a-secret-0000000', 'UTF8')), 'hex'), now() + interval '30 days', '11111111-0000-0000-0000-0000000000f6');
+-- Testland offers French and Arabic besides English: since the portals take the languages from the
+-- national environment (G-1, GET /organisation/locale), the right-to-left and French screens need them offered.
+UPDATE national.environments SET additional_languages = '{fr,ar}' WHERE id = 'e0000000-0000-0000-0000-000000000001';
 COMMIT;

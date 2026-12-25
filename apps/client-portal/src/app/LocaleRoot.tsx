@@ -2,7 +2,7 @@ import { resolveLocale, type LanguagePack, type LocaleContext, type NationalLoca
 import { ThyronProvider, useAuth } from '@thyron/ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { collect, useQuery } from '../lib/async.js';
-import { environmentSettings, platformPackSettings, preSessionSettings, type EnvironmentLocale, type LocaleSource } from '../lib/locale.js';
+import { deviceLanguages, environmentSettings, platformPackSettings, preSessionSettings, type EnvironmentLocale, type LocaleSource } from '../lib/locale.js';
 import { loadPreferences, savePreferences, type Preferences } from '../lib/preferences.js';
 import { SHIPPED_LANGUAGES, useShownLocale } from '../messages/index.js';
 import { Loading } from './components.js';
@@ -57,6 +57,8 @@ export function LocaleRoot({ children }: { children: ReactNode }) {
     languagePacks: packs.data ?? [],
     userLanguage: preferences.language ?? null,
     userTimeZone: preferences.timeZone && settings.timeZones.includes(preferences.timeZone) ? preferences.timeZone : null,
+    // Without a choice of the user's, the browser's language if the environment offers it, else the environment's default.
+    browserLanguages: deviceLanguages(),
   }), [settings, packs.data, preferences]);
 
   const update = useCallback((p: Preferences) => { setPreferences(p); savePreferences(subject, p); }, [subject]);

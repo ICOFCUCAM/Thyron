@@ -27,7 +27,7 @@ export function deviceTimeZone(): string | null {
   try { return new Intl.DateTimeFormat(FALLBACK_LANGUAGE).resolvedOptions().timeZone || null; } catch { return null; }
 }
 
-function deviceLanguages(): readonly string[] {
+export function deviceLanguages(): readonly string[] {
   return typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language]).filter(Boolean);
 }
 
