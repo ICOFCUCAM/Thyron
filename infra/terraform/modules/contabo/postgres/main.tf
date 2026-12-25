@@ -13,7 +13,7 @@ locals {
   external = var.backup_copy_target != null
   # The second repository: a bucket in another Contabo location, or at another provider (D-48).
   copy_repo = local.external ? {
-    endpoint = var.backup_copy_target.endpoint, bucket = lookup(var.backup_copy_target.buckets, "pgbackrest", null), signing_region = var.backup_copy_target.signing_region
+    endpoint = var.backup_copy_target.endpoint, bucket = lookup(var.backup_copy_target.buckets, "pgbackrest", ""), signing_region = var.backup_copy_target.signing_region
     } : {
     endpoint = replace(coalesce(one(data.contabo_object_storage.backup[*].s3_url), ""), "/^https?://|/$/", ""), bucket = try(contabo_object_storage_bucket.backup["copy"].name, null), signing_region = var.s3_signing_region
   }
