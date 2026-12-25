@@ -72,7 +72,11 @@ beforeAll(async () => {
   await addApprover(h, { capacities: ['executive', 'legal'] });
   countries.us = { iso: 'US', cfg: load<NationalConfig>('countries/us.json'), pilot: pilotFor('pilots/us-example.json'), ownerSub: 'idp|us-pilot-owner' };
   countries.gh = { iso: 'GH', cfg: load<NationalConfig>('countries/gh.json'), pilot: pilotFor('pilots/gh-example.json'), ownerSub: 'idp|gh-pilot-owner' };
-  countries.ug = { iso: 'UG', cfg: load<NationalConfig>('countries/ug.json'), pilot: pilotFor('pilots/ug-example.json'), ownerSub: 'idp|ug-pilot-owner' };
+  // Uganda keeps its backups at a second provider abroad (D-48): the example leaves the transfer mechanism to counsel (null, refused);
+  // here an example text stands in for it, as the database records the text without judging it.
+  const ugPilot = pilotFor('pilots/ug-example.json');
+  ugPilot.deployment.transfer_mechanism = 'Integration test only: stands in for the mechanism Ugandan counsel advises';
+  countries.ug = { iso: 'UG', cfg: load<NationalConfig>('countries/ug.json'), pilot: ugPilot, ownerSub: 'idp|ug-pilot-owner' };
 });
 afterAll(async () => { await h?.close(); });
 
@@ -232,8 +236,12 @@ describe('what each country allows', () => {
     for (const c of [countries.us, countries.gh, countries.ug]) {
       const reg = (await http().get(`/api/v1/global/deployment-registrations/${c.last!.ids.registration}`).set(as(commercial)).expect(200)).body.data;
       const regions = [c.cfg.environment.data_region, ...c.cfg.environment.processing_regions];
+      // A backup region outside the environment's regions (Uganda's second provider, D-48) is the one location allowed outside them.
+      const backup = (c.cfg.environment.configuration as { residency?: { backup_region?: string | null } }).residency?.backup_region ?? null;
       expect(reg).toMatchObject({ status: 'planned', technical_mode: 'shared_cloud', deployment_model: 'vendor_operated' });
-      for (const loc of [...reg.data_storage_locations, ...reg.processing_locations, ...reg.backup_locations]) expect(regions).toContain(loc);
+      for (const loc of [...reg.data_storage_locations, ...reg.processing_locations]) expect(regions).toContain(loc);
+      for (const loc of reg.backup_locations) expect([...regions, ...(backup ? [backup] : [])]).toContain(loc);
+      if (backup && !regions.includes(backup)) expect(reg.transfer_mechanism).toEqual(expect.any(String));
       expect(reg.global_deployment_id).not.toBeNull();
     }
     const patch = (c: Country, body: object) => http().patch(`/api/v1/global/deployment-registrations/${c.last!.ids.registration}`).set(as(commercial)).send(body);
@@ -242,8 +250,8 @@ describe('what each country allows', () => {
     expect((await patch(countries.us, { backup_locations: ['af-south-1'], reason: 'Try the Ghana region' }).expect(422)).body.code).toBe('commercial.residency_violation');
     // Ghana allows transfers only with safeguards: a US location needs a documented transfer mechanism.
     expect((await patch(countries.gh, { backup_locations: ['us-east-1'], reason: 'Try a US region' }).expect(422)).body.code).toBe('commercial.transfer_mechanism_required');
-    // Uganda allows transfers only with safeguards too: Ghana's region is a transfer that needs a mechanism.
-    expect((await patch(countries.ug, { backup_locations: ['af-south-1'], reason: 'Try the Ghana region' }).expect(422)).body.code).toBe('commercial.transfer_mechanism_required');
+    // Uganda allows transfers only with safeguards too: its backups abroad cannot drop their transfer mechanism.
+    expect((await patch(countries.ug, { transfer_mechanism: null, reason: 'Try without the mechanism' }).expect(422)).body.code).toBe('commercial.transfer_mechanism_required');
     // Refused changes leave nothing behind: each registration's log holds only its registration.
     for (const c of [countries.us, countries.gh, countries.ug]) {
       expect(await q('SELECT change_type FROM commercial.deployment_registration_changes WHERE registration_id = $1', [c.last!.ids.registration])).toEqual([{ change_type: 'registered' }]);
@@ -259,7 +267,7 @@ describe('what each country allows', () => {
     const ug = (await http().get(`/api/v1/national/environments/${envId(countries.ug)}/package`).set(as(admin)).expect(200)).body.data;
     expect(ug.jurisdictions.every((j: { code: string }) => j.code.startsWith('UG'))).toBe(true);
     expect([us.currency, gh.currency, ug.currency]).toEqual(['USD', 'GHS', 'UGX']);
-    expect(ug.data_residency).toMatchObject({ cross_border_transfers: 'with_safeguards', data_region: 'ug-incountry-1' });
+    expect(ug.data_residency).toMatchObject({ cross_border_transfers: 'with_safeguards', data_region: 'contabo-de-1' });
     expect(ug.languages).toMatchObject({ default: 'en-UG', additional: ['sw'] });
     expect(ug.time_zones).toEqual(['Africa/Kampala']);
     expect(ug.service_availability.find((s: { module: string }) => s.module === 'media_monitoring').status).toBe('unavailable');

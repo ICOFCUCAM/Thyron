@@ -12,7 +12,7 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 
 - [ ] 0.1 Owner decides that Ghana is a launch country, recorded as a decision in [17](../spec/17-decisions-log.md) (M14 "decide first"). **Owner.**
 - [ ] 0.2 Owner decides the backup location option for the shared cloud (B-2 to B-4 in [backup-locations.md §5](backup-locations.md#5-decisions-for-the-owner)), with counsel's answer to GH-2.4 if available. **Owner.** Evidence: the decision in 17; the chosen country file (`gh.json` or [`gh-backup-abroad.example.json`](../../tools/pilot/countries/gh-backup-abroad.example.json) adopted as `gh.json`).
-- [ ] 0.3 Owner decides whether the disaster-recovery drill is evidenced per country (B-5). **Owner.** Evidence: [`tools/release-gates/gates.json`](../../tools/release-gates/gates.json) `dr-drill.per`, if changed.
+- [x] 0.3 **Decided for every country on 2026-12-25 (D-48): per country; `dr-drill` is per jurisdiction in `gates.json`, so Ghana needs its own drill record.** Owner decides whether the disaster-recovery drill is evidenced per country (B-5). **Owner.** Evidence: [`tools/release-gates/gates.json`](../../tools/release-gates/gates.json) `dr-drill.per`, if changed.
 - [ ] 0.4 Owner names the first Ghanaian pilot customer (11 §14.4), if any. **Owner.**
 
 ## 1. Legal review

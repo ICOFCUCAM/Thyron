@@ -1,7 +1,7 @@
 {
   "format": "thyron.national-configuration/1",
-  "revision": "ug-2026-12-23.1",
-  "change_reason": "National configuration for Uganda, the first launch country chosen by the owner (D-32), applied from tools/pilot/countries/ug.json",
+  "revision": "ug-2026-12-25.1",
+  "change_reason": "Uganda's locations as the owner decided on 2026-12-25 (D-48): data and processing at Contabo in Germany (provisional until Ugandan counsel answers), backups at Hetzner in Helsinki, AI off until its location is chosen",
   "country": { "iso_code": "UG", "name": "Uganda", "status": "supported" },
   "environment": {
     "name": "Uganda national",
@@ -9,9 +9,9 @@
     "additional_languages": ["sw"],
     "time_zones": ["Africa/Kampala"],
     "default_currency": "UGX",
-    "data_region": "ug-incountry-1",
-    "processing_regions": ["ug-incountry-1"],
-    "ai_processing_regions": ["ug-incountry-1"],
+    "data_region": "contabo-de-1",
+    "processing_regions": ["contabo-de-1"],
+    "ai_processing_regions": [],
     "cross_border_transfers": "with_safeguards",
     "security_requirements": {
       "session_timeout_minutes": 30,
@@ -25,10 +25,12 @@
         "notice": "The rules in this environment are placeholders. They are not legal advice and do not state that any requirement is met. Qualified counsel for Uganda must review and approve them before the environment is activated."
       },
       "residency": {
-        "primary_data_region": "ug-incountry-1",
-        "backup_region": null,
-        "note": "ug-incountry-1 is a placeholder THYRON location code for hosting inside Uganda. The cloud provider named by the owner (D-32) and its regions are to be confirmed; replace the code with the provider's real location before the environment is created, because data and processing regions are fixed once it is active. Whether data must stay in Uganda, or may be held or backed up abroad and with which safeguards, is for Ugandan counsel to confirm (docs/legal-review/jurisdictions/ug/questions.md UG-2.4 to UG-2.6). The backup location is an open decision for the owner with counsel (docs/pilot/backup-locations.md); any location outside the regions above needs a documented transfer mechanism on the deployment registration.",
-        "ai_note": "No AI provider region in Uganda has been confirmed. Until one is, AI tasks for this environment are refused (ai.region_not_allowed) unless the AI regions are changed before activation or the in-country model pack is used."
+        "primary_data_region": "contabo-de-1",
+        "backup_region": "hetzner-fi-hel1",
+        "transfer_mechanism_required": true,
+        "transfer_mechanism": null,
+        "note": "contabo-de-1 is THYRON's location code for Contabo's own data centres in Germany, and hetzner-fi-hel1 for Hetzner's park in Helsinki, Finland (owner's decision D-48, 2026-12-25; docs/pilot/uganda-owner-decisions.md). Neither provider has a location in Uganda or Africa, so Ugandan data on the shared cloud is held abroad. The data and processing location is provisional: the environment is created only after Ugandan counsel answers UG-2.4 to UG-2.6 and UG-8.2 (docs/legal-review/jurisdictions/ug/questions.md), because its regions are fixed once it is active. If counsel requires data in Uganda, the customers concerned move to an in-country deployment. The backup region is a second provider in another country, deliberately not in processing_regions: every deployment registration that keeps a backup there must record the documented transfer mechanism counsel advises (transfer_mechanism); without it the database refuses the registration (commercial.transfer_mechanism_required).",
+        "ai_note": "No AI processing location is chosen for Uganda (launch checklist 2.2): ai_processing_regions is empty, so AI tasks for this environment are refused until the AI locations are set before activation, or the in-country model pack is used."
       },
       "languages_note": "English and Swahili are Uganda's official languages (counsel to confirm the current constitutional text). English (Uganda) is the default because only it has a complete pack; Swahili (sw) and the other Ugandan language packs are beta (migrations 0014 and 0039).",
       "requirement_areas": ["election", "political_advertising", "campaign_finance", "privacy", "data_protection", "platform_rules", "accessibility", "records", "intelligence_law", "evidence"]
@@ -36,7 +38,7 @@
     "activate_when_approved": true
   },
   "platform_deployments": [
-    { "code": "ug-shared-1", "deployment_mode": "shared_cloud", "region": "ug-incountry-1" }
+    { "code": "ug-shared-1", "deployment_mode": "shared_cloud", "region": "contabo-de-1" }
   ],
   "jurisdictions": [
     { "code": "UG", "name": "Uganda (national)", "level": "national" },

@@ -14,9 +14,9 @@ The first launch country is chosen by the owner: currently **Uganda** ([17 D-32]
 | Languages | `en-US` default; `en`, `es` | `en-GH` default (migration 0029); beta packs for Akan, Ewe, Ga and Dagbani available to list | `en-UG` default (migration 0039); `sw` (Swahili, beta) listed; beta packs for Luganda, Runyankore, Lusoga, Ateso and Acholi available to list |
 | Time zones | Seven, Eastern to Hawaii | `Africa/Accra` | `Africa/Kampala` |
 | Currency (contracts are recorded in it) | USD | GHS | UGX |
-| Data region | `us-east-1` | `af-south-1` | `ug-incountry-1`, a placeholder for an in-country location until the provider's regions are confirmed (D-32) |
-| Processing and AI regions | `us-east-1`, `us-west-2` | `af-south-1` | `ug-incountry-1` (no AI provider region in Uganda confirmed) |
-| Backups | `us-west-2` (second US region) | `af-south-1` in the example, which Terraform refuses for a vendor-operated deployment; the options are in [backup-locations.md](backup-locations.md), with a prepared variant [`gh-backup-abroad.example.json`](../../tools/pilot/countries/gh-backup-abroad.example.json) | In the data location in the example; open decision ([backup-locations.md](backup-locations.md)) |
+| Data region | `us-east-1` | `af-south-1` | `contabo-de-1`, Contabo in Germany, provisional until counsel answers (D-48); neither Contabo nor Hetzner has a location in Uganda |
+| Processing and AI regions | `us-east-1`, `us-west-2` | `af-south-1` | `contabo-de-1`; AI regions empty, so AI is off until its location is chosen (launch-ug 2.2) |
+| Backups | `us-west-2` (second US region) | `af-south-1` in the example, which Terraform refuses for a vendor-operated deployment; the options are in [backup-locations.md](backup-locations.md), with a prepared variant [`gh-backup-abroad.example.json`](../../tools/pilot/countries/gh-backup-abroad.example.json) | `hetzner-fi-hel1`, Hetzner in Helsinki: a second provider in another country, outside the regions, so every registration records a transfer mechanism (D-48) |
 | Cross-border transfers | Prohibited: any other location is refused (`commercial.residency_violation`) | With safeguards: any other location needs a documented transfer mechanism (`commercial.transfer_mechanism_required`) | With safeguards (working assumption for counsel, UG-2.6) |
 | Security | 60-minute sessions, phishing-resistant MFA | 30-minute sessions, IP allow-list required | 30-minute sessions, IP allow-list and phishing-resistant MFA required |
 | Customer-managed keys | By edition (sovereign), not country-wide | By edition, not country-wide | By edition, not country-wide |
@@ -26,7 +26,7 @@ The first launch country is chosen by the owner: currently **Uganda** ([17 D-32]
 | Modules available | Communications, analytics, governance, incident, integration, administration | Communications, analytics, governance, incident, administration | Communications, analytics, governance, incident, administration |
 | Modules restricted | Media monitoring, public-source intelligence, threat detection, evidence (public sources, lawful basis, counsel review); own-mention add-on (political organisations, D-14) | Integration (reviewed integrations only) | Integration (reviewed integrations only) |
 | Modules unavailable | Crime intelligence (needs an approved intelligence-law profile) | All intelligence modules, evidence, the own-mention add-on | All intelligence modules, evidence, the own-mention add-on |
-| Platform deployment | `us-shared-1`, shared cloud, `us-east-1` | `af-shared-1`, shared cloud, `af-south-1` | `ug-shared-1`, shared cloud, `ug-incountry-1` |
+| Platform deployment | `us-shared-1`, shared cloud, `us-east-1` | `af-shared-1`, shared cloud, `af-south-1` | `ug-shared-1`, shared cloud, `contabo-de-1` |
 
 The integration test `services/core-api/test/integration/us-pilot.test.ts` provisions a pilot in all three countries in one run and checks that each follows its own file and that they stay apart.
 

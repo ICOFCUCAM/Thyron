@@ -281,14 +281,14 @@ class RunnerTest(unittest.TestCase):
     def test_uganda_blank_records_report_missing_evidence(self):
         """With the real gates, the Uganda scope example and Uganda's blank records, no gate passes."""
         names = self.uganda_blank_records()
-        self.assertEqual(len(names), 7)
+        self.assertEqual(len(names), 8)
         code, rep = self.run_gates("--scope", os.path.join(HERE, "templates", "scope-ug.example.json"),
                                    gates=os.path.join(HERE, "gates.json"), jurisdictions=None, platforms=None)
         self.assertEqual(code, 1)
         self.assertEqual(rep["overall"], "not_ready")
         self.assertEqual(rep["summary"]["passed"], 0)
         self.assertEqual(rep["jurisdictions"], ["UG"])
-        for gid, eid in (("G-04", "platform-permissions"), ("G-06", "legal-compliance-assessment"), ("G-10", "monitoring-operational")):
+        for gid, eid in (("G-04", "platform-permissions"), ("G-06", "legal-compliance-assessment"), ("G-08", "dr-drill"), ("G-10", "monitoring-operational")):
             g = self.gate(rep, gid)
             self.assertEqual(g["status"], "missing_evidence", gid)
             units = [q for q in g["requirements"] if q.get("id") == eid]

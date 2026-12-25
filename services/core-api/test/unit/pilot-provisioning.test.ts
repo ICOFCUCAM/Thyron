@@ -286,13 +286,21 @@ describe('Uganda (M18)', () => {
     for (const m of ugPilot().modules) expect(offered.has(typeof m === 'string' ? m : m.code)).toBe(true);
   });
 
-  it('the data region is an in-country placeholder and backups are an open decision', () => {
-    const residency = (ug().environment.configuration as { residency: Record<string, unknown> }).residency;
-    expect(residency.backup_region).toBeNull();
-    expect(String(residency.note)).toMatch(/placeholder/);
-    expect(residencyProblem(ug().environment, ugPilot().deployment)).toBeNull();
-    const abroad = { ...ugPilot().deployment, backup_locations: ['elsewhere-1'] };
-    expect(residencyProblem(ug().environment, abroad)).toEqual({ code: 'commercial.transfer_mechanism_required', outside: ['elsewhere-1'] });
+  it('the owner\'s locations (D-48): data at one provider, backups at another outside the regions, AI off until chosen', () => {
+    const e = ug().environment;
+    const residency = (e.configuration as { residency: Record<string, unknown> }).residency;
+    expect(residency.backup_region).toEqual(expect.any(String));
+    expect(residency.transfer_mechanism_required).toBe(true);
+    // The backup region is outside the environment's regions, so it is a transfer, never a processing location.
+    expect([e.data_region, ...e.processing_regions]).not.toContain(residency.backup_region);
+    expect(e.ai_processing_regions).toEqual([]);
+    expect(String(residency.note)).toMatch(/provisional/);
+    // The example pilot keeps its backups there: refused until counsel's transfer mechanism is recorded, accepted with one.
+    expect(ugPilot().deployment.backup_locations).toEqual([residency.backup_region]);
+    expect(residencyProblem(e, ugPilot().deployment)).toEqual({ code: 'commercial.transfer_mechanism_required', outside: [residency.backup_region] });
+    expect(residencyProblem(e, { ...ugPilot().deployment, transfer_mechanism: 'The mechanism counsel advises (example text)' })).toBeNull();
+    expect(residencyProblem({ ...e, cross_border_transfers: 'prohibited' }, { ...ugPilot().deployment, transfer_mechanism: 'Any' }))
+      .toEqual(expect.objectContaining({ code: 'commercial.residency_violation' }));
   });
 
   it('a Uganda pilot does not validate against another country, and the other pilots not against Uganda', () => {

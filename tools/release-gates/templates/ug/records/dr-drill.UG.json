@@ -1,0 +1,20 @@
+{
+  "format": "thyron.release-evidence/1",
+  "release": "<release version>",
+  "evidence": "dr-drill",
+  "scope": {
+    "jurisdiction": "UG"
+  },
+  "outcome": null,
+  "date": null,
+  "reference": null,
+  "approver": null,
+  "prepared_by": null,
+  "measurements": {
+    "measured_rto_minutes": null,
+    "measured_rpo_minutes": null,
+    "restore_verified": null
+  },
+  "documents": [],
+  "notes": "Blank record for Uganda (UG). The disaster-recovery drill is evidenced per country since the owner's decision D-48 (2026-12-25): it runs on the stack serving the Uganda national environment (platform deployment ug-shared-1, data at contabo-de-1) and restores from its backups at the second provider (hetzner-fi-hel1), as launch-ug.md 2.4 asks. NOT SIGNED: it has no approver, date, reference or outcome, so the release-gate runner reports it as missing evidence. Fill this record only when the named approver (engineering lead) has signed; the person who ran the drill is a different person."
+}

@@ -39,11 +39,12 @@
     "deployment_model": "vendor_operated",
     "technical_mode": "shared_cloud",
     "platform_deployment": "ug-shared-1",
-    "data_storage_locations": ["ug-incountry-1"],
-    "processing_locations": ["ug-incountry-1"],
-    "backup_locations": ["ug-incountry-1"],
-    "access_locations": ["ug-incountry-1"],
-    "ai_processing_locations": ["ug-incountry-1"],
+    "data_storage_locations": ["contabo-de-1"],
+    "processing_locations": ["contabo-de-1"],
+    "backup_locations": ["hetzner-fi-hel1"],
+    "access_locations": ["contabo-de-1"],
+    "ai_processing_locations": [],
+    "transfer_mechanism": null,
     "vendor_access": "just_in_time"
   },
   "workspaces": [

@@ -7,7 +7,7 @@ To be completed for the first Ugandan pilot customer, who is not yet named ([17 
 | Item | Entry |
 |---|---|
 | Pilot customer (legal name) | ____ (not yet named, D-32) |
-| Customer category (`tenant_type`) | ____ (government, public institution, regulator, enterprise, agency, NGO, international organisation or political organisation; political organisations have enhanced vetting, D-13) |
+| Customer category (`tenant_type`) | ____ (decided, D-48: a public institution or regulator, not a ministry, for the first pilot; political organisations have enhanced vetting, D-13) |
 | Edition | ____ (11 §2) |
 | Customer's sponsor and contact | ____ |
 | THYRON pilot lead and technical contact | ____ |
@@ -28,7 +28,7 @@ As in the [pilot plan §1](README.md#1-objectives). Customer-specific objectives
 | Users | A small named group (owner, operator, compliance officer, evaluator as `auditor`, a lead per use case); licence term `institutional_users` | ____ |
 | Connected accounts | Only on platforms verified for Uganda; Facebook is `unavailable` in `ug.json` (reported blocked since January 2021; UG-15.1); the others `unverified` until checked (launch-ug §4) | ____ |
 | Languages | Interface in English (Uganda), `en-UG`. Swahili, the other official language, is listed but has no interface text yet; Luganda, Runyankore, Lusoga, Ateso and Acholi packs are beta with no text (migration 0039). Publications may be written in any language by the customer's staff | Swahili interface needed before start? ____ (owner decision, launch-ug 0.6) |
-| Deployment | Vendor-operated, shared cloud, platform deployment `ug-shared-1`, in the Uganda location confirmed by the owner (launch-ug 0.2); the code `ug-incountry-1` in the files is a placeholder | Confirmed location: ____ |
+| Deployment | Vendor-operated, shared cloud, platform deployment `ug-shared-1`: data and processing at Contabo in Germany (`contabo-de-1`), provisional until counsel answers; backups at Hetzner in Helsinki (`hetzner-fi-hel1`) with the transfer mechanism counsel advises (D-48) | Transfer mechanism: ____ |
 | Jurisdictions | `UG`, and sub-national ones the use cases need (Kampala `UG-102` and regions are in the file) | ____ |
 
 ## 3. Duration

@@ -161,7 +161,7 @@
     "dr-drill": {
       "title": "Disaster recovery drill with measured RTO and RPO (NFR-DR-01: 4 h and 1 h)",
       "kind": "measurement",
-      "per": "release",
+      "per": "jurisdiction",
       "approver_roles": ["engineering_lead"],
       "separate_preparer": true,
       "min_documents": 1,

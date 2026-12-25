@@ -1,5 +1,7 @@
 # Uganda: the owner's open decisions
 
+**Decided:** the owner approved all five recommendations on 2026-12-25 ([17 D-48](../spec/17-decisions-log.md)). Applied: `ug.json` revision `ug-2026-12-25.1` and the example pilot (locations), `dr-drill` per jurisdiction in `gates.json` with a blank Uganda record. Still to do: counsel's answers, the Hetzner backup module, naming the customer, commissioning the Swahili translation.
+
 Written 2026-12-25 for launch checklist items 0.2 to 0.6 ([launch-ug.md](launch-ug.md)), after the launch rehearsal XT was signed off ([17 D-47](../spec/17-decisions-log.md)). Each section gives the facts, the options, a recommendation and what happens once it is decided. Nothing here is legal advice: the legal points are questions for Ugandan counsel ([questions.md](../legal-review/jurisdictions/ug/questions.md)), and counsel's answers can change a recommendation.
 
 The owner said on 2026-12-25 that Hetzner can be used. This paper treats it as a second infrastructure provider beside Contabo (D-37), not in its place; the owner says which.
