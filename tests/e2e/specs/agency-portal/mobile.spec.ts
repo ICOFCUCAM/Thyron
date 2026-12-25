@@ -113,13 +113,15 @@ test.describe('Arabic, right to left, on a phone', () => {
     test.setTimeout(90_000);
     await signInAs(page, stack.appUrl, OWNER);
     await dashboardReady(page);
-    await openMenu(page);
-    await page.locator('#app-language').selectOption('ar');
+    // The language switch is in the account menu of the top bar (M22 shell).
+    await page.getByRole('button', { name: /Account menu/ }).click();
+    await page.getByRole('combobox', { name: 'Language' }).selectOption('ar');
+    await page.keyboard.press('Escape');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const toggle = menuButton(page, 'القائمة');
     await expect(toggle).toBeVisible();
-    // The brand at the inline start (right), the menu button at the end (left).
-    expect((await toggle.boundingBox())!.x).toBeLessThan((await page.locator('.thy-shell__brand').boundingBox())!.x);
+    // The top bar is mirrored: the menu button leads it (M22), so it is at the inline start (the right), the brand after it.
+    expect((await toggle.boundingBox())!.x).toBeGreaterThan((await page.locator('.thy-topbar__brand').boundingBox())!.x);
     await checkScreen(page);
     for (const [link, heading] of [['المؤسسة', 'المؤسسة'], ['الأشخاص', 'الأشخاص'], ['إدارة الحسابات', 'إدارة الحسابات'], ['تقويم الحملات', 'تقويم الحملات']] as const) {
       await openSection(page, link, heading, 'القائمة');

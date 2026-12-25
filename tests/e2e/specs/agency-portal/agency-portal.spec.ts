@@ -98,7 +98,10 @@ test('every screen works right to left in Arabic', async ({ page, stack }) => {
   test.setTimeout(90_000);
   await signInAs(page, stack.appUrl, OWNER);
   await dashboardReady(page);
-  await page.locator('#app-language').selectOption('ar');
+  // The language switch is in the account menu (M22 shell).
+  await page.getByRole('button', { name: /Account menu/ }).click();
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('ar');
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.getByRole('heading', { level: 1, name: 'لوحة المعلومات' })).toBeVisible();
@@ -119,6 +122,7 @@ test('every screen works right to left in Arabic', async ({ page, stack }) => {
 test('signing out returns to the sign-in page', async ({ page, stack }) => {
   await signInAs(page, stack.appUrl, OWNER);
   await dashboardReady(page);
+  await page.getByRole('button', { name: /Account menu/ }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible({ timeout: 15_000 });
   await expectAccessible(page);

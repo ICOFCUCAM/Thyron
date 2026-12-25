@@ -7,6 +7,8 @@
 --   not accept tenant roles, see apps/agency-portal/README.md).
 --   One approved version, queued for publication two days ahead at 10:00 UTC.
 -- Synthetic data only.
+-- Test workers apply this file at the same time: one at a time, so its "if not there yet" checks hold.
+SELECT pg_advisory_lock(hashtext('tests/e2e/fixtures/agency-portal/seed.sql'));
 BEGIN;
 INSERT INTO identity.users (id, external_identity_id, email, display_name)
 VALUES ('11111111-0000-0000-0000-0000000013a0', 'idp|agency-owner', 'owner@a.test', 'Owner A')
@@ -35,3 +37,4 @@ SELECT 'a0000000-0000-0000-0000-0000000013a3', 'a0000000-0000-0000-0000-00000000
        'e2e-agency-portal-0001', date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' + interval '2 days 10 hours'
 WHERE NOT EXISTS (SELECT 1 FROM publishing.jobs WHERE id = 'a0000000-0000-0000-0000-0000000013a3');
 COMMIT;
+SELECT pg_advisory_unlock(hashtext('tests/e2e/fixtures/agency-portal/seed.sql'));

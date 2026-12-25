@@ -36,8 +36,10 @@ test('every super administrator screen is accessible, in English and in Arabic (
   await expect(page).toHaveURL(new RegExp(`/tenants/${GHANA_TENANT}$`));
   await expectAccessible(page);
 
-  // Arabic: right to left, still accessible, still keyboard-reachable.
+  // Arabic: right to left, still accessible, still keyboard-reachable. The switch is in the account menu (M22 shell).
+  await page.getByRole('button', { name: /Account menu/ }).click();
   await page.getByLabel('Language').selectOption('ar');
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await go(page, 'نظرة عامة');

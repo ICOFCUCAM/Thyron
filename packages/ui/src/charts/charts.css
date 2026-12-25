@@ -158,7 +158,7 @@
 
 /* Calendar month */
 .thy-calendar { overflow-x: auto; }
-.thy-calendar__nav { display: flex; gap: var(--thy-space-1); }
+.thy-calendar__nav { display: flex; flex-wrap: wrap; gap: var(--thy-space-1); min-inline-size: 0; }
 .thy-calendar__grid { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--thy-font-size-1); }
 .thy-calendar__month { text-align: start; font-weight: var(--thy-font-weight-strong); padding-block-end: var(--thy-space-2); }
 .thy-calendar__grid th { padding: var(--thy-space-1); color: var(--thy-color-text-muted); font-weight: var(--thy-font-weight-regular); text-align: start; }
@@ -169,7 +169,8 @@
 .thy-calendar__date { display: block; color: var(--thy-color-text-muted); font-variant-numeric: tabular-nums; }
 .thy-calendar__day--today .thy-calendar__date { color: var(--thy-color-text); font-weight: var(--thy-font-weight-strong); }
 .thy-calendar__events { display: grid; gap: 2px; margin: var(--thy-space-1) 0 0; padding: 0; list-style: none; }
-.thy-calendar__event { padding: 1px var(--thy-space-1); border-inline-start: 3px solid var(--thy-series); background: var(--thy-color-surface); border-radius: var(--thy-radius-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Positioned, so that its visually hidden status text (position: absolute) is clipped with it and cannot widen the page. */
+.thy-calendar__event { position: relative; padding: 1px var(--thy-space-1); border-inline-start: 3px solid var(--thy-series); background: var(--thy-color-surface); border-radius: var(--thy-radius-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thy-calendar__event--info { --thy-series: var(--thy-chart-1, var(--thy-tone-info-fg)); }
 .thy-calendar__event--success { --thy-series: var(--thy-tone-success-fg); }
 .thy-calendar__event--warning { --thy-series: var(--thy-tone-warning-fg); }

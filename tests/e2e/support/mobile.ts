@@ -21,6 +21,11 @@ export const device = ({ viewport, deviceScaleFactor, isMobile, hasTouch }: Mobi
 
 /** Fails when the page scrolls sideways, naming the elements that stick out (scrolling regions excepted). */
 export async function expectNoHorizontalOverflow(page: Page) {
+  // Measure the page as it settles: an element sliding in (a toast, a card) is, mid-animation, out of place.
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined))),
+    new Promise((r) => setTimeout(r, 2000)),
+  ]));
   const report = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const scrolls = document.documentElement.scrollWidth;

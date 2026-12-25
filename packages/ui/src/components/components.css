@@ -267,7 +267,7 @@
 .thy-card { background: var(--thy-color-surface-raised); border: 1px solid var(--thy-color-border-subtle); border-radius: var(--thy-radius-card); padding: var(--thy-card-padding); box-shadow: var(--thy-shadow-1); }
 .thy-card__header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--thy-space-3); margin-block-end: var(--thy-space-3); }
 .thy-card__title { margin: 0; font-size: var(--thy-font-size-3); font-weight: var(--thy-font-weight-strong); line-height: var(--thy-line-height-tight); }
-.thy-card__actions { display: flex; gap: var(--thy-space-2); }
+.thy-card__actions { display: flex; flex-wrap: wrap; gap: var(--thy-space-2); min-inline-size: 0; }
 
 .thy-empty {
   padding: var(--thy-space-6) var(--thy-space-5); text-align: center; color: var(--thy-color-text-muted);
