@@ -13,14 +13,15 @@ data "contabo_object_storage" "primary" {
 }
 
 data "contabo_object_storage" "backup" {
-  id = var.backup_object_storage_id
+  count = var.backup_object_storage_id == null ? 0 : 1
+  id    = var.backup_object_storage_id
 }
 
 resource "contabo_object_storage_bucket" "content" {
-  for_each = {
-    primary = var.object_storage_id
-    copy    = var.backup_object_storage_id
-  }
+  for_each = merge(
+    { primary = var.object_storage_id },
+    var.backup_object_storage_id == null ? {} : { copy = var.backup_object_storage_id },
+  )
   name              = each.key == "primary" ? "${var.bucket_prefix}-content" : "${var.bucket_prefix}-content-copy"
   object_storage_id = each.value
   public_sharing    = false
@@ -28,8 +29,12 @@ resource "contabo_object_storage_bucket" "content" {
   lifecycle {
     prevent_destroy = true
     precondition {
-      condition     = data.contabo_object_storage.primary.region != data.contabo_object_storage.backup.region
+      condition     = var.backup_object_storage_id == null || data.contabo_object_storage.primary.region != one(data.contabo_object_storage.backup[*].region)
       error_message = "the content copy must be in another object storage location."
+    }
+    precondition {
+      condition     = (var.backup_object_storage_id == null) != (var.backup_copy_target == null) && (var.backup_copy_target == null || try(length(var.backup_copy_target.buckets["content"]) > 0, false))
+      error_message = "give exactly one of backup_object_storage_id and backup_copy_target; a backup_copy_target needs a content bucket."
     }
   }
 }

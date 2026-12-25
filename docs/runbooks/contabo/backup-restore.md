@@ -66,3 +66,23 @@ one. When the location returns, run `pgbackrest --stanza=thyron --repo=<n>
 the stack with another `backup_object_storage_id` (another allowed backup
 location: the deployment contract checks it), then run
 `contabo_bootstrap.py --step backup` and a full backup to the new repository.
+
+### When the second repository is at another provider (Hetzner, D-48)
+
+Repository 2 is then the Hetzner bucket of `deployments/hetzner_backup_target`
+([modules/hetzner](../../../infra/terraform/modules/hetzner/README.md)). The
+same steps apply with these differences:
+
+- The restore check reads from it with `--repo=2`; the Hetzner keys
+  (`THYRON_BACKUP2_S3_*`) must be on the server (`contabo_bootstrap.py --step
+  backup`; the tool refuses to run without them and never sends Contabo's keys
+  to Hetzner).
+- If the whole Contabo account or location is lost, the restore runs from
+  Hetzner alone, onto servers rebuilt in an allowed data location. The cipher
+  passphrase from the secret store is all that is needed besides the Hetzner
+  keys.
+- If Hetzner's location is lost and does not return, a new target (another
+  location, or `backup_object_storage_id` at Contabo) changes the deployment's
+  backup location: it must be one of `backup_locations`, and the deployment
+  registration's transfer mechanism must cover it (counsel), before the
+  stack is applied again.

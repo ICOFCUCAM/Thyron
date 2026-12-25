@@ -1,0 +1,11 @@
+# Placeholders. State in an S3-compatible bucket, one key per backup target.
+bucket                      = "thyron-tfstate-control-plane"
+key                         = "hetzner-backup/REPLACE-deployment.tfstate"
+region                      = "REPLACE-s3-signing-region"
+endpoints                   = { s3 = "https://state-storage.example.invalid" }
+use_path_style              = true
+skip_credentials_validation = true
+skip_region_validation      = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+skip_s3_checksum            = true

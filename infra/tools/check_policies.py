@@ -151,6 +151,11 @@ Terraform invariants (checked on the source):
       server's region is var.contabo_region with no root password and
       ignores the changes that make Contabo reinstall it, and every bucket
       sets public_sharing = false
+  T12 a second provider for backups (D-48, Hetzner): in every Hetzner
+      directory no location or region variable has a default, the MinIO
+      provider sets no credentials, every bucket is private and protected
+      from destruction; deployments/shared_cloud_contabo refuses a copy
+      target that is not its backup region and needs exactly one copy
 """
 import os
 import re
@@ -1517,6 +1522,51 @@ def check_terraform_contabo(r, planes=None):
                 r.fail("T11", rel, "a bucket must set public_sharing = false")
 
 
+HETZNER_CREDENTIAL_ATTRS = ("minio_user", "minio_password", "minio_access_key", "minio_secret_key", "minio_session_token")
+
+
+def hetzner_dirs():
+    """Every directory of Terraform for Hetzner (modules, stacks, roots)."""
+    out = []
+    for dirpath, dirs, files in os.walk(TF):
+        dirs[:] = [x for x in dirs if x != ".terraform"]
+        parts = os.path.relpath(dirpath, TF).split(os.sep)
+        if any("hetzner" in part for part in parts) and any(f.endswith(".tf") for f in files):
+            out.append(dirpath)
+    return sorted(out)
+
+
+def check_terraform_hetzner(r):
+    """T12: the backup copies at a second provider choose no location and hold no credential in code."""
+    dirs = hetzner_dirs()
+    if not any(os.path.relpath(d, TF) == os.path.join("modules", "hetzner", "backup-target") for d in dirs):
+        r.fail("T12", "modules/hetzner/backup-target", "Hetzner backup module missing")
+    for d in dirs:
+        rel = os.path.relpath(d, TF)
+        text = tf_text(d)
+        for v in ("hetzner_location", "region"):
+            body, has_default = variable_default(text, v)
+            if body is not None and has_default:
+                r.fail("T12", rel, f"variable {v} has a default: backup locations are the owner's choice")
+        for m, b in blocks(text, r'provider\s+"minio"\s*\{'):
+            for a in HETZNER_CREDENTIAL_ATTRS:
+                if re.search(rf"^\s*{a}\s*=", b, re.M):
+                    r.fail("T12", rel, f"provider sets {a}: the S3 keys come from MINIO_USER and MINIO_PASSWORD in the environment")
+        for m, b in blocks(text, r'resource\s+"minio_s3_bucket"\s+"[^"]+"\s*\{'):
+            if not re.search(r'^\s*acl\s*=\s*"private"\s*$', b, re.M):
+                r.fail("T12", rel, 'a bucket must set acl = "private"')
+            if not re.search(r"prevent_destroy\s*=\s*true", b):
+                r.fail("T12", rel, "a backup bucket must be protected from destruction (prevent_destroy)")
+    d = os.path.join(TF, CONTABO_SHARED_CLOUD_STACK)
+    if os.path.isdir(d):
+        text = tf_text(d)
+        rel = os.path.relpath(d, TF)
+        for c in ("var.backup_copy_target.region == var.backup_region",
+                  "(var.backup_object_storage_id == null) != (var.backup_copy_target == null)"):
+            if c not in text:
+                r.fail("T12", rel, f"does not check {c}")
+
+
 def check_kubernetes(r, rendered=None):
     overlays = sorted(d for d in os.listdir(OVERLAYS) if os.path.isdir(os.path.join(OVERLAYS, d)))
     if not overlays:
@@ -1752,6 +1802,7 @@ def main(argv):
     check_terraform(r)
     check_terraform_m16(r)
     check_terraform_contabo(r)
+    check_terraform_hetzner(r)
     for p in pending:
         if release:
             r.errors.append(p)

@@ -3,24 +3,49 @@ data "contabo_object_storage" "primary" {
 }
 
 data "contabo_object_storage" "backup" {
-  id = var.backup_object_storage_id
+  count = var.backup_object_storage_id == null ? 0 : 1
+  id    = var.backup_object_storage_id
 }
 
 locals {
-  t      = "${path.module}/../templates"
-  writer = var.role == "writer"
+  t        = "${path.module}/../templates"
+  writer   = var.role == "writer"
+  external = var.backup_copy_target != null
+  # The second repository: a bucket in another Contabo location, or at another provider (D-48).
+  copy_repo = local.external ? {
+    endpoint = var.backup_copy_target.endpoint, bucket = lookup(var.backup_copy_target.buckets, "pgbackrest", null), signing_region = var.backup_copy_target.signing_region
+    } : {
+    endpoint = replace(coalesce(one(data.contabo_object_storage.backup[*].s3_url), ""), "/^https?://|/$/", ""), bucket = try(contabo_object_storage_bucket.backup["copy"].name, null), signing_region = var.s3_signing_region
+  }
   repos = [
     { endpoint = replace(data.contabo_object_storage.primary.s3_url, "/^https?://|/$/", ""), bucket = contabo_object_storage_bucket.backup["primary"].name, signing_region = var.s3_signing_region },
-    { endpoint = replace(data.contabo_object_storage.backup.s3_url, "/^https?://|/$/", ""), bucket = contabo_object_storage_bucket.backup["copy"].name, signing_region = var.s3_signing_region },
+    local.copy_repo,
   ]
+  copy_region = local.external ? var.backup_copy_target.location : one(data.contabo_object_storage.backup[*].region)
+}
+
+# Exactly one second copy, never in the region's own location.
+resource "terraform_data" "backup_copy" {
+  input = local.copy_region
+
+  lifecycle {
+    precondition {
+      condition     = (var.backup_object_storage_id == null) != (var.backup_copy_target == null)
+      error_message = "give exactly one of backup_object_storage_id (a second Contabo location) and backup_copy_target (another provider)."
+    }
+    precondition {
+      condition     = !local.external || try(length(var.backup_copy_target.buckets["pgbackrest"]) > 0, false)
+      error_message = "backup_copy_target must have a pgbackrest bucket."
+    }
+  }
 }
 
 # One bucket per repository; backups are encrypted by pgBackRest before upload.
 resource "contabo_object_storage_bucket" "backup" {
-  for_each = {
-    primary = var.object_storage_id
-    copy    = var.backup_object_storage_id
-  }
+  for_each = merge(
+    { primary = var.object_storage_id },
+    var.backup_object_storage_id == null ? {} : { copy = var.backup_object_storage_id },
+  )
   name              = each.key == "primary" ? "${var.bucket_prefix}-pgbackrest" : "${var.bucket_prefix}-pgbackrest-copy"
   object_storage_id = each.value
   public_sharing    = false
@@ -28,7 +53,7 @@ resource "contabo_object_storage_bucket" "backup" {
   lifecycle {
     prevent_destroy = true
     precondition {
-      condition     = data.contabo_object_storage.primary.id != data.contabo_object_storage.backup.id && data.contabo_object_storage.primary.region != data.contabo_object_storage.backup.region
+      condition     = var.backup_object_storage_id == null || (data.contabo_object_storage.primary.id != one(data.contabo_object_storage.backup[*].id) && data.contabo_object_storage.primary.region != one(data.contabo_object_storage.backup[*].region))
       error_message = "the backup copy must be in another object storage location than the region's own, so a backup survives the loss of the location."
     }
   }

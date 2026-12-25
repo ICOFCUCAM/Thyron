@@ -75,6 +75,10 @@ run "registers_the_declared_locations" {
     condition     = output.content_bucket == "thyron-test-shared-content"
     error_message = "the content bucket is the deployment's"
   }
+  assert {
+    condition     = output.content_copy.bucket == "thyron-test-shared-content-copy" && output.bootstrap_inventory.backup_copy == { provider = "contabo", location = "LOCATION-B" }
+    error_message = "without a second provider the copies stay at Contabo, in the backup location"
+  }
 }
 
 run "evidence_outside_the_data_locations_is_refused" {
@@ -95,6 +99,45 @@ run "backup_in_the_primary_region_is_refused" {
   command = plan
   variables {
     backup_region = "region-a"
+  }
+  expect_failures = [terraform_data.placement]
+}
+
+run "copies_at_a_second_provider" {
+  command = plan
+  variables {
+    backup_object_storage_id = null
+    backup_copy_target = {
+      provider       = "hetzner"
+      region         = "region-b"
+      location       = "loc1"
+      endpoint       = "loc1.your-objectstorage.com"
+      signing_region = "loc1"
+      buckets        = { pgbackrest = "thyron-test-shared-pgbackrest-copy", content = "thyron-test-shared-content-copy" }
+    }
+  }
+  assert {
+    condition     = output.content_copy == { bucket = "thyron-test-shared-content-copy", endpoint = "https://loc1.your-objectstorage.com" }
+    error_message = "the replication job copies the content to the second provider"
+  }
+  assert {
+    condition     = output.bootstrap_inventory.backup_copy == { provider = "hetzner", location = "loc1" }
+    error_message = "the bootstrap tool learns that the copy needs the second provider's keys"
+  }
+}
+
+run "a_copy_target_outside_the_backup_region_is_refused" {
+  command = plan
+  variables {
+    backup_object_storage_id = null
+    backup_copy_target = {
+      provider       = "hetzner"
+      region         = "region-z"
+      location       = "loc1"
+      endpoint       = "loc1.your-objectstorage.com"
+      signing_region = "loc1"
+      buckets        = { pgbackrest = "p-copy", content = "c-copy" }
+    }
   }
   expect_failures = [terraform_data.placement]
 }

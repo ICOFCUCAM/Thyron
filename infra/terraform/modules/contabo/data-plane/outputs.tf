@@ -28,6 +28,11 @@ output "content_s3_endpoint" {
   value = module.object_storage.s3_endpoint
 }
 
+output "content_copy" {
+  description = "Where the replication job copies the content bucket: another Contabo location or the second provider (D-48). No secret."
+  value       = { bucket = module.object_storage.content_copy_bucket, endpoint = module.object_storage.backup_s3_endpoint }
+}
+
 output "ingress_ipv4" {
   value = module.kubernetes.ingress_ipv4
 }
@@ -60,5 +65,6 @@ output "bootstrap_inventory" {
     postgres      = [for s in module.postgres.servers : { name = s.name, public_ipv4 = s.public_ipv4, private_ipv4 = local.ip_of[s.name] }]
     redis         = [for s in module.redis.servers : { name = s.name, public_ipv4 = s.public_ipv4, private_ipv4 = local.ip_of[s.name] }]
     volume_gb     = var.database_volume_gb
+    backup_copy   = { provider = module.postgres.backup_copy_provider, location = one(module.postgres.backup_copy_regions) }
   }
 }

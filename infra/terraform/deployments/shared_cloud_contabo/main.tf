@@ -10,6 +10,7 @@ resource "terraform_data" "placement" {
   input = {
     region         = var.region
     backup_region  = var.backup_region
+    backup_copy    = var.backup_copy_target == null ? "contabo" : var.backup_copy_target.provider
     evidence       = var.evidence_store.location
     contabo_region = var.contabo_region
   }
@@ -22,6 +23,14 @@ resource "terraform_data" "placement" {
     precondition {
       condition     = contains(var.backup_locations, var.backup_region) && var.backup_region != var.region
       error_message = "backup_region must be one of backup_locations and differ from region."
+    }
+    precondition {
+      condition     = (var.backup_object_storage_id == null) != (var.backup_copy_target == null)
+      error_message = "give exactly one of backup_object_storage_id (copies at Contabo) and backup_copy_target (copies at a second provider)."
+    }
+    precondition {
+      condition     = var.backup_copy_target == null || try(var.backup_copy_target.region == var.backup_region, false)
+      error_message = "backup_copy_target must be the backup region: its region must equal backup_region, one of backup_locations."
     }
     precondition {
       condition     = contains(var.data_storage_locations, var.evidence_store.location)
@@ -81,6 +90,7 @@ module "data_plane" {
   redis_product_id         = var.redis_product_id
   object_storage_id        = var.object_storage_id
   backup_object_storage_id = var.backup_object_storage_id
+  backup_copy_target       = var.backup_copy_target
   s3_signing_region        = var.s3_signing_region
   bucket_prefix            = var.bucket_prefix
   evidence_store           = var.evidence_store

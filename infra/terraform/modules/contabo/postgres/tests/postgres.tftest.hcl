@@ -68,3 +68,65 @@ run "a_replica_needs_an_address" {
   }
   expect_failures = [var.writer_database_reference]
 }
+
+run "the_copy_at_a_second_provider" {
+  command = plan
+  variables {
+    backup_object_storage_id = null
+    backup_copy_target = {
+      provider       = "hetzner"
+      region         = "hetzner-test-1"
+      location       = "loc1"
+      endpoint       = "loc1.your-objectstorage.com"
+      signing_region = "loc1"
+      buckets        = { pgbackrest = "thyron-test-pgbackrest-copy", content = "thyron-test-content-copy" }
+    }
+  }
+  assert {
+    condition     = output.backup_repositories[1] == { endpoint = "loc1.your-objectstorage.com", bucket = "thyron-test-pgbackrest-copy", signing_region = "loc1" }
+    error_message = "the second repository is the second provider's bucket, signed for its location"
+  }
+  assert {
+    condition     = output.backup_repositories[0].endpoint == "storage-a.example.invalid" && output.backup_copy_regions == tolist(["loc1"]) && output.backup_copy_provider == "hetzner"
+    error_message = "the first repository stays in the region's own location"
+  }
+  assert {
+    condition     = keys(contabo_object_storage_bucket.backup) == ["primary"]
+    error_message = "no Contabo copy bucket when the copy is at another provider"
+  }
+  assert {
+    condition     = alltrue([for u in output.user_data : strcontains(u, "repo2-s3-endpoint=loc1.your-objectstorage.com") && strcontains(u, "repo2-s3-region=loc1") && strcontains(u, "repo2-cipher-type=aes-256-cbc")])
+    error_message = "pgBackRest encrypts the second provider's repository too"
+  }
+}
+
+run "both_copies_are_refused" {
+  command = plan
+  variables {
+    backup_copy_target = {
+      provider       = "hetzner"
+      region         = "hetzner-test-1"
+      location       = "loc1"
+      endpoint       = "loc1.your-objectstorage.com"
+      signing_region = "loc1"
+      buckets        = { pgbackrest = "thyron-test-pgbackrest-copy" }
+    }
+  }
+  expect_failures = [terraform_data.backup_copy]
+}
+
+run "a_copy_target_needs_a_database_bucket" {
+  command = plan
+  variables {
+    backup_object_storage_id = null
+    backup_copy_target = {
+      provider       = "hetzner"
+      region         = "hetzner-test-1"
+      location       = "loc1"
+      endpoint       = "loc1.your-objectstorage.com"
+      signing_region = "loc1"
+      buckets        = { content = "thyron-test-content-copy" }
+    }
+  }
+  expect_failures = [terraform_data.backup_copy]
+}

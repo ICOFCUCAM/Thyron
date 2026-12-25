@@ -38,7 +38,9 @@ Secrets come from the environment (fill it from the secret store, e.g.
                                    the same in every region of the control plane)
   THYRON_BACKUP_S3_ACCESS_KEY_ID, THYRON_BACKUP_S3_SECRET_ACCESS_KEY
                                    object storage keys (Contabo user management);
-                                   THYRON_BACKUP2_S3_* for the backup location if different
+                                   THYRON_BACKUP2_S3_* for the backup location if different,
+                                   and always when the inventory's backup_copy is at another
+                                   provider (e.g. Hetzner, D-48): its own keys, never Contabo's
   THYRON_BACKUP_CIPHER_PASS        pgBackRest's encryption passphrase (losing it loses the backups)
   THYRON_REDIS_PASSWORD            Redis's password
 Certificates (public certificate and private key per server, and the CA):
@@ -64,6 +66,7 @@ SECRETS = {
     "redis": ["THYRON_REDIS_PASSWORD"],
     "unlock": ["THYRON_DB_VOLUME_KEY"],
 }
+SECOND_PROVIDER_SECRETS = ["THYRON_BACKUP2_S3_ACCESS_KEY_ID", "THYRON_BACKUP2_S3_SECRET_ACCESS_KEY"]
 
 
 class Failed(Exception):
@@ -123,8 +126,15 @@ class Bootstrap:
         self.out(f"{server['name']}: {label}: ok")
         return stdout
 
+    def copy_elsewhere(self):
+        """The second backup copy is at another provider than Contabo (inventory backup_copy)."""
+        return ((self.inv.get("backup_copy") or {}).get("provider") or "contabo") != "contabo"
+
     def check_secrets(self, steps):
-        missing = sorted({n for s in steps for n in SECRETS.get(s, []) if not self.env.get(n)})
+        needed = {n for s in steps for n in SECRETS.get(s, [])}
+        if "backup" in steps and self.copy_elsewhere():
+            needed |= set(SECOND_PROVIDER_SECRETS)
+        missing = sorted(n for n in needed if not self.env.get(n))
         if missing:
             raise Failed("missing in the environment: " + ", ".join(missing))
 
@@ -196,9 +206,15 @@ class Bootstrap:
         repo1 = {"access_key_id": self.secret("THYRON_BACKUP_S3_ACCESS_KEY_ID"),
                  "secret_access_key": self.secret("THYRON_BACKUP_S3_SECRET_ACCESS_KEY"),
                  "cipher_pass": self.secret("THYRON_BACKUP_CIPHER_PASS")}
-        repo2 = {"access_key_id": self.env.get("THYRON_BACKUP2_S3_ACCESS_KEY_ID") or repo1["access_key_id"],
-                 "secret_access_key": self.env.get("THYRON_BACKUP2_S3_SECRET_ACCESS_KEY") or repo1["secret_access_key"],
-                 "cipher_pass": repo1["cipher_pass"]}
+        if self.copy_elsewhere():
+            # Another provider's store never receives Contabo's keys (D-48).
+            repo2 = {"access_key_id": self.secret("THYRON_BACKUP2_S3_ACCESS_KEY_ID"),
+                     "secret_access_key": self.secret("THYRON_BACKUP2_S3_SECRET_ACCESS_KEY"),
+                     "cipher_pass": repo1["cipher_pass"]}
+        else:
+            repo2 = {"access_key_id": self.env.get("THYRON_BACKUP2_S3_ACCESS_KEY_ID") or repo1["access_key_id"],
+                     "secret_access_key": self.env.get("THYRON_BACKUP2_S3_SECRET_ACCESS_KEY") or repo1["secret_access_key"],
+                     "cipher_pass": repo1["cipher_pass"]}
         payload = json.dumps({"repos": {"1": repo1, "2": repo2}}).encode()
         for s in self.inv["postgres"]:
             self.remote(s, ["/usr/local/sbin/thyron-postgres", "backup"], payload, "backup settings")

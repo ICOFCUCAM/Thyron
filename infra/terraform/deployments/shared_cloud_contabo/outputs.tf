@@ -29,6 +29,10 @@ output "content_bucket" {
   value = module.data_plane.content_bucket
 }
 
+output "content_copy" {
+  value = module.data_plane.content_copy
+}
+
 output "evidence_bucket" {
   value = module.data_plane.evidence_bucket
 }

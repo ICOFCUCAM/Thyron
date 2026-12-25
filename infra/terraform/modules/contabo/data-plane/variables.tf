@@ -92,7 +92,21 @@ variable "object_storage_id" {
 }
 
 variable "backup_object_storage_id" {
-  type = string
+  type    = string
+  default = null
+}
+
+variable "backup_copy_target" {
+  description = "The second copy at another provider instead of a second Contabo location (D-48): deployments/hetzner_backup_target's backup_copy_target output. Exactly one of this and backup_object_storage_id."
+  type = object({
+    provider       = string
+    region         = string
+    location       = string
+    endpoint       = string
+    signing_region = string
+    buckets        = map(string)
+  })
+  default = null
 }
 
 variable "s3_signing_region" {

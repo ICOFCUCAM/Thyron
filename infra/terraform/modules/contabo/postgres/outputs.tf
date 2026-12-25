@@ -26,8 +26,13 @@ output "backup_repositories" {
 }
 
 output "backup_copy_regions" {
-  description = "Object storage regions holding the copies (the second repository), as Contabo names them."
-  value       = local.writer ? [data.contabo_object_storage.backup.region] : []
+  description = "Object storage locations holding the copies (the second repository), as their provider names them."
+  value       = local.writer ? [local.copy_region] : []
+}
+
+output "backup_copy_provider" {
+  description = "Who holds the second repository: contabo, or the provider of backup_copy_target. contabo_bootstrap.py then needs that provider's own keys."
+  value       = local.external ? var.backup_copy_target.provider : "contabo"
 }
 
 output "user_data" {

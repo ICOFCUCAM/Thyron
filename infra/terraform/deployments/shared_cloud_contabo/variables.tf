@@ -106,8 +106,22 @@ variable "object_storage_id" {
 }
 
 variable "backup_object_storage_id" {
-  description = "Contabo object storage of the backup location."
+  description = "Contabo object storage of the backup location, when the copies stay at Contabo. Null with backup_copy_target."
   type        = string
+  default     = null
+}
+
+variable "backup_copy_target" {
+  description = "The copies at a second provider (D-48): the backup_copy_target output of deployments/hetzner_backup_target, whose region must be backup_region. Null when the copies stay at Contabo (backup_object_storage_id)."
+  type = object({
+    provider       = string
+    region         = string
+    location       = string
+    endpoint       = string
+    signing_region = string
+    buckets        = map(string)
+  })
+  default = null
 }
 
 variable "s3_signing_region" {

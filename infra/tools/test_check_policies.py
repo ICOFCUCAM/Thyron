@@ -498,6 +498,7 @@ class TerraformPolicies(unittest.TestCase):
         cp.check_terraform(r)
         cp.check_terraform_m16(r)
         cp.check_terraform_contabo(r)
+        cp.check_terraform_hetzner(r)
         return {e.split()[0] for e in r.errors}
 
     def edit(self, rel, pattern, repl):
@@ -629,6 +630,32 @@ class TerraformPolicies(unittest.TestCase):
         self.edit("environments/contabo/staging/backend.hcl", r"thyron-tfstate-contabo-staging", "thyron-tfstate-contabo-prod")
         self.edit("environments/contabo/staging/backend.hcl", r"environments/contabo-staging/", "environments/contabo-prod/")
         self.assertIn("T11", self.rules())
+
+
+    # --- D-48: a second provider for backups (T12) ---
+
+    def test_terraform_passes_as_is(self):
+        self.assertEqual(self.rules(), set())
+
+    def test_hetzner_location_with_default(self):
+        self.edit("deployments/hetzner_backup_target/variables.tf", r'(variable "hetzner_location" \{\n  description = "[^"]*"\n  type        = string)', r'\1\n  default     = "hel1"')
+        self.assertIn("T12", self.rules())
+
+    def test_hetzner_credentials_in_the_provider(self):
+        self.edit("deployments/hetzner_backup_target/example/main.tf", r"(  minio_ssl    = true\n)", r'\1  minio_password = "not-here"\n')
+        self.assertIn("T12", self.rules())
+
+    def test_hetzner_public_bucket(self):
+        self.edit("modules/hetzner/backup-target/main.tf", r'acl            = "private"', 'acl            = "public-read"')
+        self.assertIn("T12", self.rules())
+
+    def test_hetzner_bucket_not_protected(self):
+        self.edit("modules/hetzner/backup-target/main.tf", r"prevent_destroy = true", "prevent_destroy = false")
+        self.assertIn("T12", self.rules())
+
+    def test_copy_target_not_checked_against_the_backup_region(self):
+        self.edit("deployments/shared_cloud_contabo/main.tf", r"var\.backup_copy_target\.region == var\.backup_region", "true")
+        self.assertIn("T12", self.rules())
 
 
 class SupplyChainPolicies(unittest.TestCase):

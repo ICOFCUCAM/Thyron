@@ -3,7 +3,7 @@ output "content_bucket" {
 }
 
 output "content_copy_bucket" {
-  value = contabo_object_storage_bucket.content["copy"].name
+  value = var.backup_copy_target == null ? try(contabo_object_storage_bucket.content["copy"].name, null) : lookup(var.backup_copy_target.buckets, "content", null)
 }
 
 output "s3_endpoint" {
@@ -11,5 +11,6 @@ output "s3_endpoint" {
 }
 
 output "backup_s3_endpoint" {
-  value = data.contabo_object_storage.backup.s3_url
+  description = "Endpoint of the content copy, for the replication job."
+  value       = var.backup_copy_target == null ? one(data.contabo_object_storage.backup[*].s3_url) : "https://${var.backup_copy_target.endpoint}"
 }

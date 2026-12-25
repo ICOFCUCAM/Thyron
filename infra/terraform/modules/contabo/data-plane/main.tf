@@ -34,6 +34,7 @@ module "postgres" {
   backup_retention_days    = var.backup_retention_days
   object_storage_id        = var.object_storage_id
   backup_object_storage_id = var.backup_object_storage_id
+  backup_copy_target       = var.backup_copy_target
   s3_signing_region        = var.s3_signing_region
   bucket_prefix            = var.bucket_prefix
 }
@@ -57,6 +58,7 @@ module "object_storage" {
   bucket_prefix            = var.bucket_prefix
   object_storage_id        = var.object_storage_id
   backup_object_storage_id = var.backup_object_storage_id
+  backup_copy_target       = var.backup_copy_target
 }
 
 module "network" {

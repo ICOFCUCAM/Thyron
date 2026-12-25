@@ -154,6 +154,27 @@ class BootstrapTest(unittest.TestCase):
         self.assertEqual(ssh.calls[1][1][3:], ["replica", "10.0.0.41", "10.0.0.40"])
         self.assert_no_secret_leaks(out, ssh)
 
+    def test_a_copy_at_another_provider_needs_its_own_keys(self):
+        inv = dict(inventory(), backup_copy={"provider": "hetzner", "location": "loc1"})
+        code, out, ssh = self.run_tool(["--step", "backup", "--execute"], inv)
+        self.assertEqual(code, 1)
+        self.assertIn("THYRON_BACKUP2_S3_ACCESS_KEY_ID", out)
+        self.assertEqual(ssh.calls, [])
+        env = dict(ENV, THYRON_BACKUP2_S3_ACCESS_KEY_ID="HETZNERKEYNOTREAL", THYRON_BACKUP2_S3_SECRET_ACCESS_KEY="hetzner-secret-not-real")
+        code, out, ssh = self.run_tool(["--step", "backup", "--execute"], inv, env=env)
+        self.assertEqual(code, 0, out)
+        repos = [json.loads(s)["repos"] for _, c, s in ssh.calls]
+        for r in repos:
+            self.assertEqual(r["1"]["secret_access_key"], ENV["THYRON_BACKUP_S3_SECRET_ACCESS_KEY"])
+            self.assertEqual(r["2"]["secret_access_key"], "hetzner-secret-not-real")
+            self.assertNotEqual(r["2"]["access_key_id"], r["1"]["access_key_id"])
+            self.assertEqual(r["2"]["cipher_pass"], ENV["THYRON_BACKUP_CIPHER_PASS"])
+        self.assertNotIn("hetzner-secret-not-real", out)
+        # A copy at Contabo keeps the fallback to the same keys.
+        inv = dict(inventory(), backup_copy={"provider": "contabo", "location": "LOCATION-B"})
+        code, out, ssh = self.run_tool(["--step", "backup", "--execute"], inv)
+        self.assertEqual(code, 0, out)
+
     def test_missing_secrets_are_named_not_read(self):
         env = dict(ENV)
         del env["THYRON_BACKUP_CIPHER_PASS"]
