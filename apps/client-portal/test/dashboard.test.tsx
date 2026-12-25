@@ -21,8 +21,8 @@ function routes(extra: Record<string, () => unknown> = {}) {
     ...baseRoutes(['analyst', 'incident_coordinator', 'client_admin', 'publishing_operator']),
     'GET /commercial/entitlements': entitlements,
     'GET /intelligence/alerts': (r: { query: URLSearchParams }) => (r.query.get('status') === 'open'
-      ? list([alert(1, 'open', ago(0, 1)), alert(2, 'open', ago(3))])
-      : list([alert(1, 'open', ago(0, 1)), alert(2, 'open', ago(3)), alert(3, 'resolved', ago(3))])),
+      ? list([alert(1, 'open', ago(0)), alert(2, 'open', ago(3))])
+      : list([alert(1, 'open', ago(0)), alert(2, 'open', ago(3)), alert(3, 'resolved', ago(3))])),
     'GET /intelligence/cases': () => list([{ id: '00000000-0000-4000-8000-000000000c01', case_number: 'C-1', title: 'Look-alike domains', status: 'open', opened_at: ago(2) }]),
     'GET /intelligence/observations/summary': () => one({ total: 9, by_day: [{ day: ago(1).slice(0, 10), count: 4 }, { day: ago(0).slice(0, 10), count: 5 }], by_platform: [], by_sentiment: [] }),
     'GET /intelligence/incidents': () => list([{ id: INCIDENT, workspace_id: WS, incident_number: 'INC-7', title: 'Water rumour', severity: 'high', status: 'active', declared_at: ago(3) }]),

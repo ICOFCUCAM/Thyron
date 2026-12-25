@@ -117,7 +117,7 @@ emulation); not yet checked on physical iOS and Android devices.
 
 | | Gap | What the app does |
 |---|---|---|
-| G-1 | No customer route for the national environment's languages, time zones and currency | offers platform language packs with a catalogue, and the device or chosen zone; never formats money without a currency from the data |
+| G-1 | Closed on 2026-12-25: `GET /organisation/locale` gives every member its national environment's languages, time zones and currency | dates in the environment's time zone (the member may pick another of its zones); its languages that have a catalogue; if the route cannot be read, the platform's packs and the device's zone, and Settings says so; money is still formatted only with a currency from the data |
 | G-2 | No route for a user's preferred language and time zone | keeps them in this browser, per user |
 | G-3 | `listModuleEntitlements` is only for owners, contract managers and administrators | for other members, modules are unknown and the API decides (refusals are explained) |
 | G-4 | `listPublishingJobs` cannot filter by content item or version | the item's Publishing tab scans up to 500 recent jobs |

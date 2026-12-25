@@ -671,6 +671,7 @@ export const OPERATIONS: readonly OperationInfo[] = [
   { operationId: "requestIdentityProvider", method: "POST", path: "/organisation/identity-providers", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
   { operationId: "disableIdentityProvider", method: "POST", path: "/organisation/identity-providers/{providerId}/disable", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
   { operationId: "issueScimToken", method: "POST", path: "/organisation/identity-providers/{providerId}/scim-tokens", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
+  { operationId: "getEnvironmentLocale", method: "GET", path: "/organisation/locale", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
   { operationId: "mapScimGroup", method: "PUT", path: "/organisation/scim-groups/{groupId}/mapping", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
   { operationId: "revokeScimToken", method: "POST", path: "/organisation/scim-tokens/{tokenId}/revoke", idempotencyKey: "none", workspaceScoped: false, paginated: false, staff: false },
   { operationId: "listOrganisations", method: "GET", path: "/organisations", idempotencyKey: "none", workspaceScoped: false, paginated: true, staff: false },

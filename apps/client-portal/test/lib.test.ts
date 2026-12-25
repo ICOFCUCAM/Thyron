@@ -4,6 +4,7 @@ import { listOf } from '../src/lib/list.js';
 import { accessTo } from '../src/lib/permissions.js';
 import { loadPreferences, savePreferences } from '../src/lib/preferences.js';
 import { zonedToInstant } from '../src/lib/time.js';
+import { environmentSettings } from '../src/lib/locale.js';
 
 describe('diffLines', () => {
   it('marks added, removed and unchanged lines', () => {
@@ -62,5 +63,27 @@ describe('listOf', () => {
     expect(listOf([1, 2])).toEqual([1, 2]);
     expect(listOf({ a: 1 })).toEqual([{ a: 1 }]);
     expect(listOf(undefined)).toEqual([]);
+  });
+});
+
+describe('the national environment decides languages, time zones and currency (gap G-1)', () => {
+  const packs = [
+    { code: 'en', name: 'English', direction: 'ltr', completeness: 100, status: 'available' },
+    { code: 'fr', name: 'Français', direction: 'ltr', completeness: 100, status: 'available' },
+    { code: 'ar', name: 'العربية', direction: 'rtl', completeness: 60, status: 'withdrawn' },
+  ] as const;
+  const available = ['en', 'fr', 'ar'];
+
+  it('in the environment\'s order, with its zones and currency; the browser does not reorder them', () => {
+    expect(environmentSettings({ default_language: 'fr', additional_languages: ['en'], time_zones: ['Pacific/Chatham', 'Pacific/Auckland'], currency: 'XTS' },
+      packs as never, available, ['en-GB'])).toEqual({ defaultLanguage: 'fr', additionalLanguages: ['en'], timeZones: ['Pacific/Chatham', 'Pacific/Auckland'], currency: 'XTS' });
+  });
+  it('leaves out languages with no catalogue or a withdrawn pack, and matches a regional tag to its catalogue', () => {
+    const s = environmentSettings({ default_language: 'sw', additional_languages: ['fr-CA', 'ar'], time_zones: ['Africa/Kampala'], currency: null }, packs as never, available, []);
+    expect(s).toMatchObject({ defaultLanguage: 'fr', additionalLanguages: [], timeZones: ['Africa/Kampala'], currency: null });
+  });
+  it('with none of its languages shown here, the platform\'s packs, still in the environment\'s zones', () => {
+    const s = environmentSettings({ default_language: 'sw', additional_languages: [], time_zones: ['Africa/Kampala'], currency: 'UGX' }, packs as never, available, []);
+    expect(s).toMatchObject({ defaultLanguage: 'en', additionalLanguages: ['fr'], timeZones: ['Africa/Kampala'], currency: 'UGX' });
   });
 });

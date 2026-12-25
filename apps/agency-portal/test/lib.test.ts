@@ -127,3 +127,25 @@ describe('formatting follows the person’s region, not one compiled in', () => 
     expect(l.currency).toBeNull();
   });
 });
+
+describe('the national environment decides, once signed in (gap G-1)', () => {
+  const packs = [
+    { code: 'en', name: 'English', direction: 'ltr', completeness: 100, status: 'available' },
+    { code: 'fr', name: 'Français', direction: 'ltr', completeness: 100, status: 'available' },
+    { code: 'ar', name: 'العربية', direction: 'rtl', completeness: 60, status: 'beta' },
+  ] as const;
+  it('offers its languages in its order, in its zone and currency', async () => {
+    const { sessionLocale, environmentLocale } = await import('../src/lib/locale.js');
+    const environment = environmentLocale({ default_language: 'fr', additional_languages: ['ar', 'sw'], time_zones: ['Pacific/Chatham'], currency: 'XTS' });
+    const l = sessionLocale({ packs: [...packs], userLanguage: null, browserLanguages: [], timeZone: environment!.time_zones[0]!, environment });
+    expect(l.languages.map((x) => x.code)).toEqual(['fr', 'ar']);
+    expect(l.language).toBe('fr');
+    expect(l.timeZone).toBe('Pacific/Chatham');
+    expect(l.currency).toBe('XTS');
+  });
+  it('an answer without the expected shape is not used', async () => {
+    const { environmentLocale } = await import('../src/lib/locale.js');
+    expect(environmentLocale([])).toBeNull();
+    expect(environmentLocale({ default_language: 'en' })).toBeNull();
+  });
+});

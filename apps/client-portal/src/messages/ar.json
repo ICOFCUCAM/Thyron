@@ -382,7 +382,7 @@
   "app.settings.tenantType": "المؤسسة",
   "app.settings.timeZone": "المنطقة الزمنية",
   "app.settings.example": "تظهر التواريخ والأرقام هكذا: {now} · {number}",
-  "app.settings.localeSourceGap": "اللغات والمناطق الزمنية المعروضة هنا هي لغات المنصة ومنطقة هذا الجهاز: لا يستطيع THYRON بعدُ قراءة القائمة الخاصة ببيئتك الوطنية.",
+  "app.settings.localeSourceGap": "تعذّر على THYRON قراءة لغات بيئتك الوطنية ومناطقها الزمنية، لذا تُعرض هنا لغات المنصة ومنطقة هذا الجهاز. أعد تحميل الصفحة للمحاولة مجددًا.",
   "app.settings.betaLanguage": "هذه اللغة تجريبية: قد يظهر بعض النص بلغة أخرى.",
   "app.settings.savedOnDevice": "يُحفظ اختيارك على هذا الجهاز.",
   "app.settings.memberships": "العضويات",

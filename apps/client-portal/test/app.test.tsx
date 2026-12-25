@@ -186,6 +186,22 @@ describe('licence and usage (M18)', () => {
     expect(document.body.textContent).not.toMatch(/price_|_minor|\bUSD\b/);
   });
 
+  it('dates and the time zones offered come from the national environment, not the device (gap G-1)', async () => {
+    const routes = { ...baseRoutes(['content_creator']),
+      'GET /organisation/locale': () => one({ default_language: 'en', additional_languages: ['fr'], time_zones: ['Pacific/Chatham', 'Pacific/Auckland'], currency: 'XTS' }) };
+    renderApp('/settings', routes);
+    const zone = await screen.findByLabelText('Time zone') as HTMLSelectElement;
+    await waitFor(() => expect([...zone.options].map((o) => o.value)).toEqual(['Pacific/Chatham', 'Pacific/Auckland']));
+    expect(zone.value).toBe('Pacific/Chatham');
+    expect(screen.queryByText(/could not read your national environment/)).toBeNull();
+  });
+
+  it('if the environment cannot be read, the platform\'s and the device\'s are offered, and the screen says so', async () => {
+    const routes = { ...baseRoutes(['content_creator']), 'GET /organisation/locale': () => problem(503, 'service.unavailable') };
+    renderApp('/settings', routes);
+    expect(await screen.findByText(/could not read your national environment/)).toBeTruthy();
+  });
+
   it('a content creator is not offered the licence view', async () => {
     const { calls } = renderApp('/settings', baseRoutes(['content_creator']));
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();

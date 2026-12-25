@@ -205,6 +205,7 @@ export const OPERATION_RULES = {
   getDeletionCertificate: { roles: ["platform_super_admin","platform_operator"], module: null },
   getDeploymentRegistrationForAdmin: { roles: ["commercial_admin"], module: null },
   getEnvironment: { roles: ["platform_super_admin","platform_operator","national_admin"], module: null },
+  getEnvironmentLocale: { roles: ["any_authenticated"], module: null },
   getEvidence: { roles: ["case_investigator","evidence_custodian","analyst","incident_coordinator"], module: "evidence" },
   getEvidenceContent: { roles: ["case_investigator","evidence_custodian","analyst","incident_coordinator","auditor"], module: "evidence" },
   getEvidenceView: { roles: ["case_investigator","evidence_custodian","analyst","incident_coordinator","auditor"], module: "evidence" },

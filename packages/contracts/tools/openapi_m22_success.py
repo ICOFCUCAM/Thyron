@@ -231,3 +231,12 @@ for meth, path, oid, summary, kw in [
     op(meth, path, oid, summary, 'Partners', ['credential'], ws=False, source=M22E, desc=PA_DESC, **kw)
     credential(path, meth, 'partner_portal', [{'partnerBearer': []}])
 pdf_response('/partner-portal/academy/certificates/{certificateId}/pdf')
+
+# ------------------------------------------------ the environment's locale (launch rehearsal CFG-07; client portal gap G-1)
+S['EnvironmentLocale'] = obj({'default_language': T('lang'), 'additional_languages': T('texts', description='BCP 47 tags, in the environment\'s order'),
+    'time_zones': T('texts', description='IANA time zones, the first the environment\'s main one'), 'currency': NUL(T('cur'))},
+    ['default_language', 'additional_languages', 'time_zones', 'currency'],
+    'The languages, time zones and currency of the caller\'s national environment, and nothing else of it.')
+op('get', '/organisation/locale', 'getEnvironmentLocale', 'My environment\'s languages, time zones and currency', 'Organisation', ['any_authenticated'],
+   resp='EnvironmentLocale', ws=False, source='Launch rehearsal CFG-07 (client portal gap G-1)', errors=('401', '429'),
+   desc='For every member: the portals show dates in these time zones and offer these languages. Nothing is assumed: each value comes from the environment.')

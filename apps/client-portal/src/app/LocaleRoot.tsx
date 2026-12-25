@@ -2,7 +2,7 @@ import { resolveLocale, type LanguagePack, type LocaleContext, type NationalLoca
 import { ThyronProvider, useAuth } from '@thyron/ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { collect, useQuery } from '../lib/async.js';
-import { platformPackSettings, preSessionSettings, type LocaleSource } from '../lib/locale.js';
+import { environmentSettings, platformPackSettings, preSessionSettings, type EnvironmentLocale, type LocaleSource } from '../lib/locale.js';
 import { loadPreferences, savePreferences, type Preferences } from '../lib/preferences.js';
 import { SHIPPED_LANGUAGES, useShownLocale } from '../messages/index.js';
 import { Loading } from './components.js';
@@ -39,11 +39,19 @@ export function LocaleRoot({ children }: { children: ReactNode }) {
   const signedIn = state.status === 'signed_in' || state.status === 'renewing';
   const subject = state.user?.subject ?? null;
   const packs = useQuery((signal) => collect(api.paginate('/global/language-packs', { signal })), [signedIn], signedIn);
+  // The environment's own languages, time zones and currency; if they cannot be read, the platform's packs and the device's zone.
+  const environment = useQuery(async (signal): Promise<EnvironmentLocale | null> => {
+    try {
+      const r = (await api.get('/organisation/locale', { signal })) as Partial<EnvironmentLocale> | null;
+      return r && typeof r.default_language === 'string' && Array.isArray(r.time_zones) ? { additional_languages: [], currency: null, ...r } as EnvironmentLocale : null;
+    } catch (e) { if (signal.aborted) throw e; return null; }
+  }, [signedIn, subject], signedIn);
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences(subject));
   useEffect(() => { setPreferences((prev) => ({ ...prev, ...loadPreferences(subject) })); }, [subject]);
 
-  const source: LocaleSource = signedIn && packs.data ? 'platform_packs' : 'pre_session';
-  const settings = useMemo(() => (source === 'platform_packs' ? platformPackSettings(packs.data!, AVAILABLE) : preSessionSettings(AVAILABLE)), [source, packs.data]);
+  const source: LocaleSource = signedIn && packs.data ? (environment.data ? 'national_environment' : 'platform_packs') : 'pre_session';
+  const settings = useMemo(() => (source === 'national_environment' ? environmentSettings(environment.data!, packs.data!, AVAILABLE)
+    : source === 'platform_packs' ? platformPackSettings(packs.data!, AVAILABLE) : preSessionSettings(AVAILABLE)), [source, packs.data, environment.data]);
   const locale = useMemo(() => resolveLocale({
     environment: settings,
     languagePacks: packs.data ?? [],

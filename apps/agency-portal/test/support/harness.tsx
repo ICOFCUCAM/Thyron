@@ -70,6 +70,7 @@ export function ownerWorld(extra: Handler[] = []): Handler[] {
     on('GET', '/identity/me', { data: W.me(['tenant_owner'], W.WS_CLIENT) }, W.WS_CLIENT),
     on('GET', '/workspaces', { data: W.workspaces }),
     on('GET', '/global/language-packs', { data: W.packs }),
+    on('GET', '/organisation/locale', { data: { default_language: 'en', additional_languages: ['fr', 'ar'], time_zones: ['Africa/Accra'], currency: null } }),
     on('GET', '/organisations', { data: W.organisations }),
     on('GET', '/commercial/entitlements', { data: [{ id: 'x1', licence_id: 'l1', module_code: 'comms_ops', workspace_id: null, enabled: true }] }),
     on('GET', '/agency/engagements', { data: W.engagements }),
@@ -93,6 +94,7 @@ export function creatorWorld(extra: Handler[] = []): Handler[] {
     on('GET', '/identity/me', { data: W.me(['content_creator'], W.WS_AGENCY) }),
     on('GET', '/workspaces', { data: [W.workspaces[0]] }),
     on('GET', '/global/language-packs', { data: W.packs }),
+    on('GET', '/organisation/locale', { data: { default_language: 'en', additional_languages: ['fr', 'ar'], time_zones: ['Africa/Accra'], currency: null } }),
   ];
 }
 

@@ -382,7 +382,7 @@
   "app.settings.tenantType": "Organisation",
   "app.settings.timeZone": "Fuseau horaire",
   "app.settings.example": "Les dates et les nombres s’affichent ainsi : {now} · {number}",
-  "app.settings.localeSourceGap": "Les langues et fuseaux horaires proposés ici sont ceux de la plateforme et de cet appareil : THYRON ne peut pas encore lire la liste propre à votre environnement national.",
+  "app.settings.localeSourceGap": "THYRON n’a pas pu lire les langues et fuseaux horaires de votre environnement national : ceux de la plateforme et de cet appareil sont proposés ici. Rechargez la page pour réessayer.",
   "app.settings.betaLanguage": "Cette langue est en bêta : certains textes peuvent s’afficher dans une autre langue.",
   "app.settings.savedOnDevice": "Votre choix est conservé sur cet appareil.",
   "app.settings.memberships": "Appartenances",

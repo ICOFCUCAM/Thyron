@@ -12099,6 +12099,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisation/locale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My environment's languages, time zones and currency
+         * @description For every member: the portals show dates in these time zones and offer these languages. Nothing is assumed: each value comes from the environment.
+         */
+        get: operations["getEnvironmentLocale"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -24885,6 +24905,20 @@ export interface components {
         };
         PartnerLessonsEnvelope: {
             data: components["schemas"]["PartnerLessons"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The languages, time zones and currency of the caller's national environment, and nothing else of it. */
+        EnvironmentLocale: {
+            /** @description BCP 47 language tag */
+            default_language: string;
+            /** @description BCP 47 tags, in the environment's order */
+            additional_languages: string[];
+            /** @description IANA time zones, the first the environment's main one */
+            time_zones: string[];
+            currency: string | null;
+        };
+        EnvironmentLocaleEnvelope: {
+            data: components["schemas"]["EnvironmentLocale"];
             meta: components["schemas"]["Meta"];
         };
     };
@@ -53278,6 +53312,35 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getEnvironmentLocale: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation id */
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentLocaleEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
         };
     };

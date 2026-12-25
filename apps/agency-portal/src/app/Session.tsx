@@ -1,4 +1,5 @@
 import type { ApiClient, Auth } from '@thyron/web-core';
+import { environmentLocale, type EnvironmentLocale } from '../lib/locale.js';
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { collect, perWorkspace } from '../lib/collect.js';
 import { allows, type GuardedOperation } from '../lib/roles.js';
@@ -24,6 +25,8 @@ export interface SessionData {
   /** Enabled module codes (tenant-wide or per workspace); null when the caller cannot read entitlements. */
   modules: { tenant: string[]; byWorkspace: Record<string, string[]> } | null;
   languagePacks: LanguagePack[];
+  /** The national environment's languages, time zones and currency (GET /organisation/locale); null if they cannot be read. */
+  environment: EnvironmentLocale | null;
 }
 
 /** Reads what the shell needs once the caller is signed in. */
@@ -34,6 +37,7 @@ export async function loadSession(api: ApiClient): Promise<SessionData> {
     collect(api.paginate('/workspaces', { query: { limit: 200 } }), WORKSPACE_CAP),
     collect(api.paginate('/global/language-packs', { query: { limit: 200 } }), 500).catch(() => ({ items: [], truncated: false })),
   ]);
+  const environment = await api.get('/organisation/locale', { workspaceId: null }).then(environmentLocale, () => null);
   const workspaces = ws.items;
   const organisations = allows('listOrganisations', tenantRoles)
     ? (await collect(api.paginate('/organisations', { query: { limit: 200 } }), 1000)).items
@@ -55,7 +59,7 @@ export async function loadSession(api: ApiClient): Promise<SessionData> {
       modules = null;
     }
   }
-  return { me, tenantRoles, workspaces, workspacesTruncated: ws.truncated, organisations, rolesByWorkspace, modules, languagePacks: packs.items };
+  return { me, tenantRoles, workspaces, workspacesTruncated: ws.truncated, organisations, rolesByWorkspace, modules, languagePacks: packs.items, environment };
 }
 
 export interface Session extends SessionData {

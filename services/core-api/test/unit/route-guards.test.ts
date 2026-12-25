@@ -76,6 +76,7 @@ const ANY_MEMBER: Record<string, string> = {
   'POST /support/tickets/{ticketId}/closure': 'closes a ticket the caller may follow (the database checks it)',
   // M22 E
   'GET /onboarding': 'the customer\'s onboarding progress (counts only); each step says whether the caller\'s roles may act on it',
+  'GET /organisation/locale': 'the languages, time zones and currency of the caller\'s own national environment, which every portal needs to show dates (gap G-1); nothing else of it',
   'GET /academy/courses': 'the published courses and the caller\'s own progress (RLS: own rows only)',
   'GET /academy/courses/{versionId}': 'a published course\'s lessons and quiz (never the answer key) and the caller\'s own progress',
   'PUT /academy/courses/{versionId}/progress': 'the caller\'s own lesson progress (the database refuses anyone else\'s)',

@@ -18,6 +18,17 @@ export function cataloguePacks(): LanguagePack[] {
   }));
 }
 
+/** What GET /organisation/locale returns: the caller's national environment's languages, time zones and currency. */
+export interface EnvironmentLocale { default_language: string; additional_languages: string[]; time_zones: string[]; currency: string | null }
+
+/** The route's answer, if it has the shape this application needs; else null (the platform's packs and the device's zone are used). */
+export function environmentLocale(v: unknown): EnvironmentLocale | null {
+  const r = v as Partial<EnvironmentLocale> | null;
+  if (!r || typeof r.default_language !== 'string' || !Array.isArray(r.time_zones)) return null;
+  return { default_language: r.default_language, additional_languages: Array.isArray(r.additional_languages) ? r.additional_languages : [],
+    time_zones: r.time_zones, currency: typeof r.currency === 'string' ? r.currency : null };
+}
+
 export interface SessionLocaleInputs {
   /** Language packs from `GET /global/language-packs`; null before sign-in. */
   packs: readonly LanguagePack[] | null;
@@ -25,24 +36,33 @@ export interface SessionLocaleInputs {
   userLanguage: string | null;
   browserLanguages: readonly string[];
   timeZone: string;
+  /** The national environment, once read: its languages (in its order) and currency decide. */
+  environment?: EnvironmentLocale | null;
 }
 
 /**
- * The session's locale. The national environment's languages, time zones
- * and currency are not readable by customer users through the API yet (see
- * README, "Contract gaps"), so the languages offered are those the platform
- * publishes as packs and this application has catalogues for; the time zone
- * is the device's. Nothing is compiled in: with no match the language is
- * the fallback catalogue's.
+ * The session's locale. Once signed in, the national environment decides
+ * (GET /organisation/locale): its languages that this application has
+ * catalogues for, in its order, its first time zone (the caller passes it)
+ * and its currency. Before sign-in, or if it cannot be read, the platform's
+ * packs this application has catalogues for and the device's time zone.
+ * Nothing is compiled in: with no match the language is the fallback
+ * catalogue's.
  */
-export function sessionLocale({ packs, userLanguage, browserLanguages, timeZone }: SessionLocaleInputs): LocaleContext {
+export function sessionLocale({ packs, userLanguage, browserLanguages, timeZone, environment = null }: SessionLocaleInputs): LocaleContext {
   const offeredPacks = (packs ?? cataloguePacks())
     .filter((p) => p.status !== 'withdrawn' && appLanguages.some((c) => c.toLowerCase() === p.code.toLowerCase()));
-  const usable = offeredPacks.length > 0 ? offeredPacks : cataloguePacks();
+  const platform = offeredPacks.length > 0 ? offeredPacks : cataloguePacks();
+  const fromEnvironment = environment
+    ? [environment.default_language, ...environment.additional_languages]
+        .map((code) => platform.find((p) => baseOf(p.code) === baseOf(code)))
+        .filter((p, i, a): p is LanguagePack => !!p && a.indexOf(p) === i)
+    : [];
+  const usable = fromEnvironment.length > 0 ? fromEnvironment : platform;
   const codes = usable.map((p) => p.code);
-  const defaultLanguage = codes.find((c) => c === FALLBACK_LANGUAGE) ?? codes[0]!;
+  const defaultLanguage = fromEnvironment.length > 0 ? codes[0]! : codes.find((c) => c === FALLBACK_LANGUAGE) ?? codes[0]!;
   const resolved = resolveLocale({
-    environment: { defaultLanguage, additionalLanguages: codes.filter((c) => c !== defaultLanguage), timeZones: [timeZone], currency: null },
+    environment: { defaultLanguage, additionalLanguages: codes.filter((c) => c !== defaultLanguage), timeZones: [timeZone], currency: environment?.currency ?? null },
     languagePacks: usable,
     userLanguage,
     userTimeZone: timeZone,

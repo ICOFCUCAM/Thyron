@@ -382,7 +382,7 @@
   "app.settings.tenantType": "Organisation",
   "app.settings.timeZone": "Time zone",
   "app.settings.example": "Dates and numbers look like this: {now} · {number}",
-  "app.settings.localeSourceGap": "The languages and time zones offered here are those of the platform and of this device: THYRON cannot yet read your national environment’s own list.",
+  "app.settings.localeSourceGap": "THYRON could not read your national environment’s languages and time zones, so those of the platform and of this device are offered here. Reload the page to try again.",
   "app.settings.betaLanguage": "This language is in beta: some text may appear in another language.",
   "app.settings.savedOnDevice": "Your choice is kept on this device.",
   "app.settings.memberships": "Memberships",

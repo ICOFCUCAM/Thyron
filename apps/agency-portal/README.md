@@ -8,8 +8,10 @@ dependency is `react-router` (routing, asked for by the milestone).
 
 One build serves every country and customer. Nothing country-, language-,
 currency-, time-zone- or region-specific is compiled in (`test/source-rules.test.ts`
-scans the source): languages come from the platform's language packs, the time zone
-and region from the person's browser, and the API is the authority on every
+scans the source): once signed in, the languages, time zone and currency come from the
+customer's national environment (`GET /organisation/locale`; before sign-in, or if it
+cannot be read, the platform's language packs and the browser's time zone), the region
+from the person's browser, and the API is the authority on every
 permission. The navigation only hides what the caller's roles cannot do.
 
 ## Run
@@ -53,10 +55,6 @@ follows ADR-0027 (`grantableRoles`).
 
 ## Contract and API gaps
 
-- Customers cannot read their national environment's languages, time zones or
-  currency (`/national/*` is staff only; `Me` does not carry them). The portal offers
-  the platform's language packs that it has catalogues for and formats in the
-  browser's time zone and region.
 - `tenant_owner` and `tenant_operator` cannot list publishing jobs, campaigns or
   analytics; the calendar and dashboard read jobs only in workspaces where the
   caller also holds a publishing, editorial or analyst role, and say where they cannot.

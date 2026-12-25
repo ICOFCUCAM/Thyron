@@ -3,15 +3,19 @@ import { FALLBACK_LANGUAGE, matchLanguage, type LanguagePack, type NationalLocal
 /**
  * Where the session's language, time zones and currency come from.
  *
- * The national environment decides them (specification 20; migration 0014),
- * but the API does not yet tell a customer's member what their environment
- * offers: the configuration package is staff-only and GET /identity/me does
- * not carry it (README, gap G-1). Until it does, the portal offers the
- * language packs of the platform for which it has a catalogue, and the time
- * zone of the user's own device, and says so on the Settings screen. Nothing
- * is compiled in: every value comes from the API, the browser or the user.
+ * The national environment decides them (specification 20; migration 0014).
+ * After sign-in the portal reads them from GET /organisation/locale: the
+ * environment's languages (those this application has a catalogue for), its
+ * time zones, the first its main one, and its currency. Before sign-in, and
+ * if that route cannot be read, the portal offers the platform's language
+ * packs and the device's time zone, and says so on the Settings screen.
+ * Nothing is compiled in: every value comes from the API, the browser or the
+ * user.
  */
-export type LocaleSource = 'pre_session' | 'platform_packs';
+export type LocaleSource = 'pre_session' | 'national_environment' | 'platform_packs';
+
+/** What GET /organisation/locale returns. */
+export interface EnvironmentLocale { default_language: string; additional_languages: string[]; time_zones: string[]; currency: string | null }
 
 /** The languages this application has catalogues for (English is the fallback catalogue). */
 export function catalogueLanguages(catalogues: Record<string, unknown>): string[] {
@@ -54,4 +58,24 @@ export function platformPackSettings(packs: readonly LanguagePack[], available: 
   const codes = orderByBrowser(usable, browser);
   const zone = deviceTimeZone();
   return { defaultLanguage: codes[0]!, additionalLanguages: codes.slice(1), timeZones: zone ? [zone] : [], currency: null };
+}
+
+/**
+ * After sign-in: the caller's national environment. Its languages in its own
+ * order, without those this application has no catalogue for (or whose pack
+ * is withdrawn); its time zones; its currency. If none of its languages can
+ * be shown, the platform's packs; if it lists no time zone, the device's.
+ */
+export function environmentSettings(env: EnvironmentLocale, packs: readonly LanguagePack[], available: string[], browser: readonly string[] = deviceLanguages()): NationalLocaleSettings {
+  const withdrawn = new Set(packs.filter((p) => p.status === 'withdrawn').map((p) => p.code.toLowerCase()));
+  const codes = [env.default_language, ...env.additional_languages]
+    .map((c) => matchLanguage(c, available) ?? null)
+    .filter((c): c is string => !!c && !withdrawn.has(c.toLowerCase()))
+    .filter((c, i, a) => a.indexOf(c) === i);
+  const fallback = platformPackSettings(packs, available, browser);
+  const zone = deviceTimeZone();
+  const timeZones = env.time_zones.length > 0 ? [...env.time_zones] : zone ? [zone] : [];
+  return codes.length > 0
+    ? { defaultLanguage: codes[0]!, additionalLanguages: codes.slice(1), timeZones, currency: env.currency ?? null }
+    : { ...fallback, timeZones, currency: env.currency ?? null };
 }

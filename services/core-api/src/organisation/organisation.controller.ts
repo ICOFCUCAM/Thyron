@@ -75,6 +75,24 @@ const tenantWide = (p: Principal): DbContext => ({ ...ctxOf(p), scope: 'tenant' 
 export class OrganisationController {
   constructor(private readonly db: DbService) {}
 
+  // ------------------------------------------------------------ the environment's locale
+  /**
+   * The languages, time zones and currency of the caller's national
+   * environment, for every member: the portals show dates in its time zones
+   * and offer its languages (launch rehearsal CFG-07; client portal gap G-1).
+   * Nothing else of the environment. Nothing here names a value: each comes
+   * from the environment.
+   */
+  @Get('organisation/locale')
+  async locale(@Req() req: Request, @CurrentPrincipal() p: Principal) {
+    const row = await this.db.withContext(ctxOf(p), async (c) => (await c.query(
+      `SELECT e.default_language, e.additional_languages, e.time_zones, e.default_currency::text AS currency
+         FROM organisation.tenants t JOIN national.environments e ON e.id = t.national_environment_id
+        WHERE t.id = $1`, [p.tenantId])).rows[0]);
+    if (!row) throw Problems.notFound();
+    return envelope(req, { default_language: row.default_language, additional_languages: row.additional_languages ?? [], time_zones: row.time_zones ?? [], currency: row.currency ?? null });
+  }
+
   // ------------------------------------------------------------ organisations and hierarchy
   @Get('organisations')
   @Roles('tenant_owner', 'tenant_operator')

@@ -3,7 +3,7 @@ import { isApiError, isMfaRequired, type ApiClient, type ApiError, type Auth } f
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { useAsync } from '../lib/useAsync.js';
-import { deviceTimeZone, offeredCode, sessionLocale } from '../lib/locale.js';
+import { deviceTimeZone, offeredCode, sessionLocale, type EnvironmentLocale } from '../lib/locale.js';
 import { appCatalogues } from '../messages/index.js';
 import { JoinPage } from '../pages/Join.js';
 import { NotFoundPage } from '../pages/NotFound.js';
@@ -16,6 +16,7 @@ import type { LanguagePack } from './types.js';
 interface LanguageControl {
   setLanguage: (code: string) => void;
   setPacks: (packs: LanguagePack[]) => void;
+  setEnvironment: (environment: EnvironmentLocale | null) => void;
 }
 const LanguageControlContext = createContext<LanguageControl | null>(null);
 
@@ -29,10 +30,12 @@ export function useLanguageControl(): LanguageControl {
 export function LocaleRoot({ children, timeZone, browserLanguages }: { children: ReactNode; timeZone?: string; browserLanguages?: readonly string[] }) {
   const [userLanguage, setLanguage] = useState<string | null>(null);
   const [packs, setPacks] = useState<LanguagePack[] | null>(null);
-  const zone = useMemo(() => timeZone ?? deviceTimeZone(), [timeZone]);
+  const [environment, setEnvironment] = useState<EnvironmentLocale | null>(null);
+  // The national environment's main time zone once signed in (gap G-1, closed); before that, the device's.
+  const zone = useMemo(() => timeZone ?? environment?.time_zones[0] ?? deviceTimeZone(), [timeZone, environment]);
   const languages = browserLanguages ?? (typeof navigator === 'undefined' ? [] : navigator.languages);
-  const locale = useMemo(() => sessionLocale({ packs, userLanguage, browserLanguages: languages, timeZone: zone }), [packs, userLanguage, languages, zone]);
-  const control = useMemo(() => ({ setLanguage, setPacks }), []);
+  const locale = useMemo(() => sessionLocale({ packs, userLanguage, browserLanguages: languages, timeZone: zone, environment }), [packs, userLanguage, languages, zone, environment]);
+  const control = useMemo(() => ({ setLanguage, setPacks, setEnvironment }), []);
   return (
     <ThyronProvider locale={locale} catalogues={appCatalogues}>
       <LanguageControlContext.Provider value={control}>
@@ -81,9 +84,9 @@ export function Root({ api, auth, mfaRequired, returnTo, callbackError }: AppPro
 }
 
 function SignedIn({ api, auth, onMfa }: { api: ApiClient; auth: Auth; onMfa: (e: ApiError) => void }) {
-  const { setPacks } = useLanguageControl();
+  const { setPacks, setEnvironment } = useLanguageControl();
   const session = useAsync(() => loadSession(api), [api]);
-  useEffect(() => { if (session.data) setPacks(session.data.languagePacks); }, [session.data, setPacks]);
+  useEffect(() => { if (session.data) { setPacks(session.data.languagePacks); setEnvironment(session.data.environment); } }, [session.data, setPacks, setEnvironment]);
   useEffect(() => { if (isApiError(session.error) && isMfaRequired(session.error)) onMfa(session.error); }, [session.error, onMfa]);
   const { t } = useI18n();
   useScreenPrefetch();

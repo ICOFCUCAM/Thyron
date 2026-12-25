@@ -269,3 +269,16 @@ describe('invoices per country and the billing view', () => {
     expect((await http().get(`/api/v1/billing/invoices/${inv.id}/pdf`).set(as(b))).status).toBe(403);
   });
 });
+
+describe('the environment\'s locale (launch rehearsal CFG-07, client portal gap G-1)', () => {
+  it('every member reads its environment\'s languages, time zones and currency, and nothing else of it', async () => {
+    await h.admin.query(`SELECT set_config('app.change_reason', 'G-1 integration test', false)`);
+    await h.admin.query(`UPDATE national.environments SET additional_languages = '{fr}', time_zones = '{Pacific/Chatham,Pacific/Auckland}'
+      WHERE id = 'e0000000-0000-0000-0000-000000000001'`);
+    const want = { default_language: 'en', additional_languages: ['fr'], time_zones: ['Pacific/Chatham', 'Pacific/Auckland'], currency: 'USD' };
+    expect((await http().get('/api/v1/organisation/locale').set(as(await owner())).expect(200)).body.data).toEqual(want);
+    // A member with a role in one workspace only reads the same.
+    expect((await http().get('/api/v1/organisation/locale').set(as(await creator(), W_A1)).expect(200)).body.data).toEqual(want);
+    await http().get('/api/v1/organisation/locale').expect(401);
+  });
+});
