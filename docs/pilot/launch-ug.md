@@ -9,6 +9,8 @@ Roles as in the [onboarding checklist](onboarding-checklist.md): **Owner** THYRO
 ## 0. Decisions
 
 - [x] 0.1 Owner decides that Uganda is the first launch country, recorded in [17 D-32](../spec/17-decisions-log.md) (2026-12-23). **Owner.**
+Options and recommendations for 0.2 to 0.6: [uganda-owner-decisions.md](uganda-owner-decisions.md) (2026-12-25; Hetzner as a second provider, for backups).
+
 - [ ] 0.2 The cloud provider is decided: Contabo ([17 D-37](../spec/17-decisions-log.md), 2026-12-23, correcting D-32). Open: the owner chooses Contabo's locations for Uganda's data, processing and backups. Check them against Contabo's published locations, which may have none in Uganda; a location abroad needs counsel's answers to UG-2.4 to UG-2.6 and a transfer mechanism (7.1). Then engineering replaces the placeholder `ug-incountry-1` in [`ug.json`](../../tools/pilot/countries/ug.json) and [`pilots/ug-example.json`](../../tools/pilot/pilots/ug-example.json) with the real data, processing and AI locations, informed by counsel's answers to UG-2.4 to UG-2.6 and UG-8.2 if available. **Owner, Eng.** Evidence: a new `revision` of `ug.json`; `pilot-provisioning.test.ts` still validates it.
 - [ ] 0.3 Owner decides the backup location (the options of [backup-locations.md §5](backup-locations.md#5-decisions-for-the-owner), written for Ghana, apply to any country without a second in-country location). **Owner.** Evidence: the decision in 17; `configuration.residency.backup_region` set in `ug.json`.
 - [ ] 0.4 Owner decides whether the disaster-recovery drill is evidenced per country (B-5). **Owner.** Evidence: `dr-drill.per` in [`gates.json`](../../tools/release-gates/gates.json), if changed.
