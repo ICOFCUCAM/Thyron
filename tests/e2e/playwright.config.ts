@@ -16,7 +16,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   timeout: 30_000,
-  expect: { timeout: 10_000 },
+  // A dashboard after sign-in loads many things at once; on a loaded CI runner it has taken over 10 s
+  // (the agency helper already waits 20 s). A failing expectation still fails, only later.
+  expect: { timeout: 20_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : 'list',
   outputDir: 'test-results/artifacts',
   use: {
