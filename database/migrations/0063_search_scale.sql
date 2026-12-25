@@ -88,4 +88,9 @@ CREATE INDEX observations_tenant_observed ON intelligence.observations (tenant_i
 
 RESET ROLE;
 -- Runs with thyron_search's rights: its policy, never the owner's.
+-- A new owner needs CREATE on the function's schema unless a superuser makes
+-- the change; the migration login is not always one (a managed database), so
+-- thyron_search holds that right only for this statement.
+GRANT CREATE ON SCHEMA intelligence TO thyron_search;
 ALTER FUNCTION intelligence.search_matches(text, text, text[], timestamptz, timestamptz, integer) OWNER TO thyron_search;
+REVOKE CREATE ON SCHEMA intelligence FROM thyron_search;

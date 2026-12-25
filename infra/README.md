@@ -537,8 +537,14 @@ its headers and `/config.json` checked).
   credentials in the secret store are created outside this code. The
   migration login must be able to create roles; on a managed PostgreSQL 16,
   the Job sets `createrole_self_grant=set,inherit` so later migrations can
-  `SET ROLE thyron_owner`. A database created before the migration ledger
-  existed needs one run with `MIGRATE_BASELINE=<last applied file>`.
+  `SET ROLE thyron_owner`. Two more rights are granted to the migration
+  login once, by the database's administrator, because migrations use them:
+  `BYPASSRLS` (0030, 0036 and 0038 add rows to the deletion catalogue, which
+  is under forced row-level security) and `SET` on the parameter
+  `session_replication_role` `WITH GRANT OPTION` (0028 grants it to
+  `thyron_owner` for the deletion batches). Check that the database service
+  allows both before choosing it. A database created before the migration
+  ledger existed needs one run with `MIGRATE_BASELINE=<last applied file>`.
 - **A second cloud provider** (NFR-PO-05): only the contract module and the
   Kubernetes manifests are provider-neutral. On-premises Kubernetes has a
   reference overlay (`k8s/overlays/on-premises`, M14) and an installer

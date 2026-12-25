@@ -174,7 +174,10 @@ jobs:
       - name: Migration runner as a non-superuser login (as on a managed database)
         run: |
           set -euo pipefail
-          psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE ci_migrator LOGIN CREATEROLE PASSWORD 'ci-only'" -c "CREATE DATABASE thyron_ci OWNER ci_migrator"
+          # What the database's administrator grants the migration login once (infra/README.md, "Database logins").
+          psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE ci_migrator LOGIN CREATEROLE BYPASSRLS PASSWORD 'ci-only'" \
+            -c "GRANT SET ON PARAMETER session_replication_role TO ci_migrator WITH GRANT OPTION" \
+            -c "CREATE DATABASE thyron_ci OWNER ci_migrator"
           export PGUSER=ci_migrator PGPASSWORD=ci-only PGDATABASE=thyron_ci PGOPTIONS="-c createrole_self_grant=set,inherit"
           MIGRATIONS_DIR=database/migrations infra/migrate/migrate.sh
           # A second run applies nothing.

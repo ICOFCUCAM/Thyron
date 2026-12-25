@@ -399,6 +399,174 @@
         "UPDATE_PASSWORD",
         "CONFIGURE_TOTP"
       ]
+    },
+    {
+      "id": "idp|analyst",
+      "username": "analyst",
+      "email": "analyst@a.test",
+      "emailVerified": true,
+      "firstName": "Analyst",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|officer1",
+      "username": "officer1",
+      "email": "officer1@a.test",
+      "emailVerified": true,
+      "firstName": "Authorisation",
+      "lastName": "Officer A1",
+      "enabled": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|officer2",
+      "username": "officer2",
+      "email": "officer2@a.test",
+      "emailVerified": true,
+      "firstName": "Authorisation",
+      "lastName": "Officer A2",
+      "enabled": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|auditor",
+      "username": "auditor",
+      "email": "auditor@a.test",
+      "emailVerified": true,
+      "firstName": "Auditor",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|coordinator",
+      "username": "coordinator",
+      "email": "coordinator@a.test",
+      "emailVerified": true,
+      "firstName": "Incident",
+      "lastName": "Coordinator A",
+      "enabled": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|clientadmin",
+      "username": "clientadmin",
+      "email": "clientadmin@a.test",
+      "emailVerified": true,
+      "firstName": "Client",
+      "lastName": "Administrator A",
+      "enabled": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "idp|invitee",
+      "username": "invitee",
+      "email": "invitee@a.test",
+      "emailVerified": true,
+      "firstName": "Invitee",
+      "lastName": "A",
+      "enabled": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${THYRON_TEST_INITIAL_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "default-roles-thyron"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
     }
   ]
 }

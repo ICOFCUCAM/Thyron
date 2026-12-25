@@ -13,7 +13,8 @@
 # PGSSLMODE, PGSSLROOTCERT). The login must be able to create roles: migration
 # 0001 creates the THYRON roles. On PostgreSQL 16 a non-superuser creator needs
 # PGOPTIONS="-c createrole_self_grant=set,inherit" so that later migrations can
-# SET ROLE thyron_owner.
+# SET ROLE thyron_owner, and BYPASSRLS and SET on session_replication_role
+# WITH GRANT OPTION, granted once by the administrator (infra/README.md).
 set -euo pipefail
 
 dir="${MIGRATIONS_DIR:-/opt/thyron/migrations}"
@@ -59,6 +60,9 @@ fi
       echo "  \\echo 'migrate  $name'"
       echo "  BEGIN;"
       echo "  \\i $f"
+      # A migration may end while acting as another role (SET ROLE thyron_owner):
+      # the ledger is always written as the login that runs the migrations.
+      echo "  RESET ROLE;"
       echo "  INSERT INTO thyron_migrations.applied (filename, sha256) VALUES ('$name', '$sum');"
       echo "  COMMIT;"
     fi
