@@ -1,5 +1,5 @@
 import { createPublicKey, generateKeyPairSync } from 'node:crypto';
-import { keyIdOf, parseTrustedKeys, signPayload, verifySignature } from '../src';
+import { ed25519PublicKeyFrom, generateSigningKey, keyIdOf, parseTrustedKeys, signPayload, verifySignature } from '../src';
 import { newKey, trust } from './helpers';
 
 const HASH = 'a'.repeat(64);
@@ -89,5 +89,47 @@ describe('signatures', () => {
   it('report malformed envelopes without throwing', () => {
     for (const bad of [null, undefined, 'sig', 7, [], {}, { ...sig, signature: '!!!' }, { ...sig, signed_at: 'yesterday' }, { ...sig, algorithm: 'rsa' }, { ...sig, format: 'x' }])
       expect(verifySignature(bad, HASH, 'release', t).valid).toBe(false);
+  });
+});
+
+describe('Ed25519 public keys as HSM tools write them', () => {
+  const k = generateSigningKey();
+  const std = createPublicKey(k.publicKeyPem);
+  const der = std.export({ format: 'der', type: 'spki' });
+  const point = der.subarray(der.length - 32);
+  const id = keyIdOf(std);
+  const pem = (b: Buffer) => `-----BEGIN PUBLIC KEY-----\n${b.toString('base64')}\n-----END PUBLIC KEY-----\n`;
+  // SubjectPublicKeyInfo of the generic EC type (1.2.840.10045.2.1) with the curve as its parameter.
+  const ecSpki = (curveOid: string, bitString: Buffer) => {
+    const alg = Buffer.concat([Buffer.from('06072a8648ce3d0201', 'hex'), Buffer.from(curveOid, 'hex')]);
+    const algSeq = Buffer.concat([Buffer.from([0x30, alg.length]), alg]);
+    const bits = Buffer.concat([Buffer.from([0x03, bitString.length + 1, 0x00]), bitString]);
+    const body = Buffer.concat([algSeq, bits]);
+    return Buffer.concat([Buffer.from([0x30, body.length]), body]);
+  };
+
+  it('reads the standard PEM and DER as the same key', () => {
+    expect(keyIdOf(ed25519PublicKeyFrom(k.publicKeyPem))).toBe(id);
+    expect(keyIdOf(ed25519PublicKeyFrom(Buffer.from(der)))).toBe(id);
+  });
+
+  it('rebuilds the key from the PKCS#11 forms: edwards25519 or Ed25519 curve, point wrapped or not, PEM or DER, or the bare point', () => {
+    const forms = [
+      ecSpki('06092b06010401da470f01', point),
+      ecSpki('06092b06010401da470f01', Buffer.concat([Buffer.from('0420', 'hex'), point])),
+      ecSpki('06032b6570', point),
+      Buffer.concat([Buffer.from('0420', 'hex'), point]),
+    ];
+    for (const f of forms) {
+      expect(keyIdOf(ed25519PublicKeyFrom(f))).toBe(id);
+      expect(keyIdOf(ed25519PublicKeyFrom(pem(f)))).toBe(id);
+    }
+  });
+
+  it('refuses other keys and other bytes', () => {
+    const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    expect(() => ed25519PublicKeyFrom(publicKey.export({ format: 'pem', type: 'spki' }).toString())).toThrow();
+    expect(() => ed25519PublicKeyFrom(Buffer.from('not a key'))).toThrow();
+    expect(() => ed25519PublicKeyFrom(point)).toThrow();
   });
 });

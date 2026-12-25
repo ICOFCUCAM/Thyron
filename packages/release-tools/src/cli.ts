@@ -4,13 +4,12 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { buildBundle, verifyBundle, type BundleComponent } from './bundle';
 import { tryParseJson } from './canonical';
-import { generateSigningKey, keyIdOf, loadPrivateKey, parseTrustedKeys, PURPOSES, TRUSTED_KEYS_FORMAT, type Purpose, type TrustedKey, type TrustedKeys } from './keys';
+import { ed25519PublicKeyFrom, generateSigningKey, keyIdOf, loadPrivateKey, parseTrustedKeys, PURPOSES, TRUSTED_KEYS_FORMAT, type Purpose, type TrustedKey, type TrustedKeys } from './keys';
 import { issueLicenceWith, LICENCE_GRACE_DAYS, verifyLicence, type Licence } from './licence';
 import { issueRevocationList, REVOCATION_FILE, verifyRevocationList, type RevocationList } from './revocation';
 import { commandSigner, fileSigner, pkcs11Signer, SignerError, type Signer } from './signer';
 import { formatSiteReport, verifySite, type KitChecks } from './site';
 import { describeWeights, signModelPack, verifyModelPack, type ModelPack } from './model-pack';
-import { createPublicKey } from 'node:crypto';
 import { IMAGE_ATTESTATION_FILE, signImageAttestation, verifyBundleImages, verifyImageAttestation, type ImageAttestation } from './image-attestation';
 
 /**
@@ -120,7 +119,11 @@ const timeOpt = (opt: Record<string, string | true>, k: string): Date | undefine
 };
 
 async function signerFrom(opt: Record<string, string | true>, warn: (s: string) => void): Promise<Signer> {
-  const publicPem = async () => fs.readFile(need(opt, 'public'), 'utf8').catch(() => { throw new UsageError('cannot read the public key (--public)'); });
+  // An HSM's tools may write the public key as DER or in its PKCS#11 form: always handed on as standard PEM.
+  const publicPem = async () => {
+    const bytes = await fs.readFile(need(opt, 'public')).catch(() => { throw new UsageError('cannot read the public key (--public)'); });
+    try { return ed25519PublicKeyFrom(bytes).export({ format: 'pem', type: 'spki' }).toString(); } catch { throw new UsageError('the public key (--public) is not an Ed25519 public key'); }
+  };
   try {
     if (typeof opt['pkcs11-module'] === 'string')
       return pkcs11Signer({ module: opt['pkcs11-module'], tokenLabel: need(opt, 'pkcs11-token'), keyId: need(opt, 'pkcs11-key-id'),
@@ -189,9 +192,14 @@ export async function main(argv: string[], out: Out = (s) => process.stdout.writ
       }
       case 'trust': {
         const file = need(opt, 'keys');
-        const pem = await fs.readFile(need(opt, 'public'), 'utf8').catch(() => { throw new UsageError('cannot read the public key'); });
+        const bytes = await fs.readFile(need(opt, 'public')).catch(() => { throw new UsageError('cannot read the public key'); });
         let keyId: string;
-        try { keyId = keyIdOf(createPublicKey(pem)); } catch { throw new UsageError('the public key is not a PEM public key'); }
+        let pem: string;
+        try {
+          const k = ed25519PublicKeyFrom(bytes);
+          keyId = keyIdOf(k);
+          pem = k.export({ format: 'pem', type: 'spki' }).toString();
+        } catch { throw new UsageError('the public key is not an Ed25519 public key'); }
         const purposes = need(opt, 'purposes').split(',').map((s) => s.trim()) as Purpose[];
         if (!purposes.every((p) => PURPOSES.includes(p))) throw new UsageError(`--purposes must list ${PURPOSES.join(', ')}`);
         const existing = await fs.readFile(file, 'utf8').then((t) => tryParseJson(t), () => ({ format: TRUSTED_KEYS_FORMAT, keys: [] }));

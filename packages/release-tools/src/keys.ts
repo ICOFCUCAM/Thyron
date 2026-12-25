@@ -82,6 +82,50 @@ export function loadPrivateKey(pem: string): KeyObject {
   return k;
 }
 
+const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
+const OID_ED25519 = Buffer.from('06032b6570', 'hex'); // 1.3.101.112 (RFC 8410)
+const OID_EDWARDS25519 = Buffer.from('06092b06010401da470f01', 'hex'); // 1.3.6.1.4.1.11591.15.1 (PKCS#11 CKK_EC_EDWARDS)
+
+/**
+ * Reads an Ed25519 public key as an HSM's tools write it. The standard form is
+ * PEM (SubjectPublicKeyInfo with the RFC 8410 identifier). PKCS#11 tools may
+ * also write DER, a SubjectPublicKeyInfo of the generic EC type whose curve is
+ * Ed25519 or edwards25519, or the bare point (an OCTET STRING of 32 bytes);
+ * these are the same key, rebuilt in the standard form. Throws on anything else.
+ */
+export function ed25519PublicKeyFrom(input: Buffer | string): KeyObject {
+  const bytes = typeof input === 'string' ? Buffer.from(input, 'utf8') : input;
+  const text = bytes.toString('utf8');
+  let der = bytes;
+  if (text.includes('-----BEGIN')) {
+    try {
+      const k = createPublicKey(text);
+      if (k.asymmetricKeyType === 'ed25519') return k;
+    } catch { /* not a key Node reads as PEM: look at its bytes */ }
+    const body = /-----BEGIN [A-Z0-9 ]+-----([\s\S]*?)-----END [A-Z0-9 ]+-----/.exec(text);
+    if (!body) throw new Error('not a public key');
+    der = Buffer.from(body[1].replace(/\s+/g, ''), 'base64');
+  }
+  try {
+    const k = createPublicKey({ key: der, format: 'der', type: 'spki' });
+    if (k.asymmetricKeyType === 'ed25519') return k;
+  } catch { /* not a SubjectPublicKeyInfo Node knows */ }
+  let point: Buffer | null = null;
+  if (der.length === 34 && der[0] === 0x04 && der[1] === 0x20) {
+    point = der.subarray(2);
+  } else if (der.includes(OID_ED25519) || der.includes(OID_EDWARDS25519)) {
+    const ends = (prefix: string) => {
+      const pre = Buffer.from(prefix, 'hex');
+      const at = der.length - 32 - pre.length;
+      return at >= 0 && der.subarray(at, der.length - 32).equals(pre);
+    };
+    // The key as a BIT STRING of 32 bytes, or a BIT STRING holding the OCTET STRING of the point.
+    if (ends('032100') || ends('0323000420')) point = der.subarray(der.length - 32);
+  }
+  if (!point) throw new Error('not an Ed25519 public key');
+  return createPublicKey({ key: Buffer.concat([ED25519_SPKI_PREFIX, point]), format: 'der', type: 'spki' });
+}
+
 function loadPublicKey(pem: string): KeyObject | null {
   try {
     const k = createPublicKey(pem);
