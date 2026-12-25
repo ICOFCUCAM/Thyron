@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
+import { ed25519PublicKeyFrom } from './keys';
 
 /**
  * Where a signature is made. Production signing keys live in a hardware
@@ -53,7 +54,8 @@ export interface CommandSignerOptions {
    */
   command: readonly string[];
   /** The public key of the key the command signs with (PEM, SPKI). */
-  publicKeyPem: string;
+  /** The signing key's public key: PEM, or the bytes an HSM's tools wrote (DER or the PKCS#11 form). */
+  publicKeyPem: string | Buffer;
   /** A short name for reports. */
   name?: string;
   /** Extra environment for the command (for example the name of a PIN variable); the process environment is inherited. */
@@ -71,8 +73,8 @@ export interface CommandSignerOptions {
 export function commandSigner(o: CommandSignerOptions): Signer {
   if (!o.command.length || !o.command[0]) throw new SignerError('the signing command is empty');
   let publicKey: KeyObject;
-  try { publicKey = createPublicKey(o.publicKeyPem); } catch { throw new SignerError('the signer\'s public key is not a PEM public key'); }
-  if (publicKey.asymmetricKeyType !== 'ed25519') throw new SignerError('the signer\'s public key must be an Ed25519 key');
+  // An HSM's tools may write the key as DER or in its PKCS#11 form (keys.ts).
+  try { publicKey = ed25519PublicKeyFrom(o.publicKeyPem); } catch { throw new SignerError('the signer\'s public key must be an Ed25519 public key'); }
   const description = `command:${o.name ?? o.command[0]}`;
   return {
     publicKey, description, hardwareBacked: o.hardwareBacked ?? true,
@@ -123,7 +125,8 @@ export interface Pkcs11SignerOptions {
   keyId: string;
   /** The NAME of the environment variable that holds the user PIN; the PIN itself is never an argument. */
   pinEnv: string;
-  publicKeyPem: string;
+  /** The signing key's public key: PEM, or the bytes an HSM's tools wrote (DER or the PKCS#11 form). */
+  publicKeyPem: string | Buffer;
   /** The pkcs11-tool program (OpenSC); default "pkcs11-tool". */
   tool?: string;
 }

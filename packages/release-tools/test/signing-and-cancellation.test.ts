@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import {
+import { ed25519PublicKeyFrom,
   canonicalHash, commandSigner, fileSigner, issueLicenceWith, issueRevocationList, keyIdOf, pkcs11Signer, verifyLicence,
   verifyRevocationList, verifySignature, signPayloadWith, type Licence, type RevocationList,
 } from '../src';
@@ -80,7 +80,8 @@ const hasHsm = spawnSync('softhsm2-util', ['--version']).status === 0 && spawnSy
     execFileSync('pkcs11-tool', ['--module', lib, '--token-label', 'thyron-ci', '--login', '--pin', 'env:THYRON_TEST_HSM_PIN', '--keypairgen', '--key-type', 'EC:edwards25519', '--id', 'a1', '--label', 'licence'], { env, stdio: 'ignore' });
     const pubFile = path.join(hsm, 'pub.pem');
     execFileSync('pkcs11-tool', ['--module', lib, '--token-label', 'thyron-ci', '--read-object', '--type', 'pubkey', '--id', 'a1', '--output-file', pubFile], { env, stdio: 'ignore' });
-    const publicKeyPem = await fs.readFile(pubFile, 'utf8');
+    // As the tools wrote it (PEM or DER, by OpenSC version), then in the standard form for the trusted keys.
+    const publicKeyPem = ed25519PublicKeyFrom(await fs.readFile(pubFile)).export({ format: 'pem', type: 'spki' }).toString();
     const saved = { ...process.env };
     Object.assign(process.env, env);
     try {
