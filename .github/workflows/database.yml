@@ -28,8 +28,16 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Install PostgreSQL client (the server's major version)
+        # A newer pg_dump writes settings PostgreSQL 16 does not know
+        # (transaction_timeout), so the restore check would fail on restore.
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Client and server versions match
+        run: |
+          pg_dump --version | grep -q ' 16\.'
+          test "$(psql -tAc 'SHOW server_version_num' | cut -c1-2)" = 16
       - name: Apply migrations and run database tests
         run: database/tests/run.sh
       - name: Backup restoration check (S-009)
