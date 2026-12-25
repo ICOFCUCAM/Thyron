@@ -172,6 +172,7 @@ export function NotificationPreferences({ load, save, emailAvailable = true }: {
   const [rows, setRows] = useState<readonly NoticePreference[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
+  const prefsId = useId();
   const loadRef = useRef(load);
   loadRef.current = load;
   useEffect(() => { loadRef.current().then(setRows, () => setFailed(true)); }, []);
@@ -189,8 +190,10 @@ export function NotificationPreferences({ load, save, emailAvailable = true }: {
     <div className="thy-notice-prefs">
       {failed && <p role="alert">{t('ui.notifications.saveFailed')}</p>}
       {!emailAvailable && <p>{t('ui.notifications.emailUnavailable')}</p>}
+      {/* On a narrow screen the table scrolls inside its region; the page itself does not scroll sideways. */}
+      <div className="thy-table-scroll" role="region" aria-labelledby={`${prefsId}-caption`} tabIndex={0}>
       <table className="thy-table">
-        <caption className="thy-visually-hidden">{t('ui.notifications.preferences')}</caption>
+        <caption id={`${prefsId}-caption`} className="thy-visually-hidden">{t('ui.notifications.preferences')}</caption>
         <thead><tr><th scope="col">{t('ui.notifications.kind')}</th><th scope="col">{t('ui.notifications.inApp')}</th><th scope="col">{t('ui.notifications.email')}</th></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -204,6 +207,7 @@ export function NotificationPreferences({ load, save, emailAvailable = true }: {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

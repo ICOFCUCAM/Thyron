@@ -47,7 +47,7 @@ export async function startFormIdp(opts: { audience: string; clientId: string; r
   };
   const token = (sub: string, claims: Record<string, unknown> = {}) => {
     const u = opts.users.find((x) => x.sub === sub);
-    return jwt({ iss: issuer, aud: opts.audience, sub, iat: now(), exp: now() + (opts.ttlSeconds ?? 900), amr: u?.amr ?? ['pwd', 'otp'],
+    return jwt({ iss: issuer, aud: opts.audience, sub, iat: now(), auth_time: now(), exp: now() + (opts.ttlSeconds ?? 900), amr: u?.amr ?? ['pwd', 'otp'],
       email: u?.email, email_verified: u?.email ? true : undefined, name: u?.name, ...claims });
   };
 
