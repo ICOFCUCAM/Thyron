@@ -11,6 +11,12 @@ export interface AxeViolation { id: string; impact: string | null; help: string;
 
 export async function axeViolations(page: Page, opts: { include?: string; exclude?: string[] } = {}): Promise<AxeViolation[]> {
   if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(AXE_SOURCE);
+  // Check the page as it settles: an element fading in (a toast, a dialog) has, mid-animation,
+  // a lower contrast than it will have, which made the check fail at random. Infinite ones are left.
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined))),
+    new Promise((r) => setTimeout(r, 2000)),
+  ]));
   return page.evaluate(async ({ tags, include, exclude }) => {
     const axe = (window as unknown as { axe: { run: (ctx: unknown, o: unknown) => Promise<{ violations: AxeViolation[] }> } }).axe;
     const context = include ? { include: [include], exclude: exclude.map((e) => [e]) } : { exclude: exclude.map((e) => [e]) };
