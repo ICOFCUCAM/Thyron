@@ -32,7 +32,11 @@ jobs:
         # A newer pg_dump writes settings PostgreSQL 16 does not know
         # (transaction_timeout), so the restore check would fail on restore.
         run: |
-          sudo apt-get update && sudo apt-get install -y postgresql-client-16
+          # The runner's Ubuntu ships only its own PostgreSQL major version: take 16
+          # from the PostgreSQL project's repository (apt.postgresql.org).
+          sudo apt-get update && sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-16
           echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
       - name: Client and server versions match
         run: |
